@@ -18,8 +18,9 @@ public class TimelineDiscreteBlendTests
     private const string ModePath = "Test.Mode";
     private const PropertyTrackLampMode On = PropertyTrackLampMode.On;
     private const PropertyTrackLampMode Blinking = PropertyTrackLampMode.Blinking;
-    private static readonly AssetRef<PropertyTrackGlow> Bright =
-        AssetRef<PropertyTrackGlow>.Parse("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1");
+    private static readonly AssetRef<PropertyTrackGlow> Bright = AssetRef<PropertyTrackGlow>.Parse(
+        "5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1"
+    );
 
     private sealed class RecordingBinder<T> : ITrackBinder<T>
     {
@@ -142,7 +143,10 @@ public class TimelineDiscreteBlendTests
         TickAll(0.5f, second, first);
 
         Assert.Equal(new[] { Bright }, Recorder<AssetRef<PropertyTrackGlow>>(first).Applied);
-        Assert.Equal(new[] { AssetRef<PropertyTrackGlow>.Empty }, Recorder<AssetRef<PropertyTrackGlow>>(second).Applied);
+        Assert.Equal(
+            new[] { AssetRef<PropertyTrackGlow>.Empty },
+            Recorder<AssetRef<PropertyTrackGlow>>(second).Applied
+        );
     }
 
     [Fact]
@@ -184,9 +188,19 @@ public class TimelineDiscreteBlendTests
     public void ExtrapolatingClip_HoldsItsEdgeKeysOutsideItsRange()
     {
         TrackTypeId id = RegisterRecording<PropertyTrackLampMode>(71015);
-        var clip = CurveClip("blink", 0.5f, 1f, new Curve<PropertyTrackLampMode>(
-            new[] { new CurveKey<PropertyTrackLampMode>(0f, On), new CurveKey<PropertyTrackLampMode>(0.5f, Blinking) },
-            CurveInterpolation.Step));
+        var clip = CurveClip(
+            "blink",
+            0.5f,
+            1f,
+            new Curve<PropertyTrackLampMode>(
+                new[]
+                {
+                    new CurveKey<PropertyTrackLampMode>(0f, On),
+                    new CurveKey<PropertyTrackLampMode>(0.5f, Blinking),
+                },
+                CurveInterpolation.Step
+            )
+        );
         clip.PreExtrapolation = ClipExtrapolation.Hold;
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var track = Track("lamp", id);
@@ -228,8 +242,7 @@ public class TimelineDiscreteBlendTests
         return player;
     }
 
-    private static Curve<T> Stepped<T>(T value) =>
-        new(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Step);
+    private static Curve<T> Stepped<T>(T value) => new(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Step);
 
     /// <summary>Tick every player in order, then flush the frame's posts once.</summary>
     private static void TickAll(float delta, params TimelinePlayer[] players)

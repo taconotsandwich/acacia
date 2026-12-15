@@ -10,4 +10,5 @@ public sealed record GizmoDrag(
     IReadOnlyList<NodeRef> Targets,
     Vector3 WorldDelta,
     Quaternion RotationDelta,
-    Vector3 ScaleDelta);
+    Vector3 ScaleDelta
+);

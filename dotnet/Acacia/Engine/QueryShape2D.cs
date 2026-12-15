@@ -43,7 +43,8 @@ public readonly struct QueryShape2D : IEquatable<QueryShape2D>
         new(
             KindCapsule,
             PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight)),
-            PhysicsGuards.RequirePositive(radius, nameof(radius)));
+            PhysicsGuards.RequirePositive(radius, nameof(radius))
+        );
 
     internal FfiQueryShape2D ToFfi(string paramName)
     {
@@ -61,8 +62,7 @@ public readonly struct QueryShape2D : IEquatable<QueryShape2D>
         };
     }
 
-    public bool Equals(QueryShape2D other) =>
-        _kind == other._kind && _a.Equals(other._a) && _b.Equals(other._b);
+    public bool Equals(QueryShape2D other) => _kind == other._kind && _a.Equals(other._a) && _b.Equals(other._b);
 
     public override bool Equals(object? obj) => obj is QueryShape2D other && Equals(other);
 

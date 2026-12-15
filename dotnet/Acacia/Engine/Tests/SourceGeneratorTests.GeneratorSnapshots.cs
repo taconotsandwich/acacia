@@ -78,21 +78,23 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             SnapshotBehaviourSource,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertRunSnapshot("Behaviour", result.GeneratedSources.Select(g => g.HintName), diagnostics);
-        foreach (string hint in new[]
-                 {
-                     "ScriptSerializer.g.cs",
-                     "FieldMetadata.g.cs",
-                     "GeneratedEcsFieldManifest.g.cs",
-                     "GeneratedBehaviorManifest.g.cs",
-                     "GeneratedDescriptorManifest.g.cs",
-                     "ReferenceFactoryRegistration.g.cs",
-                 })
+        foreach (
+            string hint in new[]
+            {
+                "ScriptSerializer.g.cs",
+                "FieldMetadata.g.cs",
+                "GeneratedEcsFieldManifest.g.cs",
+                "GeneratedBehaviorManifest.g.cs",
+                "GeneratedDescriptorManifest.g.cs",
+                "ReferenceFactoryRegistration.g.cs",
+            }
+        )
         {
-            string source = Assert.Single(result.GeneratedSources, g => g.HintName == hint)
-                .SourceText.ToString();
+            string source = Assert.Single(result.GeneratedSources, g => g.HintName == hint).SourceText.ToString();
             SerializationFixtures.AssertSnapshot(Path.Combine("Behaviour", hint + ".txt"), source);
         }
     }
@@ -113,7 +115,8 @@ public partial class SourceGeneratorTests
             }
             """,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertRunSnapshot("BehaviourNullable", result.GeneratedSources.Select(g => g.HintName), diagnostics);
     }
@@ -126,7 +129,8 @@ public partial class SourceGeneratorTests
         AssertRunSnapshot("WindowCodec", fixture.GeneratedFiles, fixture.Errors);
         SerializationFixtures.AssertSnapshot(
             Path.Combine("WindowCodec", "TreeCodecs.g.cs.txt"),
-            GeneratedTree(fixture.Output, "TreeCodecs.g.cs"));
+            GeneratedTree(fixture.Output, "TreeCodecs.g.cs")
+        );
     }
 
     [Fact]
@@ -177,13 +181,16 @@ public partial class SourceGeneratorTests
             }
             """,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertRunSnapshot("Persistence", result.GeneratedSources.Select(g => g.HintName), diagnostics);
         SerializationFixtures.AssertSnapshot(
             Path.Combine("Persistence", "PersistenceRegistration.g.cs.txt"),
-            Assert.Single(result.GeneratedSources, g => g.HintName == "PersistenceRegistration.g.cs")
-                .SourceText.ToString());
+            Assert
+                .Single(result.GeneratedSources, g => g.HintName == "PersistenceRegistration.g.cs")
+                .SourceText.ToString()
+        );
     }
 
     [Fact]
@@ -223,14 +230,16 @@ public partial class SourceGeneratorTests
             }
             """,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertRunSnapshot("DataAsset", result.GeneratedSources.Select(g => g.HintName), diagnostics);
         foreach (string hint in new[] { "DataRegistration.g.cs", "DataAssetManifest.g.cs" })
         {
             SerializationFixtures.AssertSnapshot(
                 Path.Combine("DataAsset", hint + ".txt"),
-                Assert.Single(result.GeneratedSources, g => g.HintName == hint).SourceText.ToString());
+                Assert.Single(result.GeneratedSources, g => g.HintName == hint).SourceText.ToString()
+            );
         }
     }
 
@@ -279,10 +288,13 @@ public partial class SourceGeneratorTests
             """;
 
         Compilation output = RunInputAndNetworkingGenerators(
-            script, FixedStepAsset, out ImmutableArray<Diagnostic> diagnostics);
+            script,
+            FixedStepAsset,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
-        string[] hints = output.SyntaxTrees
-            .Select(tree => Path.GetFileName(tree.FilePath))
+        string[] hints = output
+            .SyntaxTrees.Select(tree => Path.GetFileName(tree.FilePath))
             .Where(name => name.EndsWith(".g.cs", StringComparison.Ordinal))
             .ToArray();
         AssertRunSnapshot("NetworkingInput", hints, diagnostics);
@@ -290,7 +302,8 @@ public partial class SourceGeneratorTests
         {
             SerializationFixtures.AssertSnapshot(
                 Path.Combine("NetworkingInput", hint + ".txt"),
-                GeneratedTree(output, hint));
+                GeneratedTree(output, hint)
+            );
         }
     }
 

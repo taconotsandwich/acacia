@@ -1,8 +1,9 @@
 using System.Collections.Immutable;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptReferenceTransactionPacketTests {
 
+public sealed partial class ScriptReferenceTransactionPacketTests
+{
     private sealed class TransactionExchange : IScriptPacketExchange
     {
         internal const ulong TableOwnerId = 0x500;
@@ -19,9 +20,10 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
         {
             _adoptedLocalIds = adoptedLocalIds;
             FetchPreparedBytes = checked(
-                ScriptPacketWire.HeaderSize +
-                ScriptPacketWire.PreparedPlanSize +
-                adoptedLocalIds.Length * ScriptPacketWire.AdoptionIdentitySize);
+                ScriptPacketWire.HeaderSize
+                + ScriptPacketWire.PreparedPlanSize
+                + adoptedLocalIds.Length * ScriptPacketWire.AdoptionIdentitySize
+            );
         }
 
         internal Dictionary<ScriptPacketOpcode, int> OpcodeCounts { get; } = new();
@@ -81,37 +83,32 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 ScriptPacketOpcode.Prepare => WritePrepare(packet, request),
                 ScriptPacketOpcode.FetchPrepared => WritePrepared(packet, request),
                 ScriptPacketOpcode.Commit => WriteCommit(packet, request),
-                ScriptPacketOpcode.Abort => WriteHeaderOnly(
-                    packet,
-                    request,
-                    ScriptPacketStatus.Ok,
-                    TransactionId),
+                ScriptPacketOpcode.Abort => WriteHeaderOnly(packet, request, ScriptPacketStatus.Ok, TransactionId),
                 _ => throw new InvalidOperationException($"Unexpected opcode {request.Opcode}."),
             };
         }
 
         private static bool IsBoundaryFetch(ReadOnlySpan<byte> packet)
         {
-            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(packet.Slice(ScriptPacketWire.HeaderSize));
             return query.Owner == BoundaryOwner;
         }
 
         private uint WriteBoundaryFetch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(packet.Slice(ScriptPacketWire.HeaderSize));
             if (query.Owner != BoundaryOwner || query.FieldCount != 1)
                 throw new InvalidOperationException("Unexpected boundary FETCH request.");
             uint fieldId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(
-                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint)));
+                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint))
+            );
             if (fieldId != BoundaryFieldId)
                 throw new InvalidOperationException("Unexpected boundary FETCH field.");
 
             int dynamicOffset = ScriptPacketWire.Align8(
-                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
-            int dataOffset = ScriptPacketWire.Align8(
-                dynamicOffset + ScriptPacketWire.DynamicFieldSize);
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize
+            );
+            int dataOffset = ScriptPacketWire.Align8(dynamicOffset + ScriptPacketWire.DynamicFieldSize);
             int ownerNameOffset = ScriptPacketWire.Align8(dataOffset + _boundaryBytes.Length);
             ReadOnlySpan<byte> ownerName = "BoundaryOwner"u8;
             int usedBytes = ownerNameOffset + ownerName.Length;
@@ -130,7 +127,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     0,
                     0,
                     checked((uint)ownerNameOffset),
-                    checked((uint)ownerName.Length)));
+                    checked((uint)ownerName.Length)
+                )
+            );
             ScriptPacketWire.WriteDynamicField(
                 packet.Slice(dynamicOffset),
                 new ScriptDynamicFieldRecord(
@@ -139,7 +138,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     ScriptDynamicFieldFlags.None,
                     _boundaryFieldRevision,
                     checked((uint)dataOffset),
-                    checked((uint)_boundaryBytes.Length)));
+                    checked((uint)_boundaryBytes.Length)
+                )
+            );
             _boundaryBytes.CopyTo(packet[dataOffset..]);
             ownerName.CopyTo(packet[ownerNameOffset..]);
             return WriteResponseHeader(
@@ -152,23 +153,29 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 dynamicOffset,
                 usedBytes - dynamicOffset,
                 transactionId: 0,
-                storageEpoch: _boundaryStorageEpoch);
+                storageEpoch: _boundaryStorageEpoch
+            );
         }
 
         private uint WriteBoundaryPatch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(
-                packet.Slice(ScriptPacketWire.HeaderSize));
-            if (owner.Owner != BoundaryOwner || owner.PatchCount != 1 ||
-                owner.ExpectedOwnerRevision != _boundaryOwnerRevision)
+            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(packet.Slice(ScriptPacketWire.HeaderSize));
+            if (
+                owner.Owner != BoundaryOwner
+                || owner.PatchCount != 1
+                || owner.ExpectedOwnerRevision != _boundaryOwnerRevision
+            )
             {
                 throw new InvalidOperationException("Unexpected boundary PATCH owner.");
             }
             ScriptMutationPatchRecord mutation = ScriptPacketWire.ReadMutationPatch(
-                packet.Slice(checked((int)owner.PatchesOffset)));
-            if (mutation.FieldId != BoundaryFieldId ||
-                mutation.ExpectedFieldRevision != _boundaryFieldRevision ||
-                mutation.Flags != ScriptMutationPatchFlags.None)
+                packet.Slice(checked((int)owner.PatchesOffset))
+            );
+            if (
+                mutation.FieldId != BoundaryFieldId
+                || mutation.ExpectedFieldRevision != _boundaryFieldRevision
+                || mutation.Flags != ScriptMutationPatchFlags.None
+            )
             {
                 throw new InvalidOperationException("Unexpected boundary PATCH field.");
             }
@@ -177,16 +184,12 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             if (RejectNextBoundaryPatch)
             {
                 RejectNextBoundaryPatch = false;
-                return WriteHeaderOnly(
-                    packet,
-                    request,
-                    ScriptPacketStatus.RevisionConflict,
-                    transactionId: 0);
+                return WriteHeaderOnly(packet, request, ScriptPacketStatus.RevisionConflict, transactionId: 0);
             }
 
-            byte[] value = packet.Slice(
-                checked((int)mutation.ValueOffset),
-                checked((int)mutation.ValueLength)).ToArray();
+            byte[] value = packet
+                .Slice(checked((int)mutation.ValueOffset), checked((int)mutation.ValueLength))
+                .ToArray();
             bool changed = !_boundaryBytes.AsSpan().SequenceEqual(value);
             if (changed)
             {
@@ -207,10 +210,13 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     31,
                     32,
                     checked((uint)resultsOffset),
-                    1));
+                    1
+                )
+            );
             ScriptPacketWire.WritePatchResult(
                 packet.Slice(resultsOffset),
-                new ScriptPatchResultRecord(BoundaryFieldId, _boundaryFieldRevision));
+                new ScriptPatchResultRecord(BoundaryFieldId, _boundaryFieldRevision)
+            );
             return WriteResponseHeader(
                 packet,
                 request,
@@ -221,13 +227,13 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 resultsOffset,
                 usedBytes - resultsOffset,
                 transactionId: 0,
-                storageEpoch: _boundaryStorageEpoch);
+                storageEpoch: _boundaryStorageEpoch
+            );
         }
 
         private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(packet.Slice(ScriptPacketWire.HeaderSize));
             const int dynamicOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
             const int dataOffset = dynamicOffset + ScriptPacketWire.DynamicFieldSize;
             const int ownerNameOffset = 200;
@@ -248,7 +254,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     0,
                     0,
                     ownerNameOffset,
-                    checked((uint)ownerName.Length)));
+                    checked((uint)ownerName.Length)
+                )
+            );
             ScriptPacketWire.WriteDynamicField(
                 packet.Slice(dynamicOffset),
                 new ScriptDynamicFieldRecord(
@@ -257,7 +265,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     ScriptDynamicFieldFlags.None,
                     13,
                     dataOffset,
-                    1));
+                    1
+                )
+            );
             packet[dataOffset] = 0x2a;
             ownerName.CopyTo(packet[ownerNameOffset..]);
             return WriteResponseHeader(
@@ -269,7 +279,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 recordsOffset: ScriptPacketWire.HeaderSize,
                 payloadOffset: dynamicOffset,
                 payloadLength: usedBytes - dynamicOffset,
-                transactionId: 0);
+                transactionId: 0
+            );
         }
 
         private uint WritePrepare(Span<byte> packet, ScriptPacketHeader request)
@@ -288,7 +299,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     0,
                     PrepareFlags,
                     1,
-                    11));
+                    11
+                )
+            );
             return WriteResponseHeader(
                 packet,
                 request,
@@ -298,7 +311,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 ScriptPacketWire.HeaderSize,
                 0,
                 0,
-                TransactionId);
+                TransactionId
+            );
         }
 
         private uint WritePrepared(Span<byte> packet, ScriptPacketHeader request)
@@ -307,9 +321,10 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 return WriteHeaderOnly(packet, request, FetchPreparedStatus, TransactionId);
             FetchPreparedCapacity = packet.Length;
             packet[..FetchPreparedBytes].Clear();
-            uint adoptionOffset = _adoptedLocalIds.Length == 0
-                ? 0
-                : checked((uint)(ScriptPacketWire.HeaderSize + ScriptPacketWire.PreparedPlanSize));
+            uint adoptionOffset =
+                _adoptedLocalIds.Length == 0
+                    ? 0
+                    : checked((uint)(ScriptPacketWire.HeaderSize + ScriptPacketWire.PreparedPlanSize));
             ScriptPacketWire.WritePreparedPlan(
                 packet.Slice(ScriptPacketWire.HeaderSize),
                 new ScriptPreparedPlanRecord(
@@ -318,25 +333,25 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     adoptionOffset,
                     checked((uint)_adoptedLocalIds.Length),
                     0,
-                    0));
+                    0
+                )
+            );
             for (int index = 0; index < _adoptedLocalIds.Length; index++)
             {
                 uint localId = _adoptedLocalIds[index];
                 ScriptPacketWire.WriteAdoptionIdentity(
-                    packet.Slice(
-                        checked((int)adoptionOffset) +
-                        index * ScriptPacketWire.AdoptionIdentitySize),
+                    packet.Slice(checked((int)adoptionOffset) + index * ScriptPacketWire.AdoptionIdentitySize),
                     new ScriptAdoptionIdentityRecord(
                         localId,
                         TableOwnerId,
                         checked(0x800UL + localId),
                         checked(0x2ffUL + localId),
-                        checked(0x3ffUL + localId)));
+                        checked(0x3ffUL + localId)
+                    )
+                );
             }
             int payloadOffset = _adoptedLocalIds.Length == 0 ? 0 : checked((int)adoptionOffset);
-            int payloadLength = _adoptedLocalIds.Length == 0
-                ? 0
-                : FetchPreparedBytes - payloadOffset;
+            int payloadLength = _adoptedLocalIds.Length == 0 ? 0 : FetchPreparedBytes - payloadOffset;
             return WriteResponseHeader(
                 packet,
                 request,
@@ -346,22 +361,20 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 ScriptPacketWire.HeaderSize,
                 payloadOffset,
                 payloadLength,
-                TransactionId);
+                TransactionId
+            );
         }
 
         private uint WriteCommit(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptCommitBodyRecord body = ScriptPacketWire.ReadCommitBody(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptCommitBodyRecord body = ScriptPacketWire.ReadCommitBody(packet.Slice(ScriptPacketWire.HeaderSize));
             CommitHandleCount = body.HandleCount;
             if (CommitStatus != ScriptPacketStatus.Ok)
                 return WriteHeaderOnly(packet, request, CommitStatus, TransactionId);
             _boundaryStorageEpoch = CommitEpoch;
             const int usedBytes = ScriptPacketWire.HeaderSize + ScriptPacketWire.CommitReceiptSize;
             packet[..usedBytes].Clear();
-            ulong tableOwnerId = _adoptedLocalIds.Length == 0 || ZeroCommitTableOwner
-                ? 0
-                : TableOwnerId;
+            ulong tableOwnerId = _adoptedLocalIds.Length == 0 || ZeroCommitTableOwner ? 0 : TableOwnerId;
             ulong terminal = ScriptTransactionDigests.Terminal(
                 new ScriptDigest128(DigestLow, DigestHigh),
                 20,
@@ -369,7 +382,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 22,
                 tableOwnerId,
                 checked((uint)_adoptedLocalIds.Length),
-                0);
+                0
+            );
             if (MalformedCommitReceipt)
                 terminal ^= 1;
             ScriptPacketWire.WriteCommitReceipt(
@@ -381,7 +395,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     tableOwnerId,
                     checked((uint)_adoptedLocalIds.Length),
                     0,
-                    terminal));
+                    terminal
+                )
+            );
             return WriteResponseHeader(
                 packet,
                 request,
@@ -391,14 +407,16 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 ScriptPacketWire.HeaderSize,
                 0,
                 0,
-                TransactionId);
+                TransactionId
+            );
         }
 
         private uint WriteHeaderOnly(
             Span<byte> packet,
             ScriptPacketHeader request,
             ScriptPacketStatus status,
-            ulong transactionId)
+            ulong transactionId
+        )
         {
             ReadOnlySpan<byte> detail = status == ScriptPacketStatus.Ok ? [] : "error"u8;
             int usedBytes = ScriptPacketWire.HeaderSize + detail.Length;
@@ -413,7 +431,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 0,
                 detail.IsEmpty ? 0 : ScriptPacketWire.HeaderSize,
                 detail.Length,
-                transactionId);
+                transactionId
+            );
         }
 
         private uint WriteResponseHeader(
@@ -426,20 +445,22 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             int payloadOffset,
             int payloadLength,
             ulong transactionId,
-            ulong? storageEpoch = null)
+            ulong? storageEpoch = null
+        )
         {
-            bool fatal = status is ScriptPacketStatus.RevisionConflict or
-                ScriptPacketStatus.AccessViolation or ScriptPacketStatus.Internal or
-                ScriptPacketStatus.FatalManaged;
+            bool fatal =
+                status
+                is ScriptPacketStatus.RevisionConflict
+                    or ScriptPacketStatus.AccessViolation
+                    or ScriptPacketStatus.Internal
+                    or ScriptPacketStatus.FatalManaged;
             ScriptPacketWire.WriteHeader(
                 packet,
                 new ScriptPacketHeader(
                     request.Opcode,
-                    ScriptPacketFlags.Response |
-                        (fatal ? ScriptPacketFlags.Fatal : ScriptPacketFlags.None) |
-                        (request.Opcode == ScriptPacketOpcode.Prepare
-                            ? PrepareHeaderFlags
-                            : ScriptPacketFlags.None),
+                    ScriptPacketFlags.Response
+                        | (fatal ? ScriptPacketFlags.Fatal : ScriptPacketFlags.None)
+                        | (request.Opcode == ScriptPacketOpcode.Prepare ? PrepareHeaderFlags : ScriptPacketFlags.None),
                     status,
                     checked((uint)usedBytes),
                     checked((uint)usedBytes),
@@ -449,16 +470,21 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     checked((uint)payloadLength),
                     request.RequestId,
                     transactionId,
-                    storageEpoch ?? (request.Opcode switch
-                    {
-                        ScriptPacketOpcode.Fetch => FetchEpoch,
-                        ScriptPacketOpcode.Prepare => PrepareEpoch,
-                        ScriptPacketOpcode.FetchPrepared => FetchPreparedEpoch,
-                        ScriptPacketOpcode.Commit => CommitEpoch,
-                        ScriptPacketOpcode.Abort => AbortEpoch,
-                        ScriptPacketOpcode.PatchNonReference => _boundaryStorageEpoch,
-                        _ => 100,
-                    })));
+                    storageEpoch
+                        ?? (
+                            request.Opcode switch
+                            {
+                                ScriptPacketOpcode.Fetch => FetchEpoch,
+                                ScriptPacketOpcode.Prepare => PrepareEpoch,
+                                ScriptPacketOpcode.FetchPrepared => FetchPreparedEpoch,
+                                ScriptPacketOpcode.Commit => CommitEpoch,
+                                ScriptPacketOpcode.Abort => AbortEpoch,
+                                ScriptPacketOpcode.PatchNonReference => _boundaryStorageEpoch,
+                                _ => 100,
+                            }
+                        )
+                )
+            );
             return (uint)status;
         }
     }

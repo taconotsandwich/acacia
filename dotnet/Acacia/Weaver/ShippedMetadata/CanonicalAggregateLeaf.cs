@@ -6,7 +6,8 @@ internal sealed record CanonicalAggregateLeaf(
     string Path,
     byte Tag,
     CanonicalReferenceContract? ReferenceContract,
-    IReadOnlyList<string> FormerNames)
+    IReadOnlyList<string> FormerNames
+)
 {
     internal string[] PathSegments { get; } = Path.Split('.');
 }

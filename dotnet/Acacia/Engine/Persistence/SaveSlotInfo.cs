@@ -8,7 +8,8 @@ public readonly struct SaveSlotInfo
         int schemaVersion,
         float? playtimeSeconds,
         string? thumbnailPath,
-        IReadOnlyDictionary<string, string> customMetadata)
+        IReadOnlyDictionary<string, string> customMetadata
+    )
     {
         SlotIndex = slotIndex;
         Timestamp = timestamp;

@@ -8,11 +8,7 @@ public sealed class IssuedJoinTicket : IDisposable
     private readonly object _gate = new();
     private byte[]? _ticket;
 
-    internal IssuedJoinTicket(
-        byte[] ticket,
-        Guid subject,
-        string audience,
-        DateTimeOffset expiresAt)
+    internal IssuedJoinTicket(byte[] ticket, Guid subject, string audience, DateTimeOffset expiresAt)
     {
         _ticket = ticket;
         Subject = subject;
@@ -28,8 +24,7 @@ public sealed class IssuedJoinTicket : IDisposable
     {
         lock (_gate)
         {
-            byte[] ticket = _ticket
-                ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
+            byte[] ticket = _ticket ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
             return NetworkCredentials.JoinTicket(ticket);
         }
     }
@@ -38,8 +33,7 @@ public sealed class IssuedJoinTicket : IDisposable
     {
         lock (_gate)
         {
-            byte[] ticket = _ticket
-                ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
+            byte[] ticket = _ticket ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
             return Base64Url.Encode(ticket);
         }
     }
@@ -48,8 +42,7 @@ public sealed class IssuedJoinTicket : IDisposable
     {
         lock (_gate)
         {
-            byte[] ticket = _ticket
-                ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
+            byte[] ticket = _ticket ?? throw new ObjectDisposedException(nameof(IssuedJoinTicket));
             return ticket.ToArray();
         }
     }

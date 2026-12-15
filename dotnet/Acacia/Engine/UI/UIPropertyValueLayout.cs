@@ -10,7 +10,8 @@ internal readonly record struct UIPropertyValueLayout(
     int Reference,
     int RecordBytes,
     int Align,
-    int Text = UIPropertyValueLayout.NoText)
+    int Text = UIPropertyValueLayout.NoText
+)
 {
     /// <summary>The records point at no text.</summary>
     internal const int NoText = -1;
@@ -30,8 +31,8 @@ internal readonly record struct UIPropertyValueLayout(
             UIPropertyValueKind.CollectionKey => UIAbi.UICollectionKey.Size,
             UIPropertyValueKind.Rect => UIAbi.UIElementRect.Size,
             UIPropertyValueKind.Range => UIAbi.UIRange.Size,
-            UIPropertyValueKind.String or UIPropertyValueKind.CollectionKeyList
-                or UIPropertyValueKind.RangeList => UIAbi.UISliceRef.Size,
+            UIPropertyValueKind.String or UIPropertyValueKind.CollectionKeyList or UIPropertyValueKind.RangeList =>
+                UIAbi.UISliceRef.Size,
             _ => -1,
         };
         return bytes >= 0;
@@ -41,15 +42,19 @@ internal readonly record struct UIPropertyValueLayout(
     /// What a control value of <paramref name="kind"/> points at, or
     /// <c>null</c> when it is whole in its record.
     /// </summary>
-    internal static UIPropertyValueLayout? Of(UIPropertyValueKind kind) => kind switch
-    {
-        UIPropertyValueKind.String => new(0, 1, 1),
-        UIPropertyValueKind.CollectionKey => new(UIAbi.UICollectionKey.text, 1, 1),
-        UIPropertyValueKind.CollectionKeyList =>
-            new(0, UIAbi.UICollectionKey.Size, UIAbi.UICollectionKey.Align, UIAbi.UICollectionKey.text),
-        UIPropertyValueKind.Range => new(UIAbi.UIRange.@class, 1, 1),
-        UIPropertyValueKind.RangeList =>
-            new(0, UIAbi.UIRange.Size, UIAbi.UIRange.Align, UIAbi.UIRange.@class),
-        _ => null,
-    };
+    internal static UIPropertyValueLayout? Of(UIPropertyValueKind kind) =>
+        kind switch
+        {
+            UIPropertyValueKind.String => new(0, 1, 1),
+            UIPropertyValueKind.CollectionKey => new(UIAbi.UICollectionKey.text, 1, 1),
+            UIPropertyValueKind.CollectionKeyList => new(
+                0,
+                UIAbi.UICollectionKey.Size,
+                UIAbi.UICollectionKey.Align,
+                UIAbi.UICollectionKey.text
+            ),
+            UIPropertyValueKind.Range => new(UIAbi.UIRange.@class, 1, 1),
+            UIPropertyValueKind.RangeList => new(0, UIAbi.UIRange.Size, UIAbi.UIRange.Align, UIAbi.UIRange.@class),
+            _ => null,
+        };
 }

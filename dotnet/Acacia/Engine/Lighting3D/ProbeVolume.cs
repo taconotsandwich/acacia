@@ -14,7 +14,11 @@ public sealed partial class ProbeVolume : Component3D
     /// <summary>The most probes along one axis of a probe volume.</summary>
     public const uint MaxProbesPerAxis = 64;
 
-    internal ProbeVolume(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal ProbeVolume(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     private unsafe FfiProbeVolume ReadData()
     {
@@ -29,19 +33,33 @@ public sealed partial class ProbeVolume : Component3D
     public ProbeVolumeMode Mode
     {
         get => ReadData().Mode;
-        set { EnumGuards.ThrowIfUndefined(value, nameof(value)); var data = ReadData(); data.Mode = value; WriteData(data); }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData();
+            data.Mode = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Full box dimensions in metres.</summary>
     public Vector3 Size
     {
-        get { var data = ReadData(); return new(data.SizeX, data.SizeY, data.SizeZ); }
+        get
+        {
+            var data = ReadData();
+            return new(data.SizeX, data.SizeY, data.SizeZ);
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value.X, nameof(value));
             RuntimeReferenceGuards.RequirePositive(value.Y, nameof(value));
             RuntimeReferenceGuards.RequirePositive(value.Z, nameof(value));
-            var data = ReadData(); data.SizeX = value.X; data.SizeY = value.Y; data.SizeZ = value.Z; WriteData(data);
+            var data = ReadData();
+            data.SizeX = value.X;
+            data.SizeY = value.Y;
+            data.SizeZ = value.Z;
+            WriteData(data);
         }
     }
 
@@ -49,27 +67,48 @@ public sealed partial class ProbeVolume : Component3D
     public float Spacing
     {
         get => ReadData().Spacing;
-        set { value = RuntimeReferenceGuards.RequirePositive(value, nameof(value)); var data = ReadData(); data.Spacing = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            var data = ReadData();
+            data.Spacing = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>The depth inside the box over which the volume fades out, in metres.</summary>
     public float BlendDistance
     {
         get => ReadData().BlendDistance;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); var data = ReadData(); data.BlendDistance = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            var data = ReadData();
+            data.BlendDistance = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Where volumes overlap, the one with the higher priority wins.</summary>
     public int Priority
     {
         get => ReadData().Priority;
-        set { var data = ReadData(); data.Priority = value; WriteData(data); }
+        set
+        {
+            var data = ReadData();
+            data.Priority = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>The probes along each axis: one on each face of the box and the spacing rounded to fit.</summary>
     public (uint X, uint Y, uint Z) ProbeCounts
     {
-        get { var data = ReadData(); return ProbeCountsFor(new(data.SizeX, data.SizeY, data.SizeZ), data.Spacing); }
+        get
+        {
+            var data = ReadData();
+            return ProbeCountsFor(new(data.SizeX, data.SizeY, data.SizeZ), data.Spacing);
+        }
     }
 
     /// <summary>The probes along each axis of a box of <paramref name="size"/> metres, between 2 and <see cref="MaxProbesPerAxis"/>.</summary>
@@ -78,7 +117,8 @@ public sealed partial class ProbeVolume : Component3D
 
     private static uint Count(float cells)
     {
-        if (float.IsNaN(cells)) return 2;
+        if (float.IsNaN(cells))
+            return 2;
         double rounded = Math.Round(cells, MidpointRounding.AwayFromZero) + 1;
         return (uint)Math.Clamp(rounded, 2, MaxProbesPerAxis);
     }

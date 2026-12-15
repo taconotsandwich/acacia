@@ -14,7 +14,11 @@ namespace Acacia.Engine.Cameras2D;
 /// </summary>
 public sealed partial class Camera2D : Component2D
 {
-    internal Camera2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal Camera2D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform2D = Transform2D.For(entity.Inner);
+    }
 
     private unsafe FfiCamera2D ReadNativeCamera()
     {
@@ -39,7 +43,6 @@ public sealed partial class Camera2D : Component2D
             : throw new InvalidOperationException("Entity does not have a Camera2D component.");
     }
 
-
     /// <summary>
     /// Solid-color background the 2D pipeline clears the camera surface to
     /// each frame. Components are linear RGBA in <c>[0,1]</c>.
@@ -51,7 +54,12 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                return new Vector4(data.BackgroundColorR, data.BackgroundColorG, data.BackgroundColorB, data.BackgroundColorA);
+                return new Vector4(
+                    data.BackgroundColorR,
+                    data.BackgroundColorG,
+                    data.BackgroundColorB,
+                    data.BackgroundColorA
+                );
             }
         }
         set
@@ -138,7 +146,13 @@ public sealed partial class Camera2D : Component2D
 
     public ZoneLayerMask ZoneLayers
     {
-        get { unsafe { return ReadNativeCamera().ZoneLayers; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ZoneLayers;
+            }
+        }
         set
         {
             unsafe
@@ -166,7 +180,9 @@ public sealed partial class Camera2D : Component2D
             unsafe
             {
                 if (value is { CanUseAsCameraTarget: false })
-                    throw new InvalidOperationException("R32Float RenderTexture cannot be used as a camera color target.");
+                    throw new InvalidOperationException(
+                        "R32Float RenderTexture cannot be used as a camera color target."
+                    );
 
                 FfiCamera2D data = ReadNativeCamera();
                 data.TargetTexture = value?.Handle ?? 0;
@@ -256,7 +272,9 @@ public sealed partial class Camera2D : Component2D
             {
                 FfiCamera2D data = ReadNativeCamera();
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
-                return id == Guid.Empty ? AssetRef<AcaciaRenderer2DAsset>.Empty : AssetRef<AcaciaRenderer2DAsset>.From(id);
+                return id == Guid.Empty
+                    ? AssetRef<AcaciaRenderer2DAsset>.Empty
+                    : AssetRef<AcaciaRenderer2DAsset>.From(id);
             }
         }
         set
@@ -282,7 +300,8 @@ public sealed partial class Camera2D : Component2D
             var status = NativeMethods.acacia_camera2d_world_to_screen(
                 Entity.Inner,
                 (nint)(&nativeWorldPoint),
-                (nint)(&result));
+                (nint)(&result)
+            );
             ThrowIfFailed(status, "failed to project Camera2D world point");
             return new Vector2(result.X, result.Y);
         }
@@ -300,7 +319,8 @@ public sealed partial class Camera2D : Component2D
             var status = NativeMethods.acacia_camera2d_screen_to_world(
                 Entity.Inner,
                 (nint)(&nativeScreenPoint),
-                (nint)(&result));
+                (nint)(&result)
+            );
             ThrowIfFailed(status, "failed to unproject Camera2D screen point");
             return new Vector2(result.X, result.Y);
         }
@@ -321,8 +341,10 @@ public sealed partial class Camera2D : Component2D
         {
             var size = new Vec2 { X = worldSize.X, Y = worldSize.Y };
             float zoom;
-            ThrowIfFailed(NativeMethods.acacia_camera2d_fit_zoom(Entity.Inner, (nint)(&size), (nint)(&zoom)),
-                "failed to fit Camera2D viewport");
+            ThrowIfFailed(
+                NativeMethods.acacia_camera2d_fit_zoom(Entity.Inner, (nint)(&size), (nint)(&zoom)),
+                "failed to fit Camera2D viewport"
+            );
             Zoom = zoom;
         }
     }

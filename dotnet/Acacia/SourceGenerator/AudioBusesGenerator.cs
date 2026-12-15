@@ -48,24 +48,26 @@ namespace Acacia.SourceGenerator
             "Audio mixer configuration in '{0}' is invalid: {1}",
             "Acacia.Audio",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<ParseResult> configurations = context.AdditionalTextsProvider
-                .Where(static file => IsAudioMixerConfig(file.Path))
-                .Select(static (file, cancellationToken) =>
-                    Parse(file.Path, file.GetText(cancellationToken)?.ToString()));
+            IncrementalValuesProvider<ParseResult> configurations = context
+                .AdditionalTextsProvider.Where(static file => IsAudioMixerConfig(file.Path))
+                .Select(
+                    static (file, cancellationToken) => Parse(file.Path, file.GetText(cancellationToken)?.ToString())
+                );
 
             // The generated class is named after the project's own namespace,
             // which MSBuild surfaces as build_property.RootNamespace.
-            IncrementalValueProvider<string> namespaceProvider =
-                context.AnalyzerConfigOptionsProvider.Select(
-                    static (provider, _) => GeneratorNaming.ProjectNamespace(provider));
+            IncrementalValueProvider<string> namespaceProvider = context.AnalyzerConfigOptionsProvider.Select(
+                static (provider, _) => GeneratorNaming.ProjectNamespace(provider)
+            );
 
             IncrementalValueProvider<bool> hasAudioApi = context.CompilationProvider.Select(
-                static (compilation, _) =>
-                    compilation.GetTypeByMetadataName("Acacia.Engine.AudioMixer") is not null);
+                static (compilation, _) => compilation.GetTypeByMetadataName("Acacia.Engine.AudioMixer") is not null
+            );
 
             context.RegisterSourceOutput(
                 configurations.Collect().Combine(namespaceProvider).Combine(hasAudioApi),
@@ -73,7 +75,8 @@ namespace Acacia.SourceGenerator
                 {
                     if (input.Right)
                         Emit(production, input.Left.Left, input.Left.Right);
-                });
+                }
+            );
         }
 
         /// <summary>
@@ -131,7 +134,8 @@ namespace Acacia.SourceGenerator
                         return new ParseResult(
                             path,
                             ImmutableArray<Bus>.Empty,
-                            $"every [[{BusTable}]] table requires a string 'name'");
+                            $"every [[{BusTable}]] table requires a string 'name'"
+                        );
                     }
                     string? busName = table.OptionalString("name")?.Trim();
                     if (string.IsNullOrEmpty(busName))
@@ -139,7 +143,8 @@ namespace Acacia.SourceGenerator
                         return new ParseResult(
                             path,
                             ImmutableArray<Bus>.Empty,
-                            $"every [[{BusTable}]] table requires a string 'name'");
+                            $"every [[{BusTable}]] table requires a string 'name'"
+                        );
                     }
                     declared.Add(new DeclaredBus(busName!, table.OptionalInt64("id")));
                 }
@@ -163,7 +168,8 @@ namespace Acacia.SourceGenerator
                         return new ParseResult(
                             path,
                             ImmutableArray<Bus>.Empty,
-                            $"every [[{RetiredBusTable}]] table requires an integer 'id'");
+                            $"every [[{RetiredBusTable}]] table requires an integer 'id'"
+                        );
                     }
                     retired.Add(retiredId.Value);
                 }
@@ -233,7 +239,8 @@ namespace Acacia.SourceGenerator
         private static void Emit(
             SourceProductionContext context,
             ImmutableArray<ParseResult> results,
-            string generatedNamespace)
+            string generatedNamespace
+        )
         {
             var buses = new List<Bus>();
             var ids = new HashSet<uint>();
@@ -258,7 +265,8 @@ namespace Acacia.SourceGenerator
                         Report(
                             context,
                             result.Path,
-                            $"audio bus property '{bus.Property}' is generated more than once");
+                            $"audio bus property '{bus.Property}' is generated more than once"
+                        );
                         continue;
                     }
                     buses.Add(bus);
@@ -275,7 +283,8 @@ namespace Acacia.SourceGenerator
 
             context.AddSource(
                 GeneratedClassName + ".g.cs",
-                SourceText.From(EmitBuses(buses, generatedNamespace), Encoding.UTF8));
+                SourceText.From(EmitBuses(buses, generatedNamespace), Encoding.UTF8)
+            );
         }
 
         private static void Report(SourceProductionContext context, string path, string error) =>
@@ -294,15 +303,26 @@ namespace Acacia.SourceGenerator
             foreach (Bus bus in buses)
             {
                 string documented = GeneratorStrings.EscapeXml(bus.Name);
-                source.Append("    /// <summary>Generated ID for the ").Append(documented)
+                source
+                    .Append("    /// <summary>Generated ID for the ")
+                    .Append(documented)
                     .AppendLine(" audio bus.</summary>");
-                source.Append("    public static AudioBusId ").Append(bus.Property)
-                    .Append(" => new(").Append(bus.Id.ToString(CultureInfo.InvariantCulture))
+                source
+                    .Append("    public static AudioBusId ")
+                    .Append(bus.Property)
+                    .Append(" => new(")
+                    .Append(bus.Id.ToString(CultureInfo.InvariantCulture))
                     .AppendLine("u);");
-                source.Append("    /// <summary>Typed handle for the ").Append(documented)
+                source
+                    .Append("    /// <summary>Typed handle for the ")
+                    .Append(documented)
                     .AppendLine(" audio bus.</summary>");
-                source.Append("    public static AudioBus ").Append(bus.Property)
-                    .Append("Bus => AudioMixer.GetBus(").Append(bus.Property).AppendLine(");");
+                source
+                    .Append("    public static AudioBus ")
+                    .Append(bus.Property)
+                    .Append("Bus => AudioMixer.GetBus(")
+                    .Append(bus.Property)
+                    .AppendLine(");");
                 source.AppendLine();
             }
             source.AppendLine("}");
@@ -351,9 +371,7 @@ namespace Acacia.SourceGenerator
             {
                 return;
             }
-            if (word.Length == 2
-                && (word[0] == 'u' || word[0] == 'U')
-                && (word[1] == 'i' || word[1] == 'I'))
+            if (word.Length == 2 && (word[0] == 'u' || word[0] == 'U') && (word[1] == 'i' || word[1] == 'I'))
             {
                 result.Append("UI");
                 word.Clear();

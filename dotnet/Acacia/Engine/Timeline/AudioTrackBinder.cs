@@ -30,13 +30,15 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
 {
     private readonly ITimelineAudioOutput _output;
     private readonly Dictionary<AssetId, AssetHandle<AudioClipAsset>> _sounds = new();
+
     // Entered clips and their targets. An entered clip with no voice starts on its next
     // evaluation with a loaded sound.
     private readonly Dictionary<TimelineAudioClip, EntityRef> _entered = new();
     private readonly Dictionary<TimelineAudioClip, ClipVoice> _voices = new();
 
     /// <summary>Create a binder that plays through the target's <see cref="AudioSource3D"/>.</summary>
-    public AudioTrackBinder() : this(SourceOutput.Instance) { }
+    public AudioTrackBinder()
+        : this(SourceOutput.Instance) { }
 
     // Engine tests have no live world, so they replace the AudioSource3D output.
     internal AudioTrackBinder(ITimelineAudioOutput output) => _output = output;
@@ -46,18 +48,15 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         RequireAudioClip(clip);
 
     /// <inheritdoc/>
-    public void Evaluate(
-        TimelineEvaluationContext context,
-        TimelineClip clip,
-        float localTime,
-        float normalizedTime)
+    public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
     {
         // A clip whose enter threw, including one of another kind, has nothing to play.
         if (clip is not TimelineAudioClip audioClip || !_entered.TryGetValue(audioClip, out var target))
             return;
         var player = context.Player;
         // Replay is silent; the next normal playing tick resynchronizes the entered clips.
-        if (player.IsReplaying || player.State != PlaybackState.Playing) return;
+        if (player.IsReplaying || player.State != PlaybackState.Playing)
+            return;
 
         float head = player.CurrentTime;
         float time = context.TimelineTime;
@@ -87,7 +86,8 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         }
 
         voice ??= Start(context, audioClip, target, localTime, rate);
-        if (voice is null) return;
+        if (voice is null)
+            return;
         if (held)
             voice.Hold();
         else
@@ -132,12 +132,24 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
     void ITrackAssetOwner.ReleaseAssets()
     {
         var failures = new CallbackFailures();
-        try { StopVoices(); }
-        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            StopVoices();
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
         foreach (var sound in _sounds.Values)
         {
-            try { sound.Dispose(); }
-            catch (Exception exception) { failures.Add(exception); }
+            try
+            {
+                sound.Dispose();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
         }
         _sounds.Clear();
         _entered.Clear();
@@ -149,7 +161,8 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         TimelineAudioClip clip,
         EntityRef target,
         float localTime,
-        float rate)
+        float rate
+    )
     {
         var sound = LoadSound(clip.Sound);
         if (sound.HasFailed)
@@ -158,15 +171,13 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
             _entered.Remove(clip);
             throw new InvalidOperationException(
                 $"Timeline audio clip '{clip.Id}' could not load sound '{clip.Sound}' ({sound.State}): "
-                + (sound.Error ?? "no error was reported"));
+                    + (sound.Error ?? "no error was reported")
+            );
         }
-        if (!sound.IsLoaded) return null;
+        if (!sound.IsLoaded)
+            return null;
 
-        var options = new AudioPlayOptions
-        {
-            StartTime = localTime,
-            PlaybackRate = rate is 1f or <= 0f ? null : rate,
-        };
+        var options = new AudioPlayOptions { StartTime = localTime, PlaybackRate = rate is 1f or <= 0f ? null : rate };
         var voice = new ClipVoice(_output.Start(target, sound.Asset, options), context.Player, context.Track, rate);
         _voices[clip] = voice;
 
@@ -206,8 +217,14 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         var failures = new CallbackFailures();
         foreach (var voice in voices)
         {
-            try { voice.Stop(0f); }
-            catch (Exception exception) { failures.Add(exception); }
+            try
+            {
+                voice.Stop(0f);
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
         }
         failures.ThrowIfAny();
     }
@@ -224,7 +241,8 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
 
     private static EntityRef ResolveTarget(TimelineEvaluationContext context) =>
         context.Bindings.TryGetEntity(context.Track.BindingId, out var entity)
-            ? entity : throw new InvalidOperationException("Timeline audio target is missing.");
+            ? entity
+            : throw new InvalidOperationException("Timeline audio target is missing.");
 
     // The loader does not bound fade_out, and a refused fade would throw out of the scheduler.
     private static float FadeOf(TimelineAudioClip clip) =>
@@ -234,11 +252,7 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         clip as TimelineAudioClip
         ?? throw new ArgumentException("AudioTrackBinder requires a TimelineAudioClip.", nameof(clip));
 
-    private sealed class ClipVoice(
-        ITimelineAudioVoice voice,
-        TimelinePlayer player,
-        TimelineTrack track,
-        float rate)
+    private sealed class ClipVoice(ITimelineAudioVoice voice, TimelinePlayer player, TimelineTrack track, float rate)
     {
         private bool _held;
 
@@ -284,7 +298,8 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
         private static AudioSource3D RequireSource(EntityRef target) =>
             new Node(target.Inner).Get<AudioSource3D>()
             ?? throw new InvalidOperationException(
-                "Timeline audio clip target does not have an AudioSource3D component.");
+                "Timeline audio clip target does not have an AudioSource3D component."
+            );
     }
 
     // A voice that ran out of sound or lost its source is not an error to the clip that owned it.
@@ -292,22 +307,34 @@ public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITra
     {
         public void Pause()
         {
-            if (!voice.IsValid) return;
-            try { voice.Pause(); }
+            if (!voice.IsValid)
+                return;
+            try
+            {
+                voice.Pause();
+            }
             catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and pause.
         }
 
         public void Resume()
         {
-            if (!voice.IsValid) return;
-            try { voice.Resume(); }
+            if (!voice.IsValid)
+                return;
+            try
+            {
+                voice.Resume();
+            }
             catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and resume.
         }
 
         public void Stop(float fadeSeconds)
         {
-            if (!voice.IsValid) return;
-            try { voice.Stop(fadeSeconds); }
+            if (!voice.IsValid)
+                return;
+            try
+            {
+                voice.Stop(fadeSeconds);
+            }
             catch (InvalidOperationException) when (!voice.IsValid) { } // Voice completed between state and stop.
         }
     }

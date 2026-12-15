@@ -10,8 +10,7 @@ public sealed class InputActionHandleTests
 {
     private static readonly ulong JumpId = XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump"));
 
-    private static InputAction<bool> Jump(InputUser user) =>
-        new(user, JumpId, "Gameplay/Jump", InputTypes.Button);
+    private static InputAction<bool> Jump(InputUser user) => new(user, JumpId, "Gameplay/Jump", InputTypes.Button);
 
     [Fact]
     public void ActionHandleReadsWithoutResolvingAName()

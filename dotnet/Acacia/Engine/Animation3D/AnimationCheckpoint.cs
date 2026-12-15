@@ -10,6 +10,7 @@ public sealed class AnimationCheckpoint : IDisposable
 {
     private readonly object _gate = new();
     private ulong _handle;
+
     internal AnimationCheckpoint(ulong handle) => _handle = handle;
 
     /// <summary>False while capture/restore is pending. Throws if the operation failed.</summary>
@@ -21,7 +22,8 @@ public sealed class AnimationCheckpoint : IDisposable
             {
                 ThrowIfDisposed();
                 var status = NativeMethods.acacia_animation_checkpoint_status(_handle);
-                if (status == StatusCode.NotReady) return false;
+                if (status == StatusCode.NotReady)
+                    return false;
                 AnimationRuntime.Check(status);
                 return true;
             }
@@ -54,7 +56,8 @@ public sealed class AnimationCheckpoint : IDisposable
     {
         lock (_gate)
         {
-            if (_handle == 0) return;
+            if (_handle == 0)
+                return;
             NativeMethods.acacia_animation_checkpoint_release(_handle);
             _handle = 0;
         }
@@ -63,7 +66,10 @@ public sealed class AnimationCheckpoint : IDisposable
     ~AnimationCheckpoint()
     {
         // Native teardown may precede finalization; it independently releases all pins.
-        try { Release(); }
+        try
+        {
+            Release();
+        }
         catch { }
     }
 }

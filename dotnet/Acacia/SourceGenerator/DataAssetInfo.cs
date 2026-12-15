@@ -27,7 +27,8 @@ namespace Acacia.SourceGenerator
             ulong typeId,
             bool isAbstract,
             List<DataFieldInfo> fields,
-            string? projectSettingsName)
+            string? projectSettingsName
+        )
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;

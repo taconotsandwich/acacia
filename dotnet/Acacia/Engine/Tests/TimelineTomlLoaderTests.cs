@@ -17,23 +17,26 @@ public partial class TimelineTomlLoaderTests
     private static Dictionary<string, object?> Tbl(params (string Key, object? Value)[] entries)
     {
         var d = new Dictionary<string, object?>();
-        foreach (var (k, v) in entries) d[k] = v;
+        foreach (var (k, v) in entries)
+            d[k] = v;
         return d;
     }
 
     private static Dictionary<string, object?> Binding(
         string id = "Root",
         string kind = "Entity",
-        bool required = true) =>
-        Tbl(("id", id), ("kind", kind), ("required", required));
+        bool required = true
+    ) => Tbl(("id", id), ("kind", kind), ("required", required));
 
     private static Dictionary<string, object?> Timeline(params (string Key, object? Value)[] entries)
     {
         var d = Tbl(
             ("schema", TimelineDefinition.SchemaId),
             ("duration", 1.0),
-            ("bindings", new List<object> { Binding() }));
-        foreach (var (key, value) in entries) d[key] = value;
+            ("bindings", new List<object> { Binding() })
+        );
+        foreach (var (key, value) in entries)
+            d[key] = value;
         return d;
     }
 
@@ -56,9 +59,9 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_MissingDuration_Throws()
     {
-        Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Tbl(
-            ("schema", TimelineDefinition.SchemaId),
-            ("bindings", new List<object>()))));
+        Assert.Throws<FormatException>(() =>
+            TimelineTomlLoader.Load(Tbl(("schema", TimelineDefinition.SchemaId), ("bindings", new List<object>())))
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -78,17 +81,17 @@ public partial class TimelineTomlLoaderTests
             ("start", 0.0),
             ("duration", 1.0),
             ("interpolation", "Linear"),
-            ("keyframes", keyframes));
+            ("keyframes", keyframes)
+        );
         var track = Tbl(
             ("id", "CameraPosition"),
             ("name", "CameraPosition"),
             ("type", "Transform3DPosition"),
             ("binding", "Root"),
-            ("clips", new List<object> { clip }));
+            ("clips", new List<object> { clip })
+        );
 
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 1.0),
-            ("tracks", new List<object> { track })));
+        var asset = TimelineTomlLoader.Load(Timeline(("duration", 1.0), ("tracks", new List<object> { track })));
 
         Assert.Single(asset.Tracks);
         Assert.Equal(new TimelineTrackId("CameraPosition"), asset.Tracks[0].Id);
@@ -111,25 +114,36 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_ActivationTrack_ReadsActiveWhenInClipFromClip()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 5.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "EnemyToggle"),
-                    ("name", "EnemyToggle"),
-                    ("type", "Activation"),
-                    ("binding", "Boss"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 5.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
                         Tbl(
-                            ("id", "DisableBoss"),
-                            ("start", 1.0),
-                            ("duration", 2.0),
-                            ("active_when_in_clip", false)),
-                    })),
-            }),
-            ("bindings", new List<object> { Binding("Boss") })));
+                            ("id", "EnemyToggle"),
+                            ("name", "EnemyToggle"),
+                            ("type", "Activation"),
+                            ("binding", "Boss"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "DisableBoss"),
+                                        ("start", 1.0),
+                                        ("duration", 2.0),
+                                        ("active_when_in_clip", false)
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                ),
+                ("bindings", new List<object> { Binding("Boss") })
+            )
+        );
 
         var clip = Assert.IsType<TimelineActivationClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal(new TimelineBindingId("Boss"), asset.Tracks[0].BindingId);
@@ -139,20 +153,24 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_ActivationTrack_WithoutActiveFlagDefaultsToTrue()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 5.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "EnemyToggle"),
-                    ("name", "EnemyToggle"),
-                    ("type", "Activation"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 5.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
-                        Tbl(("id", "EnableBoss"), ("start", 1.0), ("duration", 2.0)),
-                    })),
-            })));
+                        Tbl(
+                            ("id", "EnemyToggle"),
+                            ("name", "EnemyToggle"),
+                            ("type", "Activation"),
+                            ("binding", "Root"),
+                            ("clips", new List<object> { Tbl(("id", "EnableBoss"), ("start", 1.0), ("duration", 2.0)) })
+                        ),
+                    }
+                )
+            )
+        );
 
         var clip = Assert.IsType<TimelineActivationClip>(asset.Tracks[0].Clips[0]);
         Assert.True(clip.ActiveWhenInClip);
@@ -165,31 +183,38 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_AnimationOverrideTrack_BuildsOverrideClipWithParameter()
     {
-        var keyframes = new List<object>
-        {
-            Tbl(("time", 0.0), ("value", 0.0)),
-            Tbl(("time", 1.0), ("value", 1.0)),
-        };
+        var keyframes = new List<object> { Tbl(("time", 0.0), ("value", 0.0)), Tbl(("time", 1.0), ("value", 1.0)) };
 
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 2.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "SpeedOverride"),
-                    ("name", "SpeedOverride"),
-                    ("type", "AnimationOverride"),
-                    ("binding", "Root"),
-                    ("parameter", "Speed"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 2.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
                         Tbl(
-                            ("id", "SpeedRamp"),
-                            ("start", 0.0),
-                            ("duration", 1.0),
-                            ("keyframes", keyframes)),
-                    })),
-            })));
+                            ("id", "SpeedOverride"),
+                            ("name", "SpeedOverride"),
+                            ("type", "AnimationOverride"),
+                            ("binding", "Root"),
+                            ("parameter", "Speed"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "SpeedRamp"),
+                                        ("start", 0.0),
+                                        ("duration", 1.0),
+                                        ("keyframes", keyframes)
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         var clip = Assert.IsType<TimelineAnimationOverrideClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal("Speed", clip.ParameterName);
@@ -203,25 +228,36 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_AudioTrack_BuildsAudioClipWithSoundAndFadeOut()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 2.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "Cue"),
-                    ("name", "Cue"),
-                    ("type", "Audio"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 2.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
                         Tbl(
-                            ("id", "CueClip"),
-                            ("start", 0.25),
-                            ("duration", 1.0),
-                            ("sound", "3f2a8c1e-5b7d-4e9a-a1c2-6d8e0f4b7a95"),
-                            ("fade_out", 0.5)),
-                    })),
-            })));
+                            ("id", "Cue"),
+                            ("name", "Cue"),
+                            ("type", "Audio"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "CueClip"),
+                                        ("start", 0.25),
+                                        ("duration", 1.0),
+                                        ("sound", "3f2a8c1e-5b7d-4e9a-a1c2-6d8e0f4b7a95"),
+                                        ("fade_out", 0.5)
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         var clip = Assert.IsType<TimelineAudioClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal(AssetId.Parse("3f2a8c1e-5b7d-4e9a-a1c2-6d8e0f4b7a95"), clip.Sound.Id);
@@ -234,20 +270,32 @@ public partial class TimelineTomlLoaderTests
     [InlineData("00000000-0000-0000-0000-000000000000")]
     public void Load_AudioTrack_RejectsASoundThatIsNotAnAssetId(string sound)
     {
-        var error = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
-            ("duration", 2.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "Cue"),
-                    ("name", "Cue"),
-                    ("type", "Audio"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
-                        Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", sound)),
-                    })),
-            }))));
+        var error = Assert.Throws<FormatException>(() =>
+            TimelineTomlLoader.Load(
+                Timeline(
+                    ("duration", 2.0),
+                    (
+                        "tracks",
+                        new List<object>
+                        {
+                            Tbl(
+                                ("id", "Cue"),
+                                ("name", "Cue"),
+                                ("type", "Audio"),
+                                ("binding", "Root"),
+                                (
+                                    "clips",
+                                    new List<object>
+                                    {
+                                        Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", sound)),
+                                    }
+                                )
+                            ),
+                        }
+                    )
+                )
+            )
+        );
 
         Assert.Contains($"invalid sound asset id '{sound}'", error.Message);
     }
@@ -255,20 +303,30 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_AudioTrack_EmptySoundIsTheEmptyRef()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 2.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "Cue"),
-                    ("name", "Cue"),
-                    ("type", "Audio"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 2.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
-                        Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", "")),
-                    })),
-            })));
+                        Tbl(
+                            ("id", "Cue"),
+                            ("name", "Cue"),
+                            ("type", "Audio"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(("id", "CueClip"), ("start", 0.0), ("duration", 1.0), ("sound", "")),
+                                }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         Assert.True(Assert.IsType<TimelineAudioClip>(asset.Tracks[0].Clips[0]).Sound.IsEmpty);
     }
@@ -280,22 +338,29 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_MethodCallTrack_ReadsComponentAndMethodFromTrack()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 5.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "Explode"),
-                    ("name", "Explode"),
-                    ("type", "MethodCall"),
-                    ("binding", "Root"),
-                    ("component", "LevelEvents"),
-                    ("method", "OnExplosion"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 5.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
-                        Tbl(("id", "ExplosionCall"), ("start", 2.5), ("duration", 0.0)),
-                    })),
-            })));
+                        Tbl(
+                            ("id", "Explode"),
+                            ("name", "Explode"),
+                            ("type", "MethodCall"),
+                            ("binding", "Root"),
+                            ("component", "LevelEvents"),
+                            ("method", "OnExplosion"),
+                            (
+                                "clips",
+                                new List<object> { Tbl(("id", "ExplosionCall"), ("start", 2.5), ("duration", 0.0)) }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         var clip = Assert.IsType<TimelineMethodCallClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal(2.5f, clip.StartTime);
@@ -311,35 +376,49 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_ClipBlendAndExtrapolation_AppliedToTimingMetadata()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 5.0),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "T"),
-                    ("name", "T"),
-                    ("type", "Transform3DPosition"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 5.0),
+                (
+                    "tracks",
+                    new List<object>
                     {
                         Tbl(
-                            ("id", "Move"),
-                            ("start", 0.0),
-                            ("duration", 2.0),
-                            ("speed", 0.5),
-                            ("blend_in", 0.25),
-                            ("blend_out", 0.5),
-                            ("blend_in_curve", "InOutSine"),
-                            ("blend_out_curve", "OutQuad"),
-                            ("pre_extrapolation", "Hold"),
-                            ("post_extrapolation", "Loop"),
-                            ("keyframes", new List<object>
-                            {
-                                Tbl(("time", 0.0), ("value", new List<object>{0.0,0.0,0.0})),
-                                Tbl(("time", 2.0), ("value", new List<object>{1.0,1.0,1.0})),
-                            })),
-                    })),
-            })));
+                            ("id", "T"),
+                            ("name", "T"),
+                            ("type", "Transform3DPosition"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "Move"),
+                                        ("start", 0.0),
+                                        ("duration", 2.0),
+                                        ("speed", 0.5),
+                                        ("blend_in", 0.25),
+                                        ("blend_out", 0.5),
+                                        ("blend_in_curve", "InOutSine"),
+                                        ("blend_out_curve", "OutQuad"),
+                                        ("pre_extrapolation", "Hold"),
+                                        ("post_extrapolation", "Loop"),
+                                        (
+                                            "keyframes",
+                                            new List<object>
+                                            {
+                                                Tbl(("time", 0.0), ("value", new List<object> { 0.0, 0.0, 0.0 })),
+                                                Tbl(("time", 2.0), ("value", new List<object> { 1.0, 1.0, 1.0 })),
+                                            }
+                                        )
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         var clip = (TimelineCurveClip<Vector3>)asset.Tracks[0].Clips[0];
         Assert.Equal(0.5f, clip.SpeedMultiplier, Tol);
@@ -358,89 +437,113 @@ public partial class TimelineTomlLoaderTests
     [Fact]
     public void Load_GeneralizedBuiltInTracks_BuildsTypedClips()
     {
-        var asset = TimelineTomlLoader.Load(Timeline(
-            ("duration", 4.0),
-            ("bindings", new List<object>
-            {
-                Binding(),
-                Binding("Actor", "Entity"),
-                Binding("Intro", "TimeControl"),
-                Binding("CameraA", "CameraRig"),
-                Binding("CameraB", "CameraRig"),
-                Binding("PlayableCue", "Asset"),
-            }),
-            ("tracks", new List<object>
-            {
-                Tbl(
-                    ("id", "ControlTrack"),
-                    ("name", "Control"),
-                    ("type", "Control"),
-                    ("binding", "Root"),
-                    ("locked", true),
-                    ("clips", new List<object>
+        var asset = TimelineTomlLoader.Load(
+            Timeline(
+                ("duration", 4.0),
+                (
+                    "bindings",
+                    new List<object>
+                    {
+                        Binding(),
+                        Binding("Actor", "Entity"),
+                        Binding("Intro", "TimeControl"),
+                        Binding("CameraA", "CameraRig"),
+                        Binding("CameraB", "CameraRig"),
+                        Binding("PlayableCue", "Asset"),
+                    }
+                ),
+                (
+                    "tracks",
+                    new List<object>
                     {
                         Tbl(
-                            ("id", "EnableActor"),
-                            ("start", 0.0),
-                            ("duration", 1.0),
-                            ("binding", "Actor"),
-                            ("mode", "EnableEntity")),
-                    })),
-                Tbl(
-                    ("id", "NestedTrack"),
-                    ("name", "Nested"),
-                    ("type", "NestedTimeline"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
+                            ("id", "ControlTrack"),
+                            ("name", "Control"),
+                            ("type", "Control"),
+                            ("binding", "Root"),
+                            ("locked", true),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "EnableActor"),
+                                        ("start", 0.0),
+                                        ("duration", 1.0),
+                                        ("binding", "Actor"),
+                                        ("mode", "EnableEntity")
+                                    ),
+                                }
+                            )
+                        ),
                         Tbl(
-                            ("id", "IntroClip"),
-                            ("start", 0.0),
-                            ("duration", 2.0),
-                            ("binding", "Intro")),
-                    })),
-                Tbl(
-                    ("id", "CameraCutTrack"),
-                    ("name", "Camera Cut"),
-                    ("type", "CameraCut"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
+                            ("id", "NestedTrack"),
+                            ("name", "Nested"),
+                            ("type", "NestedTimeline"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(("id", "IntroClip"), ("start", 0.0), ("duration", 2.0), ("binding", "Intro")),
+                                }
+                            )
+                        ),
                         Tbl(
-                            ("id", "CutA"),
-                            ("start", 0.0),
-                            ("duration", 0.0),
-                            ("camera", "CameraA")),
-                    })),
-                Tbl(
-                    ("id", "CameraBlendTrack"),
-                    ("name", "Camera Blend"),
-                    ("type", "CameraBlend"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
+                            ("id", "CameraCutTrack"),
+                            ("name", "Camera Cut"),
+                            ("type", "CameraCut"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(("id", "CutA"), ("start", 0.0), ("duration", 0.0), ("camera", "CameraA")),
+                                }
+                            )
+                        ),
                         Tbl(
-                            ("id", "BlendAB"),
-                            ("start", 1.0),
-                            ("duration", 2.0),
-                            ("from_camera", "CameraA"),
-                            ("to_camera", "CameraB"),
-                            ("blend_curve", "InOutSine")),
-                    })),
-                Tbl(
-                    ("id", "PlayableTrack"),
-                    ("name", "Playable"),
-                    ("type", "Playable"),
-                    ("binding", "Root"),
-                    ("clips", new List<object>
-                    {
+                            ("id", "CameraBlendTrack"),
+                            ("name", "Camera Blend"),
+                            ("type", "CameraBlend"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "BlendAB"),
+                                        ("start", 1.0),
+                                        ("duration", 2.0),
+                                        ("from_camera", "CameraA"),
+                                        ("to_camera", "CameraB"),
+                                        ("blend_curve", "InOutSine")
+                                    ),
+                                }
+                            )
+                        ),
                         Tbl(
-                            ("id", "PlayableClip"),
-                            ("start", 2.0),
-                            ("duration", 1.0),
-                            ("binding", "PlayableCue")),
-                    })),
-            })));
+                            ("id", "PlayableTrack"),
+                            ("name", "Playable"),
+                            ("type", "Playable"),
+                            ("binding", "Root"),
+                            (
+                                "clips",
+                                new List<object>
+                                {
+                                    Tbl(
+                                        ("id", "PlayableClip"),
+                                        ("start", 2.0),
+                                        ("duration", 1.0),
+                                        ("binding", "PlayableCue")
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                )
+            )
+        );
 
         Assert.True(asset.Tracks[0].Locked);
         var control = Assert.IsType<TimelineControlClip>(asset.Tracks[0].Clips[0]);

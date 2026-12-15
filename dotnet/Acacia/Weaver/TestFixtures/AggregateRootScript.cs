@@ -56,5 +56,4 @@ public abstract class AggregateRootScript : AcaciaScript
         Settings.Names![1] = "one";
         Settings.Seen!.Add(1);
     }
-
 }

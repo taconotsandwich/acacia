@@ -5,15 +5,21 @@ public sealed unsafe partial class AudioCommandReplay
     public AudioPcmFormat? PcmFormat(ulong analyzer)
     {
         FfiAudioPcmFormat value;
-        return HasValue(NativeMethods.acacia_audio_command_replay_get_pcm_format(RequireHandle(), analyzer, (IntPtr)(&value)))
-            ? new AudioPcmFormat(value.SampleRate, value.Channels) : null;
+        return HasValue(
+            NativeMethods.acacia_audio_command_replay_get_pcm_format(RequireHandle(), analyzer, (IntPtr)(&value))
+        )
+            ? new AudioPcmFormat(value.SampleRate, value.Channels)
+            : null;
     }
 
     public AudioPcmStatus? PcmStatus(ulong analyzer)
     {
         FfiAudioPcmStatus value;
-        return HasValue(NativeMethods.acacia_audio_command_replay_get_pcm_status(RequireHandle(), analyzer, (IntPtr)(&value)))
-            ? new AudioPcmStatus(value.AvailableFrames, value.DroppedFrames, value.Finished != 0) : null;
+        return HasValue(
+            NativeMethods.acacia_audio_command_replay_get_pcm_status(RequireHandle(), analyzer, (IntPtr)(&value))
+        )
+            ? new AudioPcmStatus(value.AvailableFrames, value.DroppedFrames, value.Finished != 0)
+            : null;
     }
 
     public AudioPcmRead ReadPcm(ulong analyzer, Span<float> destination)
@@ -22,8 +28,16 @@ public sealed unsafe partial class AudioCommandReplay
         FfiAudioPcmRead read;
         fixed (float* samples = destination)
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_command_replay_read_pcm(handle, analyzer, (IntPtr)samples,
-                (uint)destination.Length, (IntPtr)(&read)), "Replay PCM read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_command_replay_read_pcm(
+                    handle,
+                    analyzer,
+                    (IntPtr)samples,
+                    (uint)destination.Length,
+                    (IntPtr)(&read)
+                ),
+                "Replay PCM read failed"
+            );
         }
         return AudioPcmRead.FromNative(read);
     }
@@ -31,8 +45,11 @@ public sealed unsafe partial class AudioCommandReplay
     public AudioRecordingStatus? RecordingStatus(ulong analyzer)
     {
         FfiAudioRecordingStatus value;
-        return HasValue(NativeMethods.acacia_audio_command_replay_get_recording_status(RequireHandle(), analyzer, (IntPtr)(&value)))
-            ? AudioRecordingStatus.FromNative(value) : null;
+        return HasValue(
+            NativeMethods.acacia_audio_command_replay_get_recording_status(RequireHandle(), analyzer, (IntPtr)(&value))
+        )
+            ? AudioRecordingStatus.FromNative(value)
+            : null;
     }
 
     public AudioRecordedClip TakeRecording(ulong analyzer)
@@ -40,8 +57,16 @@ public sealed unsafe partial class AudioCommandReplay
         byte* id = stackalloc byte[16];
         ulong handle;
         FfiAudioRecordingStatus status;
-        AudioInterop.Check(NativeMethods.acacia_audio_command_replay_take_recording(RequireHandle(), analyzer,
-            (IntPtr)id, (IntPtr)(&handle), (IntPtr)(&status)), "Replay recording export failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_command_replay_take_recording(
+                RequireHandle(),
+                analyzer,
+                (IntPtr)id,
+                (IntPtr)(&handle),
+                (IntPtr)(&status)
+            ),
+            "Replay recording export failed"
+        );
         return new(AudioClipAsset.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
     }
 
@@ -52,10 +77,23 @@ public sealed unsafe partial class AudioCommandReplay
         FfiAudioCaptureStatus status;
         fixed (byte* data = bytes)
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_command_replay_export_capture(handle, analyzer,
-                (IntPtr)data, bytes.Length, (IntPtr)(&status)), "Replay file export failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_command_replay_export_capture(
+                    handle,
+                    analyzer,
+                    (IntPtr)data,
+                    bytes.Length,
+                    (IntPtr)(&status)
+                ),
+                "Replay file export failed"
+            );
         }
-        return new(status.Frames, status.DroppedFrames, status.Paused != 0, status.Finished != 0,
-            status.HasError != 0 ? NativeErrors.Describe("Replay file export failed") : null);
+        return new(
+            status.Frames,
+            status.DroppedFrames,
+            status.Paused != 0,
+            status.Finished != 0,
+            status.HasError != 0 ? NativeErrors.Describe("Replay file export failed") : null
+        );
     }
 }

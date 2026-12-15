@@ -62,7 +62,8 @@ public sealed class NetworkServerIdentity : IDisposable
 
     public static NetworkServerIdentity FromDer(
         IReadOnlyList<byte[]> certificateChainDer,
-        ReadOnlySpan<byte> privateKeyDer)
+        ReadOnlySpan<byte> privateKeyDer
+    )
     {
         ArgumentNullException.ThrowIfNull(certificateChainDer);
         if (certificateChainDer.Count is < 1 or > MaxCertificateCount)

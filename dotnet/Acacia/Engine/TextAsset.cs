@@ -15,8 +15,6 @@ public sealed class TextAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>The decoded UTF-8 text.</summary>
-    public string Text => AssetServerAssetInterop.ReadUtf8(
-        Handle,
-        NativeMethods.acacia_text_asset_text,
-        "TextAsset is not loaded.");
+    public string Text =>
+        AssetServerAssetInterop.ReadUtf8(Handle, NativeMethods.acacia_text_asset_text, "TextAsset is not loaded.");
 }

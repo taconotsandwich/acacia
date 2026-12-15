@@ -9,4 +9,5 @@ public sealed record ComponentSchema(
     string DisplayName,
     InspectorSchemaSource Source,
     bool AllowMultiple,
-    IReadOnlyList<PropertySchema> Properties);
+    IReadOnlyList<PropertySchema> Properties
+);

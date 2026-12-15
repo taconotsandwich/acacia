@@ -17,8 +17,7 @@ public static class AsyncGPUReadback
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_readback_request_buffer(
-                src.Handle, (nint)(&handle));
+            var status = NativeMethods.acacia_readback_request_buffer(src.Handle, (nint)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("failed to request GPU readback", status));
         }

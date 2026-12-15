@@ -53,11 +53,16 @@ namespace Acacia.Shared
         {
             switch (kind)
             {
-                case DynamicArrayKind: return WovenArrayTableTag;
-                case DynamicListKind: return WovenListTableTag;
-                case DynamicDictionaryKind: return WovenDictionaryTableTag;
-                case DynamicSetKind: return WovenSetTableTag;
-                default: return 0;
+                case DynamicArrayKind:
+                    return WovenArrayTableTag;
+                case DynamicListKind:
+                    return WovenListTableTag;
+                case DynamicDictionaryKind:
+                    return WovenDictionaryTableTag;
+                case DynamicSetKind:
+                    return WovenSetTableTag;
+                default:
+                    return 0;
             }
         }
 

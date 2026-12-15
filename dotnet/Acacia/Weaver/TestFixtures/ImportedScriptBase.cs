@@ -10,7 +10,5 @@ namespace Acacia.Weaver.TestFixtures;
 [RequireComponent(typeof(SampleRequiredComponent))]
 public abstract class ImportedScriptBase : AcaciaScript, IUpdate
 {
-    public void Update()
-    {
-    }
+    public void Update() { }
 }

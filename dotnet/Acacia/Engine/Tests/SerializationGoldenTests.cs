@@ -23,36 +23,38 @@ public partial class SerializationGoldenTests
     private static List<object> Items(params object[] items) => new(items);
 
     /// <summary>The value <c>golden.aval</c> holds; mirrors <c>golden_value()</c> in Rust.</summary>
-    private static Dictionary<string, object> GoldenValue() => Table(
-        ("type", "SerializationPin"),
-        ("text", "plain"),
-        ("unicode", "héllo wörld, 世界, \U0001D11E"),
-        ("clé", "non-ASCII key"),
-        ("empty_string", ""),
-        ("int_zero", 0L),
-        ("int_negative", -42L),
-        ("int_max", long.MaxValue),
-        ("int_min", long.MinValue),
-        ("float", 1.5),
-        ("float_negative", -2.25),
-        ("float_large", 1.0e300),
-        ("bool_true", true),
-        ("bool_false", false),
-        ("array", Items(1L, "two", 3.5, true, Items(10L, 20L), Table(("k", "v")))),
-        ("empty_array", Items()),
-        ("empty_table", Table()),
-        ("nested", Table(
-            ("flag", false),
-            ("inner", Table(
-                ("depth", 2L),
-                ("list", Items("a", "b")),
-                ("empty", Table()))))));
+    private static Dictionary<string, object> GoldenValue() =>
+        Table(
+            ("type", "SerializationPin"),
+            ("text", "plain"),
+            ("unicode", "héllo wörld, 世界, \U0001D11E"),
+            ("clé", "non-ASCII key"),
+            ("empty_string", ""),
+            ("int_zero", 0L),
+            ("int_negative", -42L),
+            ("int_max", long.MaxValue),
+            ("int_min", long.MinValue),
+            ("float", 1.5),
+            ("float_negative", -2.25),
+            ("float_large", 1.0e300),
+            ("bool_true", true),
+            ("bool_false", false),
+            ("array", Items(1L, "two", 3.5, true, Items(10L, 20L), Table(("k", "v")))),
+            ("empty_array", Items()),
+            ("empty_table", Table()),
+            (
+                "nested",
+                Table(("flag", false), ("inner", Table(("depth", 2L), ("list", Items("a", "b")), ("empty", Table()))))
+            )
+        );
 
     [Fact]
     public void Aval_GoldenValueEncodesToTheSharedFixture()
     {
         byte[] fixture = SerializationFixtures.AssertShared(
-            "aval/golden.aval", BinaryValueWriter.EncodeTable(GoldenValue()));
+            "aval/golden.aval",
+            BinaryValueWriter.EncodeTable(GoldenValue())
+        );
 
         Assert.Equal("AVAL"u8.ToArray(), fixture[..4]);
     }
@@ -66,8 +68,9 @@ public partial class SerializationGoldenTests
     [Fact]
     public void Aval_ParseStripsTheTypeEnvelopeFromTheSharedFixture()
     {
-        (string typeName, Dictionary<string, object> fields) =
-            BinaryValueReader.Parse(SerializationFixtures.Read("aval/golden.aval"));
+        (string typeName, Dictionary<string, object> fields) = BinaryValueReader.Parse(
+            SerializationFixtures.Read("aval/golden.aval")
+        );
 
         Dictionary<string, object> expected = GoldenValue();
         expected.Remove("type");
@@ -85,7 +88,9 @@ public partial class SerializationGoldenTests
         Dictionary<string, object> value = Table(("\U0001D11E", 2L), ("Ａ", 1L));
 
         byte[] fixture = SerializationFixtures.AssertShared(
-            "aval/key_order.rust.aval", BinaryValueWriter.EncodeTable(value));
+            "aval/key_order.rust.aval",
+            BinaryValueWriter.EncodeTable(value)
+        );
 
         // Header (6), table tag (1), count (4), key length (4): the first key.
         Assert.Equal(Encoding.UTF8.GetBytes("Ａ"), fixture[15..18]);
@@ -95,10 +100,8 @@ public partial class SerializationGoldenTests
     [Fact]
     public void Aval_WriterRejectsNonFiniteFloatsAndUnknownRuntimeTypes()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            BinaryValueWriter.EncodeTable(Table(("v", double.NaN))));
-        Assert.Throws<InvalidOperationException>(() =>
-            BinaryValueWriter.EncodeTable(Table(("v", 1UL))));
+        Assert.Throws<InvalidOperationException>(() => BinaryValueWriter.EncodeTable(Table(("v", double.NaN))));
+        Assert.Throws<InvalidOperationException>(() => BinaryValueWriter.EncodeTable(Table(("v", 1UL))));
     }
 
     [Fact]
@@ -122,14 +125,18 @@ public partial class SerializationGoldenTests
                 return;
             case List<object> items:
                 var actualItems = Assert.IsType<List<object>>(actual);
-                Assert.True(items.Count == actualItems.Count, $"{path}: {actualItems.Count} items, expected {items.Count}");
+                Assert.True(
+                    items.Count == actualItems.Count,
+                    $"{path}: {actualItems.Count} items, expected {items.Count}"
+                );
                 for (int i = 0; i < items.Count; i++)
                     AssertValue(items[i], actualItems[i], $"{path}[{i}]");
                 return;
             default:
                 Assert.True(
                     expected.GetType() == actual.GetType() && expected.Equals(actual),
-                    $"{path}: {actual} ({actual.GetType().Name}), expected {expected} ({expected.GetType().Name})");
+                    $"{path}: {actual} ({actual.GetType().Name}), expected {expected} ({expected.GetType().Name})"
+                );
                 return;
         }
     }

@@ -97,13 +97,16 @@ public class Zone3DTests
         // world installed in the test host, the native side reports an error,
         // which surfaces as an InvalidOperationException: the call is wired,
         // never a silent success.
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "zones.zone3d",
                 "acacia_zone3d_get",
                 "acacia_zone3d_get_points",
                 "acacia_zone3d_set",
                 "acacia_error_get_last",
-                "acacia_error_clear"))
+                "acacia_error_clear"
+            )
+        )
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var zone = new Zone3D(TestEntity(683));

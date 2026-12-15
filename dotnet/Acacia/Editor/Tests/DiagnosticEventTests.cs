@@ -123,8 +123,10 @@ public sealed class DiagnosticEventTests
     private static Heard Listen()
     {
         var heard = new Heard();
-        AppDomain.CurrentDomain.SetData(Gate,
-            (Environment.CurrentManagedThreadId, (Action<string, AssemblyLoadContext>)heard.Hear));
+        AppDomain.CurrentDomain.SetData(
+            Gate,
+            (Environment.CurrentManagedThreadId, (Action<string, AssemblyLoadContext>)heard.Hear)
+        );
         return heard;
     }
 
@@ -132,6 +134,7 @@ public sealed class DiagnosticEventTests
     {
         public List<string> Lines { get; } = new();
         public List<WeakReference> Loads { get; } = new();
+
         public void Hear(string line, AssemblyLoadContext load)
         {
             Lines.Add(line);
@@ -146,8 +149,10 @@ public sealed class DiagnosticEventTests
     {
         private static void Hear(string line)
         {
-            if (AppDomain.CurrentDomain.GetData(Gate) is ValueTuple<int, Action<string, AssemblyLoadContext>> gate
-                && gate.Item1 == Environment.CurrentManagedThreadId)
+            if (
+                AppDomain.CurrentDomain.GetData(Gate) is ValueTuple<int, Action<string, AssemblyLoadContext>> gate
+                && gate.Item1 == Environment.CurrentManagedThreadId
+            )
             {
                 gate.Item2(line, AssemblyLoadContext.GetLoadContext(typeof(Subscriber).Assembly)!);
             }
@@ -156,16 +161,17 @@ public sealed class DiagnosticEventTests
         [OnCodeInitializing]
         private static void Subscribe()
         {
-            if (AppDomain.CurrentDomain.GetData(Gate) is not ValueTuple<int, Action<string, AssemblyLoadContext>> gate
-                || gate.Item1 != Environment.CurrentManagedThreadId)
+            if (
+                AppDomain.CurrentDomain.GetData(Gate) is not ValueTuple<int, Action<string, AssemblyLoadContext>> gate
+                || gate.Item1 != Environment.CurrentManagedThreadId
+            )
             {
                 return;
             }
             Hear("ready");
             EditorEvents.ConsoleEntryReceived += entry => Hear($"entry {entry.Id} {entry.Level} {entry.Message}");
-            EditorEvents.ProfilerFrameReceived += frame => Hear(
-                FormattableString.Invariant(
-                    $"frame {frame.FrameNumber} {frame.TotalUs} {frame.Systems[0].Name}"));
+            EditorEvents.ProfilerFrameReceived += frame =>
+                Hear(FormattableString.Invariant($"frame {frame.FrameNumber} {frame.TotalUs} {frame.Systems[0].Name}"));
         }
     }
 }

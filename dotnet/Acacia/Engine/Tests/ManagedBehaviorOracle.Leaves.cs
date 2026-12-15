@@ -11,9 +11,7 @@ internal sealed partial class ManagedBehaviorOracle
         private float _elapsed;
 
         public WaitRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -45,9 +43,7 @@ internal sealed partial class ManagedBehaviorOracle
         private ulong _execution;
 
         public TaskRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -71,7 +67,8 @@ internal sealed partial class ManagedBehaviorOracle
                 status = Node.TaskConfig is { } config
                     ? Runner._activations.Tick(
                         Runner._taskFactories[new LeafRequirement(Node.LeafName!, LeafKind.Task, config)],
-                        Runner.TaskContext(_execution, dt))
+                        Runner.TaskContext(_execution, dt)
+                    )
                     : Runner.RequireTask(Node.LeafName!)();
                 BehaviorGuards.RequireLayerStatus(status, Node.LeafName!);
             }
@@ -98,11 +95,7 @@ internal sealed partial class ManagedBehaviorOracle
             {
                 IsActive = false;
                 Runner.EndExecution(_execution);
-                Runner.RaiseTaskExit(
-                    Node.LeafName!,
-                    _execution,
-                    LayerStatus.Running,
-                    Runner._teardownCause);
+                Runner.RaiseTaskExit(Node.LeafName!, _execution, LayerStatus.Running, Runner._teardownCause);
             }
         }
     }
@@ -110,9 +103,7 @@ internal sealed partial class ManagedBehaviorOracle
     private sealed class ConditionRuntime : BtNodeRuntime
     {
         public ConditionRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -128,9 +119,7 @@ internal sealed partial class ManagedBehaviorOracle
         private RegionRuntime? _region;
 
         public RunRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -177,8 +166,7 @@ internal sealed partial class ManagedBehaviorOracle
             return condition;
         }
 
-        throw new InvalidOperationException(
-            $"Behavior graph references missing condition '{name}'.");
+        throw new InvalidOperationException($"Behavior graph references missing condition '{name}'.");
     }
 
     private Func<LayerStatus> RequireTask(string name)

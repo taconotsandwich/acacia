@@ -7,7 +7,9 @@ namespace Acacia.Editor.Tests;
 public sealed class EditorWindowStateStoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(
-        Path.GetTempPath(), "acacia-window-state-tests-" + Guid.NewGuid().ToString("N"));
+        Path.GetTempPath(),
+        "acacia-window-state-tests-" + Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
@@ -15,8 +17,8 @@ public sealed class EditorWindowStateStoreTests : IDisposable
             Directory.Delete(_root, recursive: true);
     }
 
-    private EditorWindowStateLocation Location(string identity = "project") => new(identity,
-        Path.Combine(_root, Guid.NewGuid().ToString("N"), "window-state.bin"));
+    private EditorWindowStateLocation Location(string identity = "project") =>
+        new(identity, Path.Combine(_root, Guid.NewGuid().ToString("N"), "window-state.bin"));
 
     private static WindowState State(byte value = 42) => new("window", "window", "Fixture:Window", new[] { value });
 
@@ -47,7 +49,8 @@ public sealed class EditorWindowStateStoreTests : IDisposable
         var location = Location("first");
         new EditorWindowStateStore(location).Write(new[] { State() });
         var error = Assert.Throws<InvalidDataException>(() =>
-            new EditorWindowStateStore(location with { ProjectIdentity = "second" }).Read());
+            new EditorWindowStateStore(location with { ProjectIdentity = "second" }).Read()
+        );
         Assert.Contains("another project", error.Message);
     }
 
@@ -67,25 +70,34 @@ public sealed class EditorWindowStateStoreTests : IDisposable
         byte[] bytes = File.ReadAllBytes(location.File);
         switch (mutation)
         {
-            case "magic": bytes[0] ^= 1; break;
+            case "magic":
+                bytes[0] ^= 1;
+                break;
             case "version":
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), EditorWindowStateStore.Version + 1);
                 break;
             case "codec":
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), EditorWindowStateStore.CodecVersion + 1);
                 break;
-            case "length": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0); break;
-            case "checksum": bytes[^1] ^= 1; break;
-            case "truncated": bytes = bytes[..^1]; break;
-            case "trailing": bytes = bytes.Concat(new byte[] { 0 }).ToArray(); break;
+            case "length":
+                BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0);
+                break;
+            case "checksum":
+                bytes[^1] ^= 1;
+                break;
+            case "truncated":
+                bytes = bytes[..^1];
+                break;
+            case "trailing":
+                bytes = bytes.Concat(new byte[] { 0 }).ToArray();
+                break;
         }
         File.WriteAllBytes(location.File, bytes);
         var error = Assert.Throws<InvalidDataException>(() => store.Read());
         if (mutation is "version" or "codec")
         {
-            ushort version = mutation == "version"
-                ? EditorWindowStateStore.Version
-                : EditorWindowStateStore.CodecVersion;
+            ushort version =
+                mutation == "version" ? EditorWindowStateStore.Version : EditorWindowStateStore.CodecVersion;
             Assert.EndsWith($"unsupported version {version + 1}; expected {version}.", error.Message);
         }
     }

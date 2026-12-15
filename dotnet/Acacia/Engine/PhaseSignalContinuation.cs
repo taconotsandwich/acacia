@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal sealed class PhaseSignalContinuation : IContinuation
@@ -16,15 +15,18 @@ internal sealed class PhaseSignalContinuation : IContinuation
 
     internal PendingContinuation CreatePending(CancellationToken ct)
     {
-        _pending = new PendingContinuation(() =>
-        {
-            if (!_armed)
+        _pending = new PendingContinuation(
+            () =>
             {
-                _armed = true;
-                return false;
-            }
-            return Acacia.CurrentPhase == _targetPhase;
-        }, ct: ct);
+                if (!_armed)
+                {
+                    _armed = true;
+                    return false;
+                }
+                return Acacia.CurrentPhase == _targetPhase;
+            },
+            ct: ct
+        );
         return _pending;
     }
 

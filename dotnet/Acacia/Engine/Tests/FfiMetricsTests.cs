@@ -46,7 +46,8 @@ public sealed class FfiMetricsTests
             {
                 Assert.Equal(
                     afterResetLen,
-                    PlayModeRuntime.InvokeReadFfiMetrics((nint)dst, afterResetLen, reset: false));
+                    PlayModeRuntime.InvokeReadFfiMetrics((nint)dst, afterResetLen, reset: false)
+                );
             }
 
             using JsonDocument resetDoc = JsonDocument.Parse(Encoding.UTF8.GetString(afterResetBuf));

@@ -6,4 +6,5 @@ public sealed record BuildReport(
     string OutputPath,
     TimeSpan Duration,
     IReadOnlyList<string> Warnings,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<string> Errors
+);

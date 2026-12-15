@@ -47,14 +47,11 @@ public static class PrimitiveMesh
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 
-        StatusCode status = NativeMethods.acacia_mesh_create_primitive(
-            (byte)kind,
-            param0,
-            param1,
-            (nint)idBytes);
+        StatusCode status = NativeMethods.acacia_mesh_create_primitive((byte)kind, param0, param1, (nint)idBytes);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                NativeErrors.Describe($"Primitive mesh creation failed for {kind}", status));
+                NativeErrors.Describe($"Primitive mesh creation failed for {kind}", status)
+            );
 
         return AssetRef<MeshAsset>.From(id);
     }
@@ -74,9 +71,17 @@ public static class PrimitiveMesh
                 return;
             case PrimitiveKind.Capsule:
                 if (param0 < 3)
-                    throw new ArgumentOutOfRangeException(nameof(param0), param0, "Capsule sectors must be at least 3.");
+                    throw new ArgumentOutOfRangeException(
+                        nameof(param0),
+                        param0,
+                        "Capsule sectors must be at least 3."
+                    );
                 if (param1 < 1)
-                    throw new ArgumentOutOfRangeException(nameof(param1), param1, "Capsule half-stacks must be at least 1.");
+                    throw new ArgumentOutOfRangeException(
+                        nameof(param1),
+                        param1,
+                        "Capsule half-stacks must be at least 1."
+                    );
                 return;
         }
     }

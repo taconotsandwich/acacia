@@ -18,12 +18,18 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             ArgumentNullException.ThrowIfNull(preset.Sends);
             ArgumentNullException.ThrowIfNull(preset.Modulators);
             if (preset.Effects.Count > 8 || preset.Sends.Count > 8 || preset.Modulators.Count > 8)
-                throw new ArgumentException("An audio preset supports at most eight effects, eight sends and eight modulators.", nameof(preset));
+                throw new ArgumentException(
+                    "An audio preset supports at most eight effects, eight sends and eight modulators.",
+                    nameof(preset)
+                );
             AudioEffectPreset[] effects = preset.Effects.ToArray();
             AudioVoiceSend[] sends = preset.Sends.ToArray();
             AudioModulator?[] modulators = preset.Modulators.ToArray();
             if (effects.Length > 8 || sends.Length > 8 || modulators.Length > 8)
-                throw new ArgumentException("A voice preset supports at most eight effects, eight sends and eight modulators.", nameof(preset));
+                throw new ArgumentException(
+                    "A voice preset supports at most eight effects, eight sends and eight modulators.",
+                    nameof(preset)
+                );
 
             FfiAudioEffectPreset* effectBuffer = Allocate<FfiAudioEffectPreset>(effects.Length);
             for (int slot = 0; slot < effects.Length; slot++)
@@ -76,11 +82,18 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         for (int index = 0; index < parameters.Length; index++)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(parameters[index].Index);
-            parameterBuffer[index] = new FfiAudioEffectParameter { Index = (uint)parameters[index].Index, Value = ConvertValue(parameters[index].Value) };
+            parameterBuffer[index] = new FfiAudioEffectParameter
+            {
+                Index = (uint)parameters[index].Index,
+                Value = ConvertValue(parameters[index].Value),
+            };
         }
         byte[] bytes = effect.ImpulseResponse is { } key ? Encoding.UTF8.GetBytes(key) : Array.Empty<byte>();
         if (bytes.Length > 4096 || (bytes.Length > 0 && effect.Kind != AudioEffectKind.ConvolutionReverb))
-            throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(effect));
+            throw new ArgumentException(
+                "Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.",
+                nameof(effect)
+            );
         byte* impulse = Allocate<byte>(bytes.Length);
         bytes.CopyTo(new Span<byte>(impulse, bytes.Length));
         byte[] name = effect.Processor is { } processor ? Encoding.UTF8.GetBytes(processor) : Array.Empty<byte>();
@@ -116,22 +129,32 @@ internal sealed unsafe class AudioPresetScope : IDisposable
                 data.Value.Span.CopyTo(new Span<byte>(bytes, data.Value.Length));
                 return new FfiAudioEffectParameterValueView
                 {
-                    Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Value.Length,
+                    Kind = 3,
+                    Data = (IntPtr)bytes,
+                    DataLen = (uint)data.Value.Length,
                 };
             default:
                 throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value));
         }
     }
 
-    private T* Allocate<T>(int count) where T : unmanaged
+    private T* Allocate<T>(int count)
+        where T : unmanaged
     {
         if (count == 0)
             return null;
         T* pointer = (T*)NativeMemory.AllocZeroed(checked((nuint)count * (nuint)sizeof(T)));
         if (pointer == null)
             throw new OutOfMemoryException();
-        try { allocations.Add((IntPtr)pointer); }
-        catch { NativeMemory.Free(pointer); throw; }
+        try
+        {
+            allocations.Add((IntPtr)pointer);
+        }
+        catch
+        {
+            NativeMemory.Free(pointer);
+            throw;
+        }
         return pointer;
     }
 

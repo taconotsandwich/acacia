@@ -22,7 +22,8 @@ public static partial class ScriptReferenceRuntime
             Func<object> createForeign,
             Func<IAcaciaReferenceObject> createStorage,
             Action<object, IAcaciaReferenceObject, IAcaciaReferenceObject> sync,
-            Action<IAcaciaReferenceObject, object, IAcaciaReferenceObject> load)
+            Action<IAcaciaReferenceObject, object, IAcaciaReferenceObject> load
+        )
         {
             CreateForeign = createForeign;
             CreateStorage = createStorage;
@@ -88,7 +89,8 @@ public static partial class ScriptReferenceRuntime
         Func<TForeign> createForeign,
         Func<TStorage> createStorage,
         Action<TForeign, TStorage, TStorage> sync,
-        Action<TStorage, TForeign, TStorage> load)
+        Action<TStorage, TForeign, TStorage> load
+    )
         where TForeign : class
         where TStorage : class
     {
@@ -99,15 +101,17 @@ public static partial class ScriptReferenceRuntime
         if (!typeof(IAcaciaReferenceObject).IsAssignableFrom(typeof(TStorage)))
         {
             throw new InvalidOperationException(
-                $"Foreign reference storage {DescribeImplementation(typeof(TStorage))} was not " +
-                "processed by the Acacia reference weaver.");
+                $"Foreign reference storage {DescribeImplementation(typeof(TStorage))} was not "
+                    + "processed by the Acacia reference weaver."
+            );
         }
 
         var adapter = new ForeignReferenceAdapter(
             () => createForeign(),
             () => (IAcaciaReferenceObject)createStorage(),
             (foreign, storage, synced) => sync((TForeign)foreign, (TStorage)storage, (TStorage)synced),
-            (storage, foreign, synced) => load((TStorage)storage, (TForeign)foreign, (TStorage)synced));
+            (storage, foreign, synced) => load((TStorage)storage, (TForeign)foreign, (TStorage)synced)
+        );
         lock (ForeignGate)
         {
             AdaptersByForeignType.TryAdd(typeof(TForeign), adapter);
@@ -122,7 +126,8 @@ public static partial class ScriptReferenceRuntime
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static bool ForeignBitsChanged<T>(T current, T synced)
         where T : unmanaged =>
-        !MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in current))
+        !MemoryMarshal
+            .AsBytes(new ReadOnlySpan<T>(in current))
             .SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in synced)));
 
     /// <summary>
@@ -152,8 +157,7 @@ public static partial class ScriptReferenceRuntime
     /// attachment matter, such as hashing and ordering: the storage of a registered foreign
     /// object, linked without copying a field, or <paramref name="value"/> itself.
     /// </summary>
-    internal static object? StoredReferenceIdentity(object? value) =>
-        LinkOfForeign(value)?.Storage ?? value;
+    internal static object? StoredReferenceIdentity(object? value) => LinkOfForeign(value)?.Storage ?? value;
 
     /// <summary>
     /// The value a serialized reference field reads for <paramref name="resolved"/>: the

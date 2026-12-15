@@ -13,30 +13,26 @@ internal static class LifecycleDescriptorAnalysis
         return descriptors;
     }
 
-    internal static IReadOnlyList<LifecycleDescriptor> AnalyzeScript(
-        ModuleDefinition module,
-        TypeDefinition script)
+    internal static IReadOnlyList<LifecycleDescriptor> AnalyzeScript(ModuleDefinition module, TypeDefinition script)
     {
         var descriptors = new List<LifecycleDescriptor>();
         bool hierarchyResolved = LifecycleManagedStateKeys.TryCollect(
             script,
-            out IReadOnlyList<ulong> managedStateTypeIds);
+            out IReadOnlyList<ulong> managedStateTypeIds
+        );
         ulong typeId = LifecycleManagedStateKeys.TypeId(script);
         foreach (LifecycleCallback callback in LifecycleCallbackContract.Callbacks)
         {
             MethodDefinition? method = LifecycleCallbackResolver.Resolve(script, callback);
             if (method is null)
                 continue;
-            LifecycleAccessMode mode = callback.RequiresExclusiveRuntime || !hierarchyResolved
-                ? LifecycleAccessMode.WorldExclusive
-                : LifecycleIlAnalyzer.Classify(module, script, method);
-            descriptors.Add(new LifecycleDescriptor(
-                script,
-                method,
-                typeId,
-                callback.CallbackBit,
-                mode,
-                managedStateTypeIds));
+            LifecycleAccessMode mode =
+                callback.RequiresExclusiveRuntime || !hierarchyResolved
+                    ? LifecycleAccessMode.WorldExclusive
+                    : LifecycleIlAnalyzer.Classify(module, script, method);
+            descriptors.Add(
+                new LifecycleDescriptor(script, method, typeId, callback.CallbackBit, mode, managedStateTypeIds)
+            );
         }
         return descriptors;
     }

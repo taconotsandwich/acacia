@@ -5,7 +5,4 @@ namespace Acacia.Editor.Windows;
 /// <paramref name="Context"/> window id it runs only while that window has
 /// focus.
 /// </summary>
-public sealed record ShortcutBinding(
-    string CommandId,
-    string Shortcut,
-    string? Context = null);
+public sealed record ShortcutBinding(string CommandId, string Shortcut, string? Context = null);

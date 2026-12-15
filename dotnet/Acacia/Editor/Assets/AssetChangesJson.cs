@@ -6,8 +6,7 @@ namespace Acacia.Editor.Assets;
 /// <summary>Typed changes sent by the native editor.</summary>
 internal static class AssetChangesJson
 {
-    public static AssetChanges Changes(JsonElement changes) =>
-        new(changes.EnumerateArray().Select(Change).ToArray());
+    public static AssetChanges Changes(JsonElement changes) => new(changes.EnumerateArray().Select(Change).ToArray());
 
     private static AssetChangeEvent Change(JsonElement change)
     {
@@ -25,6 +24,7 @@ internal static class AssetChangesJson
             kind,
             AssetId.Parse(change.GetProperty("asset").GetString() ?? string.Empty),
             change.GetProperty("path").GetString() ?? string.Empty,
-            oldPath);
+            oldPath
+        );
     }
 }

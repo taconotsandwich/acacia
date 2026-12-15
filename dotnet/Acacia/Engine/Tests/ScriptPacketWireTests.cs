@@ -13,12 +13,9 @@ public sealed class ScriptPacketWireTests
         ScriptPacketWire.WriteOwnerKey(bytes, owner);
 
         Assert.Equal(owner, ScriptPacketWire.ReadOwnerKey(bytes));
-        Assert.Equal(
-            4UL,
-            System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(32)));
+        Assert.Equal(4UL, System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(32)));
         Assert.Throws<ArgumentOutOfRangeException>(() => ScriptOwnerKey.ForScript(1, 2, 3, 0));
-        Assert.Throws<InvalidDataException>(() =>
-            new ScriptOwnerKey(ScriptOwnerKind.Script, 1, 2, 3, 0, 0).Validate());
+        Assert.Throws<InvalidDataException>(() => new ScriptOwnerKey(ScriptOwnerKind.Script, 1, 2, 3, 0, 0).Validate());
     }
 
     [Fact]
@@ -34,27 +31,22 @@ public sealed class ScriptPacketWireTests
         for (int offset = 33; offset < bytes.Length; offset++)
             Assert.Equal(0, bytes[offset]);
         Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.WriteDispatchAttachmentEntry(
-                bytes,
-                new ScriptDispatchAttachmentEntry(1, 2, 3, 0, 1)));
+            ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, new ScriptDispatchAttachmentEntry(1, 2, 3, 0, 1))
+        );
         Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.WriteDispatchAttachmentEntry(
-                bytes,
-                new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 2)));
+            ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 2))
+        );
 
         ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
         bytes[33] = 1;
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
 
-        var withBlob = new ScriptDispatchAttachmentEntry(
-            1, 2, 3, 4, 1, new ScriptFixedBlob(2, 3, 16, 5));
+        var withBlob = new ScriptDispatchAttachmentEntry(1, 2, 3, 4, 1, new ScriptFixedBlob(2, 3, 16, 5));
         ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, withBlob);
         Assert.Equal(withBlob, ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
 
         bytes[39] = 1;
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadDispatchAttachmentEntry(bytes));
     }
 
     [Fact]
@@ -62,14 +54,10 @@ public sealed class ScriptPacketWireTests
     {
         ScriptPacketWire.ReadHeader(BuildErrorResponse(68, 64, 4));
 
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadHeader(BuildErrorResponse(64, 0, 0)));
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadHeader(BuildErrorResponse(72, 0, 0)));
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadHeader(BuildErrorResponse(76, 72, 4)));
-        Assert.Throws<InvalidDataException>(() =>
-            ScriptPacketWire.ReadHeader(BuildErrorResponse(72, 64, 4)));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(BuildErrorResponse(64, 0, 0)));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(BuildErrorResponse(72, 0, 0)));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(BuildErrorResponse(76, 72, 4)));
+        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(BuildErrorResponse(72, 64, 4)));
     }
 
     [Fact]
@@ -90,7 +78,8 @@ public sealed class ScriptPacketWireTests
         var error = Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(packet));
         Assert.Equal(
             $"Script packet ABI: unsupported version {unsupported}; expected {ScriptPacketWire.AbiVersion}.",
-            error.Message);
+            error.Message
+        );
     }
 
     private static byte[] BuildErrorResponse(
@@ -98,7 +87,8 @@ public sealed class ScriptPacketWireTests
         int payloadOffset,
         int payloadLength,
         uint recordCount = 0,
-        uint recordsOffset = 0)
+        uint recordsOffset = 0
+    )
     {
         var packet = new byte[usedBytes];
         ScriptPacketWire.WriteHeader(
@@ -115,7 +105,9 @@ public sealed class ScriptPacketWireTests
                 checked((uint)payloadLength),
                 1,
                 0,
-                0));
+                0
+            )
+        );
         if (payloadLength != 0)
             packet.AsSpan(payloadOffset, payloadLength).Fill((byte)'x');
         return packet;

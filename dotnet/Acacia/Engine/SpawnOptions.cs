@@ -20,8 +20,10 @@ public readonly record struct SpawnOptions
     internal void ValidatePlacementForRoot(NodeDimension dimension, string name)
     {
         int placements = 0;
-        if (Pose2D.HasValue) placements++;
-        if (Pose3D.HasValue) placements++;
+        if (Pose2D.HasValue)
+            placements++;
+        if (Pose3D.HasValue)
+            placements++;
         if (placements > 1)
             throw new ArgumentException("SpawnOptions must specify at most one root placement.", name);
 
@@ -29,18 +31,14 @@ public readonly record struct SpawnOptions
         {
             RuntimeReferenceGuards.RequireNodePose(pose2D, $"{name}.{nameof(Pose2D)}");
             if (dimension != NodeDimension.D2)
-                throw new ArgumentException(
-                    $"A {dimension} node has no 2D world pose.",
-                    name);
+                throw new ArgumentException($"A {dimension} node has no 2D world pose.", name);
         }
 
         if (Pose3D is { } pose3D)
         {
             RuntimeReferenceGuards.RequireNodePose(pose3D, $"{name}.{nameof(Pose3D)}");
             if (dimension != NodeDimension.D3)
-                throw new ArgumentException(
-                    $"A {dimension} node has no 3D world pose.",
-                    name);
+                throw new ArgumentException($"A {dimension} node has no 3D world pose.", name);
         }
     }
 }

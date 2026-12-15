@@ -1,5 +1,5 @@
-using System.Text;
 using System.Buffers;
+using System.Text;
 
 namespace Acacia.Engine;
 
@@ -25,7 +25,8 @@ internal sealed class ScriptPacketResponse : IDisposable
             Header.RecordsOffset,
             Header.RecordCount,
             recordSize,
-            "top-level records");
+            "top-level records"
+        );
         if (!records.IsEmpty && Header.RecordsOffset != ScriptPacketWire.HeaderSize)
             throw new InvalidDataException("Top-level script packet records do not begin after the header.");
         return records;
@@ -46,7 +47,8 @@ internal sealed class ScriptPacketResponse : IDisposable
             Header.PayloadOffset,
             Header.PayloadLength,
             8,
-            "error detail");
+            "error detail"
+        );
         try
         {
             return RuntimeReferenceGuards.StrictUtf8.GetString(detail);
@@ -71,12 +73,14 @@ internal sealed class ScriptPacketResponse : IDisposable
             throw new ScriptPacketException(
                 ScriptPacketStatus.Internal,
                 fatal: true,
-                $"{operation} returned a malformed non-OK response: {error.Message}");
+                $"{operation} returned a malformed non-OK response: {error.Message}"
+            );
         }
         throw new ScriptPacketException(
             Header.Status,
             (Header.Flags & ScriptPacketFlags.Fatal) != 0,
-            $"{operation} failed with {Header.Status}{detail}");
+            $"{operation} failed with {Header.Status}{detail}"
+        );
     }
 
     public void Dispose()
@@ -86,6 +90,5 @@ internal sealed class ScriptPacketResponse : IDisposable
             ArrayPool<byte>.Shared.Return(bytes, clearArray: true);
     }
 
-    private byte[] RequireBytes()
-        => _bytes ?? throw new ObjectDisposedException(nameof(ScriptPacketResponse));
+    private byte[] RequireBytes() => _bytes ?? throw new ObjectDisposedException(nameof(ScriptPacketResponse));
 }

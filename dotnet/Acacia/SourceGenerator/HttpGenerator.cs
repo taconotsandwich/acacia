@@ -13,11 +13,12 @@ namespace Acacia.SourceGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<INamedTypeSymbol?> contexts =
-                context.SyntaxProvider.CreateSyntaxProvider(
-                    predicate: static (node, _) => node is ClassDeclarationSyntax declaration
-                        && declaration.BaseList is not null,
-                    transform: static (syntaxContext, _) => GetJsonContext(syntaxContext))
+            IncrementalValuesProvider<INamedTypeSymbol?> contexts = context
+                .SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) =>
+                        node is ClassDeclarationSyntax declaration && declaration.BaseList is not null,
+                    transform: static (syntaxContext, _) => GetJsonContext(syntaxContext)
+                )
                 .Where(static symbol => symbol is not null);
 
             IncrementalValueProvider<(Compilation Compilation, ImmutableArray<INamedTypeSymbol?> Contexts)> input =
@@ -31,7 +32,8 @@ namespace Acacia.SourceGenerator
                 List<INamedTypeSymbol> serializableContexts = DistinctAccessibleContexts(source.Contexts);
                 sourceContext.AddSource(
                     "AcaciaHttpJsonContextRegistration.g.cs",
-                    SourceText.From(BuildRegistration(serializableContexts), Encoding.UTF8));
+                    SourceText.From(BuildRegistration(serializableContexts), Encoding.UTF8)
+                );
             });
         }
 
@@ -50,25 +52,30 @@ namespace Acacia.SourceGenerator
         private static bool IsJsonType(INamedTypeSymbol? type, string name) =>
             GeneratorTypes.IsDefinedType(type, "System.Text.Json", "System.Text.Json.Serialization", name);
 
-        private static List<INamedTypeSymbol> DistinctAccessibleContexts(
-            ImmutableArray<INamedTypeSymbol?> contexts)
+        private static List<INamedTypeSymbol> DistinctAccessibleContexts(ImmutableArray<INamedTypeSymbol?> contexts)
         {
             var result = new List<INamedTypeSymbol>();
             var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
             foreach (INamedTypeSymbol? context in contexts)
             {
-                if (context is null
+                if (
+                    context is null
                     || context.IsGenericType
                     || !IsAccessibleFromGeneratedCode(context)
-                    || !seen.Add(context))
+                    || !seen.Add(context)
+                )
                 {
                     continue;
                 }
                 result.Add(context);
             }
-            result.Sort(static (left, right) => string.CompareOrdinal(
-                left.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                right.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+            result.Sort(
+                static (left, right) =>
+                    string.CompareOrdinal(
+                        left.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        right.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    )
+            );
             return result;
         }
 
@@ -76,8 +83,10 @@ namespace Acacia.SourceGenerator
         {
             for (INamedTypeSymbol? current = symbol; current is not null; current = current.ContainingType)
             {
-                if (current.DeclaredAccessibility != Accessibility.Public
-                    && current.DeclaredAccessibility != Accessibility.Internal)
+                if (
+                    current.DeclaredAccessibility != Accessibility.Public
+                    && current.DeclaredAccessibility != Accessibility.Internal
+                )
                 {
                     return false;
                 }
@@ -103,7 +112,9 @@ namespace Acacia.SourceGenerator
             builder.AppendLine();
             builder.AppendLine("        internal static void Register()");
             builder.AppendLine("        {");
-            builder.AppendLine("#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)");
+            builder.AppendLine(
+                "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)"
+            );
             builder.AppendLine("            global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();");
             builder.AppendLine("#endif");
             foreach (INamedTypeSymbol context in contexts)

@@ -5,31 +5,49 @@ public readonly partial struct AudioVoice
     /// <summary>Last accepted grain configuration. Pool capacity cannot be changed.</summary>
     public unsafe AudioGranularOptions Granular
     {
-        get {
+        get
+        {
             FfiAudioGranularOptions value;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_granular(Id.NativeValue, (IntPtr)(&value)), "Granular read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_granular(Id.NativeValue, (IntPtr)(&value)),
+                "Granular read failed"
+            );
             return AudioGranularOptions.From(value);
         }
-        set {
+        set
+        {
             FfiAudioGranularOptions native = value.ToNative();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_granular(Id.NativeValue, (IntPtr)(&native)), "Granular change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_granular(Id.NativeValue, (IntPtr)(&native)),
+                "Granular change failed"
+            );
         }
     }
+
     /// <summary>Source playhead and grain pool state from the last render block. Position is independent of the voice's elapsed time.</summary>
     public unsafe AudioGranularStatus GranularStatus
     {
-        get {
+        get
+        {
             FfiAudioGranularStatus value;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_granular_status(Id.NativeValue, (IntPtr)(&value)), "Granular status failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_granular_status(Id.NativeValue, (IntPtr)(&value)),
+                "Granular status failed"
+            );
             return new(value.PlayheadSeconds, value.ActiveGrains, value.DroppedGrains);
         }
     }
+
     /// <summary>Move future grain origins, optionally interpolating. Existing grains finish normally.</summary>
     public void SeekGranular(double seconds, float interpolationSeconds = 0)
     {
-        if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (!double.IsFinite(seconds) || seconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(seconds));
         if (!float.IsFinite(interpolationSeconds) || interpolationSeconds < 0 || interpolationSeconds > 600)
             throw new ArgumentOutOfRangeException(nameof(interpolationSeconds));
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_seek_granular(Id.NativeValue, seconds, interpolationSeconds), "Granular seek failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_seek_granular(Id.NativeValue, seconds, interpolationSeconds),
+            "Granular seek failed"
+        );
     }
 }

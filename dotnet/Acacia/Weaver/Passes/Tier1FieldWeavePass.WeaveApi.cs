@@ -23,18 +23,15 @@ public sealed partial class Tier1FieldWeavePass
             WriteNodeRefField = ResolveScriptMethod(module, "WriteNodeRefField");
             ReadComponentRefField = ResolveScriptMethod(module, "ReadComponentRefField");
             WriteComponentRefField = ResolveScriptMethod(module, "WriteComponentRefField");
-            ReadSerializedReferenceField = ResolveScriptMethod(
-                module, "ReadSerializedReferenceField");
-            WriteSerializedReferenceField = ResolveScriptMethod(
-                module, "WriteSerializedReferenceField");
+            ReadSerializedReferenceField = ResolveScriptMethod(module, "ReadSerializedReferenceField");
+            WriteSerializedReferenceField = ResolveScriptMethod(module, "WriteSerializedReferenceField");
 
             // The string-field accessors and the cache struct that backs them.
             // Resolved eagerly like the reference helpers; a string weave threads
             // the cache field by reference through these two calls.
             ReadStringField = ResolveScriptMethod(module, "ReadStringField");
             WriteStringField = ResolveScriptMethod(module, "WriteStringField");
-            TypeDefinition cacheType = ResolveEngineType(
-                module, ScriptStringFieldCacheFullName, out bool cacheLocal);
+            TypeDefinition cacheType = ResolveEngineType(module, ScriptStringFieldCacheFullName, out bool cacheLocal);
             ScriptStringFieldCache = cacheLocal ? cacheType : module.ImportReference(cacheType);
 
             // The woven single-dimension array element/length/whole-array helpers.
@@ -63,20 +60,13 @@ public sealed partial class Tier1FieldWeavePass
             WriteArrayAssetRefValue = ResolveScriptMethod(module, "WriteArrayAssetRefValue");
             WriteArrayNodeRefValue = ResolveScriptMethod(module, "WriteArrayNodeRefValue");
             WriteArrayComponentRefValue = ResolveScriptMethod(module, "WriteArrayComponentRefValue");
-            ReadSerializedReferenceArrayElement = ResolveScriptMethod(
-                module, "ReadSerializedReferenceArrayElement");
-            WriteSerializedReferenceArrayElement = ResolveScriptMethod(
-                module, "WriteSerializedReferenceArrayElement");
-            WriteWholeSerializedReferenceArray = ResolveScriptMethod(
-                module, "WriteWholeSerializedReferenceArray");
-            ReadReferenceAggregateArrayLength = ResolveScriptMethod(
-                module, "ReadReferenceAggregateArrayLength");
-            ReadReferenceAggregateArrayElement = ResolveScriptMethod(
-                module, "ReadReferenceAggregateArrayElement");
-            WriteReferenceAggregateArrayElement = ResolveScriptMethod(
-                module, "WriteReferenceAggregateArrayElement");
-            WriteWholeReferenceAggregateArray = ResolveScriptMethod(
-                module, "WriteWholeReferenceAggregateArray");
+            ReadSerializedReferenceArrayElement = ResolveScriptMethod(module, "ReadSerializedReferenceArrayElement");
+            WriteSerializedReferenceArrayElement = ResolveScriptMethod(module, "WriteSerializedReferenceArrayElement");
+            WriteWholeSerializedReferenceArray = ResolveScriptMethod(module, "WriteWholeSerializedReferenceArray");
+            ReadReferenceAggregateArrayLength = ResolveScriptMethod(module, "ReadReferenceAggregateArrayLength");
+            ReadReferenceAggregateArrayElement = ResolveScriptMethod(module, "ReadReferenceAggregateArrayElement");
+            WriteReferenceAggregateArrayElement = ResolveScriptMethod(module, "WriteReferenceAggregateArrayElement");
+            WriteWholeReferenceAggregateArray = ResolveScriptMethod(module, "WriteWholeReferenceAggregateArray");
             ReadAggregateArrayElement = ResolveScriptMethod(module, "ReadAggregateArrayElement");
             WriteAggregateArrayElement = ResolveScriptMethod(module, "WriteAggregateArrayElement");
             WriteWholeAggregateArray = ResolveScriptMethod(module, "WriteWholeAggregateArray");
@@ -84,107 +74,187 @@ public sealed partial class Tier1FieldWeavePass
 
             BeginAggregateWrite = ResolveScriptStaticMethod(module, "BeginAggregateWrite");
             BeginAggregateRead = ResolveScriptStaticMethod(module, "BeginAggregateRead");
-            BeginAggregateReferenceWrite = ResolveScriptStaticMethod(
-                module, "BeginAggregateReferenceWrite");
-            BeginAggregateReferenceRead = ResolveScriptStaticMethod(
-                module, "BeginAggregateReferenceRead");
-            AggregateFieldWriterDef = ResolveEngineType(
-                module, "Acacia.Engine.AggregateFieldWriter", out _);
-            AggregateFieldReaderDef = ResolveEngineType(
-                module, "Acacia.Engine.AggregateFieldReader", out _);
+            BeginAggregateReferenceWrite = ResolveScriptStaticMethod(module, "BeginAggregateReferenceWrite");
+            BeginAggregateReferenceRead = ResolveScriptStaticMethod(module, "BeginAggregateReferenceRead");
+            AggregateFieldWriterDef = ResolveEngineType(module, "Acacia.Engine.AggregateFieldWriter", out _);
+            AggregateFieldReaderDef = ResolveEngineType(module, "Acacia.Engine.AggregateFieldReader", out _);
             AggregateWriterWrite = ImportNestedMethod(module, AggregateFieldWriterDef, "Write");
             AggregateWriterWriteAssetRef = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteAssetRef");
             AggregateWriterWriteNode = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteNode");
             AggregateWriterWriteComponent = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteComponent");
             AggregateWriterWriteSerializedReference = ImportNestedMethod(
-                module, AggregateFieldWriterDef, "WriteSerializedReference");
+                module,
+                AggregateFieldWriterDef,
+                "WriteSerializedReference"
+            );
             AggregateWriterFinish = ImportNestedMethod(module, AggregateFieldWriterDef, "Finish");
-            AggregateWriterFinishReference = ImportNestedMethod(
-                module, AggregateFieldWriterDef, "FinishReference");
+            AggregateWriterFinishReference = ImportNestedMethod(module, AggregateFieldWriterDef, "FinishReference");
             AggregateReaderRead = ImportNestedMethod(module, AggregateFieldReaderDef, "Read");
             AggregateReaderReadAssetRef = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadAssetRef");
             AggregateReaderReadNode = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadNode");
             AggregateReaderReadComponent = ImportNestedMethod(module, AggregateFieldReaderDef, "ReadComponent");
             AggregateReaderReadSerializedReference = ImportNestedMethod(
-                module, AggregateFieldReaderDef, "ReadSerializedReference");
+                module,
+                AggregateFieldReaderDef,
+                "ReadSerializedReference"
+            );
             AggregateReaderFinish = ImportNestedMethod(module, AggregateFieldReaderDef, "Finish");
 
             BeginAggregateRootWrite = ResolveScriptMethod(module, "BeginAggregateRootWrite");
             CommitAggregateRootWrite = ResolveScriptMethod(module, "CommitAggregateRootWrite");
-            AggregateRootWriteBatchDef = ResolveEngineType(
-                module, "Acacia.Engine.AggregateRootWriteBatch", out _);
-            AggregateRootStageValue = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageValue");
-            AggregateRootStageAssetRef = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageAssetRef");
-            AggregateRootStageNodeRef = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageNodeRef");
+            AggregateRootWriteBatchDef = ResolveEngineType(module, "Acacia.Engine.AggregateRootWriteBatch", out _);
+            AggregateRootStageValue = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageValue");
+            AggregateRootStageAssetRef = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageAssetRef");
+            AggregateRootStageNodeRef = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageNodeRef");
             AggregateRootStageComponentRef = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageComponentRef");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageComponentRef"
+            );
             AggregateRootStageSerializedReference = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageSerializedReference");
-            AggregateRootStageString = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageString");
-            AggregateRootStageArrayValue = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayValue");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageSerializedReference"
+            );
+            AggregateRootStageString = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageString");
+            AggregateRootStageArrayValue = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageArrayValue");
             AggregateRootStageArrayStrings = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayStrings");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayStrings"
+            );
             AggregateRootStageArrayAssetRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayAssetRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayAssetRefs"
+            );
             AggregateRootStageArrayNodeRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayNodeRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayNodeRefs"
+            );
             AggregateRootStageArrayComponentRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayComponentRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayComponentRefs"
+            );
             AggregateRootStageArrayAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayAggregate"
+            );
             AggregateRootStageArrayReferenceAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArrayReferenceAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArrayReferenceAggregate"
+            );
             AggregateRootStageArraySerializedReferences = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageArraySerializedReferences");
-            AggregateRootStageListValue = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListValue");
-            AggregateRootStageListStrings = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListStrings");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageArraySerializedReferences"
+            );
+            AggregateRootStageListValue = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageListValue");
+            AggregateRootStageListStrings = ImportNestedMethod(module, AggregateRootWriteBatchDef, "StageListStrings");
             AggregateRootStageListAssetRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListAssetRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListAssetRefs"
+            );
             AggregateRootStageListNodeRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListNodeRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListNodeRefs"
+            );
             AggregateRootStageListComponentRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListComponentRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListComponentRefs"
+            );
             AggregateRootStageListAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListAggregate"
+            );
             AggregateRootStageListReferenceAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListReferenceAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListReferenceAggregate"
+            );
             AggregateRootStageListSerializedReferences = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageListSerializedReferences");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageListSerializedReferences"
+            );
             AggregateRootStageDictionaryValue = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryValue");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryValue"
+            );
             AggregateRootStageDictionaryAssetRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryAssetRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryAssetRefs"
+            );
             AggregateRootStageDictionaryNodeRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryNodeRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryNodeRefs"
+            );
             AggregateRootStageDictionaryComponentRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryComponentRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryComponentRefs"
+            );
             AggregateRootStageDictionaryAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryAggregate"
+            );
             AggregateRootStageDictionaryReferenceAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionaryReferenceAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionaryReferenceAggregate"
+            );
             AggregateRootStageDictionarySerializedReferences = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageDictionarySerializedReferences");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageDictionarySerializedReferences"
+            );
             AggregateRootStageHashSetValue = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetValue");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetValue"
+            );
             AggregateRootStageHashSetAssetRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetAssetRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetAssetRefs"
+            );
             AggregateRootStageHashSetNodeRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetNodeRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetNodeRefs"
+            );
             AggregateRootStageHashSetComponentRefs = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetComponentRefs");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetComponentRefs"
+            );
             AggregateRootStageHashSetAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetAggregate"
+            );
             AggregateRootStageHashSetReferenceAggregate = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetReferenceAggregate");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetReferenceAggregate"
+            );
             AggregateRootStageHashSetSerializedReferences = ImportNestedMethod(
-                module, AggregateRootWriteBatchDef, "StageHashSetSerializedReferences");
+                module,
+                AggregateRootWriteBatchDef,
+                "StageHashSetSerializedReferences"
+            );
 
             // The woven List<T> live view (AcaciaScriptList`1) and the AcaciaScript
             // helpers its shim getters and set-all forwarders call. The view type
@@ -203,22 +273,19 @@ public sealed partial class Tier1FieldWeavePass
             CreateAssetRefListShim = ResolveScriptMethod(module, "CreateAssetRefListShim");
             CreateNodeRefListShim = ResolveScriptMethod(module, "CreateNodeRefListShim");
             CreateComponentRefListShim = ResolveScriptMethod(module, "CreateComponentRefListShim");
-            CreateSerializedReferenceListShim = ResolveScriptMethod(
-                module, "CreateSerializedReferenceListShim");
-            CreateReferenceAggregateListShim = ResolveScriptMethod(
-                module, "CreateReferenceAggregateListShim");
+            CreateSerializedReferenceListShim = ResolveScriptMethod(module, "CreateSerializedReferenceListShim");
+            CreateReferenceAggregateListShim = ResolveScriptMethod(module, "CreateReferenceAggregateListShim");
             WriteWholeListAssetRefs = ResolveScriptMethod(module, "WriteWholeListAssetRefs");
             WriteWholeListNodeRefs = ResolveScriptMethod(module, "WriteWholeListNodeRefs");
             WriteWholeListComponentRefs = ResolveScriptMethod(module, "WriteWholeListComponentRefs");
-            WriteWholeSerializedReferenceList = ResolveScriptMethod(
-                module, "WriteWholeSerializedReferenceList");
-            WriteWholeReferenceAggregateList = ResolveScriptMethod(
-                module, "WriteWholeReferenceAggregateList");
+            WriteWholeSerializedReferenceList = ResolveScriptMethod(module, "WriteWholeSerializedReferenceList");
+            WriteWholeReferenceAggregateList = ResolveScriptMethod(module, "WriteWholeReferenceAggregateList");
             TypeDefinition listViewDef = ResolveEngineType(module, AcaciaScriptListOpenTypeName, out _);
             AcaciaScriptListDef = listViewDef;
             AcaciaScriptListEnumeratorDef = listViewDef.NestedTypes.First(t => t.Name == "Enumerator");
-            ListGetEnumerator = listViewDef.Methods.First(
-                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
+            ListGetEnumerator = listViewDef.Methods.First(m =>
+                m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0
+            );
 
             var closure = new HashSet<string>(System.StringComparer.Ordinal);
             CollectInterfaceClosure(listViewDef, closure);
@@ -230,38 +297,51 @@ public sealed partial class Tier1FieldWeavePass
             CreateNodeRefDictionaryShim = ResolveScriptMethod(module, "CreateNodeRefDictionaryShim");
             CreateComponentRefDictionaryShim = ResolveScriptMethod(module, "CreateComponentRefDictionaryShim");
             CreateSerializedReferenceDictionaryValueShim = ResolveScriptMethod(
-                module, "CreateSerializedReferenceDictionaryValueShim");
+                module,
+                "CreateSerializedReferenceDictionaryValueShim"
+            );
             CreateReferenceAggregateDictionaryValueShim = ResolveScriptMethod(
-                module, "CreateReferenceAggregateDictionaryValueShim");
+                module,
+                "CreateReferenceAggregateDictionaryValueShim"
+            );
             WriteWholeDictionaryValue = ResolveScriptMethod(module, "WriteWholeDictionaryValue");
             WriteWholeAggregateDictionary = ResolveScriptMethod(module, "WriteWholeAggregateDictionary");
             WriteWholeDictionaryAssetRefs = ResolveScriptMethod(module, "WriteWholeDictionaryAssetRefs");
             WriteWholeDictionaryNodeRefs = ResolveScriptMethod(module, "WriteWholeDictionaryNodeRefs");
             WriteWholeDictionaryComponentRefs = ResolveScriptMethod(module, "WriteWholeDictionaryComponentRefs");
             WriteWholeSerializedReferenceDictionary = ResolveScriptMethod(
-                module, "WriteWholeSerializedReferenceDictionary");
+                module,
+                "WriteWholeSerializedReferenceDictionary"
+            );
             WriteWholeReferenceAggregateDictionary = ResolveScriptMethod(
-                module, "WriteWholeReferenceAggregateDictionary");
+                module,
+                "WriteWholeReferenceAggregateDictionary"
+            );
 
-            TypeDefinition dictionaryViewDef = ResolveEngineType(
-                module, AcaciaScriptDictionaryOpenTypeName, out _);
+            TypeDefinition dictionaryViewDef = ResolveEngineType(module, AcaciaScriptDictionaryOpenTypeName, out _);
             AcaciaScriptDictionaryDef = dictionaryViewDef;
-            AcaciaScriptDictionaryEnumeratorDef = dictionaryViewDef.NestedTypes.First(
-                t => t.Name == "Enumerator");
-            AcaciaScriptDictionaryKeyCollectionDef = dictionaryViewDef.NestedTypes.First(
-                t => t.Name == "KeyCollection");
-            AcaciaScriptDictionaryValueCollectionDef = dictionaryViewDef.NestedTypes.First(
-                t => t.Name == "ValueCollection");
-            AcaciaScriptDictionaryKeyEnumeratorDef =
-                AcaciaScriptDictionaryKeyCollectionDef.NestedTypes.First(t => t.Name == "Enumerator");
-            AcaciaScriptDictionaryValueEnumeratorDef =
-                AcaciaScriptDictionaryValueCollectionDef.NestedTypes.First(t => t.Name == "Enumerator");
-            DictionaryGetEnumerator = dictionaryViewDef.Methods.First(
-                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
-            DictionaryKeyGetEnumerator = AcaciaScriptDictionaryKeyCollectionDef.Methods.First(
-                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
-            DictionaryValueGetEnumerator = AcaciaScriptDictionaryValueCollectionDef.Methods.First(
-                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
+            AcaciaScriptDictionaryEnumeratorDef = dictionaryViewDef.NestedTypes.First(t => t.Name == "Enumerator");
+            AcaciaScriptDictionaryKeyCollectionDef = dictionaryViewDef.NestedTypes.First(t =>
+                t.Name == "KeyCollection"
+            );
+            AcaciaScriptDictionaryValueCollectionDef = dictionaryViewDef.NestedTypes.First(t =>
+                t.Name == "ValueCollection"
+            );
+            AcaciaScriptDictionaryKeyEnumeratorDef = AcaciaScriptDictionaryKeyCollectionDef.NestedTypes.First(t =>
+                t.Name == "Enumerator"
+            );
+            AcaciaScriptDictionaryValueEnumeratorDef = AcaciaScriptDictionaryValueCollectionDef.NestedTypes.First(t =>
+                t.Name == "Enumerator"
+            );
+            DictionaryGetEnumerator = dictionaryViewDef.Methods.First(m =>
+                m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0
+            );
+            DictionaryKeyGetEnumerator = AcaciaScriptDictionaryKeyCollectionDef.Methods.First(m =>
+                m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0
+            );
+            DictionaryValueGetEnumerator = AcaciaScriptDictionaryValueCollectionDef.Methods.First(m =>
+                m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0
+            );
 
             var dictionaryClosure = new HashSet<string>(System.StringComparer.Ordinal);
             CollectInterfaceClosure(dictionaryViewDef, dictionaryClosure);
@@ -278,25 +358,22 @@ public sealed partial class Tier1FieldWeavePass
             CreateAssetRefHashSetShim = ResolveScriptMethod(module, "CreateAssetRefHashSetShim");
             CreateNodeRefHashSetShim = ResolveScriptMethod(module, "CreateNodeRefHashSetShim");
             CreateComponentRefHashSetShim = ResolveScriptMethod(module, "CreateComponentRefHashSetShim");
-            CreateSerializedReferenceHashSetShim = ResolveScriptMethod(
-                module, "CreateSerializedReferenceHashSetShim");
-            CreateReferenceAggregateHashSetShim = ResolveScriptMethod(
-                module, "CreateReferenceAggregateHashSetShim");
+            CreateSerializedReferenceHashSetShim = ResolveScriptMethod(module, "CreateSerializedReferenceHashSetShim");
+            CreateReferenceAggregateHashSetShim = ResolveScriptMethod(module, "CreateReferenceAggregateHashSetShim");
             WriteWholeHashSetValue = ResolveScriptMethod(module, "WriteWholeHashSetValue");
             WriteWholeAggregateHashSet = ResolveScriptMethod(module, "WriteWholeAggregateHashSet");
             WriteWholeHashSetAssetRefs = ResolveScriptMethod(module, "WriteWholeHashSetAssetRefs");
             WriteWholeHashSetNodeRefs = ResolveScriptMethod(module, "WriteWholeHashSetNodeRefs");
             WriteWholeHashSetComponentRefs = ResolveScriptMethod(module, "WriteWholeHashSetComponentRefs");
-            WriteWholeSerializedReferenceHashSet = ResolveScriptMethod(
-                module, "WriteWholeSerializedReferenceHashSet");
-            WriteWholeReferenceAggregateHashSet = ResolveScriptMethod(
-                module, "WriteWholeReferenceAggregateHashSet");
+            WriteWholeSerializedReferenceHashSet = ResolveScriptMethod(module, "WriteWholeSerializedReferenceHashSet");
+            WriteWholeReferenceAggregateHashSet = ResolveScriptMethod(module, "WriteWholeReferenceAggregateHashSet");
 
             TypeDefinition hashSetViewDef = ResolveEngineType(module, AcaciaScriptHashSetOpenTypeName, out _);
             AcaciaScriptHashSetDef = hashSetViewDef;
             AcaciaScriptHashSetEnumeratorDef = hashSetViewDef.NestedTypes.First(t => t.Name == "Enumerator");
-            HashSetGetEnumerator = hashSetViewDef.Methods.First(
-                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
+            HashSetGetEnumerator = hashSetViewDef.Methods.First(m =>
+                m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0
+            );
             var hashSetClosure = new HashSet<string>(System.StringComparer.Ordinal);
             CollectInterfaceClosure(hashSetViewDef, hashSetClosure);
             HashSetShimInterfaceClosure = hashSetClosure;
@@ -499,55 +576,59 @@ public sealed partial class Tier1FieldWeavePass
         private static MethodReference ResolveScriptMethod(ModuleDefinition module, string name)
         {
             TypeDefinition scriptType = ResolveEngineType(module, AcaciaScriptFullName, out bool local);
-            MethodDefinition method = scriptType.Methods.FirstOrDefault(
-                m => m.Name == name && !m.IsStatic)
+            MethodDefinition method = scriptType.Methods.FirstOrDefault(m => m.Name == name && !m.IsStatic)
                 ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no instance method '{name}'; the referenced engine " +
-                    "assembly predates the field weaver's reference-field accessors.");
+                    $"'{AcaciaScriptFullName}' has no instance method '{name}'; the referenced engine "
+                        + "assembly predates the field weaver's reference-field accessors."
+                );
             return local ? method : module.ImportReference(method);
         }
 
         private static MethodReference ResolveScriptStaticMethod(ModuleDefinition module, string name)
         {
             TypeDefinition scriptType = ResolveEngineType(module, AcaciaScriptFullName, out bool local);
-            MethodDefinition method = scriptType.Methods.FirstOrDefault(
-                candidate => candidate.Name == name && candidate.IsStatic)
+            MethodDefinition method = scriptType.Methods.FirstOrDefault(candidate =>
+                candidate.Name == name && candidate.IsStatic
+            )
                 ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no static method '{name}'; the referenced engine " +
-                    "assembly is missing the aggregate weaving API.");
+                    $"'{AcaciaScriptFullName}' has no static method '{name}'; the referenced engine "
+                        + "assembly is missing the aggregate weaving API."
+                );
             return local ? method : module.ImportReference(method);
         }
 
-        private static MethodReference ImportNestedMethod(
-            ModuleDefinition module, TypeDefinition type, string name)
+        private static MethodReference ImportNestedMethod(ModuleDefinition module, TypeDefinition type, string name)
         {
             MethodDefinition method = type.Methods.FirstOrDefault(candidate => candidate.Name == name)
                 ?? throw new WeaverException(
-                    $"'{type.FullName}' has no method '{name}'; the referenced engine assembly " +
-                    "is missing the aggregate weaving API.");
+                    $"'{type.FullName}' has no method '{name}'; the referenced engine assembly "
+                        + "is missing the aggregate weaving API."
+                );
             return type.Module == module ? method : module.ImportReference(method);
         }
 
         private static MethodReference ResolveWovenFieldsAttributeCtor(ModuleDefinition module)
         {
-            TypeDefinition attributeType = ResolveEngineType(
-                module, WovenFieldsAttributeFullName, out bool local);
-            MethodDefinition ctor = attributeType.Methods.FirstOrDefault(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 3 &&
-                    m.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64 &&
-                    m.Parameters[1].ParameterType.MetadataType == MetadataType.UInt64 &&
-                    m.Parameters[2].ParameterType.MetadataType == MetadataType.String)
+            TypeDefinition attributeType = ResolveEngineType(module, WovenFieldsAttributeFullName, out bool local);
+            MethodDefinition ctor = attributeType.Methods.FirstOrDefault(m =>
+                m.IsConstructor
+                && !m.IsStatic
+                && m.Parameters.Count == 3
+                && m.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64
+                && m.Parameters[1].ParameterType.MetadataType == MetadataType.UInt64
+                && m.Parameters[2].ParameterType.MetadataType == MetadataType.String
+            )
                 ?? throw new WeaverException(
-                    $"'{WovenFieldsAttributeFullName}' has no type-layout-and-fields constructor; the referenced " +
-                    "engine assembly predates the field weaver.");
+                    $"'{WovenFieldsAttributeFullName}' has no type-layout-and-fields constructor; the referenced "
+                        + "engine assembly predates the field weaver."
+                );
             return local ? ctor : module.ImportReference(ctor);
         }
 
         // The engine defines these types. When the engine weaves itself the types
         // live in the module being rewritten (no self-reference to resolve);
         // otherwise they come from the referenced engine implementation assembly.
-        internal static TypeDefinition ResolveEngineType(
-            ModuleDefinition module, string fullName, out bool local)
+        internal static TypeDefinition ResolveEngineType(ModuleDefinition module, string fullName, out bool local)
         {
             TypeDefinition? inModule = module.GetType(fullName);
             if (inModule is not null)
@@ -557,12 +638,14 @@ public sealed partial class Tier1FieldWeavePass
             }
 
             local = false;
-            AssemblyNameReference engineReference = module.AssemblyReferences
-                .FirstOrDefault(reference => reference.Name == EngineAssemblyName)
+            AssemblyNameReference engineReference = module.AssemblyReferences.FirstOrDefault(reference =>
+                reference.Name == EngineAssemblyName
+            )
                 ?? throw new WeaverException(
-                    $"target assembly '{module.Assembly.Name.Name}' neither defines nor references " +
-                    $"'{fullName}' (no '{EngineAssemblyName}' reference); the field weaver cannot locate " +
-                    "the engine type it rewrites against.");
+                    $"target assembly '{module.Assembly.Name.Name}' neither defines nor references "
+                        + $"'{fullName}' (no '{EngineAssemblyName}' reference); the field weaver cannot locate "
+                        + "the engine type it rewrites against."
+                );
 
             AssemblyDefinition engineAssembly;
             try
@@ -572,15 +655,17 @@ public sealed partial class Tier1FieldWeavePass
             catch (AssemblyResolutionException ex)
             {
                 throw new WeaverException(
-                    $"could not resolve '{EngineAssemblyName}' from the supplied reference paths; the field " +
-                    "weaver needs the engine implementation assembly to import the blob accessor.",
-                    ex);
+                    $"could not resolve '{EngineAssemblyName}' from the supplied reference paths; the field "
+                        + "weaver needs the engine implementation assembly to import the blob accessor.",
+                    ex
+                );
             }
 
             return engineAssembly.MainModule.GetType(fullName)
                 ?? throw new WeaverException(
-                    $"'{EngineAssemblyName}' does not define '{fullName}'; the referenced engine assembly " +
-                    "predates the field weaver.");
+                    $"'{EngineAssemblyName}' does not define '{fullName}'; the referenced engine assembly "
+                        + "predates the field weaver."
+                );
         }
     }
 }

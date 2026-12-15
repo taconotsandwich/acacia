@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -21,7 +19,8 @@ public sealed class BtNode
         AbortPolicy abortPolicy = AbortPolicy.None,
         int repeatCount = -1,
         float seconds = 0f,
-        BehaviorTaskConfig? taskConfig = null)
+        BehaviorTaskConfig? taskConfig = null
+    )
     {
         BehaviorGuards.RequireBtNodeKind(kind, nameof(kind));
         BehaviorGuards.RequireParallelPolicy(parallelPolicy, nameof(parallelPolicy));
@@ -86,7 +85,11 @@ public sealed class BtNode
                 RequireChildCount(1);
                 RequireNoLeafName();
                 if (RepeatCount < -1 || RepeatCount == 0)
-                    throw new ArgumentOutOfRangeException(nameof(RepeatCount), RepeatCount, "Repeat count must be -1 or greater than zero.");
+                    throw new ArgumentOutOfRangeException(
+                        nameof(RepeatCount),
+                        RepeatCount,
+                        "Repeat count must be -1 or greater than zero."
+                    );
                 break;
             case BtNodeKind.Guard:
                 RequireChildCount(1);

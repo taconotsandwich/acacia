@@ -23,9 +23,7 @@ public sealed class Curve<T>
     public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
 
     public Curve(IEnumerable<CurveKey<T>> keys, CurveInterpolation interpolation = CurveInterpolation.Linear)
-        : this(keys, interpolation, normalized: false)
-    {
-    }
+        : this(keys, interpolation, normalized: false) { }
 
     private unsafe Curve(IEnumerable<CurveKey<T>> keys, CurveInterpolation interpolation, bool normalized)
     {
@@ -38,8 +36,10 @@ public sealed class Curve<T>
             if (!float.IsFinite(key.Time))
                 throw new ArgumentOutOfRangeException(nameof(keys), key.Time, "Curve key times must be finite.");
             ValidateValue(key.Value);
-            if (key.HasInTangent) ValidateValue(key.InTangent);
-            if (key.HasOutTangent) ValidateValue(key.OutTangent);
+            if (key.HasInTangent)
+                ValidateValue(key.InTangent);
+            if (key.HasOutTangent)
+                ValidateValue(key.OutTangent);
             if (key.Ease is { } ease && !ease.IsValid)
                 throw new ArgumentOutOfRangeException(nameof(keys), "Curve key contains an invalid Ease.");
         }
@@ -70,11 +70,13 @@ public sealed class Curve<T>
                     checked((uint)_nativeKeys.Length),
                     (byte)interpolation,
                     (byte)shape,
-                    normalized ? (byte)1 : (byte)0);
+                    normalized ? (byte)1 : (byte)0
+                );
                 if (status != StatusCode.Ok)
                     throw new ArgumentOutOfRangeException(
                         nameof(keys),
-                        "Invalid curve keys or Hermite segment overflow.");
+                        "Invalid curve keys or Hermite segment overflow."
+                    );
             }
         }
         else if (normalized)
@@ -98,7 +100,8 @@ public sealed class Curve<T>
             throw new ArgumentOutOfRangeException(
                 nameof(sampleCount),
                 sampleCount,
-                "Sample count must lie in 2..=65536.");
+                "Sample count must lie in 2..=65536."
+            );
         var keys = new CurveKey<float>[sampleCount];
         for (int i = 0; i < keys.Length; i++)
         {
@@ -116,8 +119,15 @@ public sealed class Curve<T>
         float alpha = 0f;
         fixed (float* ptr = _times)
         {
-            CheckStatus(NativeMethods.acacia_curve_find_segment(
-                (IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&lower), (IntPtr)(&alpha)));
+            CheckStatus(
+                NativeMethods.acacia_curve_find_segment(
+                    (IntPtr)ptr,
+                    checked((uint)_times.Length),
+                    time,
+                    (IntPtr)(&lower),
+                    (IntPtr)(&alpha)
+                )
+            );
         }
         return (checked((int)lower), alpha);
     }
@@ -131,8 +141,9 @@ public sealed class Curve<T>
         uint index = 0;
         fixed (float* ptr = _times)
         {
-            CheckStatus(NativeMethods.acacia_curve_step_index(
-                (IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&index)));
+            CheckStatus(
+                NativeMethods.acacia_curve_step_index((IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&index))
+            );
         }
         return _keys[index].Value;
     }
@@ -146,25 +157,52 @@ public sealed class Curve<T>
         FfiCurveValue result = default;
         fixed (FfiCurveKey* ptr = _nativeKeys)
         {
-            CheckStatus(NativeMethods.acacia_curve_sample(
-                (IntPtr)ptr,
-                checked((uint)_nativeKeys.Length),
-                (byte)Interpolation,
-                (byte)shape,
-                time,
-                (IntPtr)(&result)));
+            CheckStatus(
+                NativeMethods.acacia_curve_sample(
+                    (IntPtr)ptr,
+                    checked((uint)_nativeKeys.Length),
+                    (byte)Interpolation,
+                    (byte)shape,
+                    time,
+                    (IntPtr)(&result)
+                )
+            );
         }
         return result;
     }
 
     private static bool TryGetNumericShape(out ValueShape shape)
     {
-        if (typeof(T) == typeof(float)) { shape = ValueShape.Float; return true; }
-        if (typeof(T) == typeof(Vector2)) { shape = ValueShape.Vec2; return true; }
-        if (typeof(T) == typeof(Vector3)) { shape = ValueShape.Vec3; return true; }
-        if (typeof(T) == typeof(Vector4)) { shape = ValueShape.Vec4; return true; }
-        if (typeof(T) == typeof(Quaternion)) { shape = ValueShape.Quat; return true; }
-        if (typeof(T) == typeof(Color)) { shape = ValueShape.Color; return true; }
+        if (typeof(T) == typeof(float))
+        {
+            shape = ValueShape.Float;
+            return true;
+        }
+        if (typeof(T) == typeof(Vector2))
+        {
+            shape = ValueShape.Vec2;
+            return true;
+        }
+        if (typeof(T) == typeof(Vector3))
+        {
+            shape = ValueShape.Vec3;
+            return true;
+        }
+        if (typeof(T) == typeof(Vector4))
+        {
+            shape = ValueShape.Vec4;
+            return true;
+        }
+        if (typeof(T) == typeof(Quaternion))
+        {
+            shape = ValueShape.Quat;
+            return true;
+        }
+        if (typeof(T) == typeof(Color))
+        {
+            shape = ValueShape.Color;
+            return true;
+        }
         shape = default;
         return false;
     }
@@ -201,16 +239,40 @@ public sealed class Curve<T>
         };
     }
 
-    private static FfiCurveValue PackValue(T value) => value switch
-    {
-        float s => new FfiCurveValue { X = s },
-        Vector2 v => new FfiCurveValue { X = v.X, Y = v.Y },
-        Vector3 v => new FfiCurveValue { X = v.X, Y = v.Y, Z = v.Z },
-        Vector4 v => new FfiCurveValue { X = v.X, Y = v.Y, Z = v.Z, W = v.W },
-        Quaternion q => new FfiCurveValue { X = q.X, Y = q.Y, Z = q.Z, W = q.W },
-        Color c => new FfiCurveValue { X = c.R, Y = c.G, Z = c.B, W = c.A },
-        _ => default,
-    };
+    private static FfiCurveValue PackValue(T value) =>
+        value switch
+        {
+            float s => new FfiCurveValue { X = s },
+            Vector2 v => new FfiCurveValue { X = v.X, Y = v.Y },
+            Vector3 v => new FfiCurveValue
+            {
+                X = v.X,
+                Y = v.Y,
+                Z = v.Z,
+            },
+            Vector4 v => new FfiCurveValue
+            {
+                X = v.X,
+                Y = v.Y,
+                Z = v.Z,
+                W = v.W,
+            },
+            Quaternion q => new FfiCurveValue
+            {
+                X = q.X,
+                Y = q.Y,
+                Z = q.Z,
+                W = q.W,
+            },
+            Color c => new FfiCurveValue
+            {
+                X = c.R,
+                Y = c.G,
+                Z = c.B,
+                W = c.A,
+            },
+            _ => default,
+        };
 
     private static void ValidateValue(T? value)
     {
@@ -256,11 +318,12 @@ public sealed class Curve<T>
             fixed (FfiCurveKey* ptr = _nativeKeys)
             {
                 return NativeMethods.acacia_curve_validate_keys(
-                    (IntPtr)ptr,
-                    checked((uint)_nativeKeys.Length),
-                    (byte)Interpolation,
-                    (byte)shape,
-                    1) == StatusCode.Ok;
+                        (IntPtr)ptr,
+                        checked((uint)_nativeKeys.Length),
+                        (byte)Interpolation,
+                        (byte)shape,
+                        1
+                    ) == StatusCode.Ok;
             }
         }
     }
@@ -275,8 +338,10 @@ public sealed class Curve<T>
             writer.WriteStartObject();
             writer.WriteNumber("time", key.Time);
             writer.WriteNumber("value", key.Value);
-            if (key.HasInTangent) writer.WriteNumber("in_tangent", key.InTangent);
-            if (key.HasOutTangent) writer.WriteNumber("out_tangent", key.OutTangent);
+            if (key.HasInTangent)
+                writer.WriteNumber("in_tangent", key.InTangent);
+            if (key.HasOutTangent)
+                writer.WriteNumber("out_tangent", key.OutTangent);
             if (key.Ease is { } ease)
             {
                 writer.WritePropertyName("ease");
@@ -300,14 +365,14 @@ public sealed class Curve<T>
         {
             float time = item.GetProperty("time").GetSingle();
             float value = item.GetProperty("value").GetSingle();
-            bool hasIn = item.TryGetProperty("in_tangent", out JsonElement inEl)
-                && inEl.ValueKind != JsonValueKind.Null;
-            bool hasOut = item.TryGetProperty("out_tangent", out JsonElement outEl)
-                && outEl.ValueKind != JsonValueKind.Null;
-            Ease? keyEase = item.TryGetProperty("ease", out JsonElement easeEl)
-                && easeEl.ValueKind != JsonValueKind.Null
-                ? Ease.ReadJson(easeEl)
-                : null;
+            bool hasIn =
+                item.TryGetProperty("in_tangent", out JsonElement inEl) && inEl.ValueKind != JsonValueKind.Null;
+            bool hasOut =
+                item.TryGetProperty("out_tangent", out JsonElement outEl) && outEl.ValueKind != JsonValueKind.Null;
+            Ease? keyEase =
+                item.TryGetProperty("ease", out JsonElement easeEl) && easeEl.ValueKind != JsonValueKind.Null
+                    ? Ease.ReadJson(easeEl)
+                    : null;
             if (hasIn || hasOut)
             {
                 float inTan = hasIn ? inEl.GetSingle() : 0f;

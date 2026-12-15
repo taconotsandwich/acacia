@@ -17,7 +17,8 @@ internal sealed class TaskPlaybackRun
         BehaviorTaskContext context,
         string task,
         PlaybackKey key,
-        AnimationTaskCompletion completion)
+        AnimationTaskCompletion completion
+    )
     {
         _task = task;
         _completion = completion;
@@ -38,7 +39,8 @@ internal sealed class TaskPlaybackRun
                 context,
                 _task,
                 AnimationTaskFailureKind.PlaybackHeldByTask,
-                "A running task holds this key's playback.");
+                "A running task holds this key's playback."
+            );
             return false;
         }
 
@@ -62,7 +64,12 @@ internal sealed class TaskPlaybackRun
         if (result == PlaybackResult.Rejected)
         {
             _keyed.ReleaseCurrent();
-            return AnimationTasks.Fail(context, _task, AnimationTaskFailureKind.PlaybackEnded, "The animator rejected the playback.");
+            return AnimationTasks.Fail(
+                context,
+                _task,
+                AnimationTaskFailureKind.PlaybackEnded,
+                "The animator rejected the playback."
+            );
         }
 
         // With no key to read it from, nothing will ever claim this result.
@@ -84,7 +91,8 @@ internal sealed class TaskPlaybackRun
                 result == PlaybackResult.TargetLost && _keyed.Current != null
                     ? _keyed.Current.LostKind
                     : AnimationTaskFailureKind.PlaybackEnded,
-                $"The playback ended with {result}."),
+                $"The playback ended with {result}."
+            ),
         };
     }
 

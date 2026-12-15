@@ -38,7 +38,13 @@ internal sealed class InputStepHandler<THandler> : InputStepHandler
     private readonly THandler _handler;
     private readonly InputStepInvoker<THandler> _invoker;
 
-    internal InputStepHandler(THandler handler, InputStepInvoker<THandler> invoker, int user, ulong map, InputCursor cursor)
+    internal InputStepHandler(
+        THandler handler,
+        InputStepInvoker<THandler> invoker,
+        int user,
+        ulong map,
+        InputCursor cursor
+    )
         : base(handler, user, map, cursor)
     {
         _handler = handler;

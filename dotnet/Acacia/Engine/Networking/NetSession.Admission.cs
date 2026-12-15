@@ -6,11 +6,10 @@
 // world-pointer guard). The per-tick pumps drain raw inboxes and the event
 // stream from the same thread.
 
-
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
+public sealed partial class NetSession
+{
     private NetworkOperationAdmission EnterNetworkOperation()
     {
         lock (_stateLock)
@@ -18,7 +17,8 @@ public sealed partial class NetSession {
             if (_managedPlayClosing)
             {
                 throw new InvalidOperationException(
-                    "Network session operations are unavailable during managed play shutdown.");
+                    "Network session operations are unavailable during managed play shutdown."
+                );
             }
             checked
             {
@@ -77,83 +77,89 @@ public sealed partial class NetSession {
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
             return;
         uint standaloneDestroyStatus = 0;
         using (admission)
         {
-        if (_standaloneHandle != 0
-            && System.Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
-        {
-            throw new InvalidOperationException(
-                "Standalone network sessions must be disposed on the thread that created them.");
-        }
-        if (_standaloneHandle != 0)
-        {
-            DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
-            try { DrainPendingForDispose(); } catch { /* best-effort */ }
-            unsafe
+            if (_standaloneHandle != 0 && System.Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
             {
-                fixed (ulong* handlePtr = &_standaloneHandle)
-                {
-                    standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy((IntPtr)handlePtr);
-                }
+                throw new InvalidOperationException(
+                    "Standalone network sessions must be disposed on the thread that created them."
+                );
             }
             if (_standaloneHandle != 0)
             {
-                NetStatus.ThrowIfError(
-                    standaloneDestroyStatus,
-                    "acacia_net_standalone_destroy");
-                throw new BadImageFormatException(
-                    "acacia_net_standalone_destroy returned success without consuming the standalone handle.");
-            }
-            if (_backend is NativeNetBackend standaloneNative)
-                standaloneNative.AbandonAfterNativeStop();
-            lock (_stateLock)
-            {
-                SetCachedLocalClientId(0);
-                _connections.Clear();
-                _connectionsView = null;
-                _serverConnection = ClientId.None;
-                _pendingServerConnection = ClientId.None;
-                _backendActive = false;
-                _stopping = false;
-                _isServer = false;
-                _isClient = false;
-                _isHost = false;
-            }
-        }
-        else
-        {
-            if (!TryStopForDispose())
-                return;
-            if (_backend is NativeNetBackend native)
-                native.AbandonAfterNativeStop();
-            else
-            {
+                DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);
                 try
                 {
-                    _backend.Dispose();
+                    DrainPendingForDispose();
                 }
                 catch
-                {
-                    return;
+                { /* best-effort */
                 }
-                if (_backend is ManagedWebSocketNetBackend managed
-                    && !managed.WaitForPlayExitQuiescence())
+                unsafe
                 {
-                    return;
+                    fixed (ulong* handlePtr = &_standaloneHandle)
+                    {
+                        standaloneDestroyStatus = NativeMethods.acacia_net_standalone_destroy((IntPtr)handlePtr);
+                    }
+                }
+                if (_standaloneHandle != 0)
+                {
+                    NetStatus.ThrowIfError(standaloneDestroyStatus, "acacia_net_standalone_destroy");
+                    throw new BadImageFormatException(
+                        "acacia_net_standalone_destroy returned success without consuming the standalone handle."
+                    );
+                }
+                if (_backend is NativeNetBackend standaloneNative)
+                    standaloneNative.AbandonAfterNativeStop();
+                lock (_stateLock)
+                {
+                    SetCachedLocalClientId(0);
+                    _connections.Clear();
+                    _connectionsView = null;
+                    _serverConnection = ClientId.None;
+                    _pendingServerConnection = ClientId.None;
+                    _backendActive = false;
+                    _stopping = false;
+                    _isServer = false;
+                    _isClient = false;
+                    _isHost = false;
                 }
             }
-        }
-        ClearLocalDeliveries();
-        _disposed = true;
-        NetPump.Unregister(this);
-        ClearEventHandlers();
-        lock (_inboxes) _inboxes.Clear();
-        // W10 fix #10: drop the cached local id on dispose.
-        SetCachedLocalClientId(0);
+            else
+            {
+                if (!TryStopForDispose())
+                    return;
+                if (_backend is NativeNetBackend native)
+                    native.AbandonAfterNativeStop();
+                else
+                {
+                    try
+                    {
+                        _backend.Dispose();
+                    }
+                    catch
+                    {
+                        return;
+                    }
+                    if (_backend is ManagedWebSocketNetBackend managed && !managed.WaitForPlayExitQuiescence())
+                    {
+                        return;
+                    }
+                }
+            }
+            ClearLocalDeliveries();
+            _disposed = true;
+            NetPump.Unregister(this);
+            ClearEventHandlers();
+            lock (_inboxes)
+                _inboxes.Clear();
+            // W10 fix #10: drop the cached local id on dispose.
+            SetCachedLocalClientId(0);
         }
         NetStatus.ThrowIfError(standaloneDestroyStatus, "acacia_net_standalone_destroy");
     }
@@ -172,11 +178,8 @@ public sealed partial class NetSession {
                 bool transportCleanupPending;
                 lock (_stateLock)
                 {
-                    transportCleanupPending = _backendActive
-                        || _stopping
-                        || _isServer
-                        || _isClient
-                        || _connections.Count != 0;
+                    transportCleanupPending =
+                        _backendActive || _stopping || _isServer || _isClient || _connections.Count != 0;
                 }
                 if (attempt == 0 && transportCleanupPending)
                     continue;
@@ -302,7 +305,6 @@ public sealed partial class NetSession {
         {
             return false;
         }
-        return _backend is not ManagedWebSocketNetBackend managed
-            || managed.WaitForPlayExitQuiescence();
+        return _backend is not ManagedWebSocketNetBackend managed || managed.WaitForPlayExitQuiescence();
     }
 }

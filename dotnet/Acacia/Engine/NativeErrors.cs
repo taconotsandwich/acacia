@@ -13,9 +13,7 @@ internal static class NativeErrors
     internal static string Describe(string message, StatusCode status)
     {
         var detail = TakeLastError();
-        return string.IsNullOrEmpty(detail)
-            ? $"{message}: {status}"
-            : $"{message}: {status} ({detail})";
+        return string.IsNullOrEmpty(detail) ? $"{message}: {status}" : $"{message}: {status} ({detail})";
     }
 
     internal static string Describe(string message)
@@ -33,7 +31,7 @@ internal static class NativeErrors
     /// message size including its NUL terminator (1 when no error is set) and writes
     /// nothing when the buffer is smaller than that.
     /// </summary>
-    internal static unsafe string? TakeLastError(delegate*<IntPtr, int, int> read, delegate*<void> clear)
+    internal static unsafe string? TakeLastError(delegate* <IntPtr, int, int> read, delegate* <void> clear)
     {
         Span<byte> buffer = stackalloc byte[1024];
         int size;

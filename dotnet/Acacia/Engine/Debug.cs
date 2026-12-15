@@ -18,7 +18,8 @@ public static class Debug
         object? message,
         string category = "General",
         [CallerFilePath] string file = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0
+    )
     {
         LogInternal(0, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
@@ -31,7 +32,8 @@ public static class Debug
         object? message,
         string category = "General",
         [CallerFilePath] string file = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0
+    )
     {
         LogInternal(1, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
@@ -44,7 +46,8 @@ public static class Debug
         object? message,
         string category = "General",
         [CallerFilePath] string file = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0
+    )
     {
         LogInternal(2, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
@@ -56,7 +59,8 @@ public static class Debug
         bool condition,
         string message = "Assertion failed",
         [CallerFilePath] string file = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0
+    )
     {
         if (!condition)
         {
@@ -74,8 +78,13 @@ public static class Debug
     }
 
     private static unsafe void LogInternal(
-        byte level, string message, string category,
-        string file, uint line, ulong contextEntity)
+        byte level,
+        string message,
+        string category,
+        string file,
+        uint line,
+        ulong contextEntity
+    )
     {
         RuntimeReferenceGuards.RequireName(category, nameof(category));
         message ??= string.Empty;
@@ -90,11 +99,15 @@ public static class Debug
         {
             NativeMethods.acacia_debug_log(
                 level,
-                (IntPtr)msgPtr, msgBytes.Length,
-                (IntPtr)catPtr, catBytes.Length,
-                (IntPtr)filePtr, fileBytes.Length,
+                (IntPtr)msgPtr,
+                msgBytes.Length,
+                (IntPtr)catPtr,
+                catBytes.Length,
+                (IntPtr)filePtr,
+                fileBytes.Length,
                 line,
-                contextEntity);
+                contextEntity
+            );
         }
     }
 

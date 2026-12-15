@@ -8,8 +8,7 @@ public static partial class ScriptRuntime
 {
     private static bool _registrationBatchStarted;
     private static readonly Dictionary<ulong, ManagedScriptFactory> s_factoriesById = new();
-    private static readonly Dictionary<string, ManagedScriptFactory> s_factoriesByName =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ManagedScriptFactory> s_factoriesByName = new(StringComparer.Ordinal);
     private static readonly Dictionary<Type, ulong> s_typeIdsByManagedType = new();
 
     private sealed class ManagedScriptFactory
@@ -19,7 +18,8 @@ public static partial class ScriptRuntime
             ulong layoutFingerprint,
             string name,
             ushort callbackMask,
-            Func<AcaciaScript> create)
+            Func<AcaciaScript> create
+        )
         {
             TypeId = typeId;
             LayoutFingerprint = layoutFingerprint;
@@ -44,8 +44,7 @@ public static partial class ScriptRuntime
         var status = NativeMethods.acacia_script_registration_begin();
         if (status != StatusCode.Ok)
         {
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to begin script registration", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to begin script registration", status));
         }
         _registrationBatchStarted = true;
         Zones.ZoneDeclarations.Begin();
@@ -78,16 +77,13 @@ public static partial class ScriptRuntime
         _registrationBatchStarted = false;
     }
 
-    public static void RegisterScript(
-        ulong typeId,
-        ulong layoutFingerprint,
-        string name,
-        ushort callbackMask)
+    public static void RegisterScript(ulong typeId, ulong layoutFingerprint, string name, ushort callbackMask)
     {
         if (!_registrationBatchStarted)
         {
             throw new InvalidOperationException(
-                "ScriptRuntime.BeginScriptRegistration must run before native script registrations.");
+                "ScriptRuntime.BeginScriptRegistration must run before native script registrations."
+            );
         }
         if (typeId == 0)
             throw new ArgumentOutOfRangeException(nameof(typeId));
@@ -105,11 +101,13 @@ public static partial class ScriptRuntime
                     layoutFingerprint,
                     (IntPtr)ptr,
                     bytes.Length,
-                    callbackMask);
+                    callbackMask
+                );
                 if (status != StatusCode.Ok)
                 {
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"Failed to register script '{name}'", status));
+                        NativeErrors.Describe($"Failed to register script '{name}'", status)
+                    );
                 }
             }
         }
@@ -123,7 +121,8 @@ public static partial class ScriptRuntime
         ulong layoutFingerprint,
         string name,
         ushort callbackMask,
-        Func<AcaciaScript> create)
+        Func<AcaciaScript> create
+    )
     {
         RegisterScript(typeId, layoutFingerprint, name, callbackMask);
         RegisterManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, create);
@@ -134,7 +133,8 @@ public static partial class ScriptRuntime
         ulong layoutFingerprint,
         string name,
         ushort callbackMask,
-        Func<AcaciaScript> create)
+        Func<AcaciaScript> create
+    )
     {
         if (typeId == 0)
             throw new ArgumentOutOfRangeException(nameof(typeId));
@@ -142,27 +142,27 @@ public static partial class ScriptRuntime
             throw new ArgumentOutOfRangeException(nameof(layoutFingerprint));
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(create);
-        if (s_factoriesById.TryGetValue(typeId, out var existingById) &&
-            existingById.LayoutFingerprint != layoutFingerprint)
+        if (
+            s_factoriesById.TryGetValue(typeId, out var existingById)
+            && existingById.LayoutFingerprint != layoutFingerprint
+        )
         {
             throw new InvalidOperationException(
-                $"Managed script type 0x{typeId:X16} was registered with conflicting layout fingerprints " +
-                $"0x{existingById.LayoutFingerprint:X16} and 0x{layoutFingerprint:X16}.");
+                $"Managed script type 0x{typeId:X16} was registered with conflicting layout fingerprints "
+                    + $"0x{existingById.LayoutFingerprint:X16} and 0x{layoutFingerprint:X16}."
+            );
         }
-        if (s_factoriesByName.TryGetValue(name, out var existingByName) &&
-            (existingByName.TypeId != typeId ||
-             existingByName.LayoutFingerprint != layoutFingerprint))
+        if (
+            s_factoriesByName.TryGetValue(name, out var existingByName)
+            && (existingByName.TypeId != typeId || existingByName.LayoutFingerprint != layoutFingerprint)
+        )
         {
             throw new InvalidOperationException(
-                $"Managed script name '{name}' was registered with conflicting type/layout identity.");
+                $"Managed script name '{name}' was registered with conflicting type/layout identity."
+            );
         }
 
-        var factory = new ManagedScriptFactory(
-            typeId,
-            layoutFingerprint,
-            name,
-            callbackMask,
-            create);
+        var factory = new ManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, create);
         s_factoriesById[typeId] = factory;
         s_factoriesByName[name] = factory;
     }
@@ -172,24 +172,21 @@ public static partial class ScriptRuntime
         ulong layoutFingerprint,
         string name,
         ushort callbackMask,
-        Func<T> create)
+        Func<T> create
+    )
         where T : AcaciaScript
     {
         s_typeIdsByManagedType[typeof(T)] = typeId;
         Func<AcaciaScript> factory = create;
-        RegisterManagedScriptFactory(
-            typeId,
-            layoutFingerprint,
-            name,
-            callbackMask,
-            factory);
+        RegisterManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, factory);
     }
 
     internal static bool TryCreateScriptByName(
         string name,
         out ulong typeId,
         out ushort callbackMask,
-        out AcaciaScript? instance)
+        out AcaciaScript? instance
+    )
     {
         if (s_factoriesByName.TryGetValue(name, out var factory))
         {
@@ -210,8 +207,10 @@ public static partial class ScriptRuntime
         if (s_typeIdsByManagedType.TryGetValue(instance.GetType(), out typeId))
             return true;
 
-        if (ScriptSerializer.TryGetGeneratedTypeName(instance, out string? typeName) &&
-            s_factoriesByName.TryGetValue(typeName!, out var factory))
+        if (
+            ScriptSerializer.TryGetGeneratedTypeName(instance, out string? typeName)
+            && s_factoriesByName.TryGetValue(typeName!, out var factory)
+        )
         {
             typeId = factory.TypeId;
             return true;

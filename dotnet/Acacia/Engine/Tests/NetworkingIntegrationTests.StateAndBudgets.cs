@@ -25,18 +25,21 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
-
+public sealed partial class NetworkingIntegrationTests
+{
     [Fact]
     public void StateMachine_TransportKindRequiresExplicitValue()
     {
         Assert.Equal((byte)0, (byte)NetworkTransportKind.Unspecified);
         Assert.Throws<ArgumentException>(() =>
-            new NetworkEndpoint(NetworkTransportKind.Unspecified, "127.0.0.1", 7777));
+            new NetworkEndpoint(NetworkTransportKind.Unspecified, "127.0.0.1", 7777)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NetworkEndpoint((NetworkTransportKind)byte.MaxValue, "127.0.0.1", 7777));
+            new NetworkEndpoint((NetworkTransportKind)byte.MaxValue, "127.0.0.1", 7777)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NetworkEndpoint(NetworkTransportKind.MultipleListeners, "127.0.0.1", 7777));
+            new NetworkEndpoint(NetworkTransportKind.MultipleListeners, "127.0.0.1", 7777)
+        );
     }
 
     [Fact]
@@ -72,16 +75,11 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void StateMachine_QuicResolverBoundsAndDeduplicatesIpCandidates()
     {
-        var addresses = new List<IPAddress>
-        {
-            IPAddress.Parse("2001:db8::1"),
-            IPAddress.Parse("2001:db8::1"),
-        };
+        var addresses = new List<IPAddress> { IPAddress.Parse("2001:db8::1"), IPAddress.Parse("2001:db8::1") };
         for (int i = 1; i <= 12; i++)
             addresses.Add(IPAddress.Parse($"192.0.2.{i}"));
 
-        IReadOnlyList<IPEndPoint> candidates =
-            QuicEndpointResolver.SelectCandidates(7443, addresses);
+        IReadOnlyList<IPEndPoint> candidates = QuicEndpointResolver.SelectCandidates(7443, addresses);
 
         Assert.Equal(QuicEndpointResolver.MaxCandidates, candidates.Count);
         Assert.Equal("[2001:db8::1]:7443", candidates[0].ToString());
@@ -104,7 +102,8 @@ public sealed partial class NetworkingIntegrationTests {
     {
         NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
             new[] { new byte[] { 1, 2, 3 } },
-            new byte[] { 9, 8, 7, 6 });
+            new byte[] { 9, 8, 7, 6 }
+        );
         NetworkServerCredentialSnapshot snapshot = identity.CreateCredentialSnapshot();
 
         identity.Dispose();
@@ -128,27 +127,34 @@ public sealed partial class NetworkingIntegrationTests {
         {
             using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
                 new[] { new byte[] { 1, 2, 3 } },
-                expectedKey);
+                expectedKey
+            );
             using var start = new ManualResetEventSlim(false);
             NetworkServerCredentialSnapshot? snapshot = null;
             Exception? snapshotError = null;
-            Task snapshotTask = Task.Run(() =>
-            {
-                start.Wait();
-                try
+            Task snapshotTask = Task.Run(
+                () =>
                 {
-                    snapshot = identity.CreateCredentialSnapshot();
-                }
-                catch (Exception ex)
+                    start.Wait();
+                    try
+                    {
+                        snapshot = identity.CreateCredentialSnapshot();
+                    }
+                    catch (Exception ex)
+                    {
+                        snapshotError = ex;
+                    }
+                },
+                TestContext.Current.CancellationToken
+            );
+            Task disposeTask = Task.Run(
+                () =>
                 {
-                    snapshotError = ex;
-                }
-            }, TestContext.Current.CancellationToken);
-            Task disposeTask = Task.Run(() =>
-            {
-                start.Wait();
-                identity.Dispose();
-            }, TestContext.Current.CancellationToken);
+                    start.Wait();
+                    identity.Dispose();
+                },
+                TestContext.Current.CancellationToken
+            );
 
             start.Set();
             await Task.WhenAll(snapshotTask, disposeTask);
@@ -195,17 +201,18 @@ public sealed partial class NetworkingIntegrationTests {
         var received = new List<uint>();
         ClientId serverObservedClient = ClientId.None;
 
-        server.OnMessage<Ping>((from, ping) =>
-        {
-            serverObservedClient = from;
-            var pong = new Pong { Seq = ping.Seq };
-            server.Send(in pong, from, ChannelKind.ReliableOrdered);
-        });
+        server.OnMessage<Ping>(
+            (from, ping) =>
+            {
+                serverObservedClient = from;
+                var pong = new Pong { Seq = ping.Seq };
+                server.Send(in pong, from, ChannelKind.ReliableOrdered);
+            }
+        );
         client.OnMessage<Pong>((_, pong) => received.Add(pong.Seq));
 
         server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
-        client.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         bool sent = false;
         for (int i = 0; i < 200 && received.Count == 0; i++)
@@ -237,8 +244,7 @@ public sealed partial class NetworkingIntegrationTests {
 
         server.OnMessage<Ping>((_, ping) => received.Add(ping.Seq));
         server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
-        client.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         bool sent = false;
         const uint Expected = 0xA11CE;
@@ -256,7 +262,8 @@ public sealed partial class NetworkingIntegrationTests {
                     Assert.Single(client.Connections),
                     PingTypeId,
                     ChannelKind.ReliableOrdered,
-                    payload);
+                    payload
+                );
                 Assert.Equal((uint)NetError.None, status);
                 sent = true;
             }
@@ -272,21 +279,23 @@ public sealed partial class NetworkingIntegrationTests {
     {
         Assert.Equal(
             NetworkPayloadLimits.MaxTransportFrameBytes,
-            NetworkPayloadLimits.MaxApplicationPayloadBytes
-                + NetworkPayloadLimits.NativeCodecHeaderBytes);
+            NetworkPayloadLimits.MaxApplicationPayloadBytes + NetworkPayloadLimits.NativeCodecHeaderBytes
+        );
 
         byte[] frame = ManagedNetWire.Encode(
             1,
             ChannelKind.ReliableOrdered,
-            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]);
-        Assert.Equal(
-            ManagedNetWire.HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes,
-            frame.Length);
+            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]
+        );
+        Assert.Equal(ManagedNetWire.HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes, frame.Length);
 
-        NetException error = Assert.Throws<NetException>(() => ManagedNetWire.Encode(
-            1,
-            ChannelKind.ReliableOrdered,
-            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes + 1]));
+        NetException error = Assert.Throws<NetException>(() =>
+            ManagedNetWire.Encode(
+                1,
+                ChannelKind.ReliableOrdered,
+                new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes + 1]
+            )
+        );
         Assert.Equal(NetError.FrameTooLarge, error.Error);
     }
 
@@ -294,21 +303,23 @@ public sealed partial class NetworkingIntegrationTests {
     public void ManagedWebSocketTransport_RejectsEveryNonOrderedChannel()
     {
         using var backend = new ManagedWebSocketNetBackend();
-        foreach (ChannelKind channel in new[]
-                 {
-                     ChannelKind.ReliableUnordered,
-                     ChannelKind.Unreliable,
-                     (ChannelKind)byte.MaxValue,
-                 })
+        foreach (
+            ChannelKind channel in new[]
+            {
+                ChannelKind.ReliableUnordered,
+                ChannelKind.Unreliable,
+                (ChannelKind)byte.MaxValue,
+            }
+        )
         {
-            NetException sendRegistration = Assert.Throws<NetException>(() =>
-                backend.RegisterSend(11, channel));
-            NetException receiveRegistration = Assert.Throws<NetException>(() =>
-                backend.RegisterRecv(11, channel));
+            NetException sendRegistration = Assert.Throws<NetException>(() => backend.RegisterSend(11, channel));
+            NetException receiveRegistration = Assert.Throws<NetException>(() => backend.RegisterRecv(11, channel));
             NetException send = Assert.Throws<NetException>(() =>
-                backend.SendBytes(new ClientId(1), 11, channel, new byte[] { 1 }));
+                backend.SendBytes(new ClientId(1), 11, channel, new byte[] { 1 })
+            );
             NetException encode = Assert.Throws<NetException>(() =>
-                ManagedNetWire.Encode(11, channel, new byte[] { 1 }));
+                ManagedNetWire.Encode(11, channel, new byte[] { 1 })
+            );
 
             Assert.Equal(NetError.Conflict, sendRegistration.Error);
             Assert.Equal(NetError.Conflict, receiveRegistration.Error);
@@ -316,17 +327,10 @@ public sealed partial class NetworkingIntegrationTests {
             Assert.Equal(NetError.Conflict, encode.Error);
         }
 
-        byte[] malformed = ManagedNetWire.Encode(
-            11,
-            ChannelKind.ReliableOrdered,
-            new byte[] { 1 });
+        byte[] malformed = ManagedNetWire.Encode(11, ChannelKind.ReliableOrdered, new byte[] { 1 });
         malformed[1] = (byte)ChannelKind.ReliableUnordered;
 
-        Assert.False(ManagedNetWire.TryDecode(
-            malformed,
-            out _,
-            out _,
-            out _));
+        Assert.False(ManagedNetWire.TryDecode(malformed, out _, out _, out _));
     }
 
     [Fact]
@@ -343,7 +347,8 @@ public sealed partial class NetworkingIntegrationTests {
             server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
             await socket.ConnectAsync(
                 NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path).ToUri(),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             byte[] authentication = ManagedNetWire.EncodeAuthentication(credentialSnapshot);
             try
             {
@@ -351,7 +356,8 @@ public sealed partial class NetworkingIntegrationTests {
                     authentication.AsMemory(),
                     WebSocketMessageType.Binary,
                     true,
-                    CancellationToken.None);
+                    CancellationToken.None
+                );
             }
             finally
             {
@@ -359,25 +365,16 @@ public sealed partial class NetworkingIntegrationTests {
             }
 
             byte[] identityFrame = new byte[ManagedNetWire.IdentityFrameSize];
-            WebSocketReceiveResult identityResult = await socket.ReceiveAsync(
-                identityFrame,
-                CancellationToken.None);
+            WebSocketReceiveResult identityResult = await socket.ReceiveAsync(identityFrame, CancellationToken.None);
             Assert.Equal(WebSocketMessageType.Binary, identityResult.MessageType);
             Assert.True(identityResult.EndOfMessage);
-            Assert.True(ManagedNetWire.TryDecodeClientIdentityAssignment(
-                identityFrame.AsSpan(0, identityResult.Count),
-                out _));
+            Assert.True(
+                ManagedNetWire.TryDecodeClientIdentityAssignment(identityFrame.AsSpan(0, identityResult.Count), out _)
+            );
 
-            byte[] invalidFrame = ManagedNetWire.Encode(
-                31,
-                ChannelKind.ReliableOrdered,
-                new byte[] { 1 });
+            byte[] invalidFrame = ManagedNetWire.Encode(31, ChannelKind.ReliableOrdered, new byte[] { 1 });
             invalidFrame[1] = byte.MaxValue;
-            await socket.SendAsync(
-                invalidFrame.AsMemory(),
-                WebSocketMessageType.Binary,
-                true,
-                CancellationToken.None);
+            await socket.SendAsync(invalidFrame.AsMemory(), WebSocketMessageType.Binary, true, CancellationToken.None);
 
             byte[] closeBuffer = new byte[128];
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -395,34 +392,33 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void ManagedWebSocketTransport_DefaultFactoriesAllowOnlyLoopbackPlaintext()
     {
-        NetworkServerOptions localServer = NetworkServerOptions.WebSocket(
-            7777,
-            NewAuthenticator());
+        NetworkServerOptions localServer = NetworkServerOptions.WebSocket(7777, NewAuthenticator());
         NetworkServerOptions remoteServer = NetworkServerOptions.WebSocket(
             7777,
             NewAuthenticator(),
-            host: "game.example.test");
+            host: "game.example.test"
+        );
         NetworkClientOptions localClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("localhost", 7777),
-            NewCredentials());
+            NewCredentials()
+        );
         NetworkClientOptions remoteClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("game.example.test", 7777),
-            NewCredentials());
+            NewCredentials()
+        );
         NetworkClientOptions encryptedClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("game.example.test", 443, secure: true),
-            NewCredentials());
+            NewCredentials()
+        );
 
         Assert.Equal(0u, localServer.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
-            localClient.CredentialTransportPolicy);
+            localClient.CredentialTransportPolicy
+        );
         Assert.Equal(0u, remoteServer.Listeners[0].WebSocketSecurity!.Mode);
-        Assert.Equal(
-            NetworkCredentialTransportPolicy.RequireEncryption,
-            remoteClient.CredentialTransportPolicy);
-        Assert.Equal(
-            NetworkCredentialTransportPolicy.RequireEncryption,
-            encryptedClient.CredentialTransportPolicy);
+        Assert.Equal(NetworkCredentialTransportPolicy.RequireEncryption, remoteClient.CredentialTransportPolicy);
+        Assert.Equal(NetworkCredentialTransportPolicy.RequireEncryption, encryptedClient.CredentialTransportPolicy);
     }
 
     [Fact]
@@ -431,7 +427,8 @@ public sealed partial class NetworkingIntegrationTests {
         var budget = new ManagedWebSocketBudget(
             maximumOutboundCount: 2,
             maximumOutboundBytes: 10,
-            maximumFragmentedReceiveBytes: 8);
+            maximumFragmentedReceiveBytes: 8
+        );
 
         Assert.True(budget.TryReserveOutbound(recipientCount: 2, frameBytes: 10));
         Assert.False(budget.TryReserveOutbound(recipientCount: 1, frameBytes: 1));

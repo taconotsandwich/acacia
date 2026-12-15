@@ -16,7 +16,8 @@ internal sealed partial class ComponentEditorRegistry
 
     private ComponentEditorRegistry(
         IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries,
-        IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers)
+        IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers
+    )
     {
         this.entries = entries;
         this.drawers = drawers;
@@ -29,43 +30,49 @@ internal sealed partial class ComponentEditorRegistry
     /// </summary>
     public static ComponentEditorRegistry Create(
         IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)> editors,
-        IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)> drawers) =>
+        IEnumerable<(ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)> drawers
+    ) =>
         new(
             Choose(
                 editors,
                 editor => editor.ComponentType,
                 editor => editor.EditorType,
                 "edit",
-                "one ComponentEditor<T> per component type may be declared there."),
+                "one ComponentEditor<T> per component type may be declared there."
+            ),
             Choose(
                 drawers,
                 drawer => drawer.Attribute,
                 drawer => drawer.DrawerType,
                 "draw",
-                "one FieldDrawer per attribute type may be declared there."));
+                "one FieldDrawer per attribute type may be declared there."
+            )
+        );
 
     /// <summary>
     /// The chosen editors with their levels, so the host can choose again
     /// between them and the editors of other providers.
     /// </summary>
     public IReadOnlyList<ComponentEditorDeclaration> Declarations =>
-        entries.Values
-            .OrderBy(chosen => chosen.Entry.ComponentType, StringComparer.Ordinal)
+        entries
+            .Values.OrderBy(chosen => chosen.Entry.ComponentType, StringComparer.Ordinal)
             .Select(chosen => new ComponentEditorDeclaration(
                 chosen.Entry.ComponentType,
                 chosen.Entry.EditorType,
                 LevelName(chosen.Level),
-                chosen.Entry.Create().MultiEditSupported))
+                chosen.Entry.Create().MultiEditSupported
+            ))
             .ToArray();
 
     public IReadOnlyList<FieldDrawerDeclaration> FieldDrawerDeclarations =>
-        drawers.Values
-            .OrderBy(chosen => chosen.Entry.Attribute, StringComparer.Ordinal)
+        drawers
+            .Values.OrderBy(chosen => chosen.Entry.Attribute, StringComparer.Ordinal)
             .Select(chosen => new FieldDrawerDeclaration(
                 chosen.Entry.Attribute,
                 chosen.Entry.DrawerType,
                 LevelName(chosen.Level),
-                chosen.Entry.Create().SupportsMultiEdit))
+                chosen.Entry.Create().SupportsMultiEdit
+            ))
             .ToArray();
 
     /// <summary>The level's name in the declaration document.</summary>
@@ -102,11 +109,13 @@ internal sealed partial class ComponentEditorRegistry
         Func<TEntry, string> key,
         Func<TEntry, string> type,
         string verb,
-        string rule)
+        string rule
+    )
     {
         var chosen = new Dictionary<string, Chosen<TEntry>>(StringComparer.Ordinal);
         var declared = sources.SelectMany(source =>
-            source.Entries.Select(entry => (source.Level, source.Assembly, Entry: entry)));
+            source.Entries.Select(entry => (source.Level, source.Assembly, Entry: entry))
+        );
         foreach (var group in declared.GroupBy(declaration => key(declaration.Entry), StringComparer.Ordinal))
         {
             var level = group.Max(declaration => declaration.Level);
@@ -115,9 +124,11 @@ internal sealed partial class ComponentEditorRegistry
             {
                 var names = string.Join(
                     " and ",
-                    winners.Select(declaration => $"'{type(declaration.Entry)}' ({declaration.Assembly})"));
+                    winners.Select(declaration => $"'{type(declaration.Entry)}' ({declaration.Assembly})")
+                );
                 throw new InvalidOperationException(
-                    $"{names} both {verb} '{group.Key}' at the {level.ToString().ToLowerInvariant()} level; {rule}");
+                    $"{names} both {verb} '{group.Key}' at the {level.ToString().ToLowerInvariant()} level; {rule}"
+                );
             }
 
             chosen.Add(group.Key, new Chosen<TEntry>(level, winners[0].Entry));

@@ -22,11 +22,9 @@ public readonly struct BakeProgress : IEquatable<BakeProgress>
         Fraction = fraction;
     }
 
-    public static BakeProgress ForStage(BakeStage stage) =>
-        new(stage, (float)(byte)stage / StageCount);
+    public static BakeProgress ForStage(BakeStage stage) => new(stage, (float)(byte)stage / StageCount);
 
-    public bool Equals(BakeProgress other) =>
-        Stage == other.Stage && Fraction.Equals(other.Fraction);
+    public bool Equals(BakeProgress other) => Stage == other.Stage && Fraction.Equals(other.Fraction);
 
     public override bool Equals(object? obj) => obj is BakeProgress other && Equals(other);
 

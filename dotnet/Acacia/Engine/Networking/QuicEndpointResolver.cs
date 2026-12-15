@@ -27,7 +27,8 @@ internal static class QuicEndpointResolver
         {
             throw new NetException(
                 $"QUIC endpoint host '{host}' could not be resolved: {ex.Message}",
-                NetError.Transport);
+                NetError.Transport
+            );
         }
 
         IReadOnlyList<IPEndPoint> candidates = SelectCandidates(endpoint.Port, resolved);
@@ -35,7 +36,8 @@ internal static class QuicEndpointResolver
         {
             throw new NetException(
                 $"QUIC endpoint host '{host}' resolved no IPv4 or IPv6 addresses.",
-                NetError.Transport);
+                NetError.Transport
+            );
         }
         return candidates;
     }
@@ -46,16 +48,13 @@ internal static class QuicEndpointResolver
         return Resolve(endpoint)[0];
     }
 
-    internal static IReadOnlyList<IPEndPoint> SelectCandidates(
-        ushort port,
-        IEnumerable<IPAddress> addresses)
+    internal static IReadOnlyList<IPEndPoint> SelectCandidates(ushort port, IEnumerable<IPAddress> addresses)
     {
         var result = new List<IPEndPoint>(MaxCandidates);
         var seen = new HashSet<IPAddress>();
         foreach (IPAddress address in addresses)
         {
-            if (address.AddressFamily is not AddressFamily.InterNetwork
-                and not AddressFamily.InterNetworkV6)
+            if (address.AddressFamily is not AddressFamily.InterNetwork and not AddressFamily.InterNetworkV6)
             {
                 continue;
             }
@@ -71,10 +70,6 @@ internal static class QuicEndpointResolver
     private static string UnwrapIpv6Brackets(string host)
     {
         string trimmed = host.Trim();
-        return trimmed.Length >= 2
-            && trimmed[0] == '['
-            && trimmed[^1] == ']'
-                ? trimmed[1..^1]
-                : trimmed;
+        return trimmed.Length >= 2 && trimmed[0] == '[' && trimmed[^1] == ']' ? trimmed[1..^1] : trimmed;
     }
 }

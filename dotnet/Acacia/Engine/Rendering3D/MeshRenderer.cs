@@ -4,8 +4,8 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed partial class MeshRenderer : Renderer3D
 {
-    internal MeshRenderer(EntityRef entity) : base(entity) { }
-
+    internal MeshRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>
     /// The material drawn by this mesh renderer. Assign an authored material asset by
@@ -95,7 +95,8 @@ public sealed partial class MeshRenderer : Renderer3D
         AssetRef<MaterialAsset> material,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
-        bool castsShadows = true)
+        bool castsShadows = true
+    )
     {
         RuntimeReferenceGuards.RequireAssetId(material.Id, nameof(material));
 
@@ -134,11 +135,16 @@ public sealed partial class MeshRenderer : Renderer3D
             throw new InvalidOperationException(NativeErrors.Describe("Native MeshRenderer call failed", status));
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native MeshRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native MeshRenderer {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 }

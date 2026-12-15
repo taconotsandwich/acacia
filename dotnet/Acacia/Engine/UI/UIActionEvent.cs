@@ -17,7 +17,8 @@ public sealed record UIActionEvent(
     UIActionPayload Payload,
     string AuthoredId,
     UIElementId? CollectionView,
-    UICollectionKey? CollectionKey)
+    UICollectionKey? CollectionKey
+)
 {
     /// <summary>
     /// The deepest element the action happened on. It is <see cref="Source"/>
@@ -46,6 +47,5 @@ public sealed record UIActionEvent(
     /// click or a change, reports only its end, which is what is asked for
     /// when no phase is named.
     /// </summary>
-    public bool Is(UIEventId @event, UIEventPhase phase = UIEventPhase.End) =>
-        Event == @event && Phase == phase;
+    public bool Is(UIEventId @event, UIEventPhase phase = UIEventPhase.End) => Event == @event && Phase == phase;
 }

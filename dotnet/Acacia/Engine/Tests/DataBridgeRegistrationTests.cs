@@ -15,7 +15,8 @@ public sealed class DataBridgeRegistrationTests
         Register(0x5EED_0000_0000_0001UL, name, typeof(TestDataAsset), static () => new TestDataAsset());
 
         var error = Assert.Throws<InvalidOperationException>(() =>
-            Register(0x5EED_0000_0000_0002UL, name, typeof(EnumDataAsset), static () => new EnumDataAsset()));
+            Register(0x5EED_0000_0000_0002UL, name, typeof(EnumDataAsset), static () => new EnumDataAsset())
+        );
 
         Assert.Contains($"'{typeof(TestDataAsset).FullName}'", error.Message);
         Assert.Contains($"'{typeof(EnumDataAsset).FullName}'", error.Message);

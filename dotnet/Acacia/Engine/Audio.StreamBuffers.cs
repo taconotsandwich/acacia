@@ -8,9 +8,19 @@ public static partial class Audio
         get
         {
             FfiAudioStreamBufferStatus value;
-            AudioInterop.Check(NativeMethods.acacia_audio_get_stream_buffer_status((IntPtr)(&value)), "Stream buffer status read failed");
-            return new(value.ActiveDecoders, value.PendingDecoders, value.BufferedFrames,
-                value.CapacityFrames, value.RequestedCapacityFrames, value.RefillCount, value.DecodedFrames);
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_get_stream_buffer_status((IntPtr)(&value)),
+                "Stream buffer status read failed"
+            );
+            return new(
+                value.ActiveDecoders,
+                value.PendingDecoders,
+                value.BufferedFrames,
+                value.CapacityFrames,
+                value.RequestedCapacityFrames,
+                value.RefillCount,
+                value.DecodedFrames
+            );
         }
     }
 
@@ -20,13 +30,26 @@ public static partial class Audio
         get
         {
             FfiAudioStreamBufferOptions value;
-            AudioInterop.Check(NativeMethods.acacia_audio_get_stream_buffers((IntPtr)(&value)), "Stream buffer configuration read failed");
-            return new AudioStreamBufferOptions { RingMs = value.RingMs, DecodeFrames = value.DecodeFrames, ReadChunkBytes = value.ReadChunkBytes, RefillPercent = value.RefillPercent, PrebufferPercent = value.PrebufferPercent };
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_get_stream_buffers((IntPtr)(&value)),
+                "Stream buffer configuration read failed"
+            );
+            return new AudioStreamBufferOptions
+            {
+                RingMs = value.RingMs,
+                DecodeFrames = value.DecodeFrames,
+                ReadChunkBytes = value.ReadChunkBytes,
+                RefillPercent = value.RefillPercent,
+                PrebufferPercent = value.PrebufferPercent,
+            };
         }
         set
         {
             FfiAudioStreamBufferOptions native = value.ToNative();
-            AudioInterop.Check(NativeMethods.acacia_audio_set_stream_buffers((IntPtr)(&native)), "Stream buffer configuration change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_set_stream_buffers((IntPtr)(&native)),
+                "Stream buffer configuration change failed"
+            );
         }
     }
 }

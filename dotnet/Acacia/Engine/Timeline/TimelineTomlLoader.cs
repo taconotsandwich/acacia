@@ -57,8 +57,7 @@ public static partial class TimelineTomlLoader
         RejectUnknownKeys(timeline, "schema", "duration", "bindings", "tracks", "markers", "groups");
         string schema = ReadString(timeline, "schema");
         if (!string.Equals(schema, TimelineDefinition.SchemaId, StringComparison.Ordinal))
-            throw new FormatException(
-                $"timeline TOML: schema must be '{TimelineDefinition.SchemaId}'");
+            throw new FormatException($"timeline TOML: schema must be '{TimelineDefinition.SchemaId}'");
         float duration = ReadFloat(timeline, "duration");
 
         var bindings = new List<TimelineBindingSlot>();
@@ -126,8 +125,10 @@ public static partial class TimelineTomlLoader
                 track.AddClip(LoadClip(typeName, entry, clipEntry));
         }
 
-        if (TryReadBool(entry, "muted", out bool muted)) track.Muted = muted;
-        if (TryReadBool(entry, "locked", out bool locked)) track.Locked = locked;
+        if (TryReadBool(entry, "muted", out bool muted))
+            track.Muted = muted;
+        if (TryReadBool(entry, "locked", out bool locked))
+            track.Locked = locked;
 
         return track;
     }
@@ -135,7 +136,8 @@ public static partial class TimelineTomlLoader
     private static TimelineClip LoadClip(
         string trackTypeName,
         IReadOnlyDictionary<string, object?> trackEntry,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         float startTime = ReadFloat(clipEntry, "start");
         float duration = ReadFloatOrDefault(clipEntry, "duration", 0f);
@@ -148,16 +150,35 @@ public static partial class TimelineTomlLoader
         {
             clip = trackTypeName switch
             {
-                "Transform3DPosition" or "Transform3DScale" =>
-                    BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry),
-                "Transform3DRotation" =>
-                    BuildCurveClip<Quaternion>(TimelineTomlReaders.ReadQuaternion, id, startTime, duration, clipEntry),
-                "Transform2DPosition" or "Transform2DScale" =>
-                    BuildCurveClip<Vector2>(TimelineTomlReaders.ReadVector2, id, startTime, duration, clipEntry),
-                "Transform2DRotation" =>
-                    BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry),
-                "AnimationOverride" =>
-                    BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
+                "Transform3DPosition" or "Transform3DScale" => BuildCurveClip<Vector3>(
+                    TimelineTomlReaders.ReadVector3,
+                    id,
+                    startTime,
+                    duration,
+                    clipEntry
+                ),
+                "Transform3DRotation" => BuildCurveClip<Quaternion>(
+                    TimelineTomlReaders.ReadQuaternion,
+                    id,
+                    startTime,
+                    duration,
+                    clipEntry
+                ),
+                "Transform2DPosition" or "Transform2DScale" => BuildCurveClip<Vector2>(
+                    TimelineTomlReaders.ReadVector2,
+                    id,
+                    startTime,
+                    duration,
+                    clipEntry
+                ),
+                "Transform2DRotation" => BuildCurveClip<float>(
+                    TimelineTomlReaders.ReadFloat,
+                    id,
+                    startTime,
+                    duration,
+                    clipEntry
+                ),
+                "AnimationOverride" => BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
                 "Control" => BuildControlClip(id, startTime, duration, clipEntry),
                 "NestedTimeline" => BuildNestedTimelineClip(id, startTime, duration, clipEntry),
@@ -168,10 +189,12 @@ public static partial class TimelineTomlLoader
                     id,
                     startTime,
                     componentTypeName: ReadString(trackEntry, "component"),
-                    methodName: ReadString(trackEntry, "method")),
+                    methodName: ReadString(trackEntry, "method")
+                ),
                 "Audio" => BuildAudioClip(id, startTime, duration, clipEntry),
                 _ => throw new InvalidOperationException(
-                    $"timeline TOML: built-in track type '{trackTypeName}' has no clip builder"),
+                    $"timeline TOML: built-in track type '{trackTypeName}' has no clip builder"
+                ),
             };
         }
         else if (TimelineClipBuilderRegistry.TryGet(trackTypeName, out var custom) && custom is not null)
@@ -181,7 +204,8 @@ public static partial class TimelineTomlLoader
         else
         {
             throw new FormatException(
-                $"timeline TOML: track type '{trackTypeName}' requires a registered clip builder");
+                $"timeline TOML: track type '{trackTypeName}' requires a registered clip builder"
+            );
         }
 
         ApplyClipTimingOptions(clip, clipEntry);
@@ -192,71 +216,79 @@ public static partial class TimelineTomlLoader
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         return new TimelineControlClip(
             id,
             startTime,
             duration,
             new TimelineBindingId(ReadString(clipEntry, "binding")),
-            ParseControlMode(ReadString(clipEntry, "mode")));
+            ParseControlMode(ReadString(clipEntry, "mode"))
+        );
     }
 
     private static TimelineNestedTimelineClip BuildNestedTimelineClip(
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         return new TimelineNestedTimelineClip(
             id,
             startTime,
             duration,
-            new TimelineBindingId(ReadString(clipEntry, "binding")));
+            new TimelineBindingId(ReadString(clipEntry, "binding"))
+        );
     }
 
     private static TimelineCameraCutClip BuildCameraCutClip(
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         return new TimelineCameraCutClip(
             id,
             startTime,
             duration,
-            new TimelineBindingId(ReadString(clipEntry, "camera")));
+            new TimelineBindingId(ReadString(clipEntry, "camera"))
+        );
     }
 
     private static TimelineCameraBlendClip BuildCameraBlendClip(
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
-        var blendCurve = ReadStringOrNull(clipEntry, "blend_curve") is { } rawCurve
-            ? ParseEase(rawCurve)
-            : Ease.Linear;
+        var blendCurve = ReadStringOrNull(clipEntry, "blend_curve") is { } rawCurve ? ParseEase(rawCurve) : Ease.Linear;
         return new TimelineCameraBlendClip(
             id,
             startTime,
             duration,
             new TimelineBindingId(ReadString(clipEntry, "from_camera")),
             new TimelineBindingId(ReadString(clipEntry, "to_camera")),
-            blendCurve);
+            blendCurve
+        );
     }
 
     private static TimelinePlayableClip BuildPlayableClip(
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         return new TimelinePlayableClip(
             id,
             startTime,
             duration,
-            new TimelineBindingId(ReadString(clipEntry, "binding")));
+            new TimelineBindingId(ReadString(clipEntry, "binding"))
+        );
     }
 
     internal delegate T CurveValueReader<T>(IReadOnlyDictionary<string, object?> entry, string key);
@@ -289,7 +321,8 @@ public static partial class TimelineTomlLoader
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         RejectUnknownKeys(clipEntry, CurveClipKeys);
         return BuildCurveClip(readKey.Read, id, startTime, duration, clipEntry);
@@ -300,7 +333,8 @@ public static partial class TimelineTomlLoader
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         CurveInterpolation interpolation = TimelineCurveClip<T>.IsDiscreteValue
             ? ReadDiscreteInterpolation(clipEntry)
@@ -317,9 +351,13 @@ public static partial class TimelineTomlLoader
     // A discrete value only steps, so its clips may leave the mode out.
     private static CurveInterpolation ReadDiscreteInterpolation(IReadOnlyDictionary<string, object?> clipEntry)
     {
-        if (!clipEntry.TryGetValue("interpolation", out var raw) || raw is null) return CurveInterpolation.Step;
-        if (raw is string name && DataValueReader.TryParseEnum(name, out CurveInterpolation mode)
-            && mode == CurveInterpolation.Step)
+        if (!clipEntry.TryGetValue("interpolation", out var raw) || raw is null)
+            return CurveInterpolation.Step;
+        if (
+            raw is string name
+            && DataValueReader.TryParseEnum(name, out CurveInterpolation mode)
+            && mode == CurveInterpolation.Step
+        )
             return mode;
         throw new FormatException($"timeline TOML: 'interpolation' must be Step for a discrete value (got '{raw}')");
     }
@@ -329,31 +367,32 @@ public static partial class TimelineTomlLoader
         float startTime,
         float duration,
         IReadOnlyDictionary<string, object?> trackEntry,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         var curveClip = BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry);
         string parameterName = ReadString(trackEntry, "parameter");
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
 
-    private static string FormatRetiredUIPropertyDiagnostic(
-        IReadOnlyDictionary<string, object?> entry,
-        int trackIndex)
+    private static string FormatRetiredUIPropertyDiagnostic(IReadOnlyDictionary<string, object?> entry, int trackIndex)
     {
-        string? trackId = entry.TryGetValue("id", out var rawTrackId) && rawTrackId is string tid
-            && !string.IsNullOrWhiteSpace(tid)
-            ? tid.Trim()
-            : null;
+        string? trackId =
+            entry.TryGetValue("id", out var rawTrackId) && rawTrackId is string tid && !string.IsNullOrWhiteSpace(tid)
+                ? tid.Trim()
+                : null;
         if (TryReadTableList(entry, "clips", out var clipEntries) && clipEntries.Count > 0)
         {
             var clipSites = new string[clipEntries.Count];
             for (int i = 0; i < clipEntries.Count; i++)
             {
                 string site = $"tracks[{trackIndex}].clips[{i}]";
-                string? clipId = clipEntries[i].TryGetValue("id", out var rawClipId) && rawClipId is string cid
+                string? clipId =
+                    clipEntries[i].TryGetValue("id", out var rawClipId)
+                    && rawClipId is string cid
                     && !string.IsNullOrWhiteSpace(cid)
-                    ? cid.Trim()
-                    : null;
+                        ? cid.Trim()
+                        : null;
                 clipSites[i] = clipId is not null ? $"clip '{clipId}' ({site})" : site;
             }
             string joined = string.Join(", ", clipSites);
@@ -371,7 +410,8 @@ public static partial class TimelineTomlLoader
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         string sound = ReadString(clipEntry, "sound");
         var clip = new TimelineAudioClip(id, startTime, duration, ParseAssetRef<AudioClipAsset>(sound, "sound"));
@@ -387,21 +427,23 @@ public static partial class TimelineTomlLoader
         float startTime,
         float duration,
         IReadOnlyDictionary<string, object?> trackEntry,
-        IReadOnlyDictionary<string, object?> clipEntry)
+        IReadOnlyDictionary<string, object?> clipEntry
+    )
     {
         return new TimelineActivationClip(id, startTime, duration)
         {
-            ActiveWhenInClip = TryReadBool(clipEntry, "active_when_in_clip", out bool clipValue)
-                ? clipValue
-                : true,
+            ActiveWhenInClip = TryReadBool(clipEntry, "active_when_in_clip", out bool clipValue) ? clipValue : true,
         };
     }
 
     private static void ApplyClipTimingOptions(TimelineClip clip, IReadOnlyDictionary<string, object?> entry)
     {
-        if (TryReadFloat(entry, "speed", out float speed)) clip.SpeedMultiplier = speed;
-        if (TryReadFloat(entry, "blend_in", out float bin)) clip.BlendInDuration = bin;
-        if (TryReadFloat(entry, "blend_out", out float bout)) clip.BlendOutDuration = bout;
+        if (TryReadFloat(entry, "speed", out float speed))
+            clip.SpeedMultiplier = speed;
+        if (TryReadFloat(entry, "blend_in", out float bin))
+            clip.BlendInDuration = bin;
+        if (TryReadFloat(entry, "blend_out", out float bout))
+            clip.BlendOutDuration = bout;
         if (ReadStringOrNull(entry, "blend_in_curve") is { } bic)
             clip.BlendInCurve = ParseEase(bic);
         if (ReadStringOrNull(entry, "blend_out_curve") is { } boc)
@@ -427,7 +469,7 @@ public static partial class TimelineTomlLoader
             typeId: LookupMarkerTypeId(ReadString(entry, "type")),
             time: ReadFloat(entry, "time"),
             bindingId: bindingId,
-            payload: ReadPayload(entry));
+            payload: ReadPayload(entry)
+        );
     }
-
 }

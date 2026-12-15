@@ -5,7 +5,6 @@ namespace Acacia.Engine.Timeline;
 
 public static partial class TimelineTomlLoader
 {
-
     private static TrackGroup LoadGroup(IReadOnlyDictionary<string, object?> entry)
     {
         RejectUnknownKeys(entry, "id", "name", "tracks");
@@ -18,7 +17,8 @@ public static partial class TimelineTomlLoader
             {
                 if (item is not string trackId)
                     throw new FormatException(
-                        $"timeline TOML: tracks element must be a track id string (got {item?.GetType()})");
+                        $"timeline TOML: tracks element must be a track id string (got {item?.GetType()})"
+                    );
                 trackIds.Add(new TimelineTrackId(trackId));
             }
         }
@@ -55,9 +55,7 @@ public static partial class TimelineTomlLoader
         throw new FormatException($"timeline TOML: unknown marker type '{typeName}'");
     }
 
-    private static void RejectUnknownKeys(
-        IReadOnlyDictionary<string, object?> entry,
-        params string[] allowedKeys)
+    private static void RejectUnknownKeys(IReadOnlyDictionary<string, object?> entry, params string[] allowedKeys)
     {
         var allowed = new HashSet<string>(allowedKeys, StringComparer.Ordinal);
         foreach (var key in entry.Keys)
@@ -101,9 +99,13 @@ public static partial class TimelineTomlLoader
         var baseKeys = ClipKeys;
         return typeName switch
         {
-            "Transform3DPosition" or "Transform3DRotation" or "Transform3DScale" or "AnimationOverride"
-                or "Transform2DPosition" or "Transform2DRotation" or "Transform2DScale" =>
-                CurveClipKeys,
+            "Transform3DPosition"
+            or "Transform3DRotation"
+            or "Transform3DScale"
+            or "AnimationOverride"
+            or "Transform2DPosition"
+            or "Transform2DRotation"
+            or "Transform2DScale" => CurveClipKeys,
             "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
             "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),
             "MethodCall" => baseKeys,
@@ -123,13 +125,17 @@ public static partial class TimelineTomlLoader
     // Primitive readers -- handle TOML numeric type normalization without accepting strings.
     // -----------------------------------------------------------------
 
-    private static bool TryReadRawList(IReadOnlyDictionary<string, object?> entry, string key,
-        out IReadOnlyList<object?> items)
+    private static bool TryReadRawList(
+        IReadOnlyDictionary<string, object?> entry,
+        string key,
+        out IReadOnlyList<object?> items
+    )
     {
         if (entry.TryGetValue(key, out var raw) && raw is System.Collections.IEnumerable enumerable)
         {
             var list = new List<object?>();
-            foreach (var element in enumerable) list.Add(element);
+            foreach (var element in enumerable)
+                list.Add(element);
             items = list;
             return true;
         }
@@ -156,22 +162,21 @@ public static partial class TimelineTomlLoader
             return payload;
         }
         throw new FormatException(
-            $"timeline TOML: payload must be an inline table with string values (got {raw.GetType()})");
+            $"timeline TOML: payload must be an inline table with string values (got {raw.GetType()})"
+        );
     }
 
     private static void AddPayloadValue(Dictionary<string, string> payload, string key, object? value)
     {
         if (value is not string text)
             throw new FormatException(
-                $"timeline TOML: payload key '{key}' must be a string value (got {value?.GetType()})");
+                $"timeline TOML: payload key '{key}' must be a string value (got {value?.GetType()})"
+            );
         payload[key] = text;
     }
 
-
     private static Ease ParseEase(string raw) =>
-        Ease.TryFromName(raw, out Ease ease)
-            ? ease
-            : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
+        Ease.TryFromName(raw, out Ease ease) ? ease : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
 
     private static ClipExtrapolation ParseExtrapolation(string raw) =>
         DataValueReader.TryParseEnum(raw, out ClipExtrapolation mode)
@@ -192,12 +197,13 @@ public static partial class TimelineTomlLoader
     /// Read an asset reference from a document string: empty is <c>Empty</c>, an asset id is
     /// that asset, and anything else fails the load naming <paramref name="field"/>.
     /// </summary>
-    internal static AssetRef<T> ParseAssetRef<T>(string raw, string field) where T : Asset
+    internal static AssetRef<T> ParseAssetRef<T>(string raw, string field)
+        where T : Asset
     {
-        if (string.IsNullOrEmpty(raw)) return AssetRef<T>.Empty;
+        if (string.IsNullOrEmpty(raw))
+            return AssetRef<T>.Empty;
         return AssetRef<T>.TryParse(raw, out var parsed)
             ? parsed
             : throw new FormatException($"timeline TOML: invalid {field} asset id '{raw}'");
     }
-
 }

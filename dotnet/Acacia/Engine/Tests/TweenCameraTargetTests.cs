@@ -19,21 +19,29 @@ public sealed class TweenCameraTargetTests
         WithCamera(kind, entity =>
         {
             var camera = kind == 2 ? CameraRef.From(new Camera2D(entity)) : CameraRef.From(new Camera3D(entity));
-            var target = kind == 0 ? TweenTargets.CameraFieldOfView(camera) : TweenTargets.CameraOrthographicSize(camera);
+            var target =
+                kind == 0 ? TweenTargets.CameraFieldOfView(camera) : TweenTargets.CameraOrthographicSize(camera);
             float end = kind == 0 ? 3f : 0.1f;
             int completions = 0;
-            var handle = TweenClip.To(target, end, 1, Manual with { Ease = Ease.Back(EaseDirection.Out, 2) })
-                .Play().OnComplete(() => completions++);
+            var handle = TweenClip
+                .To(target, end, 1, Manual with { Ease = Ease.Back(EaseDirection.Out, 2) })
+                .Play()
+                .OnComplete(() => completions++);
             TweenPlugin.Advance(0.5);
             Assert.True(handle.IsActive);
-            if (kind == 0) Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Fov);
-            else if (kind == 2) Assert.True(float.IsFinite(NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits)));
+            if (kind == 0)
+                Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Fov);
+            else if (kind == 2)
+                Assert.True(float.IsFinite(NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits)));
             TweenPlugin.Advance(0.5);
             Assert.False(handle.IsActive);
             Assert.Equal(1, completions);
-            if (kind == 0) Assert.Equal(end, new Camera3D(entity).Fov);
-            else if (kind == 1) Assert.Equal(end, new Camera3D(entity).OrthographicSize, 5);
-            else Assert.Equal(30f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits), 3);
+            if (kind == 0)
+                Assert.Equal(end, new Camera3D(entity).Fov);
+            else if (kind == 1)
+                Assert.Equal(end, new Camera3D(entity).OrthographicSize, 5);
+            else
+                Assert.Equal(30f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits), 3);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }
@@ -48,10 +56,17 @@ public sealed class TweenCameraTargetTests
             var camera = new Camera3D(entity);
             var target = TweenTargets.CameraFieldOfView(CameraRef.From(camera));
             int calls = 0;
-            var handle = TweenClip.To(target, 2f, 1).Append(TweenClip.To(target, 1f, 1)).With(Manual)
-                .Play().OnComplete(() => calls++);
-            if (small) for (int i = 0; i < 6; i++) TweenPlugin.Advance(0.25);
-            else TweenPlugin.Advance(1.5);
+            var handle = TweenClip
+                .To(target, 2f, 1)
+                .Append(TweenClip.To(target, 1f, 1))
+                .With(Manual)
+                .Play()
+                .OnComplete(() => calls++);
+            if (small)
+                for (int i = 0; i < 6; i++)
+                    TweenPlugin.Advance(0.25);
+            else
+                TweenPlugin.Advance(1.5);
             Assert.Equal(1.5f, camera.Fov);
             TweenPlugin.Advance(0.5);
             Assert.False(handle.IsActive);
@@ -67,13 +82,16 @@ public sealed class TweenCameraTargetTests
         WithCamera(1, entity =>
         {
             var camera = new Camera3D(entity);
-            var handle = TweenClip.To(TweenTargets.CameraOrthographicSize(CameraRef.From(camera)), 8f, 1, Manual).Play();
+            var handle = TweenClip
+                .To(TweenTargets.CameraOrthographicSize(CameraRef.From(camera)), 8f, 1, Manual)
+                .Play();
             TweenPlugin.Advance(0.5);
             Assert.Equal(6f, camera.OrthographicSize);
             Assert.Equal(2f, camera.Aspect);
             Assert.Equal(0.5f, camera.Near);
             Assert.Equal(500f, camera.Far);
-            handle.Complete(); TweenPlugin.DrainCallbacks();
+            handle.Complete();
+            TweenPlugin.DrainCallbacks();
             Assert.Equal(8f, camera.OrthographicSize);
         });
     }
@@ -110,14 +128,33 @@ public sealed class TweenCameraTargetTests
         WithCamera(0, entity =>
         {
             var camera = new Camera3D(entity);
-            var handle = TweenClip.To(TweenTargets.CameraFieldOfView(CameraRef.From(camera)), 2f, 1,
-                Manual with { Delay = paused ? 0 : 100 }).Play();
+            var handle = TweenClip
+                .To(
+                    TweenTargets.CameraFieldOfView(CameraRef.From(camera)),
+                    2f,
+                    1,
+                    Manual with
+                    {
+                        Delay = paused ? 0 : 100,
+                    }
+                )
+                .Play();
             int calls = 0;
-            handle.OnTerminated(result => { Assert.Equal(TweenOutcome.BindingInvalidated, result.Outcome); calls++; });
-            if (paused) handle.Pause();
+            handle.OnTerminated(result =>
+            {
+                Assert.Equal(TweenOutcome.BindingInvalidated, result.Outcome);
+                calls++;
+            });
+            if (paused)
+                handle.Pause();
             camera.ProjectionType = ProjectionType.Orthographic;
-            if (complete) { handle.Complete(); TweenPlugin.DrainCallbacks(); }
-            else TweenPlugin.Advance(0.1);
+            if (complete)
+            {
+                handle.Complete();
+                TweenPlugin.DrainCallbacks();
+            }
+            else
+                TweenPlugin.Advance(0.1);
             Assert.False(handle.IsActive);
             Assert.Equal(1, calls);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
@@ -138,7 +175,8 @@ public sealed class TweenCameraTargetTests
             var secondWait = second.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             Assert.Equal(TweenOutcome.Replaced, firstWait.Outcome());
-            Tween.KillAll(entity); TweenPlugin.DrainCallbacks();
+            Tween.KillAll(entity);
+            TweenPlugin.DrainCallbacks();
             Assert.Equal(TweenOutcome.Killed, secondWait.Outcome());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
@@ -152,7 +190,11 @@ public sealed class TweenCameraTargetTests
             var target = TweenTargets.CameraFieldOfView(CameraRef.From(new Camera3D(entity)));
             var handle = TweenClip.To(target, 2f, 1, Manual with { Delay = 100 }).Play();
             int calls = 0;
-            handle.OnTerminated(result => { Assert.Equal(TweenOutcome.TargetDestroyed, result.Outcome); calls++; });
+            handle.OnTerminated(result =>
+            {
+                Assert.Equal(TweenOutcome.TargetDestroyed, result.Outcome);
+                calls++;
+            });
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity.Inner));
             TweenPlugin.Advance(0.1);
             Assert.False(handle.IsActive);
@@ -168,17 +210,36 @@ public sealed class TweenCameraTargetTests
         {
             var camera = CameraRef.From(new Camera3D(entity));
             foreach (float invalid in new[] { 0f, -1f, MathF.PI, 4f })
-                Assert.Equal(TweenError.InvalidValue, Assert.Throws<TweenException>(() =>
-                    TweenClip.To(TweenTargets.CameraFieldOfView(camera), invalid, 1, Manual).Play()).Error);
-            Assert.Equal(TweenError.MissingBinding, Assert.Throws<TweenException>(() =>
-                TweenClip.To(TweenTargets.CameraOrthographicSize(camera), 10f, 1, Manual).Play()).Error);
+                Assert.Equal(
+                    TweenError.InvalidValue,
+                    Assert
+                        .Throws<TweenException>(() =>
+                            TweenClip.To(TweenTargets.CameraFieldOfView(camera), invalid, 1, Manual).Play()
+                        )
+                        .Error
+                );
+            Assert.Equal(
+                TweenError.MissingBinding,
+                Assert
+                    .Throws<TweenException>(() =>
+                        TweenClip.To(TweenTargets.CameraOrthographicSize(camera), 10f, 1, Manual).Play()
+                    )
+                    .Error
+            );
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }
 
     private static void WithCamera(byte kind, Action<EntityRef> action)
     {
-        if (!NativeFfiFixture.IsAvailable("tween camera adapters", "acacia_test_tween_camera_create", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "tween camera adapters",
+                "acacia_test_tween_camera_create",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -187,6 +248,10 @@ public sealed class TweenCameraTargetTests
             Assert.NotEqual(0ul, entity);
             action(new EntityRef(new Entity { Bits = entity }));
         }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

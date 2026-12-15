@@ -34,16 +34,34 @@ public sealed partial class Animator3D
             {
                 BoneIndex = (uint)binding.BoneIndex,
                 Body = binding.Body.Entity.Inner,
-                OffsetPosition = new Vec3 { X = binding.BodyOffsetPosition.X, Y = binding.BodyOffsetPosition.Y, Z = binding.BodyOffsetPosition.Z },
-                OffsetRotation = new Quat { X = binding.BodyOffsetRotation.X, Y = binding.BodyOffsetRotation.Y, Z = binding.BodyOffsetRotation.Z, W = binding.BodyOffsetRotation.W },
+                OffsetPosition = new Vec3
+                {
+                    X = binding.BodyOffsetPosition.X,
+                    Y = binding.BodyOffsetPosition.Y,
+                    Z = binding.BodyOffsetPosition.Z,
+                },
+                OffsetRotation = new Quat
+                {
+                    X = binding.BodyOffsetRotation.X,
+                    Y = binding.BodyOffsetRotation.Y,
+                    Z = binding.BodyOffsetRotation.Z,
+                    W = binding.BodyOffsetRotation.W,
+                },
                 PhysicsWeight = binding.PhysicsWeight,
             };
         }
         unsafe
         {
             fixed (FfiRagdollBone* pointer = native)
-                ThrowIfFailed(NativeMethods.acacia_animator3d_configure_ragdoll(
-                    Entity.Inner, (uint)recoveryRootBone, (nint)pointer, native.Length), "Ragdoll configuration failed");
+                ThrowIfFailed(
+                    NativeMethods.acacia_animator3d_configure_ragdoll(
+                        Entity.Inner,
+                        (uint)recoveryRootBone,
+                        (nint)pointer,
+                        native.Length
+                    ),
+                    "Ragdoll configuration failed"
+                );
         }
     }
 
@@ -57,10 +75,18 @@ public sealed partial class Animator3D
     {
         unsafe
         {
-            byte phase, ownsRootMotion;
+            byte phase,
+                ownsRootMotion;
             float weight;
-            ThrowIfFailed(NativeMethods.acacia_animator3d_ragdoll_state(
-                Entity.Inner, (nint)(&phase), (nint)(&weight), (nint)(&ownsRootMotion)), "Ragdoll state read failed");
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_ragdoll_state(
+                    Entity.Inner,
+                    (nint)(&phase),
+                    (nint)(&weight),
+                    (nint)(&ownsRootMotion)
+                ),
+                "Ragdoll state read failed"
+            );
             var value = (RagdollPhase)phase;
             EnumGuards.ThrowIfUndefined(value, nameof(RagdollPhase));
             AnimationGraph.RequireFinite(weight, nameof(RagdollState.Weight));
@@ -71,9 +97,16 @@ public sealed partial class Animator3D
     private void TransitionRagdoll(bool simulate, float blendSeconds)
     {
         AnimationGraph.RequireFinite(blendSeconds, nameof(blendSeconds));
-        if (blendSeconds < 0f) throw new ArgumentOutOfRangeException(nameof(blendSeconds));
-        ThrowIfFailed(NativeMethods.acacia_animator3d_ragdoll_transition(
-            Entity.Inner, simulate ? (byte)1 : (byte)0, blendSeconds), "Ragdoll transition failed");
+        if (blendSeconds < 0f)
+            throw new ArgumentOutOfRangeException(nameof(blendSeconds));
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_ragdoll_transition(
+                Entity.Inner,
+                simulate ? (byte)1 : (byte)0,
+                blendSeconds
+            ),
+            "Ragdoll transition failed"
+        );
     }
 }
 #endif

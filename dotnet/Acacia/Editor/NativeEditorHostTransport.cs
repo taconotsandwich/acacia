@@ -45,16 +45,15 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         ObjectDisposedException.ThrowIf(disposed, this);
 
         var requestBytes = Encoding.UTF8.GetBytes(requestJson);
-        var requestHandle = System.Runtime.InteropServices.GCHandle.Alloc(
-            requestBytes,
-            GCHandleType.Pinned);
+        var requestHandle = System.Runtime.InteropServices.GCHandle.Alloc(requestBytes, GCHandleType.Pinned);
         NativeBuffer response;
         try
         {
             response = NativeMethods.acacia_editor_host_dispatch_json(
                 host,
                 requestHandle.AddrOfPinnedObject(),
-                (UIntPtr)requestBytes.Length);
+                (UIntPtr)requestBytes.Length
+            );
         }
         finally
         {
@@ -99,9 +98,9 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
                 return;
             }
 
-            NativeLibrary.SetDllImportResolver(
-                typeof(NativeEditorHostTransport).Assembly,
-                static (libraryName, _, _) => ResolveLibrary(libraryName));
+            NativeLibrary.SetDllImportResolver(typeof(NativeEditorHostTransport).Assembly, static (libraryName, _, _) =>
+                ResolveLibrary(libraryName)
+            );
             resolverInstalled = true;
         }
     }
@@ -140,7 +139,8 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         internal static partial NativeBuffer acacia_editor_host_dispatch_json(
             ulong host,
             nint requestPtr,
-            UIntPtr requestLen);
+            UIntPtr requestLen
+        );
 
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -168,8 +168,10 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
             lock (ResolverGate)
             {
-                if (RegisteredLibraryPaths.TryGetValue(libraryName, out var registeredPath)
-                    && registeredPath == libraryPath)
+                if (
+                    RegisteredLibraryPaths.TryGetValue(libraryName, out var registeredPath)
+                    && registeredPath == libraryPath
+                )
                 {
                     RegisteredLibraryPaths.Remove(libraryName);
                 }

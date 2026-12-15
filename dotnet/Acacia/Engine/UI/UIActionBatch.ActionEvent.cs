@@ -10,4 +10,5 @@ public sealed partial record UIActionBatch(
     UIActionCursor FirstCursor,
     UIActionCursor NextCursor,
     UIActionReadError? Error,
-    ImmutableArray<UIActionEvent> Events);
+    ImmutableArray<UIActionEvent> Events
+);

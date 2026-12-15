@@ -4,10 +4,10 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -24,8 +24,8 @@ public partial class SourceGeneratorTests
 
     // What InspectorPins.Load prints for a fresh window read from the fixture.
     private const string RestoredInspector =
-        "-12|Inspécteur 世|Assets|7|0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0|3,1,2|b,a|" +
-        "ignore-case|Name=120,Type=80|Scene,Assets|4,2.5|root:0.5,-1.25|transient=0";
+        "-12|Inspécteur 世|Assets|7|0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0|3,1,2|b,a|"
+        + "ignore-case|Name=120,Type=80|Scene,Assets|4,2.5|root:0.5,-1.25|transient=0";
 
     [Fact]
     public void SerializationGolden_WindowStateEncodesToItsFixture()
@@ -56,8 +56,8 @@ public partial class SourceGeneratorTests
         fixture.Run(declared =>
         {
             Type pins = declared.Fixture.GetType("SnapshotEditor.InspectorPins", throwOnError: true)!;
-            object restored = pins.GetMethod("Load", AnyStatic)!.Invoke(
-                null, new object[] { SerializationFixtures.Read("window_state/inspector.aval") })!;
+            object restored = pins.GetMethod("Load", AnyStatic)!
+                .Invoke(null, new object[] { SerializationFixtures.Read("window_state/inspector.aval") })!;
 
             Assert.Equal(RestoredInspector, (string)restored);
         });
@@ -72,10 +72,16 @@ public partial class SourceGeneratorTests
     public void SerializationGolden_GameplayFrameRoundTripsThroughItsFixture()
     {
         Compilation output = RunInputAndNetworkingGenerators(
-            FrameRpcScript, FixedStepAsset, out ImmutableArray<Diagnostic> diagnostics);
+            FrameRpcScript,
+            FixedStepAsset,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(SerializationGolden_GameplayFrameRoundTripsThroughItsFixture), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(SerializationGolden_GameplayFrameRoundTripsThroughItsFixture),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -86,11 +92,14 @@ public partial class SourceGeneratorTests
                 new InputButtonState(false, 0, false),
                 new InputButtonState(true, 2, true),
                 new Vector2(1f, -0.5f),
-                0.25f)!;
+                0.25f
+            )!;
             MethodInfo echo = assembly.GetType("Game.FrameEcho", throwOnError: true)!.GetMethod("Write")!;
 
             byte[] bytes = SerializationFixtures.AssertBytes(
-                "input/gameplay_frame.bin", (byte[])echo.Invoke(null, new[] { frame })!);
+                "input/gameplay_frame.bin",
+                (byte[])echo.Invoke(null, new[] { frame })!
+            );
 
             Type pilotType = assembly.GetType("Game.Pilot", throwOnError: true)!;
             var pilot = (IGeneratedScriptMethods)Activator.CreateInstance(pilotType)!;

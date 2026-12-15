@@ -1,108 +1,120 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Xunit;
-using Acacia.Weaver.ShippedMetadata;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
 {
-
     [Fact]
     public void Merge_rejects_malformed_descriptor_classification_refs_and_field_types()
     {
         AssertDescriptorRejected(
             "DescriptorMissingDimension.Script",
             component => component.Remove("dimension"),
-            "missing or unknown properties");
+            "missing or unknown properties"
+        );
         foreach (string dimension in new[] { "general", "requires2D", "requires3D" })
         {
             AssertDescriptorRejected(
                 "DescriptorDimension.Script",
                 component => component["dimension"] = dimension,
-                "dimension inconsistent");
+                "dimension inconsistent"
+            );
         }
         AssertDescriptorRejected(
             "DescriptorClassification.Script",
             component => component["classification"]!["authoring"] = "yes",
-            "invalid classification");
+            "invalid classification"
+        );
         AssertDescriptorRejected(
             "DescriptorHiddenAuthoring.Script",
             component => component["classification"]!["hidden"] = true,
-            "invalid classification");
+            "invalid classification"
+        );
         AssertDescriptorRejected(
             "DescriptorCategory.Script",
             component => component["category"] = "rendering",
-            "invalid menu placement");
+            "invalid menu placement"
+        );
         AssertDescriptorRejected(
             "DescriptorEmptyGroup.Script",
             component => component["category"] = new JsonObject { ["custom"] = " " },
-            "invalid menu placement");
+            "invalid menu placement"
+        );
         AssertDescriptorRejected(
             "DescriptorMenuOrder.Script",
             component => component["menuOrder"] = "first",
-            "invalid menu placement");
+            "invalid menu placement"
+        );
         AssertDescriptorRejected(
             "DescriptorMenuPath.Script",
             component => component["menuPath"] = "Gameplay/Health",
-            "missing or unknown properties");
+            "missing or unknown properties"
+        );
         AssertDescriptorRejected(
             "DescriptorRequired.Script",
-            component => component["required"]!.AsArray().Add(new JsonObject
-            {
-                ["id"] = "not-canonical",
-                ["key"] = "acacia.core.Transform3D",
-            }),
-            "noncanonical required ref");
+            component =>
+                component["required"]!
+                    .AsArray()
+                    .Add(new JsonObject { ["id"] = "not-canonical", ["key"] = "acacia.core.Transform3D" }),
+            "noncanonical required ref"
+        );
         AssertDescriptorRejected(
             "DescriptorFieldType.Script",
             component => component["fields"]![0]!["ty"]!["kind"] = "mystery",
-            "unknown field type");
+            "unknown field type"
+        );
         AssertDescriptorRejected(
             "DescriptorEnumNoValues.Script",
-            component => component["fields"]![0]!["ty"] = new JsonObject
-            {
-                ["kind"] = "enum",
-                ["variants"] = new JsonArray("First"),
-            },
-            "descriptor enum field type");
+            component =>
+                component["fields"]![0]!["ty"] = new JsonObject
+                {
+                    ["kind"] = "enum",
+                    ["variants"] = new JsonArray("First"),
+                },
+            "descriptor enum field type"
+        );
         AssertDescriptorRejected(
             "DescriptorEnumValueCount.Script",
-            component => component["fields"]![0]!["ty"] = new JsonObject
-            {
-                ["kind"] = "enum",
-                ["variants"] = new JsonArray("First"),
-                ["values"] = new JsonArray(1, 2),
-            },
-            "malformed enum variants");
+            component =>
+                component["fields"]![0]!["ty"] = new JsonObject
+                {
+                    ["kind"] = "enum",
+                    ["variants"] = new JsonArray("First"),
+                    ["values"] = new JsonArray(1, 2),
+                },
+            "malformed enum variants"
+        );
         AssertDescriptorRejected(
             "DescriptorEnumValue.Script",
-            component => component["fields"]![0]!["ty"] = new JsonObject
-            {
-                ["kind"] = "enum",
-                ["variants"] = new JsonArray("First"),
-                ["values"] = new JsonArray(true),
-            },
-            "malformed enum variants");
+            component =>
+                component["fields"]![0]!["ty"] = new JsonObject
+                {
+                    ["kind"] = "enum",
+                    ["variants"] = new JsonArray("First"),
+                    ["values"] = new JsonArray(true),
+                },
+            "malformed enum variants"
+        );
 
-        static void AssertDescriptorRejected(
-            string fullName,
-            Action<JsonObject> mutate,
-            string expected)
+        static void AssertDescriptorRejected(string fullName, Action<JsonObject> mutate, string expected)
         {
             JsonObject descriptor = ValidDescriptorManifest(fullName);
             JsonObject component = descriptor["components"]![0]!.AsObject();
             mutate(component);
-            ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-                fullName.Replace('.', '_'),
-                ScriptManifest(fullName, 1),
-                descriptorManifest: descriptor.ToJsonString()));
-            WeaverException error = Assert.Throws<WeaverException>(() =>
-                ShippedMetadataCompiler.Merge([assembly]));
+            ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+                CreateAssembly(
+                    fullName.Replace('.', '_'),
+                    ScriptManifest(fullName, 1),
+                    descriptorManifest: descriptor.ToJsonString()
+                )
+            );
+            WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([assembly]));
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         }
     }
@@ -123,10 +135,13 @@ public sealed partial class ShippedMetadataTests
         component["menuOrder"] = -10;
         component["classification"]!["authoring"] = false;
         component["classification"]!["hidden"] = true;
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            fullName.Replace('.', '_'),
-            ScriptManifest(fullName, 1),
-            descriptorManifest: descriptor.ToJsonString()));
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                fullName.Replace('.', '_'),
+                ScriptManifest(fullName, 1),
+                descriptorManifest: descriptor.ToJsonString()
+            )
+        );
 
         ShippedMetadataCompiler.Merge([assembly]);
     }
@@ -142,10 +157,15 @@ public sealed partial class ShippedMetadataTests
             ["variants"] = new JsonArray("Back", "Top"),
             ["values"] = new JsonArray(-7, "18446744073709551615"),
         };
-        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
-            fullName.Replace('.', '_'),
-            ScriptManifest(fullName, 1),
-            descriptorManifest: descriptor.ToJsonString()))]);
+        ShippedMetadataCompiler.Merge([
+            ShippedMetadataCompiler.Extract(
+                CreateAssembly(
+                    fullName.Replace('.', '_'),
+                    ScriptManifest(fullName, 1),
+                    descriptorManifest: descriptor.ToJsonString()
+                )
+            ),
+        ]);
     }
 
     [Fact]
@@ -156,17 +176,28 @@ public sealed partial class ShippedMetadataTests
         JsonObject component = descriptor["components"]![0]!.AsObject();
         component["helpUrl"] = "https://docs.example.com/script";
         component["icon"] = "assets/icons/script.png";
-        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
-            fullName.Replace('.', '_'),
-            ScriptManifest(fullName, 1),
-            descriptorManifest: descriptor.ToJsonString()))]);
+        ShippedMetadataCompiler.Merge([
+            ShippedMetadataCompiler.Extract(
+                CreateAssembly(
+                    fullName.Replace('.', '_'),
+                    ScriptManifest(fullName, 1),
+                    descriptorManifest: descriptor.ToJsonString()
+                )
+            ),
+        ]);
 
         component["icon"] = " ";
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
-                fullName.Replace('.', '_') + "_Blank",
-                ScriptManifest(fullName, 1),
-                descriptorManifest: descriptor.ToJsonString()))]));
+            ShippedMetadataCompiler.Merge([
+                ShippedMetadataCompiler.Extract(
+                    CreateAssembly(
+                        fullName.Replace('.', '_') + "_Blank",
+                        ScriptManifest(fullName, 1),
+                        descriptorManifest: descriptor.ToJsonString()
+                    )
+                ),
+            ])
+        );
         Assert.Contains("has an invalid icon", error.Message, StringComparison.Ordinal);
     }
 
@@ -177,17 +208,28 @@ public sealed partial class ShippedMetadataTests
         JsonObject descriptor = ValidDescriptorManifest(fullName);
         JsonObject component = descriptor["components"]![0]!.AsObject();
         component["selectionBase"] = true;
-        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
-            fullName.Replace('.', '_'),
-            ScriptManifest(fullName, 1),
-            descriptorManifest: descriptor.ToJsonString()))]);
+        ShippedMetadataCompiler.Merge([
+            ShippedMetadataCompiler.Extract(
+                CreateAssembly(
+                    fullName.Replace('.', '_'),
+                    ScriptManifest(fullName, 1),
+                    descriptorManifest: descriptor.ToJsonString()
+                )
+            ),
+        ]);
 
         component["selectionBase"] = "yes";
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
-                fullName.Replace('.', '_') + "_Text",
-                ScriptManifest(fullName, 1),
-                descriptorManifest: descriptor.ToJsonString()))]));
+            ShippedMetadataCompiler.Merge([
+                ShippedMetadataCompiler.Extract(
+                    CreateAssembly(
+                        fullName.Replace('.', '_') + "_Text",
+                        ScriptManifest(fullName, 1),
+                        descriptorManifest: descriptor.ToJsonString()
+                    )
+                ),
+            ])
+        );
         Assert.Contains("has an invalid selectionBase", error.Message, StringComparison.Ordinal);
     }
 
@@ -197,43 +239,58 @@ public sealed partial class ShippedMetadataTests
         string data =
             $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"Shared.Data\",\"name\":\"Data\",\"typeId\":{CanonicalTypeId("Shared.Data")},\"fields\":[]}}]}}";
         string descriptor =
-            "{\"schemaVersion\":" + ManifestSchema +
-                ",\"components\":[{\"id\":\"shared-id\",\"key\":\"shared-key\",\"name\":\"Script\",\"fields\":[]}]}";
-        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "ArtifactConflict.First",
-            ScriptManifest("ArtifactConflict.FirstScript", 69),
-            dataManifest: data));
-        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "ArtifactConflict.Second",
-            ScriptManifest("ArtifactConflict.SecondScript", 70),
-            dataManifest: data));
+            "{\"schemaVersion\":"
+            + ManifestSchema
+            + ",\"components\":[{\"id\":\"shared-id\",\"key\":\"shared-key\",\"name\":\"Script\",\"fields\":[]}]}";
+        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "ArtifactConflict.First",
+                ScriptManifest("ArtifactConflict.FirstScript", 69),
+                dataManifest: data
+            )
+        );
+        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "ArtifactConflict.Second",
+                ScriptManifest("ArtifactConflict.SecondScript", 70),
+                dataManifest: data
+            )
+        );
 
         WeaverException dataError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([first, second]));
+            ShippedMetadataCompiler.Merge([first, second])
+        );
         Assert.Contains("data type manifest fullName", dataError.Message, StringComparison.Ordinal);
 
-        second = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "ArtifactConflict.Descriptor",
-            ScriptManifest("ArtifactConflict.DescriptorScript", 71),
-            descriptorManifest: descriptor));
-        first = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "ArtifactConflict.DescriptorFirst",
-            ScriptManifest("ArtifactConflict.DescriptorFirstScript", 72),
-            descriptorManifest: descriptor));
+        second = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "ArtifactConflict.Descriptor",
+                ScriptManifest("ArtifactConflict.DescriptorScript", 71),
+                descriptorManifest: descriptor
+            )
+        );
+        first = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "ArtifactConflict.DescriptorFirst",
+                ScriptManifest("ArtifactConflict.DescriptorFirstScript", 72),
+                descriptorManifest: descriptor
+            )
+        );
         WeaverException descriptorError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([first, second]));
+            ShippedMetadataCompiler.Merge([first, second])
+        );
         Assert.Contains("missing or unknown properties", descriptorError.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Merge_retains_every_imported_assembly_literal_manifest()
     {
-        ShippedAssemblyMetadata host = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Retained.Host",
-            ScriptManifest("Retained.HostScript", 73)));
-        ShippedAssemblyMetadata imported = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Retained.Imported",
-            ScriptManifest("Retained.ImportedScript", 74)));
+        ShippedAssemblyMetadata host = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Retained.Host", ScriptManifest("Retained.HostScript", 73))
+        );
+        ShippedAssemblyMetadata imported = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Retained.Imported", ScriptManifest("Retained.ImportedScript", 74))
+        );
 
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([imported, host]);
 
@@ -241,8 +298,16 @@ public sealed partial class ShippedMetadataTests
         Assert.Contains("Retained.ImportedScript", artifacts.BehaviorManifest, StringComparison.Ordinal);
         Assert.Contains("Retained.Host.Data", artifacts.DataManifest, StringComparison.Ordinal);
         Assert.Contains("Retained.Imported.Data", artifacts.DataManifest, StringComparison.Ordinal);
-        Assert.Contains("script://GameAssembly/Retained.HostScript", artifacts.DescriptorManifest, StringComparison.Ordinal);
-        Assert.Contains("script://GameAssembly/Retained.ImportedScript", artifacts.DescriptorManifest, StringComparison.Ordinal);
+        Assert.Contains(
+            "script://GameAssembly/Retained.HostScript",
+            artifacts.DescriptorManifest,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "script://GameAssembly/Retained.ImportedScript",
+            artifacts.DescriptorManifest,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -262,7 +327,10 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(artifacts.BehaviorManifest, File.ReadAllText(Path.Combine(binary, "behavior_manifest.json")));
         Assert.Equal(artifacts.DataManifest, File.ReadAllText(Path.Combine(binary, "data_manifest.json")));
         Assert.Equal(artifacts.DescriptorManifest, File.ReadAllText(Path.Combine(binary, "descriptor_manifest.json")));
-        Assert.Equal(artifacts.BehaviorTaskManifest, File.ReadAllText(Path.Combine(binary, "behavior_task_manifest.json")));
+        Assert.Equal(
+            artifacts.BehaviorTaskManifest,
+            File.ReadAllText(Path.Combine(binary, "behavior_task_manifest.json"))
+        );
         Assert.Equal(artifacts.ZoneSchemaManifest, File.ReadAllText(Path.Combine(binary, "zone_schema_manifest.json")));
     }
 
@@ -284,7 +352,8 @@ public sealed partial class ShippedMetadataTests
         Directory.CreateDirectory(Path.Combine(binary, "descriptor_manifest.json"));
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Write(artifacts, rust, binary));
+            ShippedMetadataCompiler.Write(artifacts, rust, binary)
+        );
 
         Assert.Contains("is a directory", error.Message, StringComparison.Ordinal);
         Assert.Equal("old-rust", File.ReadAllText(rustPath));
@@ -303,9 +372,12 @@ public sealed partial class ShippedMetadataTests
 
         int exitCode = WeaverCli.Run([
             "--metadata",
-            "--assembly", assembly,
-            "--rust-output-dir", rust,
-            "--binary-output-dir", binary,
+            "--assembly",
+            assembly,
+            "--rust-output-dir",
+            rust,
+            "--binary-output-dir",
+            binary,
         ]);
 
         Assert.Equal(0, exitCode);
@@ -320,19 +392,19 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Metadata_CLI_rejects_unwoven_input_before_writing_any_artifact()
     {
-        string assembly = CreateAssembly(
-            "CliUnwoven",
-            ScriptManifest("CliUnwoven.Script", 75),
-            markerVersion: null);
+        string assembly = CreateAssembly("CliUnwoven", ScriptManifest("CliUnwoven.Script", 75), markerVersion: null);
         string root = ScratchDirectory.Create("acacia-shipped-metadata-cli-unwoven-");
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
         int exitCode = WeaverCli.Run([
             "--metadata",
-            "--assembly", assembly,
-            "--rust-output-dir", rust,
-            "--binary-output-dir", binary,
+            "--assembly",
+            assembly,
+            "--rust-output-dir",
+            rust,
+            "--binary-output-dir",
+            binary,
         ]);
 
         Assert.Equal(1, exitCode);
@@ -344,7 +416,8 @@ public sealed partial class ShippedMetadataTests
         string fullName,
         ulong typeId,
         byte[] signature,
-        ulong fingerprint)
+        ulong fingerprint
+    )
     {
         return new CanonicalTypeMetadata(
             fullName,
@@ -358,12 +431,11 @@ public sealed partial class ShippedMetadataTests
             signature,
             string.Empty,
             new Dictionary<string, uint>(StringComparer.Ordinal),
-            false);
+            false
+        );
     }
 
-    private static ShippedAssemblyMetadata SyntheticAssembly(
-        string assemblyIdentity,
-        CanonicalTypeMetadata type)
+    private static ShippedAssemblyMetadata SyntheticAssembly(string assemblyIdentity, CanonicalTypeMetadata type)
     {
         return new ShippedAssemblyMetadata(
             assemblyIdentity,
@@ -374,7 +446,8 @@ public sealed partial class ShippedMetadataTests
             EmptyBehaviorManifest,
             EmptyDataManifest,
             EmptyDescriptorManifest,
-            EmptyBehaviorTaskManifest);
+            EmptyBehaviorTaskManifest
+        );
     }
 
     private static CanonicalFixedField SyntheticFixedField(string name)
@@ -393,7 +466,8 @@ public sealed partial class ShippedMetadataTests
             false,
             document.RootElement.Clone(),
             null,
-            []);
+            []
+        );
     }
 
     private static string CreateAssembly(
@@ -407,29 +481,28 @@ public sealed partial class ShippedMetadataTests
         string? dataManifest = null,
         string? descriptorManifest = null,
         string? behaviorTaskManifest = null,
-        bool poisonManifestInitializers = false)
+        bool poisonManifestInitializers = false
+    )
     {
         string directory = ScratchDirectory.Create("acacia-shipped-metadata-");
         string path = Path.Combine(directory, assemblyName + ".dll");
         var name = new AssemblyNameDefinition(assemblyName, new Version(1, 0, 0, 0));
-        using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(
-            name,
-            assemblyName,
-            ModuleKind.Dll);
+        using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(name, assemblyName, ModuleKind.Dll);
         ModuleDefinition module = assembly.MainModule;
         MethodDefinition markerConstructor = AddAttributeType(
             module,
             "AcaciaWeavedAttribute",
-            [module.TypeSystem.Int32]);
+            [module.TypeSystem.Int32]
+        );
         MethodDefinition fieldsConstructor = AddAttributeType(
             module,
             "AcaciaWovenFieldsAttribute",
-            [module.TypeSystem.UInt64, module.TypeSystem.UInt64, module.TypeSystem.String]);
+            [module.TypeSystem.UInt64, module.TypeSystem.UInt64, module.TypeSystem.String]
+        );
         if (markerVersion is int version)
         {
             var marker = new CustomAttribute(markerConstructor);
-            marker.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.Int32, version));
+            marker.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.Int32, version));
             assembly.CustomAttributes.Add(marker);
         }
 
@@ -437,19 +510,23 @@ public sealed partial class ShippedMetadataTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Class | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
-        manifestType.Fields.Add(new FieldDefinition(
-            "Json",
-            FieldAttributes.Assembly | FieldAttributes.Static | FieldAttributes.Literal |
-                FieldAttributes.HasDefault,
-            module.TypeSystem.String)
-        {
-            Constant = manifestJson,
-        });
+            module.TypeSystem.Object
+        );
+        manifestType.Fields.Add(
+            new FieldDefinition(
+                "Json",
+                FieldAttributes.Assembly
+                    | FieldAttributes.Static
+                    | FieldAttributes.Literal
+                    | FieldAttributes.HasDefault,
+                module.TypeSystem.String
+            )
+            {
+                Constant = manifestJson,
+            }
+        );
         module.Types.Add(manifestType);
-        CanonicalAssemblyMetadata canonical = ShippedMetadataCanonicalizer.Parse(
-            manifestJson,
-            assembly.Name.FullName);
+        CanonicalAssemblyMetadata canonical = ShippedMetadataCanonicalizer.Parse(manifestJson, assembly.Name.FullName);
         AddManifestLiterals(
             module,
             assemblyName,
@@ -458,7 +535,8 @@ public sealed partial class ShippedMetadataTests
             dataManifest,
             descriptorManifest,
             behaviorTaskManifest,
-            poisonManifestInitializers);
+            poisonManifestInitializers
+        );
         foreach (CanonicalTypeMetadata type in canonical.ScriptTypes.Concat(canonical.ReferenceTypes))
         {
             int separator = type.FullName.LastIndexOf('.');
@@ -468,17 +546,21 @@ public sealed partial class ShippedMetadataTests
                 typeNamespace,
                 typeName,
                 TypeAttributes.Class | TypeAttributes.Public,
-                module.TypeSystem.Object);
+                module.TypeSystem.Object
+            );
             var fields = new CustomAttribute(fieldsConstructor);
-            fields.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.UInt64,
-                unchecked(type.TypeId + typeIdDelta)));
-            fields.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.UInt64,
-                unchecked(type.LayoutFingerprint + fingerprintDelta)));
-            fields.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.String,
-                replaceFieldTable ?? type.WovenFieldTable));
+            fields.ConstructorArguments.Add(
+                new CustomAttributeArgument(module.TypeSystem.UInt64, unchecked(type.TypeId + typeIdDelta))
+            );
+            fields.ConstructorArguments.Add(
+                new CustomAttributeArgument(
+                    module.TypeSystem.UInt64,
+                    unchecked(type.LayoutFingerprint + fingerprintDelta)
+                )
+            );
+            fields.ConstructorArguments.Add(
+                new CustomAttributeArgument(module.TypeSystem.String, replaceFieldTable ?? type.WovenFieldTable)
+            );
             definition.CustomAttributes.Add(fields);
             module.Types.Add(definition);
         }

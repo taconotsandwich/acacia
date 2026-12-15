@@ -25,11 +25,7 @@ internal static class InputCallbackDispatcher
         EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
     }
 
-    internal static void DispatchEvent(
-        in FfiEngineEvent evt,
-        byte[] arena,
-        int payloadOffset,
-        int payloadLength)
+    internal static void DispatchEvent(in FfiEngineEvent evt, byte[] arena, int payloadOffset, int payloadLength)
     {
         int user = checked((int)evt.SourceId);
         if (user < 0)

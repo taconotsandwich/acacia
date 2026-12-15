@@ -1,14 +1,12 @@
 using Acacia.Shared;
-using Mono.Cecil;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
 {
-    private static ResolvedManifestType ResolveManifestType(
-        ModuleDefinition module,
-        string fullName)
+    private static ResolvedManifestType ResolveManifestType(ModuleDefinition module, string fullName)
     {
         CanonicalTypeName syntax = CanonicalTypeNameParser.Parse(fullName);
         TypeReference? intrinsic = syntax.DefinitionName switch
@@ -31,8 +29,10 @@ public sealed partial class Tier1FieldWeavePass
         };
         if (intrinsic is not null && syntax.TypeArguments.Count == 0)
         {
-            TypeDefinition definition = intrinsic.Resolve() ?? throw new WeaverException(
-                $"intrinsic canonical type '{fullName}' cannot be resolved from the shipped IL.");
+            TypeDefinition definition = intrinsic.Resolve()
+                ?? throw new WeaverException(
+                    $"intrinsic canonical type '{fullName}' cannot be resolved from the shipped IL."
+                );
             return new ResolvedManifestType(definition, module.ImportReference(intrinsic));
         }
         var modules = new List<ModuleDefinition> { module };
@@ -51,42 +51,42 @@ public sealed partial class Tier1FieldWeavePass
         ResolvedManifestType? found = null;
         foreach (ModuleDefinition candidateModule in modules)
         {
-            TypeDefinition? definition = candidateModule.GetTypes().FirstOrDefault(type =>
-                string.Equals(
-                    CanonicalCecilDefinitionName(type),
-                    syntax.DefinitionName,
-                    StringComparison.Ordinal) &&
-                TotalGenericArity(type) == syntax.TypeArguments.Count);
+            TypeDefinition? definition = candidateModule
+                .GetTypes()
+                .FirstOrDefault(type =>
+                    string.Equals(CanonicalCecilDefinitionName(type), syntax.DefinitionName, StringComparison.Ordinal)
+                    && TotalGenericArity(type) == syntax.TypeArguments.Count
+                );
             if (definition is null)
                 continue;
             TypeReference closed = CloseManifestType(module, definition, syntax.TypeArguments);
             var candidate = new ResolvedManifestType(definition, closed);
-            if (found is not null &&
-                found.Definition.Module.Assembly.FullName != definition.Module.Assembly.FullName)
+            if (found is not null && found.Definition.Module.Assembly.FullName != definition.Module.Assembly.FullName)
             {
                 throw new WeaverException(
-                    $"reference contract type '{fullName}' is ambiguous between assemblies " +
-                    $"'{found.Definition.Module.Assembly.Name.Name}' and " +
-                    $"'{definition.Module.Assembly.Name.Name}'.");
+                    $"reference contract type '{fullName}' is ambiguous between assemblies "
+                        + $"'{found.Definition.Module.Assembly.Name.Name}' and "
+                        + $"'{definition.Module.Assembly.Name.Name}'."
+                );
             }
             found = candidate;
         }
 
-        return found ?? throw new WeaverException(
-            $"reference contract type '{fullName}' is absent from the shipped IL and its references.");
+        return found
+            ?? throw new WeaverException(
+                $"reference contract type '{fullName}' is absent from the shipped IL and its references."
+            );
     }
 
     private static TypeDefinition ResolveLocalManifestTypeDefinition(
         ModuleDefinition module,
-        CanonicalTypeMetadata manifestType) =>
-        ResolveWovenManifestType(module, manifestType).Definition;
+        CanonicalTypeMetadata manifestType
+    ) => ResolveWovenManifestType(module, manifestType).Definition;
 
     /// <summary>True when <paramref name="woven"/> is the generated storage of a foreign implementation.</summary>
-    private static bool IsForeignReferenceStorage(
-        ResolvedManifestType woven,
-        CanonicalTypeMetadata manifestType) =>
-        woven.Definition.Namespace == GeneratedTypeNaming.ForeignReferenceStorageNamespace &&
-        woven.Definition.Name == GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId);
+    private static bool IsForeignReferenceStorage(ResolvedManifestType woven, CanonicalTypeMetadata manifestType) =>
+        woven.Definition.Namespace == GeneratedTypeNaming.ForeignReferenceStorageNamespace
+        && woven.Definition.Name == GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId);
 
     /// <summary>
     /// The type in <paramref name="module"/> that the Weaver weaves for <paramref name="manifestType"/>:
@@ -96,21 +96,24 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static ResolvedManifestType ResolveWovenManifestType(
         ModuleDefinition module,
-        CanonicalTypeMetadata manifestType)
+        CanonicalTypeMetadata manifestType
+    )
     {
         ResolvedManifestType resolved = ResolveManifestType(module, manifestType.FullName);
         if (resolved.Definition.Module == module)
             return resolved;
         TypeDefinition? storage = module.GetType(
             GeneratedTypeNaming.ForeignReferenceStorageNamespace,
-            GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId));
+            GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId)
+        );
         if (storage is null)
         {
             throw new WeaverException(
-                $"ECS type '{manifestType.FullName}' is not local to assembly " +
-                $"'{module.Assembly.Name.Name}', which has no generated storage type " +
-                $"'{GeneratedTypeNaming.ForeignReferenceStorageNamespace}." +
-                $"{GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId)}' for it.");
+                $"ECS type '{manifestType.FullName}' is not local to assembly "
+                    + $"'{module.Assembly.Name.Name}', which has no generated storage type "
+                    + $"'{GeneratedTypeNaming.ForeignReferenceStorageNamespace}."
+                    + $"{GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId)}' for it."
+            );
         }
         return new ResolvedManifestType(storage, storage);
     }
@@ -118,24 +121,21 @@ public sealed partial class Tier1FieldWeavePass
     private static TypeReference CloseManifestType(
         ModuleDefinition targetModule,
         TypeDefinition definition,
-        IReadOnlyList<CanonicalTypeName> arguments)
+        IReadOnlyList<CanonicalTypeName> arguments
+    )
     {
-        TypeReference imported = definition.Module == targetModule
-            ? definition
-            : targetModule.ImportReference(definition);
+        TypeReference imported =
+            definition.Module == targetModule ? definition : targetModule.ImportReference(definition);
         if (arguments.Count == 0)
             return imported;
         if (TotalGenericArity(definition) != arguments.Count)
         {
-            throw new WeaverException(
-                $"canonical generic type '{definition.FullName}' has mismatched arity.");
+            throw new WeaverException($"canonical generic type '{definition.FullName}' has mismatched arity.");
         }
         var instance = new GenericInstanceType(imported);
         foreach (CanonicalTypeName argument in arguments)
         {
-            ResolvedManifestType resolved = ResolveManifestType(
-                targetModule,
-                argument.ToString());
+            ResolvedManifestType resolved = ResolveManifestType(targetModule, argument.ToString());
             TypeReference value = resolved.ClosedType;
             for (int rank = 0; rank < argument.ArrayDepth; rank++)
                 value = new ArrayType(value);
@@ -144,8 +144,7 @@ public sealed partial class Tier1FieldWeavePass
         return instance;
     }
 
-    private static string CanonicalCecilTypeName(TypeDefinition type) =>
-        type.FullName.Replace('/', '.');
+    private static string CanonicalCecilTypeName(TypeDefinition type) => type.FullName.Replace('/', '.');
 
     private static string CanonicalCecilDefinitionName(TypeDefinition type)
     {
@@ -161,8 +160,7 @@ public sealed partial class Tier1FieldWeavePass
         return name;
     }
 
-    private static int TotalGenericArity(TypeDefinition type)
-        => type.GenericParameters.Count;
+    private static int TotalGenericArity(TypeDefinition type) => type.GenericParameters.Count;
 
     private static bool ContainsOpenCecilType(TypeReference type)
     {
@@ -176,15 +174,14 @@ public sealed partial class Tier1FieldWeavePass
         return definition is not null && definition.HasGenericParameters;
     }
 
-    private sealed record ResolvedManifestType(
-        TypeDefinition Definition,
-        TypeReference ClosedType);
+    private sealed record ResolvedManifestType(TypeDefinition Definition, TypeReference ClosedType);
 
     private sealed record CanonicalTypeName(
         string DefinitionName,
         IReadOnlyList<CanonicalTypeName> TypeArguments,
         int ArrayDepth,
-        string Text)
+        string Text
+    )
     {
         public override string ToString() => Text;
     }
@@ -229,16 +226,14 @@ public sealed partial class Tier1FieldWeavePass
                 string.Join(".", segments),
                 arguments,
                 arrayDepth,
-                _text.Substring(start, _index - start));
+                _text.Substring(start, _index - start)
+            );
         }
 
-        private void ParseSegment(
-            List<string> segments,
-            List<CanonicalTypeName> arguments)
+        private void ParseSegment(List<string> segments, List<CanonicalTypeName> arguments)
         {
             int start = _index;
-            if (_index >= _text.Length ||
-                !(_text[_index] == '_' || char.IsLetter(_text[_index])))
+            if (_index >= _text.Length || !(_text[_index] == '_' || char.IsLetter(_text[_index])))
             {
                 Invalid();
             }
@@ -246,14 +241,16 @@ public sealed partial class Tier1FieldWeavePass
             while (_index < _text.Length)
             {
                 char character = _text[_index];
-                System.Globalization.UnicodeCategory category =
-                    char.GetUnicodeCategory(character);
-                if (character != '_' &&
-                    !char.IsLetterOrDigit(character) &&
-                    category is not System.Globalization.UnicodeCategory.ConnectorPunctuation and
-                        not System.Globalization.UnicodeCategory.NonSpacingMark and
-                        not System.Globalization.UnicodeCategory.SpacingCombiningMark and
-                        not System.Globalization.UnicodeCategory.Format)
+                System.Globalization.UnicodeCategory category = char.GetUnicodeCategory(character);
+                if (
+                    character != '_'
+                    && !char.IsLetterOrDigit(character)
+                    && category
+                        is not System.Globalization.UnicodeCategory.ConnectorPunctuation
+                            and not System.Globalization.UnicodeCategory.NonSpacingMark
+                            and not System.Globalization.UnicodeCategory.SpacingCombiningMark
+                            and not System.Globalization.UnicodeCategory.Format
+                )
                 {
                     break;
                 }
@@ -280,8 +277,8 @@ public sealed partial class Tier1FieldWeavePass
             return true;
         }
 
-        private void Invalid() => throw new WeaverException(
-            $"invalid canonical type name '{_text}' at offset {_index}");
+        private void Invalid() =>
+            throw new WeaverException($"invalid canonical type name '{_text}' at offset {_index}");
     }
 
     private static bool HasGenericTypeContext(TypeDefinition type)
@@ -304,9 +301,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 continue;
             }
-            if (!current.IsNestedPublic &&
-                !current.IsNestedAssembly &&
-                !current.IsNestedFamilyOrAssembly)
+            if (!current.IsNestedPublic && !current.IsNestedAssembly && !current.IsNestedFamilyOrAssembly)
             {
                 return false;
             }
@@ -352,14 +347,14 @@ public sealed partial class Tier1FieldWeavePass
         return false;
     }
 
-    private static TypeReference InflateTypeReference(
-        TypeReference type,
-        GenericInstanceType? context)
+    private static TypeReference InflateTypeReference(TypeReference type, GenericInstanceType? context)
     {
-        if (type is GenericParameter parameter &&
-            parameter.Type == GenericParameterType.Type &&
-            context is not null &&
-            parameter.Position < context.GenericArguments.Count)
+        if (
+            type is GenericParameter parameter
+            && parameter.Type == GenericParameterType.Type
+            && context is not null
+            && parameter.Position < context.GenericArguments.Count
+        )
         {
             return context.GenericArguments[parameter.Position];
         }
@@ -387,8 +382,10 @@ public sealed partial class Tier1FieldWeavePass
             string baseName = definition is null
                 ? StripCecilGenericArity(instance.ElementType.FullName.Replace('/', '.'))
                 : CanonicalCecilDefinitionName(definition);
-            return baseName + "<" + string.Join(",", instance.GenericArguments
-                .Select(CanonicalClosedCecilTypeName)) + ">";
+            return baseName
+                + "<"
+                + string.Join(",", instance.GenericArguments.Select(CanonicalClosedCecilTypeName))
+                + ">";
         }
         TypeDefinition? resolved = SafeResolve(type);
         return resolved is null
@@ -413,11 +410,15 @@ public sealed partial class Tier1FieldWeavePass
     {
         for (TypeDefinition? current = type; current is not null; current = SafeResolve(current.BaseType))
         {
-            if (current.Interfaces.Any(@interface =>
+            if (
+                current.Interfaces.Any(@interface =>
                     InterfaceExtends(
                         @interface.InterfaceType,
                         interfaceFullName,
-                        new HashSet<string>(StringComparer.Ordinal))))
+                        new HashSet<string>(StringComparer.Ordinal)
+                    )
+                )
+            )
             {
                 return true;
             }
@@ -425,10 +426,7 @@ public sealed partial class Tier1FieldWeavePass
         return false;
     }
 
-    private static bool InterfaceExtends(
-        TypeReference candidate,
-        string targetFullName,
-        HashSet<string> visited)
+    private static bool InterfaceExtends(TypeReference candidate, string targetFullName, HashSet<string> visited)
     {
         if (IsExactEngineType(candidate, targetFullName))
         {
@@ -436,14 +434,14 @@ public sealed partial class Tier1FieldWeavePass
         }
         TypeDefinition? definition = SafeResolve(candidate);
         string candidateKey =
-            (definition?.Module.Assembly.Name.Name ?? candidate.Scope?.Name ?? string.Empty) +
-            ":" + candidate.FullName;
+            (definition?.Module.Assembly.Name.Name ?? candidate.Scope?.Name ?? string.Empty) + ":" + candidate.FullName;
         if (!visited.Add(candidateKey))
         {
             return false;
         }
-        return definition is not null && definition.Interfaces.Any(@interface =>
-            InterfaceExtends(@interface.InterfaceType, targetFullName, visited));
+        return definition is not null
+            && definition.Interfaces.Any(@interface =>
+                InterfaceExtends(@interface.InterfaceType, targetFullName, visited)
+            );
     }
-
 }

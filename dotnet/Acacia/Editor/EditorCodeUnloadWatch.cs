@@ -18,38 +18,39 @@ internal static class EditorCodeUnloadWatch
     /// Off the reload path, collect for about a second, and call
     /// <paramref name="warn"/> once if <paramref name="unloaded"/> is still alive.
     /// </summary>
-    public static Task Watch(WeakReference unloaded, Action<string> warn) => Task.Run(async () =>
-    {
-        for (var round = 0; round < Rounds && unloaded.IsAlive; round++)
+    public static Task Watch(WeakReference unloaded, Action<string> warn) =>
+        Task.Run(async () =>
         {
-            await Task.Delay(RoundDelay);
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-        }
+            for (var round = 0; round < Rounds && unloaded.IsAlive; round++)
+            {
+                await Task.Delay(RoundDelay);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
 
-        if (!unloaded.IsAlive)
-        {
-            return;
-        }
+            if (!unloaded.IsAlive)
+            {
+                return;
+            }
 
-        int older;
-        lock (Leaked)
-        {
-            Leaked.RemoveAll(context => !context.IsAlive);
-            older = Leaked.Count;
-            Leaked.Add(unloaded);
-        }
+            int older;
+            lock (Leaked)
+            {
+                Leaked.RemoveAll(context => !context.IsAlive);
+                older = Leaked.Count;
+                Leaked.Add(unloaded);
+            }
 
-        try
-        {
-            warn(Message(older));
-        }
-        catch (Exception error)
-        {
-            Console.Error.WriteLine("Acacia editor could not report editor code that stayed loaded: " + error);
-        }
-    });
+            try
+            {
+                warn(Message(older));
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine("Acacia editor could not report editor code that stayed loaded: " + error);
+            }
+        });
 
     internal static string Message(int older)
     {

@@ -20,7 +20,8 @@ public sealed class TimelineTrack
         string name,
         TrackTypeId typeId,
         TimelineBindingId bindingId,
-        IEnumerable<TimelineClip>? clips = null)
+        IEnumerable<TimelineClip>? clips = null
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 

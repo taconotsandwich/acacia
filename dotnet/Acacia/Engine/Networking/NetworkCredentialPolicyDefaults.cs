@@ -8,7 +8,6 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
-
 namespace Acacia.Engine.Networking;
 
 internal static class NetworkCredentialPolicyDefaults
@@ -16,7 +15,8 @@ internal static class NetworkCredentialPolicyDefaults
     internal static NetworkCredentialTransportPolicy ForWebSocket(
         bool secure,
         string host,
-        NetworkCredentialTransportPolicy? requested)
+        NetworkCredentialTransportPolicy? requested
+    )
     {
         if (requested.HasValue)
             return requested.Value;

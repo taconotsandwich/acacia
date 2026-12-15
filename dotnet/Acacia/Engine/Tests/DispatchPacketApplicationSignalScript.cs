@@ -1,9 +1,10 @@
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class DispatchPacketApplicationSignalScript : AcaciaScript,
-    IOnApplicationQuit,
-    IOnApplicationFocusGained,
-    IOnApplicationFocusLost
+internal sealed partial class DispatchPacketApplicationSignalScript
+    : AcaciaScript,
+        IOnApplicationQuit,
+        IOnApplicationFocusGained,
+        IOnApplicationFocusLost
 {
     internal static readonly List<string> Calls = new();
 

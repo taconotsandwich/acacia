@@ -8,7 +8,8 @@ public sealed unsafe class AudioRecording : IDisposable
 
     internal AudioRecording(ulong handle)
     {
-        if (handle == 0) throw new ArgumentException("Recording must not be zero.", nameof(handle));
+        if (handle == 0)
+            throw new ArgumentException("Recording must not be zero.", nameof(handle));
         _handle = handle;
     }
 
@@ -23,7 +24,10 @@ public sealed unsafe class AudioRecording : IDisposable
         get
         {
             FfiAudioPcmFormat value;
-            AudioInterop.Check(NativeMethods.acacia_audio_recording_get_format(RequireHandle(), (IntPtr)(&value)), "Recording format read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_recording_get_format(RequireHandle(), (IntPtr)(&value)),
+                "Recording format read failed"
+            );
             return new(value.SampleRate, value.Channels);
         }
     }
@@ -33,7 +37,10 @@ public sealed unsafe class AudioRecording : IDisposable
         get
         {
             FfiAudioRecordingStatus value;
-            AudioInterop.Check(NativeMethods.acacia_audio_recording_get_status(RequireHandle(), (IntPtr)(&value)), "Recording status read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_recording_get_status(RequireHandle(), (IntPtr)(&value)),
+                "Recording status read failed"
+            );
             return AudioRecordingStatus.FromNative(value);
         }
     }
@@ -42,10 +49,15 @@ public sealed unsafe class AudioRecording : IDisposable
     public bool Paused
     {
         get => Status.Paused;
-        set => AudioInterop.Check(NativeMethods.acacia_audio_recording_set_paused(RequireHandle(), value ? (byte)1 : (byte)0), "Recording pause failed");
+        set =>
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_recording_set_paused(RequireHandle(), value ? (byte)1 : (byte)0),
+                "Recording pause failed"
+            );
     }
 
-    public void Stop() => AudioInterop.Check(NativeMethods.acacia_audio_recording_stop(RequireHandle()), "Recording stop failed");
+    public void Stop() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_recording_stop(RequireHandle()), "Recording stop failed");
 
     /// <summary>Consumes this take and returns committed frames. An in-flight callback may be omitted. The caller owns and disposes the resulting Clip handle.</summary>
     public AudioRecordedClip Finish()
@@ -53,7 +65,15 @@ public sealed unsafe class AudioRecording : IDisposable
         byte* id = stackalloc byte[16];
         ulong handle;
         FfiAudioRecordingStatus status;
-        AudioInterop.Check(NativeMethods.acacia_audio_recording_finish(RequireHandle(), (IntPtr)id, (IntPtr)(&handle), (IntPtr)(&status)), "Recording finish failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_recording_finish(
+                RequireHandle(),
+                (IntPtr)id,
+                (IntPtr)(&handle),
+                (IntPtr)(&status)
+            ),
+            "Recording finish failed"
+        );
         Interlocked.Exchange(ref _disposed, 1);
         return new(AudioClipAsset.FromNative(id, handle), AudioRecordingStatus.FromNative(status));
     }

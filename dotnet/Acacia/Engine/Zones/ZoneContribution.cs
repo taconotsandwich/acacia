@@ -9,4 +9,5 @@ public sealed record ZoneContribution<T>(
     bool IsGlobal,
     float Factor,
     double ResolvedWeight,
-    T Value);
+    T Value
+);

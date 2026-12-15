@@ -27,26 +27,40 @@ public sealed class PlayPoseStateTask : BehaviorTask<PlayPoseStateTask.Config>
     /// <param name="Graph">The graph whose channels and states the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Channels, nameof(Graph))]
-        [BehaviorTaskClaim("pose-channel", With = new[] { nameof(Target) }, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        AnimationNodeId Channel,
-        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.States, nameof(Graph), FilterFrom = nameof(Channel))]
-        AnimationStateIndex State,
+        [BehaviorTaskClaim(
+            "pose-channel",
+            With = new[] { nameof(Target) },
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            AnimationNodeId Channel,
+        [BehaviorTaskChoices(
+            PoseTaskChoices.Domain,
+            PoseTaskChoices.States,
+            nameof(Graph),
+            FilterFrom = nameof(Channel)
+        )]
+            AnimationStateIndex State,
         AnimatorTarget Target = default,
-        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        PlaybackKey Playback = default,
+        [BehaviorTaskClaim(
+            AnimationTasks.PlaybackKeyClaim,
+            ZeroIsFree = true,
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            PlaybackKey Playback = default,
         float FadeSeconds = 0f,
         Ease Curve = default,
         AnimationRestart Restart = AnimationRestart.Restart,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
         PlaybackStop OnExit = PlaybackStop.BlendOut,
-        AssetRef<AnimationGraphAsset> Graph = default);
+        AssetRef<AnimationGraphAsset> Graph = default
+    );
 
-    protected override LayerStatus Tick(BehaviorTaskContext context) =>
-        _run?.Tick(context) ?? Start(context);
+    protected override LayerStatus Tick(BehaviorTaskContext context) => _run?.Tick(context) ?? Start(context);
 
-    protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
-        _run?.Exit(Configuration.OnExit);
+    protected override void Exit(BehaviorTaskContext context, ExitCause cause) => _run?.Exit(Configuration.OnExit);
 
     private LayerStatus Start(BehaviorTaskContext context)
     {
@@ -63,7 +77,8 @@ public sealed class PlayPoseStateTask : BehaviorTask<PlayPoseStateTask.Config>
                 new AnimationFade(config.FadeSeconds, config.Curve),
                 config.Restart,
                 config.Sync,
-                owner);
+                owner
+            );
             _run = run;
             return run.Begin(context, new PoseTaskPlayback(animator, playback, owner));
         }

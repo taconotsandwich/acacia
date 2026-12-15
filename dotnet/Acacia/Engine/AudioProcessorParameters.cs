@@ -1,5 +1,5 @@
-using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 using System.Runtime.InteropServices;
+using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;
 
@@ -49,7 +49,9 @@ internal sealed class AudioProcessorParameters : IDisposable
                     case AudioEffectParameterShape.Data data:
                         if (data.MaxBytes is < 0 or > 65_536 || data.Default.Length > data.MaxBytes)
                             throw new ArgumentOutOfRangeException(
-                                nameof(parameters), "Invalid bounded data parameter size.");
+                                nameof(parameters),
+                                "Invalid bounded data parameter size."
+                            );
                         value.Info = new() { Shape = 3, DataMaxBytes = (uint)data.MaxBytes };
                         byte[] bytes = data.Default.ToArray();
                         value.DataDefault = Pin(bytes);
@@ -63,21 +65,34 @@ internal sealed class AudioProcessorParameters : IDisposable
             Pointer = Pin(values);
             Count = (uint)values.Length;
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     private IntPtr Pin(Array value)
     {
-        if (value.Length == 0) return IntPtr.Zero;
+        if (value.Length == 0)
+            return IntPtr.Zero;
         var handle = RuntimeGCHandle.Alloc(value, GCHandleType.Pinned);
-        try { _pins.Add(handle); }
-        catch { handle.Free(); throw; }
+        try
+        {
+            _pins.Add(handle);
+        }
+        catch
+        {
+            handle.Free();
+            throw;
+        }
         return handle.AddrOfPinnedObject();
     }
 
     public void Dispose()
     {
-        foreach (var handle in _pins) handle.Free();
+        foreach (var handle in _pins)
+            handle.Free();
         _pins.Clear();
     }
 }

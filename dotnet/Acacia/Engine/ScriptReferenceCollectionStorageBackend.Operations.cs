@@ -2,14 +2,15 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-internal sealed partial class ScriptReferenceCollectionStorageBackend {
-
+internal sealed partial class ScriptReferenceCollectionStorageBackend
+{
     internal void ReplaceWholeDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         Dictionary<TKey, TValue>? values,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         ParsedDictionary current = ParseDictionary(fieldId, fieldName, keyCodec, valueCodec);
@@ -19,7 +20,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
                 fieldId,
                 fieldName,
                 current.Payload,
-                keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext);
+                keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext
+            );
             return;
         }
         ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
@@ -29,38 +31,28 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             byte[] encodedKey = EncodeDictionaryKey(keyCodec, key);
             replacement.Add(new DictionaryValue<TKey, TValue>(key, value, encodedKey));
         }
-        replacement.Sort(static (left, right) =>
-            left.EncodedKey.AsSpan().SequenceCompareTo(right.EncodedKey));
+        replacement.Sort(static (left, right) => left.EncodedKey.AsSpan().SequenceCompareTo(right.EncodedKey));
         for (int left = 0; left < replacement.Count; left++)
         {
             for (int right = left + 1; right < replacement.Count; right++)
             {
-                if (keyCodec.WireEquals(
-                        replacement[left].EncodedKey,
-                        replacement[right].EncodedKey))
+                if (keyCodec.WireEquals(replacement[left].EncodedKey, replacement[right].EncodedKey))
                 {
                     throw new InvalidOperationException(
-                        $"Dictionary field '{fieldName}' contains duplicate serialized keys.");
+                        $"Dictionary field '{fieldName}' contains duplicate serialized keys."
+                    );
                 }
             }
         }
         ReplaceDictionary(fieldId, fieldName, current.Payload, replacement, keyCodec, valueCodec);
     }
 
-    internal void ReplaceWholeSet<T>(
-        uint fieldId,
-        string fieldName,
-        HashSet<T>? values,
-        ScriptCollectionCodec<T> codec)
+    internal void ReplaceWholeSet<T>(uint fieldId, string fieldName, HashSet<T>? values, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence current = ParseSet(fieldId, fieldName, codec);
         if (values is null)
         {
-            ReplaceWithNull(
-                fieldId,
-                fieldName,
-                current.Payload,
-                codec.RequiresReferenceContext);
+            ReplaceWithNull(fieldId, fieldName, current.Payload, codec.RequiresReferenceContext);
             return;
         }
         ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
@@ -77,23 +69,20 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         if (!ScriptThread.IsCurrent)
         {
             throw new InvalidOperationException(
-                "Script reference collections may only be accessed on the engine's script thread.");
+                "Script reference collections may only be accessed on the engine's script thread."
+            );
         }
     }
 
     public ulong GetListVersion(uint fieldId, string fieldName) => GetVersion(fieldId, fieldName);
 
-    public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
-        => RequirePresent(ParseSequence(fieldId, fieldName, codec)).Count;
+    public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        RequirePresent(ParseSequence(fieldId, fieldName, codec)).Count;
 
-    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
-        => ParseSequence(fieldId, fieldName, codec).IsNull;
+    public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        ParseSequence(fieldId, fieldName, codec).IsNull;
 
-    public T GetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
+    public T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence sequence = RequirePresent(ParseSequence(fieldId, fieldName, codec));
         RequireIndex(index, sequence.Count);
@@ -103,46 +92,27 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             fieldId,
             sequence.WireOffsets[index],
             fieldName,
-            ReferenceFieldRole.DynamicElement);
+            ReferenceFieldRole.DynamicElement
+        );
     }
 
-    public void SetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void SetListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence sequence = RequirePresent(ParseSequence(fieldId, fieldName, codec));
         RequireIndex(index, sequence.Count);
-        T[] values = DecodeSequence(
-            sequence,
-            codec,
-            fieldId,
-            fieldName,
-            ReferenceFieldRole.DynamicElement);
+        T[] values = DecodeSequence(sequence, codec, fieldId, fieldName, ReferenceFieldRole.DynamicElement);
         values[index] = value;
         ReplaceSequence(fieldId, fieldName, sequence.Payload, values, codec);
     }
 
-    public void InsertListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void InsertListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence sequence = RequirePresent(ParseSequence(fieldId, fieldName, codec));
         int insertionIndex = index == -1 ? sequence.Count : index;
         if ((uint)insertionIndex > (uint)sequence.Count)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        T[] current = DecodeSequence(
-            sequence,
-            codec,
-            fieldId,
-            fieldName,
-            ReferenceFieldRole.DynamicElement);
+        T[] current = DecodeSequence(sequence, codec, fieldId, fieldName, ReferenceFieldRole.DynamicElement);
         var values = new T[checked(current.Length + 1)];
         Array.Copy(current, 0, values, 0, insertionIndex);
         values[insertionIndex] = value;
@@ -150,31 +120,18 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ReplaceSequence(fieldId, fieldName, sequence.Payload, values, codec);
     }
 
-    public void RemoveListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
+    public void RemoveListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence sequence = RequirePresent(ParseSequence(fieldId, fieldName, codec));
         RequireIndex(index, sequence.Count);
-        T[] current = DecodeSequence(
-            sequence,
-            codec,
-            fieldId,
-            fieldName,
-            ReferenceFieldRole.DynamicElement);
+        T[] current = DecodeSequence(sequence, codec, fieldId, fieldName, ReferenceFieldRole.DynamicElement);
         var values = new T[current.Length - 1];
         Array.Copy(current, 0, values, 0, index);
         Array.Copy(current, index + 1, values, index, current.Length - index - 1);
         ReplaceSequence(fieldId, fieldName, sequence.Payload, values, codec);
     }
 
-    public void ReplaceList<T>(
-        uint fieldId,
-        string fieldName,
-        T[] values,
-        ScriptCollectionCodec<T> codec)
+    public void ReplaceList<T>(uint fieldId, string fieldName, T[] values, ScriptCollectionCodec<T> codec)
     {
         ArgumentNullException.ThrowIfNull(values);
         ParsedSequence current = ParseSequence(fieldId, fieldName, codec);
@@ -187,17 +144,17 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec)).Count;
+        ScriptCollectionCodec<TValue> valueCodec
+    )
+        where TKey : notnull => RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec)).Count;
 
     public bool IsDictionaryNull<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => ParseDictionary(fieldId, fieldName, keyCodec, valueCodec).IsNull;
+        ScriptCollectionCodec<TValue> valueCodec
+    )
+        where TKey : notnull => ParseDictionary(fieldId, fieldName, keyCodec, valueCodec).IsNull;
 
     public bool TryGetDictionaryValue<TKey, TValue>(
         uint fieldId,
@@ -205,7 +162,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
-        out TValue value)
+        out TValue value
+    )
         where TKey : notnull
     {
         ParsedDictionary dictionary = RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec));
@@ -223,7 +181,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             fieldId,
             dictionary.Entries[index].ValueWireOffset,
             fieldName,
-            ReferenceFieldRole.DynamicValue);
+            ReferenceFieldRole.DynamicValue
+        );
         return true;
     }
 
@@ -234,7 +193,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
         TValue value,
-        bool addOnly)
+        bool addOnly
+    )
         where TKey : notnull
     {
         ParsedDictionary dictionary = RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec));
@@ -248,7 +208,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             keyCodec,
             valueCodec,
             fieldId,
-            fieldName);
+            fieldName
+        );
         if (existingIndex >= 0)
         {
             DictionaryValue<TKey, TValue> existing = values[existingIndex];
@@ -269,7 +230,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        TKey key)
+        TKey key
+    )
         where TKey : notnull
     {
         ParsedDictionary dictionary = RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec));
@@ -283,7 +245,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             keyCodec,
             valueCodec,
             fieldId,
-            fieldName);
+            fieldName
+        );
         values.RemoveAt(existingIndex);
         ReplaceDictionary(fieldId, fieldName, dictionary.Payload, values, keyCodec, valueCodec);
         return true;
@@ -294,7 +257,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        int index)
+        int index
+    )
         where TKey : notnull
     {
         ParsedDictionary dictionary = RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec));
@@ -302,20 +266,16 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ParsedDictionaryEntry entry = dictionary.Entries[index];
         return new KeyValuePair<TKey, TValue>(
             keyCodec.Decode(entry.Key),
-            Decode(
-                valueCodec,
-                entry.Value,
-                fieldId,
-                entry.ValueWireOffset,
-                fieldName,
-                ReferenceFieldRole.DynamicValue));
+            Decode(valueCodec, entry.Value, fieldId, entry.ValueWireOffset, fieldName, ReferenceFieldRole.DynamicValue)
+        );
     }
 
     public void ClearDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         ParsedDictionary dictionary = RequirePresent(ParseDictionary(fieldId, fieldName, keyCodec, valueCodec));
@@ -325,47 +285,29 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             dictionary.Payload,
             Array.Empty<DictionaryValue<TKey, TValue>>(),
             keyCodec,
-            valueCodec);
+            valueCodec
+        );
     }
 
-    public int GetHashSetCount<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-        => RequirePresent(ParseSet(fieldId, fieldName, codec)).Count;
+    public int GetHashSetCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        RequirePresent(ParseSet(fieldId, fieldName, codec)).Count;
 
-    public bool IsHashSetNull<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-        => ParseSet(fieldId, fieldName, codec).IsNull;
+    public bool IsHashSetNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        ParseSet(fieldId, fieldName, codec).IsNull;
 
-    public bool HashSetContains<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         ParsedSequence set = RequirePresent(ParseSet(fieldId, fieldName, codec));
         return FindSetElement(set, codec, fieldId, fieldName, element) >= 0;
     }
 
-    public bool AddHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool AddHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         ParsedSequence set = RequirePresent(ParseSet(fieldId, fieldName, codec));
         if (FindSetElement(set, codec, fieldId, fieldName, element) >= 0)
             return false;
 
-        T[] current = DecodeSequence(
-            set,
-            codec,
-            fieldId,
-            fieldName,
-            ReferenceFieldRole.DynamicElement);
+        T[] current = DecodeSequence(set, codec, fieldId, fieldName, ReferenceFieldRole.DynamicElement);
         var values = new T[checked(current.Length + 1)];
         current.CopyTo(values, 0);
         values[^1] = element;
@@ -373,23 +315,14 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         return true;
     }
 
-    public bool RemoveHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool RemoveHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         ParsedSequence set = RequirePresent(ParseSet(fieldId, fieldName, codec));
         int index = FindSetElement(set, codec, fieldId, fieldName, element);
         if (index < 0)
             return false;
 
-        T[] current = DecodeSequence(
-            set,
-            codec,
-            fieldId,
-            fieldName,
-            ReferenceFieldRole.DynamicElement);
+        T[] current = DecodeSequence(set, codec, fieldId, fieldName, ReferenceFieldRole.DynamicElement);
         var values = new T[current.Length - 1];
         Array.Copy(current, 0, values, 0, index);
         Array.Copy(current, index + 1, values, index, current.Length - index - 1);
@@ -397,11 +330,7 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         return true;
     }
 
-    public T GetHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        int index)
+    public T GetHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, int index)
     {
         ParsedSequence set = RequirePresent(ParseSet(fieldId, fieldName, codec));
         RequireIndex(index, set.Count);
@@ -411,6 +340,7 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             fieldId,
             set.WireOffsets[index],
             fieldName,
-            ReferenceFieldRole.DynamicElement);
+            ReferenceFieldRole.DynamicElement
+        );
     }
 }

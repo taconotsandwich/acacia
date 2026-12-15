@@ -18,7 +18,11 @@ public sealed partial class Buoyancy : Component3D
     /// <summary>The most columns the box is cut into along each side.</summary>
     public const uint MaxResolution = 8;
 
-    internal Buoyancy(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Buoyancy(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     private unsafe FfiBuoyancy ReadData()
     {
@@ -36,14 +40,26 @@ public sealed partial class Buoyancy : Component3D
     public Vector3 Center
     {
         get => ToVector3(ReadData().Center);
-        set { RuntimeReferenceGuards.RequireFinite(value, nameof(value)); FfiBuoyancy data = ReadData(); data.Center = ToVec3(value); WriteData(data); }
+        set
+        {
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            FfiBuoyancy data = ReadData();
+            data.Center = ToVec3(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>Size of the box along the body's X, Y and Z, in metres.</summary>
     public Vector3 Size
     {
         get => ToVector3(ReadData().Size);
-        set { RequirePositive(value, nameof(value)); FfiBuoyancy data = ReadData(); data.Size = ToVec3(value); WriteData(data); }
+        set
+        {
+            RequirePositive(value, nameof(value));
+            FfiBuoyancy data = ReadData();
+            data.Size = ToVec3(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>
@@ -56,8 +72,14 @@ public sealed partial class Buoyancy : Component3D
         set
         {
             if (value is < 1 or > MaxResolution)
-                throw new ArgumentOutOfRangeException(nameof(value), value, $"value must be between 1 and {MaxResolution}.");
-            FfiBuoyancy data = ReadData(); data.Resolution = value; WriteData(data);
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    $"value must be between 1 and {MaxResolution}."
+                );
+            FfiBuoyancy data = ReadData();
+            data.Resolution = value;
+            WriteData(data);
         }
     }
 
@@ -65,7 +87,13 @@ public sealed partial class Buoyancy : Component3D
     public float WaterDensity
     {
         get => ReadData().WaterDensity;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); FfiBuoyancy data = ReadData(); data.WaterDensity = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            FfiBuoyancy data = ReadData();
+            data.WaterDensity = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>
@@ -75,7 +103,13 @@ public sealed partial class Buoyancy : Component3D
     public float Drag
     {
         get => ReadData().Drag;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); FfiBuoyancy data = ReadData(); data.Drag = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            FfiBuoyancy data = ReadData();
+            data.Drag = value;
+            WriteData(data);
+        }
     }
 
     private static void RequirePositive(Vector3 value, string name)
@@ -87,7 +121,13 @@ public sealed partial class Buoyancy : Component3D
 
     private static Vector3 ToVector3(Vec3 value) => new(value.X, value.Y, value.Z);
 
-    private static Vec3 ToVec3(Vector3 value) => new() { X = value.X, Y = value.Y, Z = value.Z };
+    private static Vec3 ToVec3(Vector3 value) =>
+        new()
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
 
     private static void ThrowIfFailed(StatusCode status)
     {

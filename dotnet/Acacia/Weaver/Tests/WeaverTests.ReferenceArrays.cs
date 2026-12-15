@@ -1,14 +1,12 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     [Fact]
     public void Tier4_weave_rewrites_ref_array_fields_through_ref_helpers()
     {
@@ -56,8 +54,12 @@ public sealed partial class WeaverTests
         var tick = type.Methods.Single(m => m.Name == "Tick");
         Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
         Assert.DoesNotContain(tick.Body.Instructions, i =>
-            i.OpCode == OpCodes.Ldelem_Any || i.OpCode == OpCodes.Ldelem_Ref ||
-            i.OpCode == OpCodes.Stelem_Any || i.OpCode == OpCodes.Stelem_Ref || i.OpCode == OpCodes.Ldlen);
+            i.OpCode == OpCodes.Ldelem_Any
+            || i.OpCode == OpCodes.Ldelem_Ref
+            || i.OpCode == OpCodes.Stelem_Any
+            || i.OpCode == OpCodes.Stelem_Ref
+            || i.OpCode == OpCodes.Ldlen
+        );
 
         // The whole-array reassignments became SetAll forwarder calls, not stfld.
         var replace = type.Methods.Single(m => m.Name == "Replace");
@@ -71,9 +73,9 @@ public sealed partial class WeaverTests
         Assert.DoesNotContain(ctor.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
 
         // Each dynamic array carries a name:0:0:19 woven-table record.
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         var record = (string)attribute.ConstructorArguments[2].Value;
         Assert.Contains(":Assets:0:0:240", record);
         Assert.Contains(":Nodes:0:0:240", record);
@@ -151,9 +153,9 @@ public sealed partial class WeaverTests
         Assert.DoesNotContain(tick.Body.Instructions, CallTargetsList);
 
         // Each dynamic list carries a name:0:0:20 woven-table record.
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         var record = (string)attribute.ConstructorArguments[2].Value;
         Assert.Contains(":Assets:0:0:241", record);
         Assert.Contains(":Nodes:0:0:241", record);
@@ -228,31 +230,35 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var engineModule = engine.MainModule;
 
         var scriptBaseDefinition = engineModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var script = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedRefArrayScript",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(script);
 
         var nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
         var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         var assetRefInstance = new GenericInstanceType(
-            module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1")));
-        assetRefInstance.GenericArguments.Add(
-            module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
+            module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1"))
+        );
+        assetRefInstance.GenericArguments.Add(module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
 
         var assetsField = new FieldDefinition("Assets", FieldAttributes.Public, new ArrayType(assetRefInstance));
         var nodesField = new FieldDefinition("Nodes", FieldAttributes.Public, new ArrayType(nodeType));
@@ -265,14 +271,27 @@ public sealed partial class WeaverTests
         // Cameras = new Camera3D[3];` in the store-before-base-call order Roslyn emits.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
-        ctorIl.Emit(OpCodes.Ldarg_0); ctorIl.Emit(OpCodes.Ldc_I4_3); ctorIl.Emit(OpCodes.Newarr, assetRefInstance); ctorIl.Emit(OpCodes.Stfld, assetsField);
-        ctorIl.Emit(OpCodes.Ldarg_0); ctorIl.Emit(OpCodes.Ldc_I4_3); ctorIl.Emit(OpCodes.Newarr, nodeType); ctorIl.Emit(OpCodes.Stfld, nodesField);
-        ctorIl.Emit(OpCodes.Ldarg_0); ctorIl.Emit(OpCodes.Ldc_I4_3); ctorIl.Emit(OpCodes.Newarr, cameraType); ctorIl.Emit(OpCodes.Stfld, camerasField);
-        ctorIl.Emit(OpCodes.Ldarg_0); ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldc_I4_3);
+        ctorIl.Emit(OpCodes.Newarr, assetRefInstance);
+        ctorIl.Emit(OpCodes.Stfld, assetsField);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldc_I4_3);
+        ctorIl.Emit(OpCodes.Newarr, nodeType);
+        ctorIl.Emit(OpCodes.Stfld, nodesField);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldc_I4_3);
+        ctorIl.Emit(OpCodes.Newarr, cameraType);
+        ctorIl.Emit(OpCodes.Stfld, camerasField);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
         ctorIl.Emit(OpCodes.Ret);
         script.Methods.Add(ctor);
 
@@ -286,30 +305,75 @@ public sealed partial class WeaverTests
         var tickIl = tick.Body.GetILProcessor();
 
         // AssetRef element: read `_ = Assets[0];`, write `Assets[1] = default;`, `_ = Assets.Length;`.
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, assetsField); tickIl.Emit(OpCodes.Ldc_I4_0); tickIl.Emit(OpCodes.Ldelem_Any, assetRefInstance); tickIl.Emit(OpCodes.Pop);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, assetsField); tickIl.Emit(OpCodes.Ldc_I4_1);
-        tickIl.Emit(OpCodes.Ldloca_S, assetLocal); tickIl.Emit(OpCodes.Initobj, assetRefInstance); tickIl.Emit(OpCodes.Ldloc, assetLocal);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, assetsField);
+        tickIl.Emit(OpCodes.Ldc_I4_0);
+        tickIl.Emit(OpCodes.Ldelem_Any, assetRefInstance);
+        tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, assetsField);
+        tickIl.Emit(OpCodes.Ldc_I4_1);
+        tickIl.Emit(OpCodes.Ldloca_S, assetLocal);
+        tickIl.Emit(OpCodes.Initobj, assetRefInstance);
+        tickIl.Emit(OpCodes.Ldloc, assetLocal);
         tickIl.Emit(OpCodes.Stelem_Any, assetRefInstance);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, assetsField); tickIl.Emit(OpCodes.Ldlen); tickIl.Emit(OpCodes.Conv_I4); tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, assetsField);
+        tickIl.Emit(OpCodes.Ldlen);
+        tickIl.Emit(OpCodes.Conv_I4);
+        tickIl.Emit(OpCodes.Pop);
 
         // Node element: read/write/length.
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, nodesField); tickIl.Emit(OpCodes.Ldc_I4_0); tickIl.Emit(OpCodes.Ldelem_Ref); tickIl.Emit(OpCodes.Pop);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, nodesField); tickIl.Emit(OpCodes.Ldc_I4_1); tickIl.Emit(OpCodes.Ldnull); tickIl.Emit(OpCodes.Stelem_Ref);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, nodesField); tickIl.Emit(OpCodes.Ldlen); tickIl.Emit(OpCodes.Conv_I4); tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, nodesField);
+        tickIl.Emit(OpCodes.Ldc_I4_0);
+        tickIl.Emit(OpCodes.Ldelem_Ref);
+        tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, nodesField);
+        tickIl.Emit(OpCodes.Ldc_I4_1);
+        tickIl.Emit(OpCodes.Ldnull);
+        tickIl.Emit(OpCodes.Stelem_Ref);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, nodesField);
+        tickIl.Emit(OpCodes.Ldlen);
+        tickIl.Emit(OpCodes.Conv_I4);
+        tickIl.Emit(OpCodes.Pop);
 
         // Component element: read/write/length.
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, camerasField); tickIl.Emit(OpCodes.Ldc_I4_0); tickIl.Emit(OpCodes.Ldelem_Ref); tickIl.Emit(OpCodes.Pop);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, camerasField); tickIl.Emit(OpCodes.Ldc_I4_1); tickIl.Emit(OpCodes.Ldnull); tickIl.Emit(OpCodes.Stelem_Ref);
-        tickIl.Emit(OpCodes.Ldarg_0); tickIl.Emit(OpCodes.Ldfld, camerasField); tickIl.Emit(OpCodes.Ldlen); tickIl.Emit(OpCodes.Conv_I4); tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, camerasField);
+        tickIl.Emit(OpCodes.Ldc_I4_0);
+        tickIl.Emit(OpCodes.Ldelem_Ref);
+        tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, camerasField);
+        tickIl.Emit(OpCodes.Ldc_I4_1);
+        tickIl.Emit(OpCodes.Ldnull);
+        tickIl.Emit(OpCodes.Stelem_Ref);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, camerasField);
+        tickIl.Emit(OpCodes.Ldlen);
+        tickIl.Emit(OpCodes.Conv_I4);
+        tickIl.Emit(OpCodes.Pop);
         tickIl.Emit(OpCodes.Ret);
         script.Methods.Add(tick);
 
         // Replace: whole-array reassignment per field.
         var replace = new MethodDefinition("Replace", MethodAttributes.Public, module.TypeSystem.Void);
         var replaceIl = replace.Body.GetILProcessor();
-        replaceIl.Emit(OpCodes.Ldarg_0); replaceIl.Emit(OpCodes.Ldc_I4_2); replaceIl.Emit(OpCodes.Newarr, assetRefInstance); replaceIl.Emit(OpCodes.Stfld, assetsField);
-        replaceIl.Emit(OpCodes.Ldarg_0); replaceIl.Emit(OpCodes.Ldc_I4_2); replaceIl.Emit(OpCodes.Newarr, nodeType); replaceIl.Emit(OpCodes.Stfld, nodesField);
-        replaceIl.Emit(OpCodes.Ldarg_0); replaceIl.Emit(OpCodes.Ldc_I4_2); replaceIl.Emit(OpCodes.Newarr, cameraType); replaceIl.Emit(OpCodes.Stfld, camerasField);
+        replaceIl.Emit(OpCodes.Ldarg_0);
+        replaceIl.Emit(OpCodes.Ldc_I4_2);
+        replaceIl.Emit(OpCodes.Newarr, assetRefInstance);
+        replaceIl.Emit(OpCodes.Stfld, assetsField);
+        replaceIl.Emit(OpCodes.Ldarg_0);
+        replaceIl.Emit(OpCodes.Ldc_I4_2);
+        replaceIl.Emit(OpCodes.Newarr, nodeType);
+        replaceIl.Emit(OpCodes.Stfld, nodesField);
+        replaceIl.Emit(OpCodes.Ldarg_0);
+        replaceIl.Emit(OpCodes.Ldc_I4_2);
+        replaceIl.Emit(OpCodes.Newarr, cameraType);
+        replaceIl.Emit(OpCodes.Stfld, camerasField);
         replaceIl.Emit(OpCodes.Ret);
         script.Methods.Add(replace);
 
@@ -317,28 +381,31 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + RefArrayScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
-                "\"dynamicFields\":[" +
-                "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}," +
-                "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}," +
-                "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + RefArrayScriptFqn
+                + "\",\"typeId\":1,\"fixedFields\":[],"
+                + "\"dynamicFields\":["
+                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 
@@ -358,44 +425,54 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var engineModule = engine.MainModule;
 
         var scriptBaseDefinition = engineModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var script = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedRefListScript",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(script);
 
         var nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
         var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         var assetRefInstance = new GenericInstanceType(
-            module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1")));
-        assetRefInstance.GenericArguments.Add(
-            module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
+            module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1"))
+        );
+        assetRefInstance.GenericArguments.Add(module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
 
         // The open BCL List<T> definition, imported once; its members are rebound onto
         // each closed element instance so their T-typed signatures resolve.
         var listOpenDef = module.ImportReference(typeof(List<>)).Resolve();
-        var listCtorOpen = module.ImportReference(listOpenDef.Methods.Single(
-            m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
-        var listAddOpen = module.ImportReference(listOpenDef.Methods.Single(
-            m => m.Name == "Add" && m.Parameters.Count == 1));
-        var listGetItemOpen = module.ImportReference(listOpenDef.Methods.Single(
-            m => m.Name == "get_Item" && m.Parameters.Count == 1));
+        var listCtorOpen = module.ImportReference(
+            listOpenDef.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
+        var listAddOpen = module.ImportReference(
+            listOpenDef.Methods.Single(m => m.Name == "Add" && m.Parameters.Count == 1)
+        );
+        var listGetItemOpen = module.ImportReference(
+            listOpenDef.Methods.Single(m => m.Name == "get_Item" && m.Parameters.Count == 1)
+        );
 
         (FieldDefinition Field, GenericInstanceType ListType, TypeReference Element, bool IsStruct) MakeField(
-            string fieldName, TypeReference element, bool isStruct)
+            string fieldName,
+            TypeReference element,
+            bool isStruct
+        )
         {
             var listType = new GenericInstanceType(module.ImportReference(listOpenDef));
             listType.GenericArguments.Add(element);
@@ -412,9 +489,12 @@ public sealed partial class WeaverTests
         // Constructor: `Field = new List<T>();` per field, store-before-base-call.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         foreach (var f in all)
         {
@@ -423,7 +503,8 @@ public sealed partial class WeaverTests
             ctorIl.Emit(OpCodes.Stfld, f.Field);
         }
 
-        ctorIl.Emit(OpCodes.Ldarg_0); ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
         ctorIl.Emit(OpCodes.Ret);
         script.Methods.Add(ctor);
 
@@ -478,28 +559,31 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + RefListScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
-                "\"dynamicFields\":[" +
-                "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}," +
-                "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}," +
-                "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + RefListScriptFqn
+                + "\",\"typeId\":1,\"fixedFields\":[],"
+                + "\"dynamicFields\":["
+                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 }

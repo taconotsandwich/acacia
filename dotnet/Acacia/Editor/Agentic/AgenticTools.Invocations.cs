@@ -12,11 +12,19 @@ internal sealed partial class AgenticTools
     private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation, SessionContext Context)
     {
         public string? CancellationError { get; private set; }
+
         public void Cancel()
         {
-            if (Cancellation.IsCancellationRequested) return;
-            try { Cancellation.Cancel(); }
-            catch (Exception error) { CancellationError = error.Message; }
+            if (Cancellation.IsCancellationRequested)
+                return;
+            try
+            {
+                Cancellation.Cancel();
+            }
+            catch (Exception error)
+            {
+                CancellationError = error.Message;
+            }
         }
     }
 
@@ -25,26 +33,43 @@ internal sealed partial class AgenticTools
         var id = arguments.GetProperty("id").GetString() ?? throw new JsonException("Missing invocation id");
         if (operation == "agenticStart")
         {
-            if (pending.ContainsKey(id)) throw new InvalidOperationException("Invocation already exists");
+            if (pending.ContainsKey(id))
+                throw new InvalidOperationException("Invocation already exists");
             var call = arguments.GetProperty("call");
             var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
-            var args = call.TryGetProperty("args", out var value) ? value.Clone() : JsonSerializer.SerializeToElement(new { });
+            var args = call.TryGetProperty("args", out var value)
+                ? value.Clone()
+                : JsonSerializer.SerializeToElement(new { });
             var cancellation = new CancellationTokenSource();
             var context = new SessionContext();
             Task<object>? task = null;
             context.Run(() => task = Invoke(name, args, cancellation.Token));
             pending.Add(id, new(task!, cancellation, context));
         }
-        if (!pending.TryGetValue(id, out var invocation)) throw new InvalidOperationException("Invocation is no longer pending");
+        if (!pending.TryGetValue(id, out var invocation))
+            throw new InvalidOperationException("Invocation is no longer pending");
         if (operation == "agenticAbandon")
         {
             // The handler may still read its token, so the source stays undisposed.
             pending.Remove(id);
-            return new { status = "complete", outcome = new { error = new { code = "abandoned", message = "The invocation ignored cancellation and was abandoned" } } };
+            return new
+            {
+                status = "complete",
+                outcome = new
+                {
+                    error = new
+                    {
+                        code = "abandoned",
+                        message = "The invocation ignored cancellation and was abandoned",
+                    },
+                },
+            };
         }
-        if (operation == "agenticCancel") invocation.Context.Run(invocation.Cancel);
+        if (operation == "agenticCancel")
+            invocation.Context.Run(invocation.Cancel);
         invocation.Context.Pump();
-        if (!invocation.Task.IsCompleted) return new { status = "pending" };
+        if (!invocation.Task.IsCompleted)
+            return new { status = "pending" };
         pending.Remove(id);
         invocation.Cancellation.Dispose();
         var outcome = invocation.CancellationError is { } message
@@ -57,14 +82,17 @@ internal sealed partial class AgenticTools
     // session and its load context intact until every task has settled.
     public bool TryStop()
     {
-        if (pending.Count == 0) return true;
+        if (pending.Count == 0)
+            return true;
         foreach (var invocation in pending.Values.ToArray())
         {
             invocation.Context.Run(invocation.Cancel);
             invocation.Context.Pump();
         }
-        if (pending.Values.Any(invocation => !invocation.Task.IsCompleted)) return false;
-        foreach (var invocation in pending.Values) invocation.Cancellation.Dispose();
+        if (pending.Values.Any(invocation => !invocation.Task.IsCompleted))
+            return false;
+        foreach (var invocation in pending.Values)
+            invocation.Cancellation.Dispose();
         pending.Clear();
         return true;
     }
@@ -75,7 +103,9 @@ internal sealed partial class AgenticTools
         private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> ready = new();
 
         public override void Post(SendOrPostCallback d, object? state) => ready.Enqueue((d, state));
+
         public override void Send(SendOrPostCallback d, object? state) => Run(() => d(state));
+
         public override SynchronizationContext CreateCopy() => this;
 
         public void Run(Action action)
@@ -84,8 +114,14 @@ internal sealed partial class AgenticTools
                 throw new InvalidOperationException("Agentic continuations must run on their owning session thread");
             var previous = Current;
             SetSynchronizationContext(this);
-            try { action(); }
-            finally { SetSynchronizationContext(previous); }
+            try
+            {
+                action();
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
+            }
         }
 
         public void Pump()

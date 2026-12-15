@@ -19,11 +19,12 @@ public sealed class SetPoseFloatTask : SetPoseParameterTask<SetPoseFloatTask.Con
     /// <param name="Graph">The graph whose float parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "float")]
-        string Parameter,
+            string Parameter,
         float Value,
         AnimatorTarget Target = default,
         PoseParameterScope Scope = PoseParameterScope.Persist,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

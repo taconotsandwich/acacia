@@ -13,7 +13,8 @@ public sealed class NetException : Exception
 {
     public NetError Error { get; }
 
-    internal NetException(string message, NetError error) : base(message)
+    internal NetException(string message, NetError error)
+        : base(message)
     {
         Error = error;
     }

@@ -9,7 +9,8 @@ internal static partial class ComponentRegistry
             ? kind
             : throw new InvalidOperationException($"Component {component.GetType().Name} has no native kind.");
 
-    internal static bool TryGet<T>(Entity entity, out T? component) where T : Component
+    internal static bool TryGet<T>(Entity entity, out T? component)
+        where T : Component
     {
         if (TryCreateNative(entity, out component))
             return true;
@@ -17,7 +18,8 @@ internal static partial class ComponentRegistry
         return ScriptLookup.TryGet(entity, out component);
     }
 
-    private static bool TryCreateNative<T>(Entity entity, out T? component) where T : Component
+    private static bool TryCreateNative<T>(Entity entity, out T? component)
+        where T : Component
     {
         component = null;
 
@@ -27,8 +29,7 @@ internal static partial class ComponentRegistry
             return component != null;
         }
 
-        if (TryGetNativeCategory<T>(out var category) &&
-            TryCreateFirst<T>(entity, category, out component))
+        if (TryGetNativeCategory<T>(out var category) && TryCreateFirst<T>(entity, category, out component))
         {
             return true;
         }
@@ -36,10 +37,7 @@ internal static partial class ComponentRegistry
         return false;
     }
 
-    private static bool TryCreateFirst<T>(
-        Entity entity,
-        NativeComponentCategory category,
-        out T? component)
+    private static bool TryCreateFirst<T>(Entity entity, NativeComponentCategory category, out T? component)
         where T : Component
     {
         unsafe
@@ -48,10 +46,10 @@ internal static partial class ComponentRegistry
             if (NativeMethods.acacia_component_first(entity, (uint)category, (nint)(&kind)) == StatusCode.Ok)
             {
                 var managedKind = (ManagedComponentKind)kind;
-                component = NativeComponentCache.GetOrCreate(
-                    entity,
-                    managedKind,
-                    () => CreateNativeComponent(entity, managedKind)) as T;
+                component =
+                    NativeComponentCache.GetOrCreate(entity, managedKind, () =>
+                        CreateNativeComponent(entity, managedKind)
+                    ) as T;
                 return component != null;
             }
         }
@@ -68,10 +66,7 @@ internal static partial class ComponentRegistry
             return null;
         }
 
-        return NativeComponentCache.GetOrCreate(
-            entity,
-            kind,
-            () => CreateNativeComponent(entity, kind)) is T typed
+        return NativeComponentCache.GetOrCreate(entity, kind, () => CreateNativeComponent(entity, kind)) is T typed
             ? typed
             : null;
     }

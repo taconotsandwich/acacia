@@ -20,17 +20,14 @@ public sealed partial class Transform2D : Component2D
     }
 
     internal Transform2D(EntityRef entity)
-        : this(entity.Inner)
-    {
-    }
+        : this(entity.Inner) { }
 
     internal static Transform2D For(Entity entity)
     {
-        return (Transform2D)(NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Transform2D,
-            () => new Transform2D(entity)) ?? throw new InvalidOperationException(
-            "Cannot create a Transform2D wrapper for a null entity."));
+        return (Transform2D)(
+            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Transform2D, () => new Transform2D(entity))
+            ?? throw new InvalidOperationException("Cannot create a Transform2D wrapper for a null entity.")
+        );
     }
 
     /// <summary>Whether this transform's node is still alive.</summary>
@@ -179,7 +176,10 @@ public sealed partial class Transform2D : Component2D
     {
         var count = transforms.Length;
         if (positions.Length < count)
-            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+            throw new ArgumentException(
+                "Destination position span is shorter than the transform batch.",
+                nameof(positions)
+            );
         if (count == 0)
             return;
 
@@ -202,7 +202,8 @@ public sealed partial class Transform2D : Component2D
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local position batch");
                 }
             }
@@ -247,7 +248,8 @@ public sealed partial class Transform2D : Component2D
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local position batch");
                 }
             }
@@ -265,7 +267,10 @@ public sealed partial class Transform2D : Component2D
     {
         var count = transforms.Length;
         if (rotations.Length < count)
-            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+            throw new ArgumentException(
+                "Destination rotation span is shorter than the transform batch.",
+                nameof(rotations)
+            );
         if (count == 0)
             return;
 
@@ -287,7 +292,8 @@ public sealed partial class Transform2D : Component2D
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local rotation batch");
                 }
             }
@@ -327,7 +333,8 @@ public sealed partial class Transform2D : Component2D
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local rotation batch");
                 }
             }

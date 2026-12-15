@@ -39,7 +39,10 @@ public sealed partial class Terrain2D : Component2D
     public bool IsOpenEnded
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_is_open_ended) != 0;
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_is_open_ended(Entity.Inner, ShapeOutline.Flag(value)));
+        set =>
+            ShapeOutline.Check(
+                NativeMethods.acacia_terrain2d_set_is_open_ended(Entity.Inner, ShapeOutline.Flag(value))
+            );
     }
 
     public int SplineDetail
@@ -77,13 +80,17 @@ public sealed partial class Terrain2D : Component2D
     public bool WorldSpaceUV
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_world_space_uv) != 0;
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_world_space_uv(Entity.Inner, ShapeOutline.Flag(value)));
+        set =>
+            ShapeOutline.Check(
+                NativeMethods.acacia_terrain2d_set_world_space_uv(Entity.Inner, ShapeOutline.Flag(value))
+            );
     }
 
     public bool StretchUV
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_stretch_uv) != 0;
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity.Inner, ShapeOutline.Flag(value)));
+        set =>
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity.Inner, ShapeOutline.Flag(value)));
     }
 
     public unsafe Color Color
@@ -91,8 +98,12 @@ public sealed partial class Terrain2D : Component2D
         get => Read<Color>(NativeMethods.acacia_terrain2d_get_color);
         set
         {
-            if (!float.IsFinite(value.R) || !float.IsFinite(value.G)
-                || !float.IsFinite(value.B) || !float.IsFinite(value.A))
+            if (
+                !float.IsFinite(value.R)
+                || !float.IsFinite(value.G)
+                || !float.IsFinite(value.B)
+                || !float.IsFinite(value.A)
+            )
                 throw new ArgumentOutOfRangeException(nameof(value));
             Color color = value;
             ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_color(Entity.Inner, (nint)(&color)));
@@ -114,7 +125,10 @@ public sealed partial class Terrain2D : Component2D
     public bool UpdateCollider
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_update_collider) != 0;
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_update_collider(Entity.Inner, ShapeOutline.Flag(value)));
+        set =>
+            ShapeOutline.Check(
+                NativeMethods.acacia_terrain2d_set_update_collider(Entity.Inner, ShapeOutline.Flag(value))
+            );
     }
 
     public int ColliderDetail
@@ -174,7 +188,9 @@ public sealed partial class Terrain2D : Component2D
         var native = new FfiShapePoint[count];
         fixed (FfiShapePoint* pointer = native)
         {
-            int written = ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_points(Entity.Inner, (nint)pointer, count));
+            int written = ShapeOutline.RequireCount(
+                NativeMethods.acacia_terrain2d_get_points(Entity.Inner, (nint)pointer, count)
+            );
             if (written != count)
                 throw new InvalidOperationException("Terrain2D points changed during the read.");
         }
@@ -198,7 +214,9 @@ public sealed partial class Terrain2D : Component2D
         var outline = new Vector2[count];
         fixed (Vector2* pointer = outline)
         {
-            int written = ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_outline(Entity.Inner, (nint)pointer, count));
+            int written = ShapeOutline.RequireCount(
+                NativeMethods.acacia_terrain2d_get_outline(Entity.Inner, (nint)pointer, count)
+            );
             results.Clear();
             for (int index = 0; index < written; index++)
                 results.Add(outline[index]);
@@ -217,7 +235,8 @@ public sealed partial class Terrain2D : Component2D
 
     private delegate StatusCode Getter(global::Acacia.Engine.Entity entity, IntPtr output);
 
-    private unsafe T Read<T>(Getter getter) where T : unmanaged
+    private unsafe T Read<T>(Getter getter)
+        where T : unmanaged
     {
         T value = default;
         ShapeOutline.Check(getter(Entity.Inner, (nint)(&value)));

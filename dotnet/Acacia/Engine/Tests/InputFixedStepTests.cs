@@ -19,16 +19,19 @@ public sealed class InputFixedStepTests
 
     internal delegate void StepHandler(uint tick, InputButtonState jump, Vector2 move);
 
-    private static readonly InputStepInvoker<StepHandler> Invoker =
-        static (StepHandler handler, in InputStepSamples samples) =>
-            handler(samples.Tick, samples.Button(JumpId), samples.Read(MoveId, InputTypes.Vector2));
+    private static readonly InputStepInvoker<StepHandler> Invoker = static (
+        StepHandler handler,
+        in InputStepSamples samples
+    ) => handler(samples.Tick, samples.Button(JumpId), samples.Read(MoveId, InputTypes.Vector2));
 
     private static ulong Hash(string key) => XxHash64.Hash(Encoding.UTF8.GetBytes(key));
 
     private static InputActionMap Map(string name) => new(Hash(name), name);
 
     internal static string Describe(InputButtonState jump, Vector2 move) =>
-        FormattableString.Invariant($"pressed={jump.IsPressed} count={jump.PressCount} released={jump.WasReleased} move={move.X},{move.Y}");
+        FormattableString.Invariant(
+            $"pressed={jump.IsPressed} count={jump.PressCount} released={jump.WasReleased} move={move.X},{move.Y}"
+        );
 
     private static void Subscribe(StepHandler handler) =>
         InputFixedStep.Add(Input.PrimaryUser, GameplayId, "Gameplay", handler, Invoker);
@@ -61,7 +64,8 @@ public sealed class InputFixedStepTests
                 "pressed=True count=0 released=False move=0,0",
                 "pressed=False count=0 released=True move=0,0",
             },
-            steps);
+            steps
+        );
     }
 
     [Fact]
@@ -83,12 +87,9 @@ public sealed class InputFixedStepTests
         });
 
         Assert.Equal(
-            new[]
-            {
-                "pressed=True count=1 released=False move=1,0",
-                "pressed=False count=0 released=True move=0,0",
-            },
-            steps);
+            new[] { "pressed=True count=1 released=False move=1,0", "pressed=False count=0 released=True move=0,0" },
+            steps
+        );
     }
 
     [Fact]
@@ -186,12 +187,9 @@ public sealed class InputFixedStepTests
         });
 
         Assert.Equal(
-            new[]
-            {
-                "pressed=True count=1 released=False move=0,0",
-                "pressed=True count=0 released=False move=0,0",
-            },
-            script.Steps);
+            new[] { "pressed=True count=1 released=False move=0,0", "pressed=True count=0 released=False move=0,0" },
+            script.Steps
+        );
     }
 
     [Fact]
@@ -199,18 +197,19 @@ public sealed class InputFixedStepTests
     {
         if (!NativeInputWorld.IsAvailable)
             return;
-        static void OnStep(uint tick, InputButtonState jump, Vector2 move)
-        {
-        }
+        static void OnStep(uint tick, InputButtonState jump, Vector2 move) { }
 
         Run(world =>
         {
-            Assert.Throws<InvalidOperationException>(
-                () => InputFixedStep.Add<StepHandler>(default, GameplayId, "Gameplay", OnStep, Invoker));
-            Assert.Throws<ArgumentNullException>(
-                () => InputFixedStep.Add<StepHandler>(Input.PrimaryUser, GameplayId, "Gameplay", null, Invoker));
-            InvalidOperationException missing = Assert.Throws<InvalidOperationException>(
-                () => InputFixedStep.Add<StepHandler>(Input.PrimaryUser, Hash("Missing"), "Missing", OnStep, Invoker));
+            Assert.Throws<InvalidOperationException>(() =>
+                InputFixedStep.Add<StepHandler>(default, GameplayId, "Gameplay", OnStep, Invoker)
+            );
+            Assert.Throws<ArgumentNullException>(() =>
+                InputFixedStep.Add<StepHandler>(Input.PrimaryUser, GameplayId, "Gameplay", null, Invoker)
+            );
+            InvalidOperationException missing = Assert.Throws<InvalidOperationException>(() =>
+                InputFixedStep.Add<StepHandler>(Input.PrimaryUser, Hash("Missing"), "Missing", OnStep, Invoker)
+            );
             Assert.Contains("'Missing'", missing.Message);
             InputFixedStep.Remove<StepHandler>(default, GameplayId, OnStep);
             InputFixedStep.Remove<StepHandler>(Input.PrimaryUser, GameplayId, null);

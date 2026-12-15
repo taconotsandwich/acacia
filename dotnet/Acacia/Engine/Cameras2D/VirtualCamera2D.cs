@@ -58,7 +58,9 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
         EntityGuards.EnsureAlive(Entity.Inner);
 
         if (Transform2D is null)
-            throw new InvalidOperationException("VirtualCamera2D must be attached to a 2D transform before evaluation.");
+            throw new InvalidOperationException(
+                "VirtualCamera2D must be attached to a 2D transform before evaluation."
+            );
 
         return new CameraState2D
         {

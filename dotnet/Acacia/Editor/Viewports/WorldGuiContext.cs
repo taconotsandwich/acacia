@@ -4,8 +4,4 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Viewports;
 
-public sealed record WorldGuiContext(
-    Viewport Viewport,
-    NodeRef? Target,
-    Vector2 MousePosition,
-    bool IsHotControl);
+public sealed record WorldGuiContext(Viewport Viewport, NodeRef? Target, Vector2 MousePosition, bool IsHotControl);

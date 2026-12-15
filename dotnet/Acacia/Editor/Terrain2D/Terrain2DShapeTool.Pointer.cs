@@ -40,7 +40,9 @@ public sealed partial class Terrain2DShapeTool
                 continue;
             if (e.Modifiers.HasFlag(ToolModifiers.Shift))
             {
-                Select(selected.Contains(index) ? selected.Where(item => item != index).ToArray() : selected.Append(index));
+                Select(
+                    selected.Contains(index) ? selected.Where(item => item != index).ToArray() : selected.Append(index)
+                );
                 if (!selected.Contains(index))
                     return ToolResponse.Handled;
             }
@@ -95,11 +97,17 @@ public sealed partial class Terrain2DShapeTool
             boxEnd = e.Position;
             var min = Vector2.Min(boxStart, boxEnd);
             var max = Vector2.Max(boxStart, boxEnd);
-            Select(boxSelection.Concat(Enumerable.Range(0, points.Length).Where(index =>
-            {
-                var screen = Screen(points[index].Position);
-                return screen.X >= min.X && screen.X <= max.X && screen.Y >= min.Y && screen.Y <= max.Y;
-            })));
+            Select(
+                boxSelection.Concat(
+                    Enumerable
+                        .Range(0, points.Length)
+                        .Where(index =>
+                        {
+                            var screen = Screen(points[index].Position);
+                            return screen.X >= min.X && screen.X <= max.X && screen.Y >= min.Y && screen.Y <= max.Y;
+                        })
+                )
+            );
             return;
         }
         var original = dragPoints!;
@@ -113,10 +121,16 @@ public sealed partial class Terrain2DShapeTool
         var snap = new Viewport(new ViewportId("world")).SnapSettings;
         if (snap.Enabled && float.IsFinite(snap.MoveStep) && snap.MoveStep > 0)
         {
-            var anchor = original[handle].Position +
-                (gesture == Gesture.Tangent ? (leftHandle ? original[handle].LeftTangent : original[handle].RightTangent) : Vector2.Zero);
+            var anchor =
+                original[handle].Position
+                + (
+                    gesture == Gesture.Tangent
+                        ? (leftHandle ? original[handle].LeftTangent : original[handle].RightTangent)
+                        : Vector2.Zero
+                );
             var world = World(anchor + delta);
-            world = new Vector2(MathF.Round(world.X / snap.MoveStep), MathF.Round(world.Y / snap.MoveStep)) * snap.MoveStep;
+            world =
+                new Vector2(MathF.Round(world.X / snap.MoveStep), MathF.Round(world.Y / snap.MoveStep)) * snap.MoveStep;
             delta = Vector2.Transform(world, worldToLocal) - anchor;
         }
         if (gesture == Gesture.Points)
@@ -154,8 +168,10 @@ public sealed partial class Terrain2DShapeTool
         var clip = Vector4.Transform(new Vector4(World(local), 0, 1), pointer.ViewProjection);
         if (clip.W <= 0)
             return new Vector2(float.PositiveInfinity);
-        return new Vector2((clip.X / clip.W + 1) * pointer.ViewSize.X * 0.5f,
-            (1 - clip.Y / clip.W) * pointer.ViewSize.Y * 0.5f);
+        return new Vector2(
+            (clip.X / clip.W + 1) * pointer.ViewSize.X * 0.5f,
+            (1 - clip.Y / clip.W) * pointer.ViewSize.Y * 0.5f
+        );
     }
 
     private bool TryLocal(in ToolPointerEvent e, out Vector2 local)

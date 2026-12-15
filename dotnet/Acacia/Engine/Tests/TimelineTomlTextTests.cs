@@ -17,13 +17,15 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_FlatKeysOfEachScalarType_DeserializeCorrectly()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             duration = 10.5
             ticks = 60
             name = "Cutscene"
             looping = true
             play_on_start = false
-            """);
+            """
+        );
 
         Assert.Equal(10.5, dict["duration"]);
         Assert.Equal(60L, dict["ticks"]);
@@ -35,12 +37,14 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_LineComments_AreStripped()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             # leading comment
             duration = 5.0  # trailing comment
             # another full-line comment
             name = "Has # in string"  # comments outside strings still ignored
-            """);
+            """
+        );
 
         Assert.Equal(5.0, dict["duration"]);
         Assert.Equal("Has # in string", dict["name"]);
@@ -56,12 +60,14 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_Arrays_PreserveOrderAndType()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             values = [1.0, 2.0, 3.0]
             names = ["a", "b"]
             flags = [true, false, true]
             ints = [10, 20]
-            """);
+            """
+        );
         Assert.Equal(new object?[] { 1.0, 2.0, 3.0 }, dict["values"]);
         Assert.Equal(new object?[] { "a", "b" }, dict["names"]);
         Assert.Equal(new object?[] { true, false, true }, dict["flags"]);
@@ -85,7 +91,8 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_NestedTableHeaders_NestUnderDottedPaths()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             [a]
             x = 1
 
@@ -94,7 +101,8 @@ public class TimelineTomlTextTests
 
             [a.b.c]
             z = 3
-            """);
+            """
+        );
         var a = (Dictionary<string, object?>)dict["a"]!;
         Assert.Equal(1L, a["x"]);
         var b = (Dictionary<string, object?>)a["b"]!;
@@ -106,7 +114,8 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_ArrayOfTables_AppendsEachEntryInOrder()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             [[tracks]]
             name = "A"
 
@@ -115,7 +124,8 @@ public class TimelineTomlTextTests
 
             [[tracks]]
             name = "C"
-            """);
+            """
+        );
         var tracks = (List<object?>)dict["tracks"]!;
         Assert.Equal(3, tracks.Count);
         Assert.Equal("A", ((Dictionary<string, object?>)tracks[0]!)["name"]);
@@ -126,7 +136,8 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_NestedArrayOfTables_PathSegmentsResolveToInnerArrays()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             [[tracks]]
             name = "Pos"
 
@@ -135,7 +146,8 @@ public class TimelineTomlTextTests
 
             [[tracks.clips]]
             start = 1.0
-            """);
+            """
+        );
         var tracks = (List<object?>)dict["tracks"]!;
         var track = (Dictionary<string, object?>)tracks[0]!;
         Assert.Equal("Pos", track["name"]);
@@ -148,7 +160,8 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_BlankLines_AreSkipped()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
 
 
             duration = 1.0
@@ -157,7 +170,8 @@ public class TimelineTomlTextTests
             name = "x"
 
 
-            """);
+            """
+        );
         Assert.Equal(1.0, dict["duration"]);
         Assert.Equal("x", dict["name"]);
     }
@@ -178,10 +192,14 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_MissingEquals_Throws()
     {
-        var ex = Assert.Throws<FormatException>(() => TimelineTomlText.Parse("""
-            key1 = 1
-            this_is_broken
-            """));
+        var ex = Assert.Throws<FormatException>(() =>
+            TimelineTomlText.Parse(
+                """
+                key1 = 1
+                this_is_broken
+                """
+            )
+        );
         Assert.Contains("parse failed", ex.Message);
     }
 
@@ -201,7 +219,8 @@ public class TimelineTomlTextTests
     {
         // Subset of the canonical example, focusing on tracks + markers + groups so it stays
         // compact. The asset constructor + loader handle the full validation.
-        var asset = TimelineTomlText.LoadAsset("""
+        var asset = TimelineTomlText.LoadAsset(
+            """
             [timeline]
             schema = "acacia.timeline"
             duration = 10.0
@@ -246,7 +265,8 @@ public class TimelineTomlTextTests
             id = "CameraGroup"
             name = "Camera"
             tracks = ["CameraPosition"]
-            """);
+            """
+        );
 
         Assert.Equal(10f, asset.Duration);
         Assert.Single(asset.Tracks);
@@ -352,10 +372,12 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_UnderscoredNumbers_ParseAsTheirNumericValue()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             big_int = 1_000_000
             big_float = 1_234.567_89
-            """);
+            """
+        );
         Assert.Equal(1_000_000L, dict["big_int"]);
         Assert.Equal(1_234.56789, (double)dict["big_float"]!, 1e-6);
     }
@@ -363,11 +385,13 @@ public class TimelineTomlTextTests
     [Fact]
     public void Parse_HexOctBinIntegers_DecodeCorrectly()
     {
-        var dict = TimelineTomlText.Parse("""
+        var dict = TimelineTomlText.Parse(
+            """
             hex = 0xff
             oct = 0o17
             bin = 0b1010
-            """);
+            """
+        );
         Assert.Equal(255L, dict["hex"]);
         Assert.Equal(15L, dict["oct"]);
         Assert.Equal(10L, dict["bin"]);
@@ -385,12 +409,14 @@ public class TimelineTomlTextTests
     public void Parse_MultiLineBasicString_PreservesContentAcrossNewlines()
     {
         // Use a 4-quote C# raw string so the inner TOML """ delimiter is unambiguous.
-        var dict = TimelineTomlText.Parse(""""
+        var dict = TimelineTomlText.Parse(
+            """"
             note = """
             line one
             line two
             """
-            """");
+            """"
+        );
         var note = (string)dict["note"]!;
         Assert.Contains("line one", note);
         Assert.Contains("line two", note);

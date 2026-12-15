@@ -7,7 +7,9 @@ namespace Acacia.Engine;
 public static partial class PlayModeRuntime
 {
     private const int FfiMetricsSnapshotLimit = 16 * 1024 * 1024;
-    [ThreadStatic] private static byte[]? s_ffiMetricsSnapshot;
+
+    [ThreadStatic]
+    private static byte[]? s_ffiMetricsSnapshot;
 
     /// <summary>Copies one bounded FFI call metrics snapshot; no script callback runs.</summary>
     [UnmanagedCallersOnly]
@@ -16,8 +18,7 @@ public static partial class PlayModeRuntime
 
     /// <summary>Toggles managed FFI call metric collection without invoking scripts.</summary>
     [UnmanagedCallersOnly]
-    public static int SetFfiMetricsEnabled(int enabled) =>
-        InvokeSetFfiMetricsEnabled(enabled != 0);
+    public static int SetFfiMetricsEnabled(int enabled) => InvokeSetFfiMetricsEnabled(enabled != 0);
 
     /// <summary>Clears accumulated managed FFI call counters.</summary>
     [UnmanagedCallersOnly]

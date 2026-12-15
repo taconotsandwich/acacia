@@ -18,7 +18,10 @@ namespace Acacia.SourceGenerator
             "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]";
 
         /// <summary>The frames the input assets generate, named as the controls structs that hold them.</summary>
-        internal static List<InputFrameType> FrameTypes(IEnumerable<InputActionMapInfo?> assets, string projectNamespace)
+        internal static List<InputFrameType> FrameTypes(
+            IEnumerable<InputActionMapInfo?> assets,
+            string projectNamespace
+        )
         {
             var frames = new List<InputFrameType>();
             foreach (InputActionMapInfo? asset in assets)
@@ -35,7 +38,14 @@ namespace Acacia.SourceGenerator
                     string mapName = SanitizeIdentifier(kvp.Key);
                     if (FixedStepBlocker(asset, mapName, kvp.Value) == null)
                     {
-                        frames.Add(new InputFrameType(ns, controls, mapName.TrimStart('@') + "Frame", FrameLayoutHash(asset, kvp.Value)));
+                        frames.Add(
+                            new InputFrameType(
+                                ns,
+                                controls,
+                                mapName.TrimStart('@') + "Frame",
+                                FrameLayoutHash(asset, kvp.Value)
+                            )
+                        );
                     }
                 }
             }
@@ -57,7 +67,8 @@ namespace Acacia.SourceGenerator
                 }
 
                 InputValueTypeInfo custom = CustomValueType(asset, action.ValueType);
-                layout.Append('{')
+                layout
+                    .Append('{')
                     .Append(string.Join(",", custom.Fields.Select(f => f.Name + ":" + FieldWire(f.Type))))
                     .Append('}');
             }
@@ -65,12 +76,21 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>The frame's WriteRpc and ReadRpc, which a generated RPC calls to send and receive it.</summary>
-        private static void EmitFrameCodec(StringBuilder sb, InputActionMapInfo asset, string frame, List<InputActionInfo> ordered)
+        private static void EmitFrameCodec(
+            StringBuilder sb,
+            InputActionMapInfo asset,
+            string frame,
+            List<InputActionInfo> ordered
+        )
         {
             sb.AppendLine();
-            sb.AppendLine("            /// <summary>Writes the frame as an RPC argument: the tick, then each action in order.</summary>");
+            sb.AppendLine(
+                "            /// <summary>Writes the frame as an RPC argument: the tick, then each action in order.</summary>"
+            );
             sb.AppendLine("            " + HiddenMember);
-            sb.AppendLine("            internal void WriteRpc(ref global::Acacia.Engine.Networking.PostcardWriter __writer)");
+            sb.AppendLine(
+                "            internal void WriteRpc(ref global::Acacia.Engine.Networking.PostcardWriter __writer)"
+            );
             sb.AppendLine("            {");
             sb.AppendLine("                __writer.WriteU32(this.Tick);");
             foreach (InputActionInfo action in ordered)
@@ -84,7 +104,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("            /// <summary>Reads a frame that WriteRpc wrote.</summary>");
             sb.AppendLine("            " + HiddenMember);
-            sb.AppendLine($"            internal static {frame} ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader __reader) =>");
+            sb.AppendLine(
+                $"            internal static {frame} ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader __reader) =>"
+            );
             string reads = string.Join("", ordered.Select(action => ", " + ReadAction(asset, action)));
             sb.AppendLine($"                new {frame}(__reader.ReadU32(){reads});");
         }
@@ -97,8 +119,8 @@ namespace Acacia.SourceGenerator
                 return WriteWire(wire, value);
             }
 
-            return CustomValueType(asset, action.ValueType).Fields
-                .SelectMany(f => WriteWire(FieldWire(f.Type), value + "." + SanitizeIdentifier(f.Name)));
+            return CustomValueType(asset, action.ValueType)
+                .Fields.SelectMany(f => WriteWire(FieldWire(f.Type), value + "." + SanitizeIdentifier(f.Name)));
         }
 
         private static string ReadAction(InputActionMapInfo asset, InputActionInfo action)
@@ -127,13 +149,20 @@ namespace Acacia.SourceGenerator
         {
             switch (valueType)
             {
-                case "Button": return "button";
-                case "Axis": return "f32";
-                case "Vector2": return "vector2";
-                case "Vector3": return "vector3";
-                case "Quaternion": return "quaternion";
-                case "Pose": return "pose";
-                default: return null;
+                case "Button":
+                    return "button";
+                case "Axis":
+                    return "f32";
+                case "Vector2":
+                    return "vector2";
+                case "Vector3":
+                    return "vector3";
+                case "Quaternion":
+                    return "quaternion";
+                case "Pose":
+                    return "pose";
+                default:
+                    return null;
             }
         }
 
@@ -142,13 +171,20 @@ namespace Acacia.SourceGenerator
         {
             switch (NormalizeFieldType(fieldType))
             {
-                case "bool": return "bool";
-                case "int": return "i32";
-                case "Vector2": return "vector2";
-                case "Vector3": return "vector3";
-                case "Quaternion": return "quaternion";
-                case "InputPose": return "pose";
-                default: return "f32";
+                case "bool":
+                    return "bool";
+                case "int":
+                    return "i32";
+                case "Vector2":
+                    return "vector2";
+                case "Vector3":
+                    return "vector3";
+                case "Quaternion":
+                    return "quaternion";
+                case "InputPose":
+                    return "pose";
+                default:
+                    return "f32";
             }
         }
 
@@ -156,8 +192,10 @@ namespace Acacia.SourceGenerator
         {
             switch (wire)
             {
-                case "bool": return new[] { $"__writer.WriteBool({value});" };
-                case "i32": return new[] { $"__writer.WriteI32({value});" };
+                case "bool":
+                    return new[] { $"__writer.WriteBool({value});" };
+                case "i32":
+                    return new[] { $"__writer.WriteI32({value});" };
                 case "button":
                     return new[]
                     {
@@ -165,11 +203,17 @@ namespace Acacia.SourceGenerator
                         $"__writer.WriteI32({value}.PressCount);",
                         $"__writer.WriteBool({value}.WasReleased);",
                     };
-                case "vector2": return WriteComponents(value, "X", "Y");
-                case "vector3": return WriteComponents(value, "X", "Y", "Z");
-                case "quaternion": return WriteComponents(value, "X", "Y", "Z", "W");
-                case "pose": return WriteWire("vector3", value + ".Position").Concat(WriteWire("quaternion", value + ".Rotation"));
-                default: return new[] { $"__writer.WriteF32({value});" };
+                case "vector2":
+                    return WriteComponents(value, "X", "Y");
+                case "vector3":
+                    return WriteComponents(value, "X", "Y", "Z");
+                case "quaternion":
+                    return WriteComponents(value, "X", "Y", "Z", "W");
+                case "pose":
+                    return WriteWire("vector3", value + ".Position")
+                        .Concat(WriteWire("quaternion", value + ".Rotation"));
+                default:
+                    return new[] { $"__writer.WriteF32({value});" };
             }
         }
 
@@ -182,15 +226,26 @@ namespace Acacia.SourceGenerator
         {
             switch (wire)
             {
-                case "bool": return "__reader.ReadBool()";
-                case "i32": return "__reader.ReadI32()";
+                case "bool":
+                    return "__reader.ReadBool()";
+                case "i32":
+                    return "__reader.ReadI32()";
                 case "button":
                     return "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool())";
-                case "vector2": return "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")";
-                case "vector3": return "new global::System.Numerics.Vector3(" + ReadComponents(3) + ")";
-                case "quaternion": return "new global::System.Numerics.Quaternion(" + ReadComponents(4) + ")";
-                case "pose": return "new global::Acacia.Engine.InputPose(" + ReadWire("vector3") + ", " + ReadWire("quaternion") + ")";
-                default: return "__reader.ReadF32()";
+                case "vector2":
+                    return "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")";
+                case "vector3":
+                    return "new global::System.Numerics.Vector3(" + ReadComponents(3) + ")";
+                case "quaternion":
+                    return "new global::System.Numerics.Quaternion(" + ReadComponents(4) + ")";
+                case "pose":
+                    return "new global::Acacia.Engine.InputPose("
+                        + ReadWire("vector3")
+                        + ", "
+                        + ReadWire("quaternion")
+                        + ")";
+                default:
+                    return "__reader.ReadF32()";
             }
         }
 

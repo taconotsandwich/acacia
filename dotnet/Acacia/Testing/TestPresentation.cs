@@ -1,3 +1,8 @@
 namespace Acacia.Testing;
 
-public enum TestPresentation { Headless, Offscreen, Windowed }
+public enum TestPresentation
+{
+    Headless,
+    Offscreen,
+    Windowed,
+}

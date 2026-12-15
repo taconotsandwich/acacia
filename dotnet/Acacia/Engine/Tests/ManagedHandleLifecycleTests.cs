@@ -27,9 +27,9 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void CallbackFreeDestroyReleasesAndUnbindsManagedInstance()
     {
         var script = new ManagedHandleCallbackFreeScript();
-        ulong typeId = RegisterScript<ManagedHandleCallbackFreeScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleCallbackFreeScript());
+        ulong typeId = RegisterScript<ManagedHandleCallbackFreeScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleCallbackFreeScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6001;
 
@@ -51,9 +51,9 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void DuplicateDestroyDoesNotReleaseTheSameHandleTwice()
     {
         var script = new ManagedHandleCallbackFreeScript();
-        ulong typeId = RegisterScript<ManagedHandleCallbackFreeScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleCallbackFreeScript());
+        ulong typeId = RegisterScript<ManagedHandleCallbackFreeScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleCallbackFreeScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6004;
         int releaseCount = 0;
@@ -65,8 +65,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
 
         ScriptBridge.InvokeBindAttachment(handle, entityBits, typeId, 0x604, 1);
         ScriptBridge.InvokeDestroy(handle, entityBits);
-        Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptBridge.InvokeDestroy(handle, entityBits));
+        Assert.Throws<ScriptDispatchFatalException>(() => ScriptBridge.InvokeDestroy(handle, entityBits));
 
         Assert.Equal(1, releaseCount);
         Assert.Equal(0, PlayModeRuntime.ActiveGCHandleCount);
@@ -116,18 +115,14 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void AcceptedAttachmentIsOwnedBeforeManagedBindingFails()
     {
         var script = new ManagedHandleBindingFailureScript();
-        ulong typeId = RegisterScript<ManagedHandleBindingFailureScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleBindingFailureScript());
+        ulong typeId = RegisterScript<ManagedHandleBindingFailureScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleBindingFailureScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptBridge.InvokeBindAttachment(
-                handle,
-                0x0000_0001_0000_6002,
-                typeId,
-                0x602,
-                1));
+            ScriptBridge.InvokeBindAttachment(handle, 0x0000_0001_0000_6002, typeId, 0x602, 1)
+        );
         Assert.Equal(1, PlayModeRuntime.ActiveGCHandleCount);
 
         PlayModeRuntime.InvokeExit();
@@ -144,9 +139,9 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void DuplicateLifecycleControlsInvokeEachTransitionOnce()
     {
         var script = new ManagedHandleLifecycleCallbackScript();
-        ulong typeId = RegisterScript<ManagedHandleLifecycleCallbackScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleLifecycleCallbackScript());
+        ulong typeId = RegisterScript<ManagedHandleLifecycleCallbackScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleLifecycleCallbackScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6003;
 
@@ -168,9 +163,9 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void EnableOnlyLifecycleResynchronizesAcrossDisableControls()
     {
         var script = new ManagedHandleEnableOnlyScript();
-        ulong typeId = RegisterScript<ManagedHandleEnableOnlyScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleEnableOnlyScript());
+        ulong typeId = RegisterScript<ManagedHandleEnableOnlyScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleEnableOnlyScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6005;
 
@@ -192,9 +187,9 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void DisableOnlyLifecycleResynchronizesAcrossEnableControls()
     {
         var script = new ManagedHandleDisableOnlyScript();
-        ulong typeId = RegisterScript<ManagedHandleDisableOnlyScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleDisableOnlyScript());
+        ulong typeId = RegisterScript<ManagedHandleDisableOnlyScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleDisableOnlyScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6006;
 
@@ -218,29 +213,19 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public void InactiveAuthoredEnableWaitsForEnableControlToResetDisableToken()
     {
         var script = new ManagedHandleDisableOnlyScript();
-        ulong typeId = RegisterScript<ManagedHandleDisableOnlyScript>(
-            script.ScriptLayoutId,
-            static () => new ManagedHandleDisableOnlyScript());
+        ulong typeId = RegisterScript<ManagedHandleDisableOnlyScript>(script.ScriptLayoutId, static () =>
+            new ManagedHandleDisableOnlyScript()
+        );
         ulong handle = MarshalHelper.Alloc(script);
         const ulong entityBits = 0x0000_0001_0000_6007;
         const ulong attachmentIdentity = 0x607;
 
-        ScriptBridge.InvokeBindAttachment(
-            handle,
-            entityBits,
-            typeId,
-            attachmentIdentity,
-            1);
+        ScriptBridge.InvokeBindAttachment(handle, entityBits, typeId, attachmentIdentity, 1);
         ScriptBridge.InvokeEnable(handle, entityBits);
         ScriptBridge.InvokeDisable(handle, entityBits);
         Assert.True(script.Disabled.IsCancellationRequested);
 
-        ScriptBridge.InvokeBindAttachment(
-            handle,
-            entityBits,
-            typeId,
-            attachmentIdentity,
-            1);
+        ScriptBridge.InvokeBindAttachment(handle, entityBits, typeId, attachmentIdentity, 1);
         Assert.True(script.Disabled.IsCancellationRequested);
 
         ScriptBridge.InvokeEnable(handle, entityBits);
@@ -254,25 +239,20 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public unsafe void FreeReleasesUnclaimedEnterResponseHandle()
     {
         string scriptName = typeof(ManagedHandleEnterScript).FullName!;
-        RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            static () => new ManagedHandleEnterScript());
+        RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, static () => new ManagedHandleEnterScript());
         FieldInfo fieldMapLoaded = typeof(ScriptRuntime).GetField(
             "_fieldMapLoaded",
-            BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
+            BindingFlags.Static | BindingFlags.NonPublic
+        ) ?? throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
         bool previousFieldMapLoaded = (bool)fieldMapLoaded.GetValue(null)!;
         fieldMapLoaded.SetValue(null, true);
 
         nint response = 0;
         try
         {
-            ulong handle = EnterOne(
-                scriptName,
-                0x0000_0001_0000_6103,
-                out response);
-            AcaciaScript script = MarshalHelper.GetBehaviour(handle) ??
-                throw new InvalidOperationException("Managed Enter handle was not live.");
+            ulong handle = EnterOne(scriptName, 0x0000_0001_0000_6103, out response);
+            AcaciaScript script = MarshalHelper.GetBehaviour(handle)
+                ?? throw new InvalidOperationException("Managed Enter handle was not live.");
 
             PlayModeRuntime.InvokeFree(response);
             response = 0;
@@ -295,23 +275,18 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public unsafe void FreePreservesClaimedEnterResponseHandle()
     {
         string scriptName = typeof(ManagedHandleEnterScript).FullName!;
-        RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            static () => new ManagedHandleEnterScript());
+        RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, static () => new ManagedHandleEnterScript());
         FieldInfo fieldMapLoaded = typeof(ScriptRuntime).GetField(
             "_fieldMapLoaded",
-            BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
+            BindingFlags.Static | BindingFlags.NonPublic
+        ) ?? throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
         bool previousFieldMapLoaded = (bool)fieldMapLoaded.GetValue(null)!;
         fieldMapLoaded.SetValue(null, true);
 
         nint response = 0;
         try
         {
-            ulong handle = EnterOne(
-                scriptName,
-                0x0000_0001_0000_6104,
-                out response);
+            ulong handle = EnterOne(scriptName, 0x0000_0001_0000_6104, out response);
             Marshal.WriteInt64(response, 16, 0);
 
             PlayModeRuntime.InvokeFree(response);
@@ -338,28 +313,24 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         string firstName = typeof(ManagedHandleEnterScript).FullName!;
         string throwingName = typeof(ManagedHandleThrowingFactoryScript).FullName!;
         ManagedHandleEnterScript? created = null;
-        RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            () => created = new ManagedHandleEnterScript());
-        RegisterScript<ManagedHandleThrowingFactoryScript>(
-            0x4d48_5446,
-            static () => throw new InvalidOperationException("injected factory failure"));
+        RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, () => created = new ManagedHandleEnterScript());
+        RegisterScript<ManagedHandleThrowingFactoryScript>(0x4d48_5446, static () =>
+            throw new InvalidOperationException("injected factory failure")
+        );
         FieldInfo fieldMapLoaded = typeof(ScriptRuntime).GetField(
             "_fieldMapLoaded",
-            BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
+            BindingFlags.Static | BindingFlags.NonPublic
+        ) ?? throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
         bool previousFieldMapLoaded = (bool)fieldMapLoaded.GetValue(null)!;
         fieldMapLoaded.SetValue(null, true);
 
         try
         {
             int count = EnterMany(
-                [
-                    (firstName, 0x0000_0001_0000_6201),
-                    (throwingName, 0x0000_0001_0000_6202),
-                ],
+                [(firstName, 0x0000_0001_0000_6201), (throwingName, 0x0000_0001_0000_6202)],
                 out nint response,
-                out int responseLength);
+                out int responseLength
+            );
 
             Assert.Equal(-1, count);
             Assert.Equal(0, response);
@@ -381,13 +352,11 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     public unsafe void MultipleEnterBatchesRemainOwnedUntilExit()
     {
         string scriptName = typeof(ManagedHandleEnterScript).FullName!;
-        RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            static () => new ManagedHandleEnterScript());
+        RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, static () => new ManagedHandleEnterScript());
         FieldInfo fieldMapLoaded = typeof(ScriptRuntime).GetField(
             "_fieldMapLoaded",
-            BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
+            BindingFlags.Static | BindingFlags.NonPublic
+        ) ?? throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
         bool previousFieldMapLoaded = (bool)fieldMapLoaded.GetValue(null)!;
         fieldMapLoaded.SetValue(null, true);
 
@@ -395,14 +364,8 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         nint secondResponse = 0;
         try
         {
-            ulong firstHandle = EnterOne(
-                scriptName,
-                0x0000_0001_0000_6101,
-                out firstResponse);
-            ulong secondHandle = EnterOne(
-                scriptName,
-                0x0000_0001_0000_6102,
-                out secondResponse);
+            ulong firstHandle = EnterOne(scriptName, 0x0000_0001_0000_6101, out firstResponse);
+            ulong secondHandle = EnterOne(scriptName, 0x0000_0001_0000_6102, out secondResponse);
 
             Assert.NotEqual(firstHandle, secondHandle);
             Assert.Equal(2, PlayModeRuntime.ActiveGCHandleCount);
@@ -454,7 +417,8 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
                 requestPtr,
                 request.Length,
                 (nint)(&responsePtr),
-                (nint)(&responseLength));
+                (nint)(&responseLength)
+            );
             Assert.Equal(1, count);
             Assert.Equal(32, responseLength);
             response = responsePtr;
@@ -469,7 +433,8 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
     private static unsafe int EnterMany(
         IReadOnlyList<(string ScriptName, ulong EntityBits)> entries,
         out nint response,
-        out int responseLength)
+        out int responseLength
+    )
     {
         int requestLength = 0;
         foreach ((string scriptName, _) in entries)
@@ -485,9 +450,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             byte[] nameBytes = Encoding.UTF8.GetBytes(scriptName);
             BinaryPrimitives.WriteUInt64LittleEndian(request.AsSpan(offset), entityBits);
             offset += 8;
-            BinaryPrimitives.WriteUInt16LittleEndian(
-                request.AsSpan(offset),
-                checked((ushort)nameBytes.Length));
+            BinaryPrimitives.WriteUInt16LittleEndian(request.AsSpan(offset), checked((ushort)nameBytes.Length));
             offset += 2;
             nameBytes.CopyTo(request.AsSpan(offset));
             offset += nameBytes.Length;
@@ -507,7 +470,8 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
                 requestPtr,
                 request.Length,
                 (nint)(&responsePtr),
-                (nint)(&outputLength));
+                (nint)(&outputLength)
+            );
             response = responsePtr;
             responseLength = outputLength;
             return count;

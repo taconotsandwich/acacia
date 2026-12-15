@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -20,7 +18,8 @@ public sealed class StateDescriptor
         IReadOnlyList<string>? onUpdate = null,
         IReadOnlyList<string>? onExit = null,
         string? body = null,
-        LayerStatus? terminal = null)
+        LayerStatus? terminal = null
+    )
     {
         BehaviorGuards.RequireName(name, nameof(name));
         BehaviorGuards.RequireOptionalName(body, nameof(body));

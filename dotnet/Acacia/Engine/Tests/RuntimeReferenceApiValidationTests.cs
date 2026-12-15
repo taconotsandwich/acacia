@@ -6,13 +6,9 @@ namespace Acacia.Engine.Tests;
 
 public class RuntimeReferenceApiValidationTests
 {
-    private sealed class TestAsset : Asset
-    {
-    }
+    private sealed class TestAsset : Asset { }
 
-    private sealed class TestComponent : Component
-    {
-    }
+    private sealed class TestComponent : Component { }
 
     [Fact]
     public void AssetIdParsing_RejectsImplicitEmptyAndCompatibilityTokens()
@@ -41,10 +37,8 @@ public class RuntimeReferenceApiValidationTests
         DataBridge.ClearCache();
 
         Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(
-                "not-an-asset-id",
-                TestDataPayload.Encode(
-                    "type = \"InputSettingsAsset\"")));
+            DataBridge.CacheDataAsset("not-an-asset-id", TestDataPayload.Encode("type = \"InputSettingsAsset\""))
+        );
     }
 
     [Fact]
@@ -82,20 +76,27 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<InvalidEntityException>(() => node.Parent);
         Assert.Throws<InvalidEntityException>(() => node.ChildCount);
         Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
-        Assert.Throws<ArgumentException>(() => World.SpawnAsync(AssetRef<NodeAsset>.Empty, ct: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() =>
+            World.SpawnAsync(AssetRef<NodeAsset>.Empty, ct: TestContext.Current.CancellationToken)
+        );
         Assert.Throws<ArgumentException>(() => World.CreateNode("", NodeDimension.D3));
         Assert.Throws<ArgumentOutOfRangeException>(() => World.CreateNode((NodeDimension)99));
         var identityPose = new NodePose3D(Vector3.Zero, Quaternion.Identity, Vector3.One);
-        Assert.Throws<ArgumentException>(
-            () => World.CreateNode(NodeDimension.General, new SpawnOptions { Pose3D = identityPose }));
-        Assert.Throws<ArgumentException>(
-            () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { Pose3D = identityPose }));
-        Assert.Throws<ArgumentException>(
-            () => World.CreateNode(NodeDimension.D2, new SpawnOptions { Pose3D = identityPose }));
+        Assert.Throws<ArgumentException>(() =>
+            World.CreateNode(NodeDimension.General, new SpawnOptions { Pose3D = identityPose })
+        );
+        Assert.Throws<ArgumentException>(() =>
+            World.CreateNode("General", NodeDimension.General, new SpawnOptions { Pose3D = identityPose })
+        );
+        Assert.Throws<ArgumentException>(() =>
+            World.CreateNode(NodeDimension.D2, new SpawnOptions { Pose3D = identityPose })
+        );
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.This));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
-        Assert.Throws<ArgumentException>(() => World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active));
+        Assert.Throws<ArgumentException>(() =>
+            World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active)
+        );
         Assert.Throws<ArgumentNullException>(() => World.FindByName(null!));
         Assert.Throws<ArgumentException>(() => World.FindByName(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => World.FindByName("Player", (ActivityPolicy)9));
@@ -106,7 +107,10 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void WorldFindByName_SkipsInactiveNodesByDefault()
     {
-        var method = typeof(World).GetMethod(nameof(World.FindByName), new[] { typeof(string), typeof(ActivityPolicy) });
+        var method = typeof(World).GetMethod(
+            nameof(World.FindByName),
+            new[] { typeof(string), typeof(ActivityPolicy) }
+        );
         Assert.NotNull(method);
         var activity = method!.GetParameters()[1];
         Assert.True(activity.HasDefaultValue);
@@ -116,22 +120,27 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void EntityAndNodeBulkLifecycleHelpers_AreInternalAndValidateInputs()
     {
-        Assert.Null(typeof(EntityRef).GetMethod(
-            nameof(EntityRef.GetAliveStates),
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
-            binder: null,
-            new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) },
-            modifiers: null));
-        Assert.Null(typeof(Node).GetMethod(
-            nameof(Node.Destroy),
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
-            binder: null,
-            new[] { typeof(ReadOnlySpan<Node>) },
-            modifiers: null));
+        Assert.Null(
+            typeof(EntityRef).GetMethod(
+                nameof(EntityRef.GetAliveStates),
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                binder: null,
+                new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) },
+                modifiers: null
+            )
+        );
+        Assert.Null(
+            typeof(Node).GetMethod(
+                nameof(Node.Destroy),
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                binder: null,
+                new[] { typeof(ReadOnlySpan<Node>) },
+                modifiers: null
+            )
+        );
 
         EntityRef.GetAliveStates(ReadOnlySpan<EntityRef>.Empty, Span<bool>.Empty);
-        Assert.Throws<ArgumentException>(() =>
-            EntityRef.GetAliveStates(new EntityRef[1], Span<bool>.Empty));
+        Assert.Throws<ArgumentException>(() => EntityRef.GetAliveStates(new EntityRef[1], Span<bool>.Empty));
     }
 
     [Fact]
@@ -168,24 +177,25 @@ public class RuntimeReferenceApiValidationTests
     public void NodePose3D_RejectsNonFiniteAndZeroQuaternion()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose3D(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One));
+            new NodePose3D(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose3D(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One));
+            new NodePose3D(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NodePose3D(Vector3.Zero, default, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose3D(Vector3.Zero, default, Vector3.One));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose3D(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
+            new NodePose3D(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f))
+        );
     }
 
     [Fact]
     public void Aabb3D_RejectsInvalidGeometry()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb3D.FromCenterSize(new Vector3(float.NaN, 0f, 0f), Vector3.One));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)));
-        Assert.Throws<ArgumentException>(() =>
-            Aabb3D.FromMinMax(Vector3.One, Vector3.Zero));
+            Aabb3D.FromCenterSize(new Vector3(float.NaN, 0f, 0f), Vector3.One)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+        Assert.Throws<ArgumentException>(() => Aabb3D.FromMinMax(Vector3.One, Vector3.Zero));
 
         var bounds = Aabb3D.FromCenterSize(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.ContainsPoint(new Vector3(float.NaN, 0f, 0f)));
@@ -202,7 +212,8 @@ public class RuntimeReferenceApiValidationTests
             asset,
             ownsHandle: false,
             state: () => AssetState.Loaded,
-            progress: () => 1f);
+            progress: () => 1f
+        );
 
         handle.Dispose();
         Assert.Throws<ObjectDisposedException>(() => handle.State);
@@ -213,9 +224,11 @@ public class RuntimeReferenceApiValidationTests
 
         Assert.Throws<ArgumentException>(() => new AssetGroupHandle(0));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NativeComponentCache.GetOrCreate(default, (ManagedComponentKind)999, () => null));
+            NativeComponentCache.GetOrCreate(default, (ManagedComponentKind)999, () => null)
+        );
         Assert.Throws<ArgumentNullException>(() =>
-            NativeComponentCache.GetOrCreate(default, ManagedComponentKind.Transform3D, null!));
+            NativeComponentCache.GetOrCreate(default, ManagedComponentKind.Transform3D, null!)
+        );
 
         var component = new TestComponent();
         Assert.False(component.IsAlive);

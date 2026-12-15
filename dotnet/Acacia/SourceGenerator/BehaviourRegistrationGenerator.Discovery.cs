@@ -50,36 +50,63 @@ namespace Acacia.SourceGenerator
             List<FixedNativeFieldInfo> fixedNativeFields = CollectFixedNativeFields(
                 symbol,
                 compilation,
-                referenceBuilder);
-            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(
-                symbol,
-                compilation,
-                referenceBuilder);
+                referenceBuilder
+            );
+            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(symbol, compilation, referenceBuilder);
             List<SerializableFieldInfo> serializableFields = CollectSerializableFields(
                 symbol,
                 compilation,
-                referenceBuilder);
+                referenceBuilder
+            );
             List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol, compilation, referenceBuilder);
-            IReadOnlyList<ReplicatedFieldViolation> replicationViolations =
-                ApplyReplicationPolicies(symbol, compilation.Assembly, fixedNativeFields, dynamicFields);
+            IReadOnlyList<ReplicatedFieldViolation> replicationViolations = ApplyReplicationPolicies(
+                symbol,
+                compilation.Assembly,
+                fixedNativeFields,
+                dynamicFields
+            );
 
             IReadOnlyList<ReferenceTypeInfo> referenceTypes = referenceBuilder.ReferenceTypes;
             var classAttributeViolations = new List<ClassAttributeViolation>();
             ScriptPresentationInfo presentation = ReadPresentation(symbol, classAttributeViolations);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            string[] formerNames = GeneratorTypes.FormerNames(symbol)
+            string[] formerNames = GeneratorTypes
+                .FormerNames(symbol)
                 .Where(name => name != fullyQualifiedName)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations, CollectScriptMethods(symbol, compilation), formerNames);
+            return new BehaviourInfo(
+                fullyQualifiedName,
+                codeQualifiedName,
+                GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility),
+                typeId,
+                callbackMask,
+                executionOrder,
+                dimension,
+                fixedNativeFields,
+                dynamicFields,
+                serializableFields,
+                aggregateFields,
+                isPartial,
+                classDecl.Identifier.GetLocation(),
+                requiredComponents,
+                referenceTypes,
+                referenceBuilder.Violations,
+                replicationViolations,
+                presentation,
+                classAttributeViolations,
+                CollectScriptMethods(symbol, compilation),
+                formerNames
+            );
         }
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(
             INamedTypeSymbol symbol,
             IAssemblySymbol consumer,
             IReadOnlyList<FixedNativeFieldInfo> fixedFields,
-            IReadOnlyList<SerializableFieldInfo> dynamicFields)
+            IReadOnlyList<SerializableFieldInfo> dynamicFields
+        )
         {
             var violations = new List<ReplicatedFieldViolation>();
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -94,10 +121,13 @@ namespace Acacia.SourceGenerator
                     {
                         if (TryGetReplicationPolicy(field, out _, out _))
                         {
-                            violations.Add(new ReplicatedFieldViolation(
-                                field.Name,
-                                "static and const fields are not woven",
-                                field.Locations.FirstOrDefault() ?? Location.None));
+                            violations.Add(
+                                new ReplicatedFieldViolation(
+                                    field.Name,
+                                    "static and const fields are not woven",
+                                    field.Locations.FirstOrDefault() ?? Location.None
+                                )
+                            );
                         }
                         continue;
                     }
@@ -109,53 +139,80 @@ namespace Acacia.SourceGenerator
                     Location location = field.Locations.FirstOrDefault() ?? Location.None;
                     if (GeneratorFields.HasNonSerialized(field))
                     {
-                        violations.Add(new ReplicatedFieldViolation(
-                            field.Name,
-                            "[NonSerialized] excludes the field from ECS storage",
-                            location));
+                        violations.Add(
+                            new ReplicatedFieldViolation(
+                                field.Name,
+                                "[NonSerialized] excludes the field from ECS storage",
+                                location
+                            )
+                        );
                         continue;
                     }
-                    ITypeSymbol fieldType = field is IPropertySymbol property ? property.Type : ((IFieldSymbol)field).Type;
+                    ITypeSymbol fieldType = field is IPropertySymbol property
+                        ? property.Type
+                        : ((IFieldSymbol)field).Type;
                     string? netSerializable = FindNetSerializable(
                         consumer,
                         fieldType,
                         field.Name,
                         field.Name,
-                        new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
+                        new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default)
+                    );
                     if (netSerializable != null)
                     {
-                        violations.Add(new ReplicatedFieldViolation(
-                            field.Name,
-                            netSerializable + ", and INetSerializable types cannot be [Replicated] because " +
-                                "replication copies the field's native storage and never calls Write or Read",
-                            location));
+                        violations.Add(
+                            new ReplicatedFieldViolation(
+                                field.Name,
+                                netSerializable
+                                    + ", and INetSerializable types cannot be [Replicated] because "
+                                    + "replication copies the field's native storage and never calls Write or Read",
+                                location
+                            )
+                        );
                         continue;
                     }
 
                     FixedNativeFieldInfo[] matchingFixed = fixedFields
-                        .Where(candidate => candidate.MemberPath.Count > 0 &&
-                            string.Equals(candidate.MemberPath[0], field.Name, StringComparison.Ordinal))
+                        .Where(candidate =>
+                            candidate.MemberPath.Count > 0
+                            && string.Equals(candidate.MemberPath[0], field.Name, StringComparison.Ordinal)
+                        )
                         .ToArray();
                     SerializableFieldInfo[] matchingDynamic = dynamicFields
-                        .Where(candidate => candidate.MemberPath.Count > 0 &&
-                            string.Equals(candidate.MemberPath[0], field.Name, StringComparison.Ordinal))
+                        .Where(candidate =>
+                            candidate.MemberPath.Count > 0
+                            && string.Equals(candidate.MemberPath[0], field.Name, StringComparison.Ordinal)
+                        )
                         .ToArray();
                     if (matchingFixed.Length == 0 && matchingDynamic.Length == 0)
                     {
-                        string reason = field is IFieldSymbol { IsReadOnly: true }
-                            ? "readonly fields are not serialized"
-                            : field.DeclaredAccessibility == Accessibility.Public || GeneratorFields.HasSerializeField(field)
+                        string reason =
+                            field is IFieldSymbol { IsReadOnly: true } ? "readonly fields are not serialized"
+                            : field.DeclaredAccessibility == Accessibility.Public
+                            || GeneratorFields.HasSerializeField(field)
                                 ? "the field type is unsupported or cannot be woven"
-                                : "the field is not public and is missing [SerializeField]";
+                            : "the field is not public and is missing [SerializeField]";
                         violations.Add(new ReplicatedFieldViolation(field.Name, reason, location));
                         continue;
                     }
 
-                    if (interpolate && (matchingDynamic.Length != 0 || matchingFixed.Any(
-                        candidate => GetEcsFixedFieldManifest(candidate.TypeName).TypeTag is not (0 or 3 or >= 8 and <= 11))))
+                    if (
+                        interpolate
+                        && (
+                            matchingDynamic.Length != 0
+                            || matchingFixed.Any(candidate =>
+                                GetEcsFixedFieldManifest(candidate.TypeName).TypeTag is not (0 or 3 or >= 8 and <= 11)
+                            )
+                        )
+                    )
                     {
-                        violations.Add(new ReplicatedFieldViolation(
-                            field.Name, "interpolation requires fixed float, vector, or quaternion fields", location));
+                        violations.Add(
+                            new ReplicatedFieldViolation(
+                                field.Name,
+                                "interpolation requires fixed float, vector, or quaternion fields",
+                                location
+                            )
+                        );
                         continue;
                     }
                     foreach (FixedNativeFieldInfo candidate in matchingFixed)
@@ -178,22 +235,28 @@ namespace Acacia.SourceGenerator
             ITypeSymbol type,
             string root,
             string path,
-            HashSet<ITypeSymbol> visited)
+            HashSet<ITypeSymbol> visited
+        )
         {
             if (type is IArrayTypeSymbol array)
                 return FindNetSerializable(consumer, array.ElementType, root, path, visited);
             if (type is not INamedTypeSymbol named || !visited.Add(named))
                 return null;
-            if (named.AllInterfaces.Any(candidate =>
-                GeneratorTypes.IsEngineType(candidate, "Acacia.Engine.Networking", "INetSerializable")))
+            if (
+                named.AllInterfaces.Any(candidate =>
+                    GeneratorTypes.IsEngineType(candidate, "Acacia.Engine.Networking", "INetSerializable")
+                )
+            )
             {
                 string at = path == root ? "" : $" at '{path}'";
                 return $"'{named.CanonicalName()}'{at} implements INetSerializable";
             }
-            if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
-                GeneratorTypes.IsListType(named, out _) ||
-                GeneratorTypes.IsHashSetType(named, out _) ||
-                GeneratorTypes.IsDictionaryType(named, out _, out _))
+            if (
+                named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+                || GeneratorTypes.IsListType(named, out _)
+                || GeneratorTypes.IsHashSetType(named, out _)
+                || GeneratorTypes.IsDictionaryType(named, out _, out _)
+            )
             {
                 foreach (ITypeSymbol argument in named.TypeArguments)
                 {
@@ -222,23 +285,31 @@ namespace Acacia.SourceGenerator
             {
                 if (!GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReplicatedAttribute"))
                     continue;
-                if (attribute.ConstructorArguments.Length >= 1 &&
-                    attribute.ConstructorArguments[0].Value is bool constructorPredict)
+                if (
+                    attribute.ConstructorArguments.Length >= 1
+                    && attribute.ConstructorArguments[0].Value is bool constructorPredict
+                )
                 {
                     predict = constructorPredict;
                 }
-                if (attribute.ConstructorArguments.Length >= 2 &&
-                    attribute.ConstructorArguments[1].Value is bool constructorInterpolate)
+                if (
+                    attribute.ConstructorArguments.Length >= 2
+                    && attribute.ConstructorArguments[1].Value is bool constructorInterpolate
+                )
                     interpolate = constructorInterpolate;
                 foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
                 {
-                    if (string.Equals(argument.Key, "Predict", StringComparison.Ordinal) &&
-                        argument.Value.Value is bool namedPredict)
+                    if (
+                        string.Equals(argument.Key, "Predict", StringComparison.Ordinal)
+                        && argument.Value.Value is bool namedPredict
+                    )
                     {
                         predict = namedPredict;
                     }
-                    if (string.Equals(argument.Key, "Interpolate", StringComparison.Ordinal) &&
-                        argument.Value.Value is bool namedInterpolate)
+                    if (
+                        string.Equals(argument.Key, "Interpolate", StringComparison.Ordinal)
+                        && argument.Value.Value is bool namedInterpolate
+                    )
                         interpolate = namedInterpolate;
                 }
                 return true;
@@ -258,8 +329,8 @@ namespace Acacia.SourceGenerator
 
         private static bool IsSerializableAggregateType(ITypeSymbol type)
         {
-            return (type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Struct) &&
-                GeneratorTypes.HasSerializableAttribute(type);
+            return (type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Struct)
+                && GeneratorTypes.HasSerializableAttribute(type);
         }
 
         /// <summary>
@@ -274,7 +345,8 @@ namespace Acacia.SourceGenerator
             string rootPath,
             out List<AggregateLeafInfo> leaves,
             out string error,
-            ReferenceModelBuilder? referenceBuilder = null)
+            ReferenceModelBuilder? referenceBuilder = null
+        )
         {
             leaves = new List<AggregateLeafInfo>();
             var active = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
@@ -289,7 +361,8 @@ namespace Acacia.SourceGenerator
                 0,
                 leaves,
                 out error,
-                referenceBuilder);
+                referenceBuilder
+            );
         }
 
         private static bool TryAnalyzeAggregateTypeRecursive(
@@ -302,16 +375,17 @@ namespace Acacia.SourceGenerator
             int depth,
             List<AggregateLeafInfo> leaves,
             out string error,
-            ReferenceModelBuilder? referenceBuilder)
+            ReferenceModelBuilder? referenceBuilder
+        )
         {
-            string currentPath = path.Count == 0
-                ? rootPath
-                : rootPath + "." + string.Join(".", path.Select(segment => segment.Name));
+            string currentPath =
+                path.Count == 0 ? rootPath : rootPath + "." + string.Join(".", path.Select(segment => segment.Name));
             string displayType = type.ClrName();
 
             if (depth >= MaxAggregateDepth)
             {
-                error = $"aggregate path '{currentPath}' of type '{displayType}' exceeds the maximum nesting depth of {MaxAggregateDepth}";
+                error =
+                    $"aggregate path '{currentPath}' of type '{displayType}' exceeds the maximum nesting depth of {MaxAggregateDepth}";
                 return false;
             }
 
@@ -323,7 +397,8 @@ namespace Acacia.SourceGenerator
 
             if (collectionRole && type.TypeKind != TypeKind.Struct)
             {
-                error = $"aggregate collection role '{currentPath}' uses class type '{displayType}'; only [Serializable] structs are supported";
+                error =
+                    $"aggregate collection role '{currentPath}' uses class type '{displayType}'; only [Serializable] structs are supported";
                 active.Remove(type);
                 return false;
             }
@@ -342,10 +417,13 @@ namespace Acacia.SourceGenerator
                     active.Remove(type);
                     return false;
                 }
-                if (referenceBuilder != null &&
-                    !GeneratorTypes.HasCallableParameterlessConstructor(type, referenceBuilder.Compilation))
+                if (
+                    referenceBuilder != null
+                    && !GeneratorTypes.HasCallableParameterlessConstructor(type, referenceBuilder.Compilation)
+                )
                 {
-                    error = $"aggregate path '{currentPath}' uses class '{displayType}' without a parameterless constructor callable from generated code";
+                    error =
+                        $"aggregate path '{currentPath}' uses class '{displayType}' without a parameterless constructor callable from generated code";
                     active.Remove(type);
                     return false;
                 }
@@ -356,8 +434,7 @@ namespace Acacia.SourceGenerator
             {
                 path.Add(field);
                 string fieldPath = rootPath + "." + string.Join(".", path.Select(segment => segment.Name));
-                ReferenceContractInfo? referenceContract =
-                    referenceBuilder?.AnalyzeField(field);
+                ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
                 {
                     error = $"aggregate path '{fieldPath}' has an invalid [Reference] contract";
@@ -366,21 +443,26 @@ namespace Acacia.SourceGenerator
                     return false;
                 }
 
-                if (referenceContract == null &&
-                    IsSerializableAggregateType(field.Type) &&
-                    field.Type is INamedTypeSymbol nestedAggregate)
+                if (
+                    referenceContract == null
+                    && IsSerializableAggregateType(field.Type)
+                    && field.Type is INamedTypeSymbol nestedAggregate
+                )
                 {
-                    if (!TryAnalyzeAggregateTypeRecursive(
-                        consumer,
-                        nestedAggregate,
-                        collectionRole,
-                        rootPath,
-                        path,
-                        active,
-                        depth + 1,
-                        leaves,
-                        out error,
-                        referenceBuilder))
+                    if (
+                        !TryAnalyzeAggregateTypeRecursive(
+                            consumer,
+                            nestedAggregate,
+                            collectionRole,
+                            rootPath,
+                            path,
+                            active,
+                            depth + 1,
+                            leaves,
+                            out error,
+                            referenceBuilder
+                        )
+                    )
                     {
                         path.RemoveAt(path.Count - 1);
                         active.Remove(type);
@@ -400,18 +482,26 @@ namespace Acacia.SourceGenerator
                     field.Type,
                     depth + 1,
                     referenceContract: referenceContract,
-                    referenceBuilder: referenceBuilder);
+                    referenceBuilder: referenceBuilder
+                );
 
-                bool isFixedLeaf = IsFixedNativeField(field) ||
-                    (referenceContract != null && IsDirectReferenceFieldType(field.Type));
+                bool isFixedLeaf =
+                    IsFixedNativeField(field) || (referenceContract != null && IsDirectReferenceFieldType(field.Type));
                 bool isDynamicLeaf = info != null && IsNativeBackedDynamicField(info);
                 if (collectionRole)
                 {
-                    if (info != null &&
-                        (info.Category == "array" || info.Category == "list" ||
-                            info.Category == "dictionary" || info.Category == "hashSet"))
+                    if (
+                        info != null
+                        && (
+                            info.Category == "array"
+                            || info.Category == "list"
+                            || info.Category == "dictionary"
+                            || info.Category == "hashSet"
+                        )
+                    )
                     {
-                        error = $"aggregate collection layout '{fieldPath}' contains nested collection type '{fullTypeName}'";
+                        error =
+                            $"aggregate collection layout '{fieldPath}' contains nested collection type '{fullTypeName}'";
                         path.RemoveAt(path.Count - 1);
                         active.Remove(type);
                         return false;
@@ -461,7 +551,8 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer,
             INamedTypeSymbol type,
             string currentPath,
-            out string error)
+            out string error
+        )
         {
             List<INamedTypeSymbol> hierarchy = GetAggregateHierarchy(type);
             var serializedFields = new Dictionary<string, IFieldSymbol>(StringComparer.Ordinal);
@@ -470,13 +561,15 @@ namespace Acacia.SourceGenerator
                 string hierarchyTypeName = hierarchyType.ClrName();
                 if (!GeneratorTypes.HasSerializableAttribute(hierarchyType))
                 {
-                    error = $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
+                    error =
+                        $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
                     return false;
                 }
 
                 if (HasNonTrivialParameterlessConstructor(hierarchyType))
                 {
-                    error = $"aggregate path '{currentPath}' uses type '{hierarchyTypeName}' whose parameterless constructor contains executable code";
+                    error =
+                        $"aggregate path '{currentPath}' uses type '{hierarchyTypeName}' whose parameterless constructor contains executable code";
                     return false;
                 }
 
@@ -487,7 +580,8 @@ namespace Acacia.SourceGenerator
                     if (serializedFields.TryGetValue(field.Name, out IFieldSymbol? hiddenField))
                     {
                         string hiddenTypeName = hiddenField.ContainingType.ClrName();
-                        error = $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name '{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
+                        error =
+                            $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name '{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
                         return false;
                     }
                     serializedFields.Add(field.Name, field);
@@ -515,14 +609,14 @@ namespace Acacia.SourceGenerator
         {
             if (type.SpecialType == SpecialType.System_Object)
                 return true;
-            return type.ClrName() ==
-                "System.ValueType";
+            return type.ClrName() == "System.ValueType";
         }
 
         private static bool HasNonTrivialParameterlessConstructor(INamedTypeSymbol type)
         {
-            IMethodSymbol? constructor = type.InstanceConstructors.FirstOrDefault(
-                candidate => candidate.Parameters.Length == 0);
+            IMethodSymbol? constructor = type.InstanceConstructors.FirstOrDefault(candidate =>
+                candidate.Parameters.Length == 0
+            );
             if (constructor == null || constructor.IsImplicitlyDeclared)
                 return false;
             if (constructor.DeclaringSyntaxReferences.Length == 0)
@@ -532,9 +626,11 @@ namespace Acacia.SourceGenerator
             {
                 if (syntaxReference.GetSyntax() is not ConstructorDeclarationSyntax declaration)
                     return true;
-                if (declaration.Initializer != null ||
-                    declaration.ExpressionBody != null ||
-                    (declaration.Body != null && declaration.Body.Statements.Count > 0))
+                if (
+                    declaration.Initializer != null
+                    || declaration.ExpressionBody != null
+                    || (declaration.Body != null && declaration.Body.Statements.Count > 0)
+                )
                 {
                     return true;
                 }
@@ -547,8 +643,10 @@ namespace Acacia.SourceGenerator
         /// fields first. The weaver resolves aggregate members by name and rejects two serialized
         /// fields that share one, so <see cref="TryValidateAggregateHierarchy"/> reports that first.
         /// </summary>
-        private static List<IFieldSymbol> GetSerializableAggregateFields(IAssemblySymbol consumer, INamedTypeSymbol type) =>
-            GeneratorFields.Collect(type, consumer, IsAggregateHierarchyTerminator, baseFirst: true);
+        private static List<IFieldSymbol> GetSerializableAggregateFields(
+            IAssemblySymbol consumer,
+            INamedTypeSymbol type
+        ) => GeneratorFields.Collect(type, consumer, IsAggregateHierarchyTerminator, baseFirst: true);
 
         private static bool IsAggregateLayoutLeaf(SerializableFieldInfo? info, IFieldSymbol field)
         {
@@ -560,6 +658,5 @@ namespace Acacia.SourceGenerator
                 return true;
             return info.Category == "string";
         }
-
     }
 }

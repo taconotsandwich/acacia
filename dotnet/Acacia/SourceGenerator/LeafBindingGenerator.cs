@@ -50,7 +50,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "{0}",
             category: "Acacia.Behavior",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor DuplicateLeafNameRule = new DiagnosticDescriptor(
             id: "ACACIA202",
@@ -58,7 +59,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Leaf name '{0}' is declared more than once on '{1}'. Each [Condition]/[Task]/[Action] in a class must resolve to a unique name; use the attribute's name override to disambiguate.",
             category: "Acacia.Behavior",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor LeafRequiresPartialRule = new DiagnosticDescriptor(
             id: "ACACIA203",
@@ -66,18 +68,19 @@ namespace Acacia.SourceGenerator
             messageFormat: "'{0}' declares behavior leaf methods and must be declared partial so Acacia can generate its ILeafProvider implementation",
             category: "Acacia.Behavior",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<LeafClassInfo?> providerInfo =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<LeafClassInfo?> providerInfo = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => IsCandidateClass(node),
-                    transform: static (ctx, _) => GetLeafClassInfo(ctx))
+                    transform: static (ctx, _) => GetLeafClassInfo(ctx)
+                )
                 .Where(static info => info != null);
 
-            IncrementalValueProvider<ImmutableArray<LeafClassInfo?>> collected =
-                providerInfo.Collect();
+            IncrementalValueProvider<ImmutableArray<LeafClassInfo?>> collected = providerInfo.Collect();
 
             context.RegisterSourceOutput(collected, static (spc, items) =>
             {
@@ -96,8 +99,9 @@ namespace Acacia.SourceGenerator
             // but resolves to a single symbol. Merge declarations by fully
             // qualified name so we emit one provider + catalog per class and so
             // leaves split across files all participate in duplicate detection.
-            Dictionary<string, LeafClassInfo> byFqn =
-                new Dictionary<string, LeafClassInfo>(System.StringComparer.Ordinal);
+            Dictionary<string, LeafClassInfo> byFqn = new Dictionary<string, LeafClassInfo>(
+                System.StringComparer.Ordinal
+            );
             foreach (LeafClassInfo? item in items)
             {
                 if (item == null)
@@ -194,7 +198,8 @@ namespace Acacia.SourceGenerator
                 GeneratorNaming.AccessibilityKeyword(symbol.DeclaredAccessibility),
                 isPartial,
                 classDecl.Identifier.GetLocation(),
-                leaves);
+                leaves
+            );
         }
 
         private static LeafInfo? ClassifyLeaf(IMethodSymbol method, MethodDeclarationSyntax methodDecl)
@@ -221,9 +226,11 @@ namespace Acacia.SourceGenerator
 
                 kind = matched;
 
-                if (attr.ConstructorArguments.Length >= 1 &&
-                    attr.ConstructorArguments[0].Value is string ctorName &&
-                    !string.IsNullOrEmpty(ctorName))
+                if (
+                    attr.ConstructorArguments.Length >= 1
+                    && attr.ConstructorArguments[0].Value is string ctorName
+                    && !string.IsNullOrEmpty(ctorName)
+                )
                 {
                     nameOverride = ctorName;
                 }
@@ -266,7 +273,8 @@ namespace Acacia.SourceGenerator
                 category,
                 tooltip,
                 signatureError,
-                methodDecl.Identifier.GetLocation());
+                methodDecl.Identifier.GetLocation()
+            );
         }
 
         private static string? ValidateSignature(LeafKind kind, IMethodSymbol method)
@@ -278,27 +286,27 @@ namespace Acacia.SourceGenerator
             switch (kind)
             {
                 case LeafKind.Condition:
-                    {
-                        bool returnsBool = method.ReturnType.SpecialType == SpecialType.System_Boolean;
-                        if (returnsBool && noParams && noTypeParams && notStatic)
-                            return null;
-                        return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning bool (bool {method.Name}()).";
-                    }
+                {
+                    bool returnsBool = method.ReturnType.SpecialType == SpecialType.System_Boolean;
+                    if (returnsBool && noParams && noTypeParams && notStatic)
+                        return null;
+                    return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning bool (bool {method.Name}()).";
+                }
                 case LeafKind.Task:
-                    {
-                        bool returnsStatus =
-                            method.ReturnType is INamedTypeSymbol namedReturn &&
-                            GeneratorTypes.IsEngineType(namedReturn, BehaviorNamespace, "LayerStatus");
-                        if (returnsStatus && noParams && noTypeParams && notStatic)
-                            return null;
-                        return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
-                    }
+                {
+                    bool returnsStatus =
+                        method.ReturnType is INamedTypeSymbol namedReturn
+                        && GeneratorTypes.IsEngineType(namedReturn, BehaviorNamespace, "LayerStatus");
+                    if (returnsStatus && noParams && noTypeParams && notStatic)
+                        return null;
+                    return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
+                }
                 case LeafKind.Action:
-                    {
-                        if (method.ReturnsVoid && noParams && noTypeParams && notStatic)
-                            return null;
-                        return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void (void {method.Name}()).";
-                    }
+                {
+                    if (method.ReturnsVoid && noParams && noTypeParams && notStatic)
+                        return null;
+                    return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void (void {method.Name}()).";
+                }
                 default:
                     return null;
             }
@@ -314,8 +322,7 @@ namespace Acacia.SourceGenerator
                 if (leaf.SignatureError != null)
                 {
                     hasSignatureError = true;
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        InvalidSignatureRule, leaf.Location, leaf.SignatureError));
+                    spc.ReportDiagnostic(Diagnostic.Create(InvalidSignatureRule, leaf.Location, leaf.SignatureError));
                 }
             }
 
@@ -328,15 +335,15 @@ namespace Acacia.SourceGenerator
                 if (!seenNames.Add(leaf.RegisteredName))
                 {
                     hasDuplicate = true;
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        DuplicateLeafNameRule, leaf.Location, leaf.RegisteredName, info.SimpleName));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(DuplicateLeafNameRule, leaf.Location, leaf.RegisteredName, info.SimpleName)
+                    );
                 }
             }
 
             if (!info.IsPartial)
             {
-                spc.ReportDiagnostic(Diagnostic.Create(
-                    LeafRequiresPartialRule, info.Location, info.SimpleName));
+                spc.ReportDiagnostic(Diagnostic.Create(LeafRequiresPartialRule, info.Location, info.SimpleName));
                 return;
             }
 
@@ -348,7 +355,8 @@ namespace Acacia.SourceGenerator
 
             spc.AddSource(
                 $"{GeneratorNaming.Mangle(info.FullyQualifiedName)}.LeafProvider.g.cs",
-                SourceText.From(BuildSource(info), Encoding.UTF8));
+                SourceText.From(BuildSource(info), Encoding.UTF8)
+            );
         }
 
         private static string BuildSource(LeafClassInfo info)
@@ -383,18 +391,23 @@ namespace Acacia.SourceGenerator
 
         private static void EmitCatalog(StringBuilder sb, LeafClassInfo info, string indent)
         {
-            sb.AppendLine($"{indent}/// <summary>Design-time descriptions of every behavior-graph leaf declared on this class.</summary>");
-            sb.AppendLine($"{indent}public static readonly {LeafCatalogEntryType}[] LeafCatalog = new {LeafCatalogEntryType}[]");
+            sb.AppendLine(
+                $"{indent}/// <summary>Design-time descriptions of every behavior-graph leaf declared on this class.</summary>"
+            );
+            sb.AppendLine(
+                $"{indent}public static readonly {LeafCatalogEntryType}[] LeafCatalog = new {LeafCatalogEntryType}[]"
+            );
             sb.AppendLine($"{indent}{{");
             foreach (LeafInfo leaf in info.Leaves)
             {
                 sb.AppendLine(
-                    $"{indent}    new {LeafCatalogEntryType}(" +
-                    $"{GeneratorStrings.Quote(leaf.RegisteredName)}, " +
-                    $"{LeafKindType}.{leaf.Kind}, " +
-                    $"{GeneratorStrings.Quote(leaf.Signature)}, " +
-                    $"{GeneratorStrings.Quote(leaf.Category)}, " +
-                    $"{GeneratorStrings.Quote(leaf.Tooltip)}),");
+                    $"{indent}    new {LeafCatalogEntryType}("
+                        + $"{GeneratorStrings.Quote(leaf.RegisteredName)}, "
+                        + $"{LeafKindType}.{leaf.Kind}, "
+                        + $"{GeneratorStrings.Quote(leaf.Signature)}, "
+                        + $"{GeneratorStrings.Quote(leaf.Category)}, "
+                        + $"{GeneratorStrings.Quote(leaf.Tooltip)}),"
+                );
             }
             sb.AppendLine($"{indent}}};");
         }
@@ -413,7 +426,9 @@ namespace Acacia.SourceGenerator
                     LeafKind.Action => "Action",
                     _ => "Action",
                 };
-                sb.AppendLine($"{indent}    table.{register}({GeneratorStrings.Quote(leaf.RegisteredName)}, this.{leaf.MethodName});");
+                sb.AppendLine(
+                    $"{indent}    table.{register}({GeneratorStrings.Quote(leaf.RegisteredName)}, this.{leaf.MethodName});"
+                );
             }
             sb.AppendLine($"{indent}}}");
         }
@@ -437,7 +452,8 @@ namespace Acacia.SourceGenerator
                 string? category,
                 string? tooltip,
                 string? signatureError,
-                Location location)
+                Location location
+            )
             {
                 MethodName = methodName;
                 RegisteredName = registeredName;
@@ -468,7 +484,8 @@ namespace Acacia.SourceGenerator
                 string accessibilityKeyword,
                 bool isPartial,
                 Location location,
-                List<LeafInfo> leaves)
+                List<LeafInfo> leaves
+            )
             {
                 FullyQualifiedName = fullyQualifiedName;
                 Namespace = @namespace;
@@ -487,14 +504,16 @@ namespace Acacia.SourceGenerator
             public Location Location { get; }
             public List<LeafInfo> Leaves { get; }
 
-            public LeafClassInfo Clone() => new LeafClassInfo(
-                FullyQualifiedName,
-                Namespace,
-                SimpleName,
-                AccessibilityKeyword,
-                IsPartial,
-                Location,
-                new List<LeafInfo>(Leaves));
+            public LeafClassInfo Clone() =>
+                new LeafClassInfo(
+                    FullyQualifiedName,
+                    Namespace,
+                    SimpleName,
+                    AccessibilityKeyword,
+                    IsPartial,
+                    Location,
+                    new List<LeafInfo>(Leaves)
+                );
         }
     }
 }

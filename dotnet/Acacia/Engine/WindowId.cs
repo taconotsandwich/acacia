@@ -15,9 +15,14 @@ public readonly struct WindowId : IEquatable<WindowId>
     }
 
     public bool Equals(WindowId other) => Value == other.Value;
+
     public override bool Equals(object? obj) => obj is WindowId other && Equals(other);
+
     public override int GetHashCode() => Value.GetHashCode();
+
     public static bool operator ==(WindowId left, WindowId right) => left.Equals(right);
+
     public static bool operator !=(WindowId left, WindowId right) => !left.Equals(right);
+
     public override string ToString() => Value.ToString();
 }

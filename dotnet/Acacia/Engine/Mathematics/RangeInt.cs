@@ -5,6 +5,7 @@ public readonly struct RangeInt : IEquatable<RangeInt>
 {
     /// <summary>Starting index of the range.</summary>
     public int Start { get; }
+
     /// <summary>Number of elements in the range.</summary>
     public int Length { get; }
 
@@ -19,9 +20,14 @@ public readonly struct RangeInt : IEquatable<RangeInt>
     public int End => Start + Length;
 
     public bool Equals(RangeInt other) => Start == other.Start && Length == other.Length;
+
     public override bool Equals(object? obj) => obj is RangeInt r && Equals(r);
+
     public override int GetHashCode() => HashCode.Combine(Start, Length);
+
     public static bool operator ==(RangeInt a, RangeInt b) => a.Equals(b);
+
     public static bool operator !=(RangeInt a, RangeInt b) => !a.Equals(b);
+
     public override string ToString() => $"RangeInt({Start}, {Length})";
 }

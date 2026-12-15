@@ -4,5 +4,9 @@ namespace Acacia.Engine;
 public sealed class TooltipAttribute : System.Attribute
 {
     public string Text { get; }
-    public TooltipAttribute(string text) { Text = text; }
+
+    public TooltipAttribute(string text)
+    {
+        Text = text;
+    }
 }

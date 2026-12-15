@@ -1,13 +1,11 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     /// Synthesize a post-generator game assembly whose one script carries a single
     /// serialized <c>System.String</c> field (tag 13, dynamic scalar) with a
     /// constructor initializer and a read+write site, plus the baked manifest naming
@@ -24,22 +22,25 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var greeter = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedGreeter",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(greeter);
 
         var message = new FieldDefinition("Message", FieldAttributes.Public, module.TypeSystem.String);
@@ -49,9 +50,12 @@ public sealed partial class WeaverTests
         // in the store-before-base-call order the C# compiler emits.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Ldstr, "hi");
@@ -89,27 +93,30 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + GreeterFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
-                "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\"keyTag\":0," +
-                "\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"hi\"," +
-                "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + GreeterFqn
+                + "\",\"typeId\":1,\"fixedFields\":[],"
+                + "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\"keyTag\":0,"
+                + "\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"hi\","
+                + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 
@@ -122,41 +129,50 @@ public sealed partial class WeaverTests
         resolver.AddSearchDirectory(AppContext.BaseDirectory);
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(
-                method => method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(method =>
+                method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0
+            )
+        );
 
         var script = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "AddressScript",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(script);
 
         var vectorType = module.ImportReference(typeof(System.Numerics.Vector3));
         var vectorCtor = module.ImportReference(
-            typeof(System.Numerics.Vector3).GetConstructor(
-                new[] { typeof(float), typeof(float), typeof(float) }));
+            typeof(System.Numerics.Vector3).GetConstructor(new[] { typeof(float), typeof(float), typeof(float) })
+        );
         var x = module.ImportReference(typeof(System.Numerics.Vector3).GetField("X"));
         var y = module.ImportReference(typeof(System.Numerics.Vector3).GetField("Y"));
         var z = module.ImportReference(typeof(System.Numerics.Vector3).GetField("Z"));
         var toString = module.ImportReference(
-            typeof(System.Numerics.Vector3).GetMethod(nameof(ToString), Type.EmptyTypes));
+            typeof(System.Numerics.Vector3).GetMethod(nameof(ToString), Type.EmptyTypes)
+        );
         var position = new FieldDefinition("Position", FieldAttributes.Public, vectorType);
         script.Fields.Add(position);
 
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Ldc_R4, 1f);
@@ -211,8 +227,7 @@ public sealed partial class WeaverTests
 
         if (flaw != ScalarAddressFlaw.None)
         {
-            var bad = new MethodDefinition(
-                "BadAddressUse", MethodAttributes.Public, module.TypeSystem.Void);
+            var bad = new MethodDefinition("BadAddressUse", MethodAttributes.Public, module.TypeSystem.Void);
             var badIl = bad.Body.GetILProcessor();
 
             switch (flaw)
@@ -241,9 +256,11 @@ public sealed partial class WeaverTests
                     var mutate = new MethodDefinition(
                         "Mutate",
                         MethodAttributes.Private | MethodAttributes.Static,
-                        module.TypeSystem.Void);
-                    mutate.Parameters.Add(new ParameterDefinition(
-                        "value", ParameterAttributes.None, new ByReferenceType(vectorType)));
+                        module.TypeSystem.Void
+                    );
+                    mutate.Parameters.Add(
+                        new ParameterDefinition("value", ParameterAttributes.None, new ByReferenceType(vectorType))
+                    );
                     var mutateIl = mutate.Body.GetILProcessor();
                     mutateIl.Emit(OpCodes.Ldarg_0);
                     mutateIl.Emit(OpCodes.Ldc_R4, 9f);
@@ -259,7 +276,9 @@ public sealed partial class WeaverTests
                     var exchange = module.ImportReference(
                         typeof(System.Threading.Interlocked).GetMethod(
                             nameof(System.Threading.Interlocked.Exchange),
-                            new[] { typeof(float).MakeByRefType(), typeof(float) }));
+                            new[] { typeof(float).MakeByRefType(), typeof(float) }
+                        )
+                    );
                     badIl.Emit(OpCodes.Ldarg_0);
                     badIl.Emit(OpCodes.Ldflda, position);
                     badIl.Emit(OpCodes.Ldflda, x);
@@ -288,8 +307,7 @@ public sealed partial class WeaverTests
                     break;
 
                 case ScalarAddressFlaw.GenericOverload:
-                    var fakeGeneric = new MethodReference(
-                        nameof(ToString), module.TypeSystem.String, vectorType)
+                    var fakeGeneric = new MethodReference(nameof(ToString), module.TypeSystem.String, vectorType)
                     {
                         HasThis = true,
                     };
@@ -314,26 +332,29 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
-        manifest.Fields.Add(new FieldDefinition(
-            "Json",
-            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal |
-            FieldAttributes.HasDefault,
-            module.TypeSystem.String)
-        {
-            Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{\"fullName\":" +
-                "\"Acacia.Weaver.TestFixtures.AddressScript\",\"typeId\":1,\"fixedFields\":[" +
-                "{\"name\":\"Position\",\"rustType\":\"test\",\"memberPath\":[\"Position\"],\"size\":12,\"align\":4,\"typeTag\":9," +
-                "\"hasInitializer\":true,\"defaultValue\":[1,2,3]}]," +
-                "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
-        });
+        manifest.Fields.Add(
+            new FieldDefinition(
+                "Json",
+                FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+                module.TypeSystem.String
+            )
+            {
+                Constant =
+                    "{\"schemaVersion\":"
+                    + EcsManifestSchema
+                    + ",\"types\":[{\"fullName\":"
+                    + "\"Acacia.Weaver.TestFixtures.AddressScript\",\"typeId\":1,\"fixedFields\":["
+                    + "{\"name\":\"Position\",\"rustType\":\"test\",\"memberPath\":[\"Position\"],\"size\":12,\"align\":4,\"typeTag\":9,"
+                    + "\"hasInitializer\":true,\"defaultValue\":[1,2,3]}],"
+                    + "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
+            }
+        );
 
         WriteFixtureAssembly(assembly, dll);
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 }

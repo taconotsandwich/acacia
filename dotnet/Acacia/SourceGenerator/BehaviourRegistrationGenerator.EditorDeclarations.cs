@@ -32,7 +32,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "{0}",
             category: "Acacia.Editor",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         // The hook attributes, in the order the hooks run within one reload or
         // play transition; the value is the EditorHook member each one names.
@@ -102,12 +103,20 @@ namespace Acacia.SourceGenerator
             {
                 if (options is not null)
                 {
-                    model.Requires = string.Join(",", symbol.DeclaringSyntaxReferences
-                        .Select(reference => options.GetOptions(reference.SyntaxTree)
-                            .TryGetValue(EnginePackagesMetadata, out string? value) ? value.Trim() : string.Empty)
-                        .Where(value => value.Length != 0)
-                        .Distinct(StringComparer.Ordinal)
-                        .OrderBy(value => value, StringComparer.Ordinal));
+                    model.Requires = string.Join(
+                        ",",
+                        symbol
+                            .DeclaringSyntaxReferences.Select(reference =>
+                                options
+                                    .GetOptions(reference.SyntaxTree)
+                                    .TryGetValue(EnginePackagesMetadata, out string? value)
+                                    ? value.Trim()
+                                    : string.Empty
+                            )
+                            .Where(value => value.Length != 0)
+                            .Distinct(StringComparer.Ordinal)
+                            .OrderBy(value => value, StringComparer.Ordinal)
+                    );
                 }
 
                 return model;
@@ -160,8 +169,8 @@ namespace Acacia.SourceGenerator
 
         private static void RegisterEditorDeclarations(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValueProvider<EditorDeclarationScan> scan = context.CompilationProvider
-                .Combine(context.AnalyzerConfigOptionsProvider)
+            IncrementalValueProvider<EditorDeclarationScan> scan = context
+                .CompilationProvider.Combine(context.AnalyzerConfigOptionsProvider)
                 .Select(static (inputs, _) => ScanEditorDeclarations(inputs.Left, inputs.Right));
             context.RegisterSourceOutput(scan, static (spc, result) =>
             {
@@ -174,24 +183,32 @@ namespace Acacia.SourceGenerator
                 {
                     spc.AddSource(
                         "EditorDeclarations.g.cs",
-                        SourceText.From(BuildEditorDeclarations(result), Encoding.UTF8));
+                        SourceText.From(BuildEditorDeclarations(result), Encoding.UTF8)
+                    );
                 }
             });
         }
 
         private static EditorDeclarationScan ScanEditorDeclarations(
             Compilation compilation,
-            AnalyzerConfigOptionsProvider options)
+            AnalyzerConfigOptionsProvider options
+        )
         {
-            compilation = compilation.WithOptions(compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All));
+            compilation = compilation.WithOptions(
+                compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All)
+            );
             if (compilation.GetTypeByMetadataName(EditorTableType) is null)
             {
                 return EditorDeclarationScan.Empty;
             }
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
-            INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(EditorViewportsNamespace + ".EditorOverlay");
-            INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(EditorSettingsNamespace + ".SettingsPage");
+            INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(
+                EditorViewportsNamespace + ".EditorOverlay"
+            );
+            INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(
+                EditorSettingsNamespace + ".SettingsPage"
+            );
             INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
             INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
             INamedTypeSymbol? fieldDrawerBase = compilation.GetTypeByMetadataName(FieldDrawerBase);
@@ -249,17 +266,19 @@ namespace Acacia.SourceGenerator
 
             // The run order within one hook: [ExecutionOrder], then type full
             // name, then method name, both ordinal.
-            scan.Hooks.Sort((left, right) =>
-            {
-                int byHook = left.HookIndex.CompareTo(right.HookIndex);
-                if (byHook != 0)
-                    return byHook;
-                int byOrder = left.Order.CompareTo(right.Order);
-                if (byOrder != 0)
-                    return byOrder;
-                int byType = string.CompareOrdinal(left.TypeName, right.TypeName);
-                return byType != 0 ? byType : string.CompareOrdinal(left.MethodName, right.MethodName);
-            });
+            scan.Hooks.Sort(
+                (left, right) =>
+                {
+                    int byHook = left.HookIndex.CompareTo(right.HookIndex);
+                    if (byHook != 0)
+                        return byHook;
+                    int byOrder = left.Order.CompareTo(right.Order);
+                    if (byOrder != 0)
+                        return byOrder;
+                    int byType = string.CompareOrdinal(left.TypeName, right.TypeName);
+                    return byType != 0 ? byType : string.CompareOrdinal(left.MethodName, right.MethodName);
+                }
+            );
             ResolveEditorMenuValidators(scan, menus);
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             scan.WindowUpdates.Sort(StringComparer.Ordinal);
@@ -315,7 +334,8 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             HashSet<string> ids,
             INamedTypeSymbol type,
-            INamedTypeSymbol? windowBase)
+            INamedTypeSymbol? windowBase
+        )
         {
             string? descriptor = DeclaredWindowDescriptor(compilation, scan, ids, type, windowBase);
             if (windowBase is null || !InheritsFrom(type, windowBase))
@@ -333,11 +353,17 @@ namespace Acacia.SourceGenerator
                 return;
 
             bool creatable = GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
-            scan.Windows.Add(scan.Owned(new EditorWindowModel(
-                MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                creatable,
-                descriptor), type));
+            scan.Windows.Add(
+                scan.Owned(
+                    new EditorWindowModel(
+                        MetadataFullName(type),
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        creatable,
+                        descriptor
+                    ),
+                    type
+                )
+            );
         }
 
         // [ExecutionOrder] on the hook method, else on its class; 0 without one.
@@ -349,7 +375,8 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             EditorMenuScan menus,
             IMethodSymbol method,
-            INamedTypeSymbol? windowBase)
+            INamedTypeSymbol? windowBase
+        )
         {
             foreach (AttributeData attribute in method.GetAttributes())
             {
@@ -384,16 +411,23 @@ namespace Acacia.SourceGenerator
                 if (hookIndex < 0)
                     continue;
 
-                string label = "[" + attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
+                string label =
+                    "[" + attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
                 string? run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
                 if (run is not null)
                 {
-                    scan.Hooks.Add(scan.Owned(new EditorHookModel(
-                        hookIndex,
-                        HookOrder(method),
-                        MetadataFullName(method.ContainingType),
-                        method.Name,
-                        run), method));
+                    scan.Hooks.Add(
+                        scan.Owned(
+                            new EditorHookModel(
+                                hookIndex,
+                                HookOrder(method),
+                                MetadataFullName(method.ContainingType),
+                                method.Name,
+                                run
+                            ),
+                            method
+                        )
+                    );
                 }
             }
         }
@@ -443,7 +477,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("// compile time so the editor reads them without scanning the assembly.");
             sb.AppendLine("#nullable enable");
             sb.AppendLine();
-            sb.AppendLine("[assembly: global::Acacia.Editor.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated.EditorDeclarations))]");
+            sb.AppendLine(
+                "[assembly: global::Acacia.Editor.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated.EditorDeclarations))]"
+            );
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");
             sb.AppendLine("{");
@@ -453,21 +489,31 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (EditorHookModel hook in scan.Hooks)
             {
-                sb.Append(TableCall(hook)).Append("Hook(global::Acacia.Editor.EditorHook.")
-                    .Append(EditorHookAttributes[hook.HookIndex].Value).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(hook.TypeName, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(hook.MethodName, true)).Append(", ")
-                    .Append(hook.Order.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(", ")
-                    .Append(hook.Run).AppendLine(");");
+                sb.Append(TableCall(hook))
+                    .Append("Hook(global::Acacia.Editor.EditorHook.")
+                    .Append(EditorHookAttributes[hook.HookIndex].Value)
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(hook.TypeName, true))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(hook.MethodName, true))
+                    .Append(", ")
+                    .Append(hook.Order.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Append(", ")
+                    .Append(hook.Run)
+                    .AppendLine(");");
             }
 
             AppendEditorMenus(sb, scan);
             foreach (string typeName in scan.WindowUpdates)
                 sb.Append("            table.WindowUpdates(")
-                    .Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(");");
+                    .Append(SymbolDisplay.FormatLiteral(typeName, true))
+                    .AppendLine(");");
             foreach (EditorWindowModel window in scan.Windows)
             {
-                sb.Append(TableCall(window)).Append("Window<").Append(window.CodeName).Append(">(")
+                sb.Append(TableCall(window))
+                    .Append("Window<")
+                    .Append(window.CodeName)
+                    .Append(">(")
                     .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null");
                 if (window.Descriptor is not null)
                     sb.Append(", ").Append(window.Descriptor);
@@ -481,10 +527,14 @@ namespace Acacia.SourceGenerator
             AppendEditorImporters(sb, scan);
             foreach (EditorComponentEditorModel editor in scan.ComponentEditors)
             {
-                sb.Append(TableCall(editor)).Append("ComponentEditor(")
-                    .Append(SymbolDisplay.FormatLiteral(editor.ComponentType, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true)).Append(", static () => new ")
-                    .Append(editor.CodeName).AppendLine("());");
+                sb.Append(TableCall(editor))
+                    .Append("ComponentEditor(")
+                    .Append(SymbolDisplay.FormatLiteral(editor.ComponentType, true))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true))
+                    .Append(", static () => new ")
+                    .Append(editor.CodeName)
+                    .AppendLine("());");
             }
 
             AppendFieldDrawers(sb, scan);

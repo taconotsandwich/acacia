@@ -14,7 +14,8 @@ internal sealed record ComponentEditorSection(
     string Node,
     IReadOnlyList<string> Nodes,
     string ComponentType,
-    DrawnField? Field = null)
+    DrawnField? Field = null
+)
 {
     public bool Equals(ComponentEditorSection? other) =>
         other is not null

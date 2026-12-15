@@ -5,8 +5,10 @@ namespace Acacia.Engine.Tests;
 
 public sealed class AudioInspectionTests
 {
-    private static AudioInspection Fixture(string name) => AudioInspection.FromJson(
-        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"audio-inspection-{name}.json")));
+    private static AudioInspection Fixture(string name) =>
+        AudioInspection.FromJson(
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"audio-inspection-{name}.json"))
+        );
 
     [Fact]
     public void RustSnapshotPreservesTypedParametersHandlesAndIndependentStorage()
@@ -54,7 +56,10 @@ public sealed class AudioInspectionTests
         var data = Assert.IsType<AudioEffectParameterValue.Data>(effect.Parameters[3].Value);
         Assert.Equal(new byte[] { 3, 7 }, data.Value.ToArray());
         var master = Assert.Single(snapshot.Buses, bus => bus.Id == 0);
-        Assert.Equal(new[] { AudioEffectKind.Pan, AudioEffectKind.Gain, AudioEffectKind.MultibandDynamics }, master.Effects.Select(item => item.Kind));
+        Assert.Equal(
+            new[] { AudioEffectKind.Pan, AudioEffectKind.Gain, AudioEffectKind.MultibandDynamics },
+            master.Effects.Select(item => item.Kind)
+        );
         Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
         Assert.Null(master.Effects[0].Sidechain);
         Assert.Equal(AudioEffectTargetKind.Bus, master.Effects[0].Handle.TargetKind);
@@ -80,7 +85,9 @@ public sealed class AudioInspectionTests
         Assert.Equal(EventState.Created, instance.State);
         var withVoices = System.Text.Json.Nodes.JsonNode.Parse(snapshot.ToJson())!;
         withVoices["events"]!["instances"]![0]!["voices"] = new System.Text.Json.Nodes.JsonArray(0);
-        withVoices["events"]!["instances"]![0]!["retiring_voices"] = new System.Text.Json.Nodes.JsonArray(uint.MaxValue - 1);
+        withVoices["events"]!["instances"]![0]!["retiring_voices"] = new System.Text.Json.Nodes.JsonArray(
+            uint.MaxValue - 1
+        );
         var playing = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(withVoices.ToJsonString()));
         Assert.Equal(new AudioVoiceId(1), Assert.Single(playing.Events!.Instances[0].Voices));
         Assert.Equal(new AudioVoiceId(uint.MaxValue), Assert.Single(playing.Events.Instances[0].RetiringVoices));
@@ -111,7 +118,9 @@ public sealed class AudioInspectionTests
     {
         Assert.Throws<InvalidOperationException>(AudioInspection.Capture);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInspection.FromJson([]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInspection.FromJson(new byte[AudioInspection.MaxBytes + 1]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInspection.FromJson(new byte[AudioInspection.MaxBytes + 1])
+        );
         Assert.ThrowsAny<JsonException>(() => AudioInspection.FromJson("invalid"u8));
         Assert.Throws<KeyNotFoundException>(() => AudioInspection.FromJson("{}"u8));
     }
@@ -166,7 +175,11 @@ public sealed class AudioInspectionTests
         Assert.Equal("processor", Path.GetFileNameWithoutExtension(plugin.Path));
         Assert.Equal(2, registry.Factories.Count);
         Assert.Equal(plugin.Processors.Order(), registry.Factories.Select(factory => factory.Id).Order());
-        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Effect && factory.Name == "gain");
-        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Spatializer && factory.Name == "position");
+        Assert.Contains(registry.Factories, factory =>
+            factory.Kind == AudioProcessorKind.Effect && factory.Name == "gain"
+        );
+        Assert.Contains(registry.Factories, factory =>
+            factory.Kind == AudioProcessorKind.Spatializer && factory.Name == "position"
+        );
     }
 }

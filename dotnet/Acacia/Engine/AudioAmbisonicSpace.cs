@@ -1,3 +1,7 @@
 namespace Acacia.Engine;
 
-public enum AudioAmbisonicSpace : byte { World, Listener }
+public enum AudioAmbisonicSpace : byte
+{
+    World,
+    Listener,
+}

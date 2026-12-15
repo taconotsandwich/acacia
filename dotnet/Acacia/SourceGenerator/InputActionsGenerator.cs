@@ -19,22 +19,31 @@ namespace Acacia.SourceGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            var provider = context.AdditionalTextsProvider
-                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase) || IsInputSettings(file.Path))
+            var provider = context
+                .AdditionalTextsProvider.Where(static file =>
+                    file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase) || IsInputSettings(file.Path)
+                )
                 .Select(static (file, ct) => ReadInputSource(file.Path, file.GetText(ct)?.ToString() ?? ""));
 
-            IncrementalValueProvider<string> namespaceProvider = context.AnalyzerConfigOptionsProvider
-                .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
+            IncrementalValueProvider<string> namespaceProvider = context.AnalyzerConfigOptionsProvider.Select(
+                static (options, _) => GeneratorNaming.ProjectNamespace(options)
+            );
             RegisterControlSchemes(context, namespaceProvider);
 
             IncrementalValueProvider<(bool Input, bool Frames, bool Codec)> engineApi =
-                context.CompilationProvider.Select(static (compilation, _) => (
-                    compilation.GetTypeByMetadataName("Acacia.Engine.InputUser") is not null,
-                    compilation.GetTypeByMetadataName("Acacia.Engine.InputButtonState") is not null
-                        && compilation.GetTypeByMetadataName("Acacia.Engine.InputPose") is not null,
-                    NetworkingGenerator.HasPostcardCodec(compilation)));
+                context.CompilationProvider.Select(
+                    static (compilation, _) =>
+                        (
+                            compilation.GetTypeByMetadataName("Acacia.Engine.InputUser") is not null,
+                            compilation.GetTypeByMetadataName("Acacia.Engine.InputButtonState") is not null
+                                && compilation.GetTypeByMetadataName("Acacia.Engine.InputPose") is not null,
+                            NetworkingGenerator.HasPostcardCodec(compilation)
+                        )
+                );
 
-            var controls = provider.Collect().Combine(namespaceProvider)
+            var controls = provider
+                .Collect()
+                .Combine(namespaceProvider)
                 .Combine(engineApi.Combine(ServerBuild.Provider(context)));
             context.RegisterSourceOutput(controls, static (spc, input) =>
             {
@@ -43,22 +52,34 @@ namespace Acacia.SourceGenerator
                 var catalog = new InputCatalog();
                 foreach (InputSource source in sources)
                 {
-                    if (source.Error != null) ReportInputError(spc, source, source.Error);
-                    try { catalog.Add(source); }
-                    catch (FormatException error) { ReportInputError(spc, source, error.Message); }
+                    if (source.Error != null)
+                        ReportInputError(spc, source, source.Error);
+                    try
+                    {
+                        catalog.Add(source);
+                    }
+                    catch (FormatException error)
+                    {
+                        ReportInputError(spc, source, error.Message);
+                    }
                 }
                 var hintNames = new HashSet<string>();
                 foreach (InputSource source in sources)
                 {
-                    if (source.Root == null) continue;
+                    if (source.Root == null)
+                        continue;
                     try
                     {
                         InputActionMapInfo? asset = ParseInputActionMap(source.Path, source.Root);
-                        if (asset == null) continue;
+                        if (asset == null)
+                            continue;
                         if (!hasInput && !serverBuild)
                         {
-                            ReportInputError(spc, source,
-                                $"Input action map '{source.Path}' requires the acacia-input package.");
+                            ReportInputError(
+                                spc,
+                                source,
+                                $"Input action map '{source.Path}' requires the acacia-input package."
+                            );
                             continue;
                         }
                         string ns = asset.Namespace ?? projectNamespace;
@@ -75,12 +96,14 @@ namespace Acacia.SourceGenerator
                             // check them against.
                             generated = hasFrameTypes ? BuildServerFrames(asset, ns, typeName, hasCodec) : null;
                         }
-                        if (generated == null) continue;
+                        if (generated == null)
+                            continue;
                         string hintName = ns + "." + typeName + ".g.cs";
                         for (int i = 2; !hintNames.Add(hintName); i++)
                             hintName = ns + "." + typeName + "." + i + ".g.cs";
                         spc.AddSource(hintName, SourceText.From(generated, Encoding.UTF8));
-                        if (hasInput) ReportFixedStepDiagnostics(spc, asset);
+                        if (hasInput)
+                            ReportFixedStepDiagnostics(spc, asset);
                     }
                     catch (FormatException error)
                     {
@@ -109,28 +132,37 @@ namespace Acacia.SourceGenerator
         /// the asset so a frame keeps the name it has in a client build; null when no map forms a frame.
         /// </summary>
         private static string? BuildServerFrames(
-            InputActionMapInfo asset, string ns, string typeName, bool hasPostcardCodec)
+            InputActionMapInfo asset,
+            string ns,
+            string typeName,
+            bool hasPostcardCodec
+        )
         {
-            List<KeyValuePair<string, List<InputActionInfo>>> frameMaps = asset.Maps
-                .Where(kvp => FixedStepBlocker(asset, SanitizeIdentifier(kvp.Key), kvp.Value) == null)
+            List<KeyValuePair<string, List<InputActionInfo>>> frameMaps = asset
+                .Maps.Where(kvp => FixedStepBlocker(asset, SanitizeIdentifier(kvp.Key), kvp.Value) == null)
                 .OrderBy(kvp => kvp.Key, System.StringComparer.Ordinal)
                 .ToList();
-            if (frameMaps.Count == 0) return null;
+            if (frameMaps.Count == 0)
+                return null;
 
             var frameValueTypes = new HashSet<string>(
                 frameMaps.SelectMany(kvp => kvp.Value).Select(action => action.ValueType),
-                System.StringComparer.Ordinal);
+                System.StringComparer.Ordinal
+            );
             StringBuilder sb = BeginSource(ns);
             string assetName = GeneratorStrings.EscapeXml(asset.Name);
             sb.AppendLine($"    /// <summary>The FixedStep frames of {assetName}.</summary>");
             sb.AppendLine($"    public static class {typeName}");
             sb.AppendLine("    {");
             bool first = true;
-            foreach (InputValueTypeInfo valueType in asset.ValueTypes
-                .Where(t => !IsBuiltInValueType(t.Name) && frameValueTypes.Contains(t.Name))
-                .OrderBy(t => t.Name, System.StringComparer.Ordinal))
+            foreach (
+                InputValueTypeInfo valueType in asset
+                    .ValueTypes.Where(t => !IsBuiltInValueType(t.Name) && frameValueTypes.Contains(t.Name))
+                    .OrderBy(t => t.Name, System.StringComparer.Ordinal)
+            )
             {
-                if (!first) sb.AppendLine();
+                if (!first)
+                    sb.AppendLine();
                 EmitCustomValueStruct(sb, valueType);
                 first = false;
             }
@@ -146,7 +178,9 @@ namespace Acacia.SourceGenerator
         private static string BuildControls(InputActionMapInfo asset, string ns, string typeName, bool hasPostcardCodec)
         {
             StringBuilder sb = BeginSource(ns);
-            sb.AppendLine($"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>");
+            sb.AppendLine(
+                $"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>"
+            );
             sb.AppendLine($"    public readonly struct {typeName} : IEquatable<{typeName}>");
             sb.AppendLine("    {");
             sb.AppendLine("        private readonly InputUser _user;");
@@ -163,14 +197,20 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public bool IsValid => _user.IsValid;");
             sb.AppendLine();
             sb.AppendLine($"        public bool Equals({typeName} other) => _user.Equals(other._user);");
-            sb.AppendLine($"        public override bool Equals(object obj) => obj is {typeName} other && Equals(other);");
+            sb.AppendLine(
+                $"        public override bool Equals(object obj) => obj is {typeName} other && Equals(other);"
+            );
             sb.AppendLine("        public override int GetHashCode() => _user.GetHashCode();");
-            sb.AppendLine($"        public static bool operator ==({typeName} left, {typeName} right) => left.Equals(right);");
-            sb.AppendLine($"        public static bool operator !=({typeName} left, {typeName} right) => !left.Equals(right);");
+            sb.AppendLine(
+                $"        public static bool operator ==({typeName} left, {typeName} right) => left.Equals(right);"
+            );
+            sb.AppendLine(
+                $"        public static bool operator !=({typeName} left, {typeName} right) => !left.Equals(right);"
+            );
             sb.AppendLine();
 
-            List<InputValueTypeInfo> customTypes = asset.ValueTypes
-                .Where(t => !IsBuiltInValueType(t.Name))
+            List<InputValueTypeInfo> customTypes = asset
+                .ValueTypes.Where(t => !IsBuiltInValueType(t.Name))
                 .OrderBy(t => t.Name, System.StringComparer.Ordinal)
                 .ToList();
             foreach (InputValueTypeInfo valueType in customTypes)
@@ -184,18 +224,22 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
             }
 
-            List<KeyValuePair<string, List<InputActionInfo>>> maps = asset.Maps
-                .OrderBy(k => k.Key, System.StringComparer.Ordinal)
+            List<KeyValuePair<string, List<InputActionInfo>>> maps = asset
+                .Maps.OrderBy(k => k.Key, System.StringComparer.Ordinal)
                 .ToList();
             sb.AppendLine("        public static class Maps");
             sb.AppendLine("        {");
-            sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
+            sb.AppendLine(
+                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+            );
             sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
             foreach (var kvp in maps)
             {
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
-                sb.AppendLine($"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(kvp.Key)}\");");
+                sb.AppendLine(
+                    $"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(kvp.Key)}\");"
+                );
             }
             sb.AppendLine("        }");
 
@@ -223,7 +267,9 @@ namespace Acacia.SourceGenerator
                     string propertyName = SanitizeIdentifier(action.Name);
                     sb.AppendLine();
                     sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
-                    sb.AppendLine($"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.LiteralBody(path)}\", {descriptor});");
+                    sb.AppendLine(
+                        $"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.LiteralBody(path)}\", {descriptor});"
+                    );
                 }
                 if (fixedStep)
                 {
@@ -241,8 +287,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        private static class HandleAccess<T>");
             sb.AppendLine("        {");
-            sb.AppendLine("            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
-            sb.AppendLine("            internal static extern InputAction<T> Create(InputUser user, ulong id, string path, InputValueType<T> valueType);");
+            sb.AppendLine(
+                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+            );
+            sb.AppendLine(
+                "            internal static extern InputAction<T> Create(InputUser user, ulong id, string path, InputValueType<T> valueType);"
+            );
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

@@ -9,18 +9,18 @@ internal sealed class ScriptReferenceGraphCapture
 
     private readonly ulong _entityBits;
     private readonly ulong _requiredTableOwnerId;
-    private readonly Dictionary<IAcaciaReferenceObject, int> _localIds =
-        new(ReferenceObjectIdentityComparer.Instance);
+    private readonly Dictionary<IAcaciaReferenceObject, int> _localIds = new(ReferenceObjectIdentityComparer.Instance);
     private readonly List<ScriptReferenceCapturedNode?> _nodes = new();
     private ulong _externalTableOwnerId;
     private bool _finished;
 
-    internal ScriptReferenceGraphCapture(
-        ulong entityBits,
-        ulong requiredTableOwnerId)
+    internal ScriptReferenceGraphCapture(ulong entityBits, ulong requiredTableOwnerId)
     {
         if (entityBits == 0)
-            throw new ArgumentOutOfRangeException(nameof(entityBits), "A reference graph destination needs a non-zero entity.");
+            throw new ArgumentOutOfRangeException(
+                nameof(entityBits),
+                "A reference graph destination needs a non-zero entity."
+            );
         _entityBits = entityBits;
         _requiredTableOwnerId = requiredTableOwnerId;
         _externalTableOwnerId = requiredTableOwnerId;
@@ -33,14 +33,12 @@ internal sealed class ScriptReferenceGraphCapture
         if ((encodedRoot & AttachedReferenceMarker) != 0)
         {
             throw new InvalidOperationException(
-                "A graph adoption root must be detached; already-attached roots use direct RID assignment.");
+                "A graph adoption root must be detached; already-attached roots use direct RID assignment."
+            );
         }
         if (encodedRoot == 0)
             throw new InvalidOperationException("A graph adoption root cannot be null.");
-        return new ScriptReferenceCapturedGraph(
-            encodedRoot,
-            _externalTableOwnerId,
-            FinishNodes());
+        return new ScriptReferenceCapturedGraph(encodedRoot, _externalTableOwnerId, FinishNodes());
     }
 
     internal ulong EncodeReference(object? value)
@@ -52,7 +50,8 @@ internal sealed class ScriptReferenceGraphCapture
         if (value is not IAcaciaReferenceObject reference)
         {
             throw new InvalidOperationException(
-                "A serialized reference value was not processed by the Acacia reference weaver.");
+                "A serialized reference value was not processed by the Acacia reference weaver."
+            );
         }
 
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
@@ -64,10 +63,10 @@ internal sealed class ScriptReferenceGraphCapture
                 return EncodeAttached(attachment);
             case ReferenceAttachmentState.Collected:
                 throw new InvalidOperationException(
-                    $"Collected RID {attachment.ReferenceId} cannot be assigned to another serialized reference field.");
+                    $"Collected RID {attachment.ReferenceId} cannot be assigned to another serialized reference field."
+                );
             default:
-                throw new InvalidOperationException(
-                    $"Unknown reference attachment state {attachment.State}.");
+                throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}.");
         }
     }
 
@@ -106,14 +105,16 @@ internal sealed class ScriptReferenceGraphCapture
         if (!reference.AcaciaReferenceAttachment.IsDetached)
         {
             throw new InvalidOperationException(
-                $"Reference graph node {localId} changed attachment state during payload capture.");
+                $"Reference graph node {localId} changed attachment state during payload capture."
+            );
         }
         _nodes[localId - 1] = new ScriptReferenceCapturedNode(
             localId,
             reference,
             payload.ConcreteTypeId,
             payload.FixedBlob,
-            payload.DynamicFields);
+            payload.DynamicFields
+        );
         return checked((ulong)localId);
     }
 
@@ -122,23 +123,29 @@ internal sealed class ScriptReferenceGraphCapture
         if (attachment.EntityBits != _entityBits)
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to entity 0x{attachment.EntityBits:X16}, not destination entity 0x{_entityBits:X16}.");
+                $"RID {attachment.ReferenceId} belongs to entity 0x{attachment.EntityBits:X16}, not destination entity 0x{_entityBits:X16}."
+            );
         }
-        if (attachment.TableOwnerId == 0 ||
-            attachment.ReferenceId == 0 ||
-            attachment.ReferenceId > ReferenceAttachment.MaxReferenceId ||
-            attachment.TypeId == 0 ||
-            attachment.LayoutId == 0)
+        if (
+            attachment.TableOwnerId == 0
+            || attachment.ReferenceId == 0
+            || attachment.ReferenceId > ReferenceAttachment.MaxReferenceId
+            || attachment.TypeId == 0
+            || attachment.LayoutId == 0
+        )
         {
             throw new InvalidOperationException("An attached reference graph edge has an incomplete exact identity.");
         }
         if (_externalTableOwnerId == 0)
             _externalTableOwnerId = attachment.TableOwnerId;
-        if (attachment.TableOwnerId != _externalTableOwnerId ||
-            (_requiredTableOwnerId != 0 && attachment.TableOwnerId != _requiredTableOwnerId))
+        if (
+            attachment.TableOwnerId != _externalTableOwnerId
+            || (_requiredTableOwnerId != 0 && attachment.TableOwnerId != _requiredTableOwnerId)
+        )
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to table owner {attachment.TableOwnerId}, not destination owner {_externalTableOwnerId}.");
+                $"RID {attachment.ReferenceId} belongs to table owner {attachment.TableOwnerId}, not destination owner {_externalTableOwnerId}."
+            );
         }
         return AttachedReferenceMarker | attachment.ReferenceId;
     }
@@ -153,10 +160,8 @@ internal sealed class ScriptReferenceGraphCapture
     {
         internal static ReferenceObjectIdentityComparer Instance { get; } = new();
 
-        public bool Equals(IAcaciaReferenceObject? left, IAcaciaReferenceObject? right) =>
-            ReferenceEquals(left, right);
+        public bool Equals(IAcaciaReferenceObject? left, IAcaciaReferenceObject? right) => ReferenceEquals(left, right);
 
-        public int GetHashCode(IAcaciaReferenceObject value) =>
-            RuntimeHelpers.GetHashCode(value);
+        public int GetHashCode(IAcaciaReferenceObject value) => RuntimeHelpers.GetHashCode(value);
     }
 }

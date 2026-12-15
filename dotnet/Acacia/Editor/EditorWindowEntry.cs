@@ -15,4 +15,5 @@ internal sealed record EditorWindowEntry(
     Func<EditorWindow>? Create,
     Func<EditorWindow, byte[]> Capture,
     Action<EditorWindow, byte[]> Restore,
-    EditorWindowDescriptor? Descriptor);
+    EditorWindowDescriptor? Descriptor
+);

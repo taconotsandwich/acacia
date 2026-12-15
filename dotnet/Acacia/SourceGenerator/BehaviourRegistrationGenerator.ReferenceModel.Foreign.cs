@@ -10,8 +10,10 @@ namespace Acacia.SourceGenerator
         private sealed partial class ReferenceModelBuilder
         {
             private List<INamedTypeSymbol>? _foreignCandidates;
-            private readonly Dictionary<string, INamedTypeSymbol> _implementerNames =
-                new Dictionary<string, INamedTypeSymbol>(StringComparer.Ordinal);
+            private readonly Dictionary<string, INamedTypeSymbol> _implementerNames = new Dictionary<
+                string,
+                INamedTypeSymbol
+            >(StringComparer.Ordinal);
 
             /// <summary>
             /// The types from referenced assemblies that may implement <paramref name="role"/>:
@@ -28,10 +30,11 @@ namespace Acacia.SourceGenerator
                     return Enumerable.Empty<INamedTypeSymbol>();
                 _foreignCandidates ??= CollectForeignCandidates();
                 return _foreignCandidates.Where(candidate =>
-                    SymbolEqualityComparer.Default.Equals(candidate.ContainingAssembly, roleAssembly) ||
-                    candidate.ContainingAssembly.Modules.Any(module => module.ReferencedAssemblySymbols.Contains(
-                        roleAssembly,
-                        SymbolEqualityComparer.Default)));
+                    SymbolEqualityComparer.Default.Equals(candidate.ContainingAssembly, roleAssembly)
+                    || candidate.ContainingAssembly.Modules.Any(module =>
+                        module.ReferencedAssemblySymbols.Contains(roleAssembly, SymbolEqualityComparer.Default)
+                    )
+                );
             }
 
             private List<INamedTypeSymbol> CollectForeignCandidates()
@@ -43,12 +46,14 @@ namespace Acacia.SourceGenerator
                         continue;
                     foreach (INamedTypeSymbol type in EnumerateCompilationTypes(assembly.GlobalNamespace))
                     {
-                        if (type.TypeKind == TypeKind.Class &&
-                            !type.IsAbstract &&
-                            !type.IsStatic &&
-                            IsEffectivelyPublic(type) &&
-                            GeneratorTypes.HasSerializableAttribute(type) &&
-                            !IsWovenReferenceObject(type))
+                        if (
+                            type.TypeKind == TypeKind.Class
+                            && !type.IsAbstract
+                            && !type.IsStatic
+                            && IsEffectivelyPublic(type)
+                            && GeneratorTypes.HasSerializableAttribute(type)
+                            && !IsWovenReferenceObject(type)
+                        )
                         {
                             candidates.Add(type);
                         }
@@ -66,22 +71,27 @@ namespace Acacia.SourceGenerator
                 IFieldSymbol field,
                 INamedTypeSymbol candidate,
                 string candidateName,
-                List<ReferenceImplementerInfo> implementers)
+                List<ReferenceImplementerInfo> implementers
+            )
             {
-                if (!_implementerNames.TryGetValue(candidateName, out INamedTypeSymbol? accepted) ||
-                    SymbolEqualityComparer.Default.Equals(accepted, candidate))
+                if (
+                    !_implementerNames.TryGetValue(candidateName, out INamedTypeSymbol? accepted)
+                    || SymbolEqualityComparer.Default.Equals(accepted, candidate)
+                )
                 {
                     return false;
                 }
                 ReportUnsupported(
                     field,
-                    $"implementation name '{candidateName}' is declared by both assembly " +
-                    $"'{accepted.ContainingAssembly?.Name}' and assembly '{candidate.ContainingAssembly?.Name}'; " +
-                    "one canonical name, and so one type id, must name one type",
-                    SourceLocation(candidate) ?? SourceLocation(accepted));
+                    $"implementation name '{candidateName}' is declared by both assembly "
+                        + $"'{accepted.ContainingAssembly?.Name}' and assembly '{candidate.ContainingAssembly?.Name}'; "
+                        + "one canonical name, and so one type id, must name one type",
+                    SourceLocation(candidate) ?? SourceLocation(accepted)
+                );
                 _queuedTypes.Remove(accepted);
                 implementers.RemoveAll(implementer =>
-                    string.Equals(implementer.FullyQualifiedName, candidateName, StringComparison.Ordinal));
+                    string.Equals(implementer.FullyQualifiedName, candidateName, StringComparison.Ordinal)
+                );
                 return true;
             }
 
@@ -91,47 +101,52 @@ namespace Acacia.SourceGenerator
             /// the public fields between the type and its storage, which carries value and
             /// string fields only.
             /// </summary>
-            private bool HasUnstorableForeignField(
-                IFieldSymbol field,
-                INamedTypeSymbol candidate,
-                string candidateName)
+            private bool HasUnstorableForeignField(IFieldSymbol field, INamedTypeSymbol candidate, string candidateName)
             {
                 if (!IsForeign(candidate))
                     return false;
-                foreach (IFieldSymbol stored in GeneratorFields.Collect(candidate, _compilation.Assembly, baseFirst: true))
+                foreach (
+                    IFieldSymbol stored in GeneratorFields.Collect(candidate, _compilation.Assembly, baseFirst: true)
+                )
                 {
                     if (IsForeignStorable(stored))
                         continue;
                     ReportUnsupported(
                         field,
-                        $"implementation '{candidateName}' from assembly '{candidate.ContainingAssembly?.Name}' " +
-                        $"stores field '{stored.Name}' of type '{stored.Type.ClrName()}'; an implementation " +
-                        "from another assembly can store only value and string fields",
-                        SourceLocation(candidate));
+                        $"implementation '{candidateName}' from assembly '{candidate.ContainingAssembly?.Name}' "
+                            + $"stores field '{stored.Name}' of type '{stored.Type.ClrName()}'; an implementation "
+                            + "from another assembly can store only value and string fields",
+                        SourceLocation(candidate)
+                    );
                     return true;
                 }
                 return false;
             }
 
             private static bool IsForeignStorable(IFieldSymbol field) =>
-                field.Type.SpecialType == SpecialType.System_String ||
-                (IsFixedNativeField(field) && !HasReferenceAttribute(field));
+                field.Type.SpecialType == SpecialType.System_String
+                || (IsFixedNativeField(field) && !HasReferenceAttribute(field));
 
             private List<ForeignStoredField> ForeignStoredFields(INamedTypeSymbol type) =>
-                GeneratorFields.Collect(type, _compilation.Assembly, baseFirst: true)
+                GeneratorFields
+                    .Collect(type, _compilation.Assembly, baseFirst: true)
                     .Select(field => new ForeignStoredField(
                         field.Name,
                         field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                        field.Type.IsUnmanagedType))
+                        field.Type.IsUnmanagedType
+                    ))
                     .ToList();
 
             private static bool IsWovenReferenceObject(INamedTypeSymbol type) =>
-                type.AllInterfaces.Any(contract => GeneratorTypes.IsExactEngineType(contract, "IAcaciaReferenceObject"));
+                type.AllInterfaces.Any(contract =>
+                    GeneratorTypes.IsExactEngineType(contract, "IAcaciaReferenceObject")
+                );
 
             private bool IsForeign(INamedTypeSymbol type) =>
                 !SymbolEqualityComparer.Default.Equals(
                     type.OriginalDefinition.ContainingAssembly,
-                    _compilation.Assembly);
+                    _compilation.Assembly
+                );
 
             private static bool IsEffectivelyPublic(INamedTypeSymbol type)
             {

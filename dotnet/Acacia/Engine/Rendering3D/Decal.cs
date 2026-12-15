@@ -11,7 +11,6 @@ public sealed partial class Decal : Component3D
         Transform3D = Transform3D.For(entity.Inner);
     }
 
-
     /// <summary>The material asset projected by this decal.</summary>
     public AssetRef<MaterialAsset> Material
     {
@@ -62,7 +61,11 @@ public sealed partial class Decal : Component3D
         set
         {
             if ((value & ~DecalChannels.All) != 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Decal channels contain unsupported flags.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "Decal channels contain unsupported flags."
+                );
             FfiDecal data = ReadData();
             data.Channels = (byte)value;
             WriteData(data);
@@ -87,11 +90,16 @@ public sealed partial class Decal : Component3D
             throw new InvalidOperationException(NativeErrors.Describe("Native Decal call failed", status));
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native Decal {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native Decal {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 }

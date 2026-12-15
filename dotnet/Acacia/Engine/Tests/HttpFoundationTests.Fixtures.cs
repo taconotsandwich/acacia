@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
+
 public sealed partial class HttpFoundationTests
 {
-
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference ConfigureAndReleaseGameplayHttpClient()
     {
@@ -20,13 +20,16 @@ public sealed partial class HttpFoundationTests
         Type fixtureType = fixture.GetType("CollectibleHttpFixture", throwOnError: true)!;
         MethodInfo configureDefaultOptions = fixtureType.GetMethod(
             "ConfigureDefaultOptions",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         MethodInfo configureClient = fixtureType.GetMethod(
             "ConfigureClient",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         MethodInfo configureClientAndOptions = fixtureType.GetMethod(
             "ConfigureClientAndOptions",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         var contextReference = new WeakReference(context);
         bool scopeActive = false;
         try
@@ -67,30 +70,36 @@ public sealed partial class HttpFoundationTests
         ];
         SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(
             CollectibleFixtureSource,
-            new CSharpParseOptions(LanguageVersion.Latest));
+            new CSharpParseOptions(LanguageVersion.Latest)
+        );
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Acacia.Http.CollectibleFixture",
             new[] { syntaxTree },
             references,
             new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
-                optimizationLevel: OptimizationLevel.Release));
+                optimizationLevel: OptimizationLevel.Release
+            )
+        );
         using var assembly = new MemoryStream();
         var result = compilation.Emit(assembly);
         if (!result.Success)
         {
             string errors = string.Join(
                 System.Environment.NewLine,
-                result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+                result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            );
             throw new InvalidOperationException(
-                $"Collectible HTTP fixture compilation failed:{System.Environment.NewLine}{errors}");
+                $"Collectible HTTP fixture compilation failed:{System.Environment.NewLine}{errors}"
+            );
         }
         return assembly.ToArray();
     }
 
     private static string ReadCurrentHttpBody()
     {
-        using HttpResponseMessage response = AcaciaHttp.GetAsync("https://service.example/scope")
+        using HttpResponseMessage response = AcaciaHttp
+            .GetAsync("https://service.example/scope")
             .GetAwaiter()
             .GetResult();
         return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
@@ -138,7 +147,8 @@ public sealed partial class HttpFoundationTests
             IReadOnlyList<HttpBackendRoute> routes,
             HttpBackendDispatcher dispatcher,
             HttpWorldPump worldPump,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = cancellationToken;
             _ = worldPump;
@@ -147,10 +157,9 @@ public sealed partial class HttpFoundationTests
             Stopped = false;
             Ready = false;
             string host = options.Host;
-            return ValueTask.FromResult(new HttpBackendBinding(
-                host,
-                options.Port == 0 ? _boundPort : options.Port,
-                (ulong)(_boundPort - 9100)));
+            return ValueTask.FromResult(
+                new HttpBackendBinding(host, options.Port == 0 ? _boundPort : options.Port, (ulong)(_boundPort - 9100))
+            );
         }
 
         public ValueTask StopAsync(CancellationToken cancellationToken)
@@ -185,10 +194,7 @@ public sealed partial class HttpFoundationTests
             Ready = ready;
         }
 
-        public HttpServerStats GetStats() => HttpServerStats.Empty with
-        {
-            Generation = (ulong)(_boundPort - 9100),
-        };
+        public HttpServerStats GetStats() => HttpServerStats.Empty with { Generation = (ulong)(_boundPort - 9100) };
 
         public void ReportFatalStartupFailure(string message)
         {
@@ -202,7 +208,8 @@ public sealed partial class HttpFoundationTests
             string queryString = "",
             IReadOnlyDictionary<string, IReadOnlyList<string>>? headers = null,
             HttpBackendExecution execution = HttpBackendExecution.Service,
-            ulong remainingTimeoutMilliseconds = ulong.MaxValue)
+            ulong remainingTimeoutMilliseconds = ulong.MaxValue
+        )
         {
             HttpBackendDispatcher dispatcher = _dispatcher
                 ?? throw new InvalidOperationException("Fake HTTP backend is not started.");
@@ -214,17 +221,21 @@ public sealed partial class HttpFoundationTests
                     queryString,
                     headers,
                     execution: execution,
-                    remainingTimeoutMilliseconds: remainingTimeoutMilliseconds),
-                CancellationToken.None);
+                    remainingTimeoutMilliseconds: remainingTimeoutMilliseconds
+                ),
+                CancellationToken.None
+            );
         }
     }
 
     private sealed class BlockingStopHttpServerBackend : IHttpServerBackend
     {
         private readonly TaskCompletionSource<object?> _stopEntered = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private readonly TaskCompletionSource<object?> _allowStop = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         internal Task StopEntered => _stopEntered.Task;
         internal int StartCalls { get; private set; }
@@ -237,7 +248,8 @@ public sealed partial class HttpFoundationTests
             IReadOnlyList<HttpBackendRoute> routes,
             HttpBackendDispatcher dispatcher,
             HttpWorldPump worldPump,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = routes;
             _ = dispatcher;
@@ -293,14 +305,13 @@ public sealed partial class HttpFoundationTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             SendCalls++;
             Method = request.Method;
             ContentType = request.Content?.Headers.ContentType?.MediaType;
-            Body = request.Content is null
-                ? null
-                : await request.Content.ReadAsStringAsync(cancellationToken);
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             return _response;
         }
     }
@@ -309,9 +320,11 @@ public sealed partial class HttpFoundationTests
     {
         private readonly HttpResponseMessage _response;
         private readonly TaskCompletionSource<object?> _sendEntered = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private readonly TaskCompletionSource<object?> _allowSend = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         internal GatedHttpHandler(HttpResponseMessage response)
         {
@@ -322,7 +335,8 @@ public sealed partial class HttpFoundationTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             _sendEntered.TrySetResult(null);
@@ -337,7 +351,8 @@ public sealed partial class HttpFoundationTests
     {
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -349,16 +364,19 @@ public sealed partial class HttpFoundationTests
     private sealed class CancellationObservingHttpHandler : HttpMessageHandler
     {
         private readonly TaskCompletionSource<bool> _sendEntered = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private readonly TaskCompletionSource<bool> _cancellationObserved = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         internal Task SendEntered => _sendEntered.Task;
         internal Task CancellationObserved => _cancellationObserved.Task;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             _sendEntered.TrySetResult(true);
@@ -379,9 +397,11 @@ public sealed partial class HttpFoundationTests
     {
         private readonly HttpResponseMessage _response;
         private readonly TaskCompletionSource<bool> _sendEntered = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private readonly TaskCompletionSource<bool> _allowSend = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         internal UncooperativeResponseHttpHandler(HttpResponseMessage response)
         {
@@ -394,7 +414,8 @@ public sealed partial class HttpFoundationTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             _ = cancellationToken;
@@ -406,13 +427,10 @@ public sealed partial class HttpFoundationTests
 
     private sealed class TrackingHttpResponseMessage : HttpResponseMessage
     {
-        private readonly TaskCompletionSource<bool> _disposed = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         internal TrackingHttpResponseMessage(HttpStatusCode statusCode)
-            : base(statusCode)
-        {
-        }
+            : base(statusCode) { }
 
         internal Task Disposed => _disposed.Task;
 
@@ -428,9 +446,11 @@ public sealed partial class HttpFoundationTests
     private sealed class UncooperativeHttpHandler : HttpMessageHandler
     {
         private readonly TaskCompletionSource<bool> _sendEntered = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private readonly TaskCompletionSource<bool> _allowSend = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         internal Task SendEntered => _sendEntered.Task;
 
@@ -438,7 +458,8 @@ public sealed partial class HttpFoundationTests
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             _ = cancellationToken;
@@ -459,12 +480,12 @@ public sealed partial class HttpFoundationTests
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             _ = cancellationToken;
-            return Task.FromException<HttpResponseMessage>(
-                new OperationCanceledException(_cancellationToken));
+            return Task.FromException<HttpResponseMessage>(new OperationCanceledException(_cancellationToken));
         }
     }
 
@@ -479,30 +500,29 @@ public sealed partial class HttpFoundationTests
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = request;
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(_body, Encoding.UTF8, "text/plain"),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(_body, Encoding.UTF8, "text/plain"),
+                }
+            );
         }
     }
 
     private sealed class HttpFixtureLoadContext : AssemblyLoadContext
     {
         internal HttpFixtureLoadContext(string name)
-            : base(name, isCollectible: true)
-        {
-        }
+            : base(name, isCollectible: true) { }
 
         protected override Assembly? Load(AssemblyName assemblyName)
         {
             Assembly engine = typeof(AcaciaHttp).Assembly;
-            return AssemblyName.ReferenceMatchesDefinition(engine.GetName(), assemblyName)
-                ? engine
-                : null;
+            return AssemblyName.ReferenceMatchesDefinition(engine.GetName(), assemblyName) ? engine : null;
         }
     }
 
@@ -515,9 +535,7 @@ public sealed partial class HttpFoundationTests
             _payload = payload;
         }
 
-        protected override Task SerializeToStreamAsync(
-            Stream stream,
-            TransportContext? context)
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
         {
             _ = context;
             return stream.WriteAsync(_payload).AsTask();
@@ -526,7 +544,8 @@ public sealed partial class HttpFoundationTests
         protected override Task SerializeToStreamAsync(
             Stream stream,
             TransportContext? context,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _ = context;
             return stream.WriteAsync(_payload, cancellationToken).AsTask();
@@ -558,14 +577,9 @@ public sealed partial class HttpFoundationTests
             _service = service;
         }
 
-        public object? GetService(Type serviceType) =>
-            serviceType.IsInstanceOfType(_service) ? _service : null;
+        public object? GetService(Type serviceType) => serviceType.IsInstanceOfType(_service) ? _service : null;
     }
 
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> Headers(
-        string name,
-        string value) => new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
-        {
-            [name] = new[] { value },
-        };
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> Headers(string name, string value) =>
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [name] = new[] { value } };
 }

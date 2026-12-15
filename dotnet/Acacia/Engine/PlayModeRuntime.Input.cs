@@ -7,7 +7,9 @@ namespace Acacia.Engine;
 public static partial class PlayModeRuntime
 {
     private const int InputSnapshotLimit = 16 * 1024 * 1024;
-    [ThreadStatic] private static byte[]? s_inputSnapshot;
+
+    [ThreadStatic]
+    private static byte[]? s_inputSnapshot;
 
     /// <summary>Copies one bounded diagnostic snapshot; no script callback runs.</summary>
     [UnmanagedCallersOnly]
@@ -50,7 +52,8 @@ public static partial class PlayModeRuntime
                 s_inputSnapshot = buffer.WrittenSpan.ToArray();
                 return s_inputSnapshot.Length;
             }
-            byte[] snapshot = s_inputSnapshot ?? throw new InvalidOperationException("No input snapshot was requested.");
+            byte[] snapshot = s_inputSnapshot
+                ?? throw new InvalidOperationException("No input snapshot was requested.");
             if (capacity < snapshot.Length)
                 return snapshot.Length;
             snapshot.AsSpan().CopyTo(new Span<byte>((void*)destination, snapshot.Length));

@@ -19,19 +19,25 @@ namespace Acacia.SourceGenerator
     public partial class NetworkingGenerator
     {
         /// <summary>The FixedStep frames the project's input assets generate.</summary>
-        private static IncrementalValueProvider<List<InputFrameType>> InputFrameTypes(IncrementalGeneratorInitializationContext context)
+        private static IncrementalValueProvider<List<InputFrameType>> InputFrameTypes(
+            IncrementalGeneratorInitializationContext context
+        )
         {
-            IncrementalValueProvider<ImmutableArray<InputActionMapInfo?>> assets = context.AdditionalTextsProvider
-                .Where(static file => file.Path.EndsWith(".acaciadata"))
-                .Select(static (file, ct) =>
-                {
-                    string? text = file.GetText(ct)?.ToString();
-                    return text == null ? null : InputActionsGenerator.ParseInputActionMap(file.Path, text);
-                })
+            IncrementalValueProvider<ImmutableArray<InputActionMapInfo?>> assets = context
+                .AdditionalTextsProvider.Where(static file => file.Path.EndsWith(".acaciadata"))
+                .Select(
+                    static (file, ct) =>
+                    {
+                        string? text = file.GetText(ct)?.ToString();
+                        return text == null ? null : InputActionsGenerator.ParseInputActionMap(file.Path, text);
+                    }
+                )
                 .Collect();
-            IncrementalValueProvider<string> projectNamespace = context.AnalyzerConfigOptionsProvider
-                .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
-            return assets.Combine(projectNamespace)
+            IncrementalValueProvider<string> projectNamespace = context.AnalyzerConfigOptionsProvider.Select(
+                static (options, _) => GeneratorNaming.ProjectNamespace(options)
+            );
+            return assets
+                .Combine(projectNamespace)
                 .Select(static (input, _) => InputActionsGenerator.FrameTypes(input.Left, input.Right));
         }
 
@@ -43,7 +49,8 @@ namespace Acacia.SourceGenerator
         private static List<NetworkScriptInfo> ResolveInputFrames(
             List<NetworkScriptInfo> scripts,
             List<InputFrameType> frames,
-            Compilation compilation)
+            Compilation compilation
+        )
         {
             var byName = new Dictionary<string, InputFrameType>(System.StringComparer.Ordinal);
             foreach (InputFrameType frame in frames)
@@ -86,14 +93,33 @@ namespace Acacia.SourceGenerator
                         {
                             // Every unsupported parameter is reported, not just the first.
                             supported = false;
-                            violations.Add(new RpcParamViolation(
-                                parameter.Name, method.MethodName, parameter.CodeType.Replace("global::", string.Empty), parameter.UnsupportedReason, parameter.Location));
+                            violations.Add(
+                                new RpcParamViolation(
+                                    parameter.Name,
+                                    method.MethodName,
+                                    parameter.CodeType.Replace("global::", string.Empty),
+                                    parameter.UnsupportedReason,
+                                    parameter.Location
+                                )
+                            );
                             continue;
                         }
 
-                        var classification = new NetWireType(NetFieldKind.InputFrame, frame.CodeName, layoutHash: frame.LayoutHash);
-                        parameters.Add(new RpcParameterInfo(
-                            parameter.Name, frame.CodeName, classification, string.Empty, parameter.TypeSyntax, parameter.Location));
+                        var classification = new NetWireType(
+                            NetFieldKind.InputFrame,
+                            frame.CodeName,
+                            layoutHash: frame.LayoutHash
+                        );
+                        parameters.Add(
+                            new RpcParameterInfo(
+                                parameter.Name,
+                                frame.CodeName,
+                                classification,
+                                string.Empty,
+                                parameter.TypeSyntax,
+                                parameter.Location
+                            )
+                        );
                     }
                     if (supported)
                         methods.Add(method.WithParameters(parameters));
@@ -125,11 +151,13 @@ namespace Acacia.SourceGenerator
         private static InputFrameType? BindFrame(
             Compilation withFrames,
             TypeSyntax? syntax,
-            Dictionary<string, InputFrameType> byName)
+            Dictionary<string, InputFrameType> byName
+        )
         {
             if (syntax == null || !withFrames.ContainsSyntaxTree(syntax.SyntaxTree))
                 return null;
-            ITypeSymbol? type = withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol as ITypeSymbol;
+            ITypeSymbol? type =
+                withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol as ITypeSymbol;
             if (type == null || type.TypeKind == TypeKind.Error)
                 return null;
             return byName.TryGetValue(type.CanonicalName(), out InputFrameType? frame) ? frame : null;

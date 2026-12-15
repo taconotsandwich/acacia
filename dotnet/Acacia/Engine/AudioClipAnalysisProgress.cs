@@ -1,9 +1,25 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioClipAnalysisProgress(ulong ProcessedFrames, ulong? TotalFrames,
-    uint SampleRate, ushort Channels, AudioClipAnalysisState State, float Peak, float Rms, ulong StartFrame)
+public readonly record struct AudioClipAnalysisProgress(
+    ulong ProcessedFrames,
+    ulong? TotalFrames,
+    uint SampleRate,
+    ushort Channels,
+    AudioClipAnalysisState State,
+    float Peak,
+    float Rms,
+    ulong StartFrame
+)
 {
     internal static AudioClipAnalysisProgress FromNative(FfiAudioClipAnalysisProgress value) =>
-        new(value.ProcessedFrames, value.TotalKnown != 0 ? value.TotalFrames : null, value.SampleRate,
-            value.Channels, (AudioClipAnalysisState)value.State, value.Peak, value.Rms, value.StartFrame);
+        new(
+            value.ProcessedFrames,
+            value.TotalKnown != 0 ? value.TotalFrames : null,
+            value.SampleRate,
+            value.Channels,
+            (AudioClipAnalysisState)value.State,
+            value.Peak,
+            value.Rms,
+            value.StartFrame
+        );
 }

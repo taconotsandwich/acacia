@@ -15,8 +15,10 @@ internal struct CallbackFailures
     /// <summary>Rethrow one failure with its original stack, or several as an <see cref="AggregateException"/>.</summary>
     public readonly void ThrowIfAny()
     {
-        if (_exceptions is null) return;
-        if (_exceptions.Count == 1) ExceptionDispatchInfo.Throw(_exceptions[0]);
+        if (_exceptions is null)
+            return;
+        if (_exceptions.Count == 1)
+            ExceptionDispatchInfo.Throw(_exceptions[0]);
         throw new AggregateException(_exceptions);
     }
 }

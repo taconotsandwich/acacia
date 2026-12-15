@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal sealed class PredicateContinuation : IContinuation

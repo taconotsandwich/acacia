@@ -5,10 +5,10 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Reflection;
-using Acacia.Editor.World;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Xunit;
 
@@ -26,7 +26,12 @@ public sealed partial class EditorApiSurfaceTests
             var created = 0;
             EditorWindowRegistry.Register(
                 new EditorWindowDescriptor("tests.typed", "Typed", "Tests", DockArea.Right),
-                () => { created++; return new TypedWindow(); });
+                () =>
+                {
+                    created++;
+                    return new TypedWindow();
+                }
+            );
             Assert.False(EditorWindows.TryFind<TypedWindow>(out var absent));
             Assert.Null(absent);
             var first = EditorWindows.Open<TypedWindow>();
@@ -50,8 +55,15 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             EditorWindowRegistry.Register(
-                new EditorWindowDescriptor("tests.multiple", "Multiple", "Tests", DockArea.Right, EditorWindowInstances.Multiple),
-                () => new TypedWindow());
+                new EditorWindowDescriptor(
+                    "tests.multiple",
+                    "Multiple",
+                    "Tests",
+                    DockArea.Right,
+                    EditorWindowInstances.Multiple
+                ),
+                () => new TypedWindow()
+            );
             var first = EditorWindows.OpenNew<TypedWindow>();
             var second = EditorWindows.OpenNew<TypedWindow>();
             Assert.NotSame(first, second);
@@ -72,12 +84,9 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var component = new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] =
-            InspectorSchemaListJson();
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
-            PropertyValueJson("float", "0.75");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] =
-            InspectorContextJson();
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] = InspectorSchemaListJson();
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] = PropertyValueJson("float", "0.75");
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] = InspectorContextJson();
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
@@ -102,35 +111,18 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(ValueShape.Float, context.Components[0].Properties[0].Value.Shape);
         }
 
-        var setRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue");
+        var setRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue"
+        );
         using var document = JsonDocument.Parse(setRequest);
         var arguments = document.RootElement.GetProperty("arguments");
         Assert.Equal(
             "acacia.audio.AudioEmitter",
-            arguments
-                .GetProperty("componentType")
-                .GetProperty("stableId")
-                .GetString());
-        Assert.Equal(
-            "gain",
-            arguments
-                .GetProperty("path")
-                .GetString());
-        Assert.Equal(
-            "Value",
-            arguments
-                .GetProperty("value")
-                .GetProperty("kind")
-                .GetString());
-        Assert.Equal(
-            0.5,
-            arguments
-                .GetProperty("value")
-                .GetProperty("value")
-                .GetProperty("float")
-                .GetDouble());
+            arguments.GetProperty("componentType").GetProperty("stableId").GetString()
+        );
+        Assert.Equal("gain", arguments.GetProperty("path").GetString());
+        Assert.Equal("Value", arguments.GetProperty("value").GetProperty("kind").GetString());
+        Assert.Equal(0.5, arguments.GetProperty("value").GetProperty("value").GetProperty("float").GetDouble());
     }
 
     [Fact]
@@ -138,8 +130,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var component = new ComponentTypeRef("acacia.terrain2d.Terrain2D", "Terrain 2D");
-        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
-            """
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] = """
             {
               "value": {
                 "kind": "Array",
@@ -161,11 +152,13 @@ public sealed partial class EditorApiSurfaceTests
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
         var items = new List<PropertyValue>
         {
-            PropertyValue.Table(new Dictionary<string, PropertyValue>
-            {
-                ["PositionX"] = PropertyValue.Float(2.0),
-                ["Corner"] = PropertyValue.Bool(false),
-            }),
+            PropertyValue.Table(
+                new Dictionary<string, PropertyValue>
+                {
+                    ["PositionX"] = PropertyValue.Float(2.0),
+                    ["Corner"] = PropertyValue.Bool(false),
+                }
+            ),
         };
         var points = PropertyValue.Array(items);
         items.Clear();
@@ -183,9 +176,9 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         Assert.Single(points.Items!);
-        var setRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue");
+        var setRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue"
+        );
         using var document = JsonDocument.Parse(setRequest);
         var sent = document.RootElement.GetProperty("arguments").GetProperty("value");
         Assert.Equal("Array", sent.GetProperty("kind").GetString());
@@ -216,8 +209,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var exception = Assert.Throws<ArgumentException>(
-                () => EditorAssets.Import("assets/missing.png"));
+            var exception = Assert.Throws<ArgumentException>(() => EditorAssets.Import("assets/missing.png"));
             Assert.Contains("Invalid import path.", exception.Message);
         }
     }
@@ -241,10 +233,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void NativeEditorHost_ReturnsNativeImporterDescriptors()
     {
-        var transport = new RecordingTransport
-        {
-            ResponseJson = HostSuccessImporterList(),
-        };
+        var transport = new RecordingTransport { ResponseJson = HostSuccessImporterList() };
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -267,7 +256,8 @@ public sealed partial class EditorApiSurfaceTests
         string? algorithmVersion,
         string? package,
         string? stage,
-        string expectedMessage)
+        string expectedMessage
+    )
     {
         var transport = new RecordingTransport
         {
@@ -276,8 +266,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var exception = Assert.Throws<InvalidOperationException>(
-                () => AssetImporterRegistry.GetImporters());
+            var exception = Assert.Throws<InvalidOperationException>(() => AssetImporterRegistry.GetImporters());
             Assert.Contains(expectedMessage, exception.Message);
         }
     }
@@ -286,8 +275,7 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsWorldNodeReferencesAcrossCalls()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetRootNodes"] =
-            HostSuccessWorldNodes();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetRootNodes"] = HostSuccessWorldNodes();
         transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.Rename"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
@@ -297,9 +285,9 @@ public sealed partial class EditorApiSurfaceTests
             WorldNodes.Rename(root.Node, "Player");
         }
 
-        var renameRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldNodes.Rename");
+        var renameRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Editor.World.WorldNodes.Rename"
+        );
         using var document = JsonDocument.Parse(renameRequest);
         var arguments = document.RootElement.GetProperty("arguments");
         Assert.Equal("world-root", arguments.GetProperty("node").GetString());
@@ -310,22 +298,22 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_MapsWorldDocumentValuesAndArguments()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Current"] =
-            HostSuccessWorldDocument("assets/worlds/main.acacia", "main");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Open"] =
-            HostSuccessWorldDocument("assets/worlds/alt.acacia", "alt");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Path"] =
-            HostSuccessString("assets/worlds/alt.acacia");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Name"] =
-            HostSuccessString("alt");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.IsDirty"] =
-            HostSuccessBool(true);
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Roots"] =
-            HostSuccessStringList("root", "camera");
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.SaveAs"] =
-            HostSuccessNull();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Close"] =
-            HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Current"] = HostSuccessWorldDocument(
+            "assets/worlds/main.acacia",
+            "main"
+        );
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Open"] = HostSuccessWorldDocument(
+            "assets/worlds/alt.acacia",
+            "alt"
+        );
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Path"] = HostSuccessString(
+            "assets/worlds/alt.acacia"
+        );
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Name"] = HostSuccessString("alt");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.IsDirty"] = HostSuccessBool(true);
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Roots"] = HostSuccessStringList("root", "camera");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.SaveAs"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Close"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -338,43 +326,32 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("assets/worlds/alt.acacia", opened.Path);
             Assert.Equal("alt", opened.Name);
             Assert.True(opened.IsDirty);
-            Assert.Equal(
-                new[] { new NodeRef("root"), new NodeRef("camera") },
-                opened.Roots);
+            Assert.Equal(new[] { new NodeRef("root"), new NodeRef("camera") }, opened.Roots);
 
             opened.SaveAs("assets/worlds/saved.acacia");
             opened.Close();
         }
 
-        var openRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.Open");
+        var openRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.Open"
+        );
         using (var document = JsonDocument.Parse(openRequest))
         {
             var root = document.RootElement;
             Assert.Equal(2, root.EnumerateObject().Count());
-            Assert.Equal(
-                "assets/worlds/alt.acacia",
-                root
-                    .GetProperty("arguments")
-                    .GetProperty("path")
-                    .GetString());
+            Assert.Equal("assets/worlds/alt.acacia", root.GetProperty("arguments").GetProperty("path").GetString());
         }
 
-        var saveAsRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.SaveAs");
+        var saveAsRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.SaveAs"
+        );
         using (var document = JsonDocument.Parse(saveAsRequest))
         {
             var root = document.RootElement;
             Assert.Equal(2, root.EnumerateObject().Count());
             var arguments = root.GetProperty("arguments");
-            Assert.Equal(
-                "assets/worlds/alt.acacia",
-                arguments.GetProperty("id").GetString());
-            Assert.Equal(
-                "assets/worlds/saved.acacia",
-                arguments.GetProperty("path").GetString());
+            Assert.Equal("assets/worlds/alt.acacia", arguments.GetProperty("id").GetString());
+            Assert.Equal("assets/worlds/saved.acacia", arguments.GetProperty("path").GetString());
         }
     }
 
@@ -385,27 +362,27 @@ public sealed partial class EditorApiSurfaceTests
         Assert.True(File.Exists(libraryPath), $"Native editor library does not exist: {libraryPath}");
         var workerPath = Path.Combine(AppContext.BaseDirectory, NativeImportWorkerFileName());
         Assert.True(File.Exists(workerPath), $"Import worker executable does not exist: {workerPath}");
-        var configuredWorkerPath =
-            Environment.GetEnvironmentVariable("ACACIA_IMPORT_FIXTURE_WORKER_PATH");
+        var configuredWorkerPath = Environment.GetEnvironmentVariable("ACACIA_IMPORT_FIXTURE_WORKER_PATH");
         Assert.NotNull(configuredWorkerPath);
         Assert.False(
             string.IsNullOrWhiteSpace(configuredWorkerPath),
-            "The native test host must inherit ACACIA_IMPORT_FIXTURE_WORKER_PATH.");
+            "The native test host must inherit ACACIA_IMPORT_FIXTURE_WORKER_PATH."
+        );
         Assert.True(
             Path.IsPathFullyQualified(configuredWorkerPath),
-            $"Import worker path must be absolute: {configuredWorkerPath}");
+            $"Import worker path must be absolute: {configuredWorkerPath}"
+        );
         Assert.True(
             File.Exists(configuredWorkerPath),
-            $"Configured import worker executable does not exist: {configuredWorkerPath}");
+            $"Configured import worker executable does not exist: {configuredWorkerPath}"
+        );
         var workerComparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
         Assert.True(
-            string.Equals(
-                Path.GetFullPath(workerPath),
-                Path.GetFullPath(configuredWorkerPath),
-                workerComparison),
-            $"Native host must execute the staged import worker: {configuredWorkerPath}");
+            string.Equals(Path.GetFullPath(workerPath), Path.GetFullPath(configuredWorkerPath), workerComparison),
+            $"Native host must execute the staged import worker: {configuredWorkerPath}"
+        );
 
         var projectName = $"acacia-editor-native-smoke-{Guid.NewGuid():N}";
         var projectLocation = Path.GetTempPath();
@@ -421,14 +398,11 @@ public sealed partial class EditorApiSurfaceTests
                     EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT,
                     EditorApi.Arg(
                         "options",
-                        new Acacia.Editor.Launcher.NewProjectOptions(
-                            projectName,
-                            projectLocation,
-                            "sample-core")));
+                        new Acacia.Editor.Launcher.NewProjectOptions(projectName, projectLocation, "sample-core")
+                    )
+                );
 
-                var created = WorldNodes.CreateNode(new NodeCreateOptions(
-                    "Parity Node",
-                    NodeDimension.General));
+                var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
                 Selection.Set(created);
                 WorldNodes.Rename(created, "Parity Renamed");
                 WorldNodes.SetEnabled(created, false);
@@ -458,15 +432,11 @@ public sealed partial class EditorApiSurfaceTests
             return "acacia_editor.dll";
         }
 
-        return OperatingSystem.IsMacOS()
-            ? "libacacia_editor.dylib"
-            : "libacacia_editor.so";
+        return OperatingSystem.IsMacOS() ? "libacacia_editor.dylib" : "libacacia_editor.so";
     }
 
     private static string NativeImportWorkerFileName() =>
-        OperatingSystem.IsWindows()
-            ? "acacia-import-worker.exe"
-            : "acacia-import-worker";
+        OperatingSystem.IsWindows() ? "acacia-import-worker.exe" : "acacia-import-worker";
 
     [Fact]
     public void PublicStaticEditorFacade_ReportsMissingBridge()
@@ -474,12 +444,14 @@ public sealed partial class EditorApiSurfaceTests
         foreach (var member in StaticEditorFacadeMembers())
         {
             var exception = Record.Exception(member.Invoke);
-            var bridgeException = exception as EditorBridgeUnavailableException
+            var bridgeException =
+                exception as EditorBridgeUnavailableException
                 ?? (exception as TargetInvocationException)?.InnerException as EditorBridgeUnavailableException;
 
             Assert.True(
                 bridgeException is not null,
-                $"Expected a missing bridge for {member.Name}; actual: {exception?.ToString() ?? "no exception"}");
+                $"Expected a missing bridge for {member.Name}; actual: {exception?.ToString() ?? "no exception"}"
+            );
         }
     }
 
@@ -496,7 +468,8 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.False(
                     exception is EditorBridgeUnavailableException
                         || (exception as TargetInvocationException)?.InnerException is EditorBridgeUnavailableException,
-                    $"Unexpected missing bridge for {member.Name}");
+                    $"Unexpected missing bridge for {member.Name}"
+                );
             }
         }
 
@@ -506,24 +479,27 @@ public sealed partial class EditorApiSurfaceTests
     private static IEnumerable<StaticFacadeMember> StaticEditorFacadeMembers()
     {
         var assembly = typeof(EditorApplication).Assembly;
-        var types = assembly.GetTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: true, IsSealed: true, IsPublic: true }
-                && type.Namespace?.StartsWith("Acacia.Editor", StringComparison.Ordinal) == true);
+        var types = assembly
+            .GetTypes()
+            .Where(type =>
+                type is { IsClass: true, IsAbstract: true, IsSealed: true, IsPublic: true }
+                && type.Namespace?.StartsWith("Acacia.Editor", StringComparison.Ordinal) == true
+            );
 
         foreach (var type in types)
         {
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Static))
             {
-                if (property.GetIndexParameters().Length != 0
+                if (
+                    property.GetIndexParameters().Length != 0
                     || property.GetMethod is null
-                    || ShouldSkipStaticFacadeMember(property.GetMethod))
+                    || ShouldSkipStaticFacadeMember(property.GetMethod)
+                )
                 {
                     continue;
                 }
 
-                yield return new StaticFacadeMember(
-                    $"{type.FullName}.{property.Name}",
-                    () => property.GetValue(null));
+                yield return new StaticFacadeMember($"{type.FullName}.{property.Name}", () => property.GetValue(null));
             }
 
             foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Static))
@@ -533,9 +509,9 @@ public sealed partial class EditorApiSurfaceTests
                     continue;
                 }
 
-                yield return new StaticFacadeMember(
-                    $"{type.FullName}.{method.Name}",
-                    () => method.Invoke(null, method.GetParameters().Select(DefaultArgument).ToArray()));
+                yield return new StaticFacadeMember($"{type.FullName}.{method.Name}", () =>
+                    method.Invoke(null, method.GetParameters().Select(DefaultArgument).ToArray())
+                );
             }
         }
     }
@@ -562,9 +538,7 @@ public sealed partial class EditorApiSurfaceTests
             return parameter.DefaultValue;
         }
 
-        return parameter.ParameterType.IsValueType
-            ? Activator.CreateInstance(parameter.ParameterType)
-            : null;
+        return parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null;
     }
 
     [Fact]
@@ -580,7 +554,8 @@ public sealed partial class EditorApiSurfaceTests
     {
         Assert.Equal(
             AttributeTargets.Class | AttributeTargets.Method,
-            typeof(ExecutionOrderAttribute).GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn);
+            typeof(ExecutionOrderAttribute).GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn
+        );
     }
 
     [Fact]

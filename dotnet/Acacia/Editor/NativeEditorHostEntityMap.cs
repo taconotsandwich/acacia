@@ -25,7 +25,5 @@ internal sealed class NativeEditorHostEntityMap
     }
 
     public string HostIdFor(EntityRef entity) =>
-        byEntity.TryGetValue(entity, out var hostId)
-            ? hostId
-            : entity.ToString();
+        byEntity.TryGetValue(entity, out var hostId) ? hostId : entity.ToString();
 }

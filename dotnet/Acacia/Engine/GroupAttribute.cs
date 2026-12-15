@@ -4,5 +4,9 @@ namespace Acacia.Engine;
 public sealed class GroupAttribute : Attribute
 {
     public string Label { get; }
-    public GroupAttribute(string label) { Label = label; }
+
+    public GroupAttribute(string label)
+    {
+        Label = label;
+    }
 }

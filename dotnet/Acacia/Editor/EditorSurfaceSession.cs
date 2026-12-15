@@ -14,11 +14,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
     internal ulong Canvas { get; private set; }
     internal UIActionCursor? Cursor { get; private set; }
 
-    internal void PresentAndDispatch(
-        ulong canvas,
-        string actionContext,
-        string failureContext,
-        Func<bool> isCurrent)
+    internal void PresentAndDispatch(ulong canvas, string actionContext, string failureContext, Func<bool> isCurrent)
     {
         try
         {
@@ -27,13 +23,13 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
                 Canvas = canvas;
                 Cursor = null;
                 Gui.Present(
-                    new UIPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
+                    new UIPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas }))
+                );
             }
 
-            var actions = EditorActionReads.Unread(
-                Gui.Presentation.ReadActions,
-                Cursor,
-                failure => EditorReports.Error($"{actionContext}: {failure}"));
+            var actions = EditorActionReads.Unread(Gui.Presentation.ReadActions, Cursor, failure =>
+                EditorReports.Error($"{actionContext}: {failure}")
+            );
             Cursor = actions.NextCursor;
             foreach (var action in actions.Events)
             {

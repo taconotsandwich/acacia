@@ -1,6 +1,6 @@
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 
@@ -10,16 +10,21 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         ILProcessor il,
         TypeReference closedType,
-        Instruction mismatch)
+        Instruction mismatch
+    )
     {
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Callvirt, module.ImportReference(
-            typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!));
+        il.Emit(
+            OpCodes.Callvirt,
+            module.ImportReference(typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!)
+        );
         il.Emit(OpCodes.Ldtoken, closedType);
-        il.Emit(OpCodes.Call, module.ImportReference(
-            typeof(Type).GetMethod(
-                nameof(Type.GetTypeFromHandle),
-                new[] { typeof(RuntimeTypeHandle) })!));
+        il.Emit(
+            OpCodes.Call,
+            module.ImportReference(
+                typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!
+            )
+        );
         il.Emit(OpCodes.Ceq);
         il.Emit(OpCodes.Brfalse, mismatch);
     }
@@ -28,19 +33,22 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         ILProcessor il,
         TypeDefinition owner,
-        string layoutKind)
+        string layoutKind
+    )
     {
-        il.Emit(OpCodes.Ldstr,
-            $"runtime type has no woven closed {layoutKind} layout for '{owner.FullName}'.");
-        il.Emit(OpCodes.Newobj, module.ImportReference(
-            typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!));
+        il.Emit(OpCodes.Ldstr, $"runtime type has no woven closed {layoutKind} layout for '{owner.FullName}'.");
+        il.Emit(
+            OpCodes.Newobj,
+            module.ImportReference(typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!)
+        );
         il.Emit(OpCodes.Throw);
     }
 
     private static void RewriteReferenceScratchFieldAccess(
         IReadOnlyList<MethodDefinition> methods,
         IReadOnlyDictionary<FieldDefinition, WovenField> plan,
-        IReadOnlyList<ScalarAddressRewrite> addressRewrites)
+        IReadOnlyList<ScalarAddressRewrite> addressRewrites
+    )
     {
         var rewritesByMethod = addressRewrites
             .GroupBy(rewrite => rewrite.Method)
@@ -73,18 +81,12 @@ public sealed partial class Tier1FieldWeavePass
                 if (instruction.OpCode == OpCodes.Ldfld)
                 {
                     instruction.OpCode = OpCodes.Call;
-                    instruction.Operand = CloseReferenceAccessorForField(
-                        method.Module,
-                        woven.Getter,
-                        reference);
+                    instruction.Operand = CloseReferenceAccessorForField(method.Module, woven.Getter, reference);
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
                     instruction.OpCode = OpCodes.Call;
-                    instruction.Operand = CloseReferenceAccessorForField(
-                        method.Module,
-                        woven.Setter,
-                        reference);
+                    instruction.Operand = CloseReferenceAccessorForField(method.Module, woven.Setter, reference);
                 }
             }
         }
@@ -93,17 +95,21 @@ public sealed partial class Tier1FieldWeavePass
     private static MethodReference CloseReferenceAccessorForField(
         ModuleDefinition module,
         MethodDefinition accessor,
-        FieldReference fieldReference)
+        FieldReference fieldReference
+    )
     {
-        if (!accessor.DeclaringType.HasGenericParameters ||
-            fieldReference.DeclaringType is not GenericInstanceType context)
+        if (
+            !accessor.DeclaringType.HasGenericParameters
+            || fieldReference.DeclaringType is not GenericInstanceType context
+        )
         {
             return accessor;
         }
         var closed = new MethodReference(
             accessor.Name,
             module.ImportReference(InflateTypeReference(accessor.ReturnType, context)),
-            module.ImportReference(fieldReference.DeclaringType))
+            module.ImportReference(fieldReference.DeclaringType)
+        )
         {
             HasThis = accessor.HasThis,
             ExplicitThis = accessor.ExplicitThis,
@@ -111,10 +117,13 @@ public sealed partial class Tier1FieldWeavePass
         };
         foreach (ParameterDefinition parameter in accessor.Parameters)
         {
-            closed.Parameters.Add(new ParameterDefinition(
-                parameter.Name,
-                parameter.Attributes,
-                module.ImportReference(InflateTypeReference(parameter.ParameterType, context))));
+            closed.Parameters.Add(
+                new ParameterDefinition(
+                    parameter.Name,
+                    parameter.Attributes,
+                    module.ImportReference(InflateTypeReference(parameter.ParameterType, context))
+                )
+            );
         }
         return closed;
     }
@@ -125,22 +134,15 @@ public sealed partial class Tier1FieldWeavePass
         FieldDefinition attachmentField,
         string name,
         MethodReference mutation,
-        MethodAttributes attributes)
+        MethodAttributes attributes
+    )
     {
         var method = new MethodDefinition(name, attributes, module.TypeSystem.Void);
-        foreach (string parameterName in new[]
-                 {
-                     "entityBits",
-                     "tableOwnerId",
-                     "referenceId",
-                     "typeId",
-                     "layoutId",
-                 })
+        foreach (string parameterName in new[] { "entityBits", "tableOwnerId", "referenceId", "typeId", "layoutId" })
         {
-            method.Parameters.Add(new ParameterDefinition(
-                parameterName,
-                ParameterAttributes.None,
-                module.TypeSystem.UInt64));
+            method.Parameters.Add(
+                new ParameterDefinition(parameterName, ParameterAttributes.None, module.TypeSystem.UInt64)
+            );
         }
 
         ILProcessor il = method.Body.GetILProcessor();
@@ -171,7 +173,8 @@ public sealed partial class Tier1FieldWeavePass
             IReadOnlyList<ReferenceListFieldPlan> lists,
             IReadOnlyList<ReferenceDictionaryFieldPlan> dictionaries,
             IReadOnlyList<ReferenceSetFieldPlan> sets,
-            IReadOnlyList<WovenAggregateField> aggregates)
+            IReadOnlyList<WovenAggregateField> aggregates
+        )
         {
             Type = type;
             ClosedType = closedType;
@@ -246,9 +249,7 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceScratchFieldPlan
     {
-        internal ReferenceScratchFieldPlan(
-            WovenField woven,
-            TypeReference effectiveFieldType)
+        internal ReferenceScratchFieldPlan(WovenField woven, TypeReference effectiveFieldType)
         {
             Woven = woven;
             EffectiveFieldType = effectiveFieldType;
@@ -273,9 +274,7 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceDynamicStringFieldPlan
     {
-        internal ReferenceDynamicStringFieldPlan(
-            CanonicalDynamicField manifest,
-            WovenField woven)
+        internal ReferenceDynamicStringFieldPlan(CanonicalDynamicField manifest, WovenField woven)
         {
             Manifest = manifest;
             Woven = woven;
@@ -300,9 +299,7 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceDictionaryFieldPlan
     {
-        internal ReferenceDictionaryFieldPlan(
-            CanonicalDynamicField manifest,
-            WovenDictionaryField woven)
+        internal ReferenceDictionaryFieldPlan(CanonicalDynamicField manifest, WovenDictionaryField woven)
         {
             Manifest = manifest;
             Woven = woven;

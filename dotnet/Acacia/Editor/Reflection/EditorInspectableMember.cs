@@ -9,4 +9,5 @@ public sealed record EditorInspectableMember(
     PropertyPath Path,
     string DisplayName,
     Type ValueType,
-    bool IsReadOnly);
+    bool IsReadOnly
+);

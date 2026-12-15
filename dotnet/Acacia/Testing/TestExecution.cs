@@ -22,10 +22,16 @@ public sealed class TestExecution
 
     public IReadOnlyList<TestFailureRecord> Failures => _failures;
 
-    public string Status => _canceled
-        ? _teardownTask is { IsCompleted: false } ? "running" : "canceled"
-        : _task is not { IsCompleted: true }
-        ? "running" : _failures.Count > 0 || _task.IsFaulted ? "failed" : "passed";
+    public string Status =>
+        _canceled
+            ? _teardownTask is { IsCompleted: false }
+                ? "running"
+                : "canceled"
+            : _task is not { IsCompleted: true }
+                ? "running"
+                : _failures.Count > 0 || _task.IsFaulted
+                    ? "failed"
+                    : "passed";
 
     // Called in the same native world scope and managed callback guard as gameplay.
     // This starts Tasks; only the production continuation scheduler resumes waits.
@@ -60,8 +66,14 @@ public sealed class TestExecution
     private async Task Execute()
     {
         TestInvocation invocation;
-        try { invocation = _invocation = _definition.Create(); }
-        catch (Exception error) when (ScriptBridge.IsDispatchFatal(error)) { throw; }
+        try
+        {
+            invocation = _invocation = _definition.Create();
+        }
+        catch (Exception error) when (ScriptBridge.IsDispatchFatal(error))
+        {
+            throw;
+        }
         catch (Exception error)
         {
             Record("setup", error);
@@ -71,7 +83,8 @@ public sealed class TestExecution
         bool setupSucceeded = true;
         foreach (Func<TestContext, Task> setup in invocation.BeforeEach)
         {
-            if (_canceled) break;
+            if (_canceled)
+                break;
             if (!await Invoke(setup, "setup"))
             {
                 setupSucceeded = false;
@@ -85,9 +98,16 @@ public sealed class TestExecution
 
     private Task EnsureTeardown()
     {
-        if (_teardownTask is not null) return _teardownTask;
-        try { _context.Input.Finish(_canceled || _failures.Count > 0); }
-        catch (Exception error) { Record("script", error); }
+        if (_teardownTask is not null)
+            return _teardownTask;
+        try
+        {
+            _context.Input.Finish(_canceled || _failures.Count > 0);
+        }
+        catch (Exception error)
+        {
+            Record("script", error);
+        }
         _context.BeginTeardown();
         _continuations.Cancel();
         using (ScriptBridge.BeginContinuationScope(default))
@@ -103,8 +123,14 @@ public sealed class TestExecution
         }
         finally
         {
-            try { _context.Input.Finish(false); }
-            catch (Exception error) { Record("teardown", error); }
+            try
+            {
+                _context.Input.Finish(false);
+            }
+            catch (Exception error)
+            {
+                Record("teardown", error);
+            }
             _context.StopEventCapture();
         }
     }
@@ -116,7 +142,10 @@ public sealed class TestExecution
             await callback(_context);
             return true;
         }
-        catch (Exception error) when (ScriptBridge.IsDispatchFatal(error)) { throw; }
+        catch (Exception error) when (ScriptBridge.IsDispatchFatal(error))
+        {
+            throw;
+        }
         catch (OperationCanceledException) when (kind != "teardown" && _context.CancellationRequested)
         {
             _canceled = true;
@@ -135,14 +164,17 @@ public sealed class TestExecution
         if (kind != "teardown" && error.GetType().FullName == "Acacia.Editor.EditorBridgeUnavailableException")
             kind = "capability";
         var assertion = error as TestFailure;
-        _failures.Add(new TestFailureRecord(
-            kind == "script" && assertion is not null ? "assertion" : kind,
-            error.Message,
-            assertion?.Expected,
-            assertion?.Actual,
-            assertion?.SourceFile,
-            assertion?.SourceLine ?? 0,
-            _context.Frame,
-            _context.FixedTick));
+        _failures.Add(
+            new TestFailureRecord(
+                kind == "script" && assertion is not null ? "assertion" : kind,
+                error.Message,
+                assertion?.Expected,
+                assertion?.Actual,
+                assertion?.SourceFile,
+                assertion?.SourceLine ?? 0,
+                _context.Frame,
+                _context.FixedTick
+            )
+        );
     }
 }

@@ -19,10 +19,11 @@ public sealed class BindPoseVector3Task : BindPoseParameterTask<BindPoseVector3T
     /// <param name="Graph">The graph whose vector3 parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "vector3")]
-        string Parameter,
+            string Parameter,
         string BlackboardKey,
         AnimatorTarget Target = default,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

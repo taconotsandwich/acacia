@@ -5,9 +5,11 @@ namespace Acacia.Shared
         internal static bool IsBuiltin(string? icon)
         {
             const string prefix = "builtin:";
-            if (icon is null ||
-                !icon.StartsWith(prefix, System.StringComparison.Ordinal) ||
-                icon.Length == prefix.Length)
+            if (
+                icon is null
+                || !icon.StartsWith(prefix, System.StringComparison.Ordinal)
+                || icon.Length == prefix.Length
+            )
             {
                 return false;
             }

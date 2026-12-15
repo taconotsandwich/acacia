@@ -40,8 +40,7 @@ public static partial class InputTypes
 
     private static bool ReadVector3(InputValue value, out Vector3 result) => value.TryGetVector3(out result);
 
-    private static bool ReadQuaternion(InputValue value, out Quaternion result) =>
-        value.TryGetQuaternion(out result);
+    private static bool ReadQuaternion(InputValue value, out Quaternion result) => value.TryGetQuaternion(out result);
 
     private static bool ReadPose(InputValue value, out InputPose result) => value.TryGetPose(out result);
 }

@@ -108,9 +108,18 @@ internal static class WeaverCli
         {
             if (metadata)
             {
-                if (inspect || import || importReferences || referencesFile is not null ||
-                    references.Count != 0 || candidatesFile is not null || cacheDir is not null ||
-                    originalsOut is not null || wovensOut is not null || metadataOut is not null)
+                if (
+                    inspect
+                    || import
+                    || importReferences
+                    || referencesFile is not null
+                    || references.Count != 0
+                    || candidatesFile is not null
+                    || cacheDir is not null
+                    || originalsOut is not null
+                    || wovensOut is not null
+                    || metadataOut is not null
+                )
                 {
                     return Fail("--metadata cannot be combined with weave, inspect, import, or reference options");
                 }
@@ -124,29 +133,24 @@ internal static class WeaverCli
 
             if (importReferences)
             {
-                return RunImportBatch(
-                    candidatesFile,
-                    cacheDir,
-                    originalsOut,
-                    wovensOut,
-                    metadataOut,
-                    references);
+                return RunImportBatch(candidatesFile, cacheDir, originalsOut, wovensOut, metadataOut, references);
             }
 
             if (assemblyPaths.Count != 1)
             {
                 return Fail(
-                    "usage: Acacia.Weaver --assembly <path> " +
-                    "[--references-file <path>] [--reference <path>]... [--inspect] [--import]");
+                    "usage: Acacia.Weaver --assembly <path> "
+                        + "[--references-file <path>] [--reference <path>]... [--inspect] [--import]"
+                );
             }
             string assemblyPath = assemblyPaths[0];
 
             if (inspect)
             {
                 var version = Weaver.Inspect(assemblyPath);
-                Console.WriteLine(version is int woven
-                    ? $"weaved: version {woven} ({assemblyPath})"
-                    : $"not weaved ({assemblyPath})");
+                Console.WriteLine(
+                    version is int woven ? $"weaved: version {woven} ({assemblyPath})" : $"not weaved ({assemblyPath})"
+                );
                 return 0;
             }
 
@@ -155,12 +159,14 @@ internal static class WeaverCli
             {
                 case WeaveOutcome.AlreadyWoven:
                     Console.WriteLine(
-                        $"acacia-weaver: already weaved (version {result.Version}), skipping {assemblyPath}");
+                        $"acacia-weaver: already weaved (version {result.Version}), skipping {assemblyPath}"
+                    );
                     break;
                 default:
                     Console.WriteLine(
-                        $"acacia-weaver: weaved {assemblyPath} " +
-                        $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)})");
+                        $"acacia-weaver: weaved {assemblyPath} "
+                            + $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)})"
+                    );
                     break;
             }
 
@@ -183,49 +189,52 @@ internal static class WeaverCli
         }
     }
 
-    private static int RunMetadata(
-        IReadOnlyList<string> assemblyPaths,
-        string? rustOutputDir,
-        string? binaryOutputDir)
+    private static int RunMetadata(IReadOnlyList<string> assemblyPaths, string? rustOutputDir, string? binaryOutputDir)
     {
-        if (assemblyPaths.Count == 0 || string.IsNullOrWhiteSpace(rustOutputDir) ||
-            string.IsNullOrWhiteSpace(binaryOutputDir))
+        if (
+            assemblyPaths.Count == 0
+            || string.IsNullOrWhiteSpace(rustOutputDir)
+            || string.IsNullOrWhiteSpace(binaryOutputDir)
+        )
         {
             return Fail(
-                "usage: Acacia.Weaver --metadata --assembly <woven-path> " +
-                "[--assembly <woven-path>]... --rust-output-dir <dir> " +
-                "--binary-output-dir <dir>");
+                "usage: Acacia.Weaver --metadata --assembly <woven-path> "
+                    + "[--assembly <woven-path>]... --rust-output-dir <dir> "
+                    + "--binary-output-dir <dir>"
+            );
         }
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile(assemblyPaths);
         ShippedMetadataCompiler.Write(artifacts, rustOutputDir, binaryOutputDir);
-        Console.WriteLine(
-            $"acacia-weaver: emitted shipped metadata for {assemblyPaths.Count} woven assembly(s)");
+        Console.WriteLine($"acacia-weaver: emitted shipped metadata for {assemblyPaths.Count} woven assembly(s)");
         return 0;
     }
 
     private static int RunImportBatch(
-        string? candidatesFile, string? cacheDir, string? originalsOut, string? wovensOut,
+        string? candidatesFile,
+        string? cacheDir,
+        string? originalsOut,
+        string? wovensOut,
         string? metadataOut,
-        List<string> references)
+        List<string> references
+    )
     {
-        if (string.IsNullOrEmpty(candidatesFile) || string.IsNullOrEmpty(cacheDir) ||
-            string.IsNullOrEmpty(originalsOut) || string.IsNullOrEmpty(wovensOut) ||
-            string.IsNullOrEmpty(metadataOut))
+        if (
+            string.IsNullOrEmpty(candidatesFile)
+            || string.IsNullOrEmpty(cacheDir)
+            || string.IsNullOrEmpty(originalsOut)
+            || string.IsNullOrEmpty(wovensOut)
+            || string.IsNullOrEmpty(metadataOut)
+        )
         {
             return Fail(
-                "usage: Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir> " +
-                "--originals-out <path> --wovens-out <path> --metadata-out <path> " +
-                "[--references-file <path>]");
+                "usage: Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir> "
+                    + "--originals-out <path> --wovens-out <path> --metadata-out <path> "
+                    + "[--references-file <path>]"
+            );
         }
 
         var candidates = ImportBatch.ReadListFile(candidatesFile);
-        ImportBatch.Run(new ImportBatchOptions(
-            candidates,
-            references,
-            cacheDir,
-            originalsOut,
-            wovensOut,
-            metadataOut));
+        ImportBatch.Run(new ImportBatchOptions(candidates, references, cacheDir, originalsOut, wovensOut, metadataOut));
         return 0;
     }
 

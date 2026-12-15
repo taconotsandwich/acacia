@@ -93,26 +93,38 @@ public partial class SourceGeneratorTests
             source,
             new[] { CompileLibraryImage("AbilityLibrary", AbilityLibrary) },
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         using JsonDocument manifest = EcsManifestDocument(result);
-        JsonElement contract = Assert.Single(
-                Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray())
-                    .GetProperty("fixedFields").EnumerateArray())
+        JsonElement contract = Assert
+            .Single(
+                Assert
+                    .Single(manifest.RootElement.GetProperty("types").EnumerateArray())
+                    .GetProperty("fixedFields")
+                    .EnumerateArray()
+            )
             .GetProperty("referenceContract");
         string[] expected = { "Game.Parry", "Library.Heavy", "Library.Silent", "Library.Slash" };
         Assert.Equal(
             expected,
-            contract.GetProperty("implementers").EnumerateArray()
-                .Select(implementer => implementer.GetProperty("fullName").GetString()));
-        Dictionary<string, string?[]> stored = manifest.RootElement.GetProperty("referenceTypes")
+            contract
+                .GetProperty("implementers")
+                .EnumerateArray()
+                .Select(implementer => implementer.GetProperty("fullName").GetString())
+        );
+        Dictionary<string, string?[]> stored = manifest
+            .RootElement.GetProperty("referenceTypes")
             .EnumerateArray()
             .ToDictionary(
                 type => type.GetProperty("fullName").GetString()!,
-                type => type.GetProperty("fixedFields").EnumerateArray()
-                    .Select(field => field.GetProperty("name").GetString())
-                    .ToArray());
+                type =>
+                    type.GetProperty("fixedFields")
+                        .EnumerateArray()
+                        .Select(field => field.GetProperty("name").GetString())
+                        .ToArray()
+            );
         Assert.Equal(expected, stored.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "Damage" }, stored["Library.Slash"]);
         Assert.Equal(new[] { "Damage", "Weight" }, stored["Library.Heavy"]);
@@ -138,7 +150,8 @@ public partial class SourceGeneratorTests
             source,
             new[] { CompileLibraryImage("AbilityLibrary", AbilityLibrary) },
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         Assert.Equal(new[] { "Stats.Shown" }, EcsFieldNames(result, "fixedFields"));
@@ -151,12 +164,12 @@ public partial class SourceGeneratorTests
             HeroWithAbility,
             new[] { CompileLibraryImage("AbilityLibrary", AbilityLibrary) },
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
-        string registration = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
+        string registration = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
             .SourceText.ToString();
         foreach (string name in new[] { "Library.Heavy", "Library.Silent", "Library.Slash" })
         {
@@ -164,7 +177,8 @@ public partial class SourceGeneratorTests
             Assert.Contains(
                 $"ScriptReferenceRuntime.RegisterFactory<global::{name}>(0x{typeId:X16}UL, Type_{typeId:X16}, \"{name}\",",
                 registration,
-                StringComparison.Ordinal);
+                StringComparison.Ordinal
+            );
         }
     }
 
@@ -197,11 +211,12 @@ public partial class SourceGeneratorTests
                 CompileLibraryImage("AbilityPackB", pack, contractImage),
             },
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
-        Diagnostic error = Assert.Single(
-            diagnostics,
-            diagnostic => diagnostic.Id == "ACACIA013" && diagnostic.GetMessage().Contains("Library.Dup", StringComparison.Ordinal));
+        Diagnostic error = Assert.Single(diagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA013" && diagnostic.GetMessage().Contains("Library.Dup", StringComparison.Ordinal)
+        );
         Assert.Equal(DiagnosticSeverity.Error, error.Severity);
         Assert.Contains("AbilityPackA", error.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("AbilityPackB", error.GetMessage(), StringComparison.Ordinal);
@@ -221,9 +236,8 @@ public partial class SourceGeneratorTests
 
     private static JsonDocument EcsManifestDocument(GeneratorRunResult result)
     {
-        string manifest = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string manifest = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         return JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
     }
@@ -232,13 +246,17 @@ public partial class SourceGeneratorTests
     private static MetadataReference CompileLibraryImage(
         string assemblyName,
         string source,
-        params MetadataReference[] references)
+        params MetadataReference[] references
+    )
     {
         CSharpCompilation library = CSharpCompilation.Create(
             assemblyName,
             new[] { CSharpSyntaxTree.ParseText(source) },
             PlatformReferences().Concat(references),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithNullableContextOptions(NullableContextOptions.Enable));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithNullableContextOptions(
+                NullableContextOptions.Enable
+            )
+        );
         using var image = new MemoryStream();
         EmitResult emitted = library.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
@@ -250,7 +268,8 @@ public partial class SourceGeneratorTests
         IEnumerable<MetadataReference> libraries,
         out Compilation outputCompilation,
         out ImmutableArray<Diagnostic> diagnostics,
-        string assemblyName = "LibraryConsumer")
+        string assemblyName = "LibraryConsumer"
+    )
     {
         CSharpCompilation compilation = CSharpCompilation.Create(
             assemblyName,
@@ -258,9 +277,11 @@ public partial class SourceGeneratorTests
             PlatformReferences().Concat(libraries),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
                 .WithAllowUnsafe(true)
-                .WithNullableContextOptions(NullableContextOptions.Enable));
+                .WithNullableContextOptions(NullableContextOptions.Enable)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
         return Assert.Single(driver.GetRunResult().Results);
     }

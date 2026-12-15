@@ -16,12 +16,8 @@ public static class DeclaredMenuRoots
     private static void Reimport() => AppDomain.CurrentDomain.SetData(ReimportsKey, Reimports + 1);
 
     [MenuItem(SpawnPath, Order = 4)]
-    private static void Spawn()
-    {
-    }
+    private static void Spawn() { }
 
     [Shortcut(NextId, "F9", Context = typeof(RestoredWindow))]
-    private static void Next()
-    {
-    }
+    private static void Next() { }
 }

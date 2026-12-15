@@ -3,30 +3,25 @@ using System.Text;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptReferenceTransactionPacketTests {
 
+public sealed partial class ScriptReferenceTransactionPacketTests
+{
     [Fact]
     public void Malformed_successful_commit_receipt_reconciles_then_raises_fatal()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([1])
-        {
-            MalformedCommitReceipt = true,
-        };
+        var exchange = new TransactionExchange([1]) { MalformedCommitReceipt = true };
         var transport = new ScriptPacketTransport(exchange);
         TestReference[] nodes = CreateNodes(1);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceTransaction.Execute(
-                Owner(entityBits: 0x205),
-                Mutation(0x205, nodes),
-                transport));
+            ScriptReferenceTransaction.Execute(Owner(entityBits: 0x205), Mutation(0x205, nodes), transport)
+        );
 
         Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Abort));
         Assert.True(nodes[0].AcaciaReferenceAttachment.IsAttached);
         Assert.Equal(1, nodes[0].ClearCount);
-        Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptOwnerCache.ObserveStorageEpoch(99, reset: false));
+        Assert.Throws<ScriptDispatchFatalException>(() => ScriptOwnerCache.ObserveStorageEpoch(99, reset: false));
     }
 
     [Fact]
@@ -36,14 +31,13 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
         var exchange = new TransactionExchange([1]);
         var transport = new ScriptPacketTransport(exchange);
         TestReference[] nodes = CreateNodes(2);
-        using IDisposable fault = ScriptReferenceHandleRegistry.PushRegisterFaultForTests(
-            () => throw new InvalidOperationException("injected registry failure"));
+        using IDisposable fault = ScriptReferenceHandleRegistry.PushRegisterFaultForTests(() =>
+            throw new InvalidOperationException("injected registry failure")
+        );
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceTransaction.Execute(
-                Owner(entityBits: 0x206),
-                Mutation(0x206, nodes),
-                transport));
+            ScriptReferenceTransaction.Execute(Owner(entityBits: 0x206), Mutation(0x206, nodes), transport)
+        );
 
         Assert.All(nodes, node => Assert.Equal(1, node.ClearCount));
         Assert.True(nodes[0].AcaciaReferenceAttachment.IsAttached);
@@ -62,7 +56,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x214),
                 Mutation(0x214, nodes),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
         Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Commit));
         Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Abort]);
@@ -74,18 +70,13 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Prepare_transport_trap_leaves_detached_graph_retryable()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([1])
-        {
-            ThrowOnOpcode = ScriptPacketOpcode.Prepare,
-        };
+        var exchange = new TransactionExchange([1]) { ThrowOnOpcode = ScriptPacketOpcode.Prepare };
         var transport = new ScriptPacketTransport(exchange);
         TestReference[] nodes = CreateNodes(2);
 
         ScriptDispatchFatalException error = Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceTransaction.Execute(
-                Owner(entityBits: 0x207),
-                Mutation(0x207, nodes),
-                transport));
+            ScriptReferenceTransaction.Execute(Owner(entityBits: 0x207), Mutation(0x207, nodes), transport)
+        );
 
         Assert.Contains("PREPARE", error.Message);
         Assert.All(nodes, node =>
@@ -99,17 +90,15 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Malformed_prepare_does_not_publish_untrusted_higher_epoch()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            PrepareEpoch = 101,
-            MalformedPrepareReceipt = true,
-        };
+        var exchange = new TransactionExchange([]) { PrepareEpoch = 101, MalformedPrepareReceipt = true };
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x20b),
                 Mutation(0x20b, CreateNodes(0)),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
         ScriptOwnerCache.ObserveStorageEpoch(100, reset: false);
     }
@@ -118,17 +107,15 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Malformed_fetch_prepared_does_not_publish_untrusted_higher_epoch()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            FetchPreparedEpoch = 101,
-            MalformedPreparedPlan = true,
-        };
+        var exchange = new TransactionExchange([]) { FetchPreparedEpoch = 101, MalformedPreparedPlan = true };
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x20c),
                 Mutation(0x20c, CreateNodes(0)),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
         ScriptOwnerCache.ObserveStorageEpoch(100, reset: false);
     }
@@ -148,10 +135,11 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x20d),
                 Mutation(0x20d, nodes),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
-        Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptOwnerCache.ObserveStorageEpoch(100, reset: false));
+        Assert.Throws<ScriptDispatchFatalException>(() => ScriptOwnerCache.ObserveStorageEpoch(100, reset: false));
     }
 
     [Fact]
@@ -160,15 +148,16 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
         ScriptOwnerCache.EvictAll();
         var exchange = new TransactionExchange([])
         {
-            PrepareFlags = ScriptPrepareReceiptFlags.CreatedTable |
-                ScriptPrepareReceiptFlags.NoTable,
+            PrepareFlags = ScriptPrepareReceiptFlags.CreatedTable | ScriptPrepareReceiptFlags.NoTable,
         };
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x20e),
                 Mutation(0x20e, CreateNodes(0)),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
         Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Abort]);
     }
 
@@ -176,17 +165,16 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Commit_rejects_zero_table_owner_when_adoptions_were_committed()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([1])
-        {
-            ZeroCommitTableOwner = true,
-        };
+        var exchange = new TransactionExchange([1]) { ZeroCommitTableOwner = true };
         TestReference[] nodes = CreateNodes(1);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x20f),
                 Mutation(0x20f, nodes),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
         Assert.False(exchange.OpcodeCounts.ContainsKey(ScriptPacketOpcode.Abort));
     }
 
@@ -194,20 +182,15 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Prepare_reset_flag_evicts_same_epoch_sibling_cache()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            PrepareHeaderFlags = ScriptPacketFlags.ResetCaches,
-        };
+        var exchange = new TransactionExchange([]) { PrepareHeaderFlags = ScriptPacketFlags.ResetCaches };
         var transport = new ScriptPacketTransport(exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x994, 0x995, 0x996, 0x997),
-            transport);
+            transport
+        );
         sibling.UpdateGraphRevision(1);
 
-        _ = ScriptReferenceTransaction.Execute(
-            Owner(entityBits: 0x210),
-            Mutation(0x210, CreateNodes(0)),
-            transport);
+        _ = ScriptReferenceTransaction.Execute(Owner(entityBits: 0x210), Mutation(0x210, CreateNodes(0)), transport);
 
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
     }
@@ -216,16 +199,15 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Definite_nonfatal_prepare_status_is_preserved_without_abort()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            PrepareStatus = ScriptPacketStatus.LimitExceeded,
-        };
+        var exchange = new TransactionExchange([]) { PrepareStatus = ScriptPacketStatus.LimitExceeded };
 
         ScriptPacketException error = Assert.Throws<ScriptPacketException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x211),
                 Mutation(0x211, CreateNodes(0)),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
         Assert.Equal(ScriptPacketStatus.LimitExceeded, error.Status);
         Assert.False(error.Fatal);
@@ -236,16 +218,15 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Definite_nonfatal_fetch_prepared_status_is_preserved_after_abort()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            FetchPreparedStatus = ScriptPacketStatus.LimitExceeded,
-        };
+        var exchange = new TransactionExchange([]) { FetchPreparedStatus = ScriptPacketStatus.LimitExceeded };
 
         ScriptPacketException error = Assert.Throws<ScriptPacketException>(() =>
             ScriptReferenceTransaction.Execute(
                 Owner(entityBits: 0x212),
                 Mutation(0x212, CreateNodes(0)),
-                new ScriptPacketTransport(exchange)));
+                new ScriptPacketTransport(exchange)
+            )
+        );
 
         Assert.Equal(ScriptPacketStatus.LimitExceeded, error.Status);
         Assert.False(error.Fatal);
@@ -256,39 +237,30 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
     public void Fatal_commit_status_evicts_all_caches_and_surfaces_dispatch_fatal()
     {
         ScriptOwnerCache.EvictAll();
-        var exchange = new TransactionExchange([])
-        {
-            CommitStatus = ScriptPacketStatus.RevisionConflict,
-        };
+        var exchange = new TransactionExchange([]) { CommitStatus = ScriptPacketStatus.RevisionConflict };
         var transport = new ScriptPacketTransport(exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x99a, 0x99b, 0x99c, 0x99d),
-            transport);
+            transport
+        );
         sibling.UpdateGraphRevision(1);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceTransaction.Execute(
-                Owner(entityBits: 0x213),
-                Mutation(0x213, CreateNodes(0)),
-                transport));
+            ScriptReferenceTransaction.Execute(Owner(entityBits: 0x213), Mutation(0x213, CreateNodes(0)), transport)
+        );
 
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
         Assert.Equal(1, exchange.OpcodeCounts[ScriptPacketOpcode.Abort]);
     }
 
-    private static ScriptOwnerKey Owner(ulong entityBits) => new(
-        ScriptOwnerKind.Script,
-        entityBits,
-        OwnerTypeId,
-        OwnerLayoutId,
-        1,
-        0);
+    private static ScriptOwnerKey Owner(ulong entityBits) =>
+        new(ScriptOwnerKind.Script, entityBits, OwnerTypeId, OwnerLayoutId, 1, 0);
 
-    private static TestReference[] CreateNodes(int count) => Enumerable.Range(0, count)
-        .Select(index => new TestReference(
-            checked(0x300UL + (ulong)index),
-            checked(0x400UL + (ulong)index)))
-        .ToArray();
+    private static TestReference[] CreateNodes(int count) =>
+        Enumerable
+            .Range(0, count)
+            .Select(index => new TestReference(checked(0x300UL + (ulong)index), checked(0x400UL + (ulong)index)))
+            .ToArray();
 
     private static TestReference CreateRoutingReference()
     {
@@ -298,7 +270,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             RoutingTableOwnerId,
             RoutingReferenceId,
             OwnerTypeId,
-            OwnerLayoutId);
+            OwnerLayoutId
+        );
         return reference;
     }
 

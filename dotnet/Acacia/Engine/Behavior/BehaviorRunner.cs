@@ -1,6 +1,5 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 /// <summary>
@@ -31,33 +30,21 @@ public sealed partial class BehaviorRunner : IDisposable
     /// <param name="owner">The attached script whose ECS identity owns the runtime.</param>
     /// <param name="descriptor">The immutable graph descriptor to compile.</param>
     /// <param name="leaves">The delegates used to satisfy the graph's leaf requirements.</param>
-    public BehaviorRunner(
-        AcaciaScript owner,
-        BehaviorGraphDescriptor descriptor,
-        LeafTable leaves)
+    public BehaviorRunner(AcaciaScript owner, BehaviorGraphDescriptor descriptor, LeafTable leaves)
         : this(
             BehaviorOwnerIdentity.Capture(owner),
             BehaviorGraphBinding.Create(CreateAsset(descriptor), leaves, revision: 1, owner.GetType()),
-            new Blackboard())
-    {
-    }
+            new Blackboard()
+        ) { }
 
-    internal BehaviorRunner(
-        AcaciaScript owner,
-        BehaviorGraphAsset asset,
-        LeafTable leaves,
-        Blackboard blackboard)
+    internal BehaviorRunner(AcaciaScript owner, BehaviorGraphAsset asset, LeafTable leaves, Blackboard blackboard)
         : this(
             BehaviorOwnerIdentity.Capture(owner),
             BehaviorGraphBinding.Create(asset, leaves, revision: 1, owner.GetType()),
-            blackboard)
-    {
-    }
+            blackboard
+        ) { }
 
-    private BehaviorRunner(
-        BehaviorOwnerIdentity owner,
-        BehaviorGraphBinding initial,
-        Blackboard blackboard)
+    private BehaviorRunner(BehaviorOwnerIdentity owner, BehaviorGraphBinding initial, Blackboard blackboard)
     {
         _owner = owner;
         _blackboard = blackboard;
@@ -174,10 +161,7 @@ public sealed partial class BehaviorRunner : IDisposable
     /// <param name="clock">The only source allowed to advance the execution.</param>
     /// <param name="tickInterval">How many steps make one evaluation. A manual clock always evaluates, so it must be 1.</param>
     /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
-    public void ConfigureClock(
-        BehaviorClock clock,
-        uint tickInterval = 1,
-        PausePolicy pausePolicy = PausePolicy.Freeze)
+    public void ConfigureClock(BehaviorClock clock, uint tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
     {
         BehaviorGuards.RequireClock(clock, tickInterval, pausePolicy);
         RequireMutable();
@@ -303,14 +287,12 @@ public sealed partial class BehaviorRunner : IDisposable
             CreateAsset(descriptor),
             _leafTable,
             NextRevision(),
-            _owner.OwnerType);
+            _owner.OwnerType
+        );
         return SwapPrepared(candidate, preserveState);
     }
 
-    internal bool SwapGraph(
-        BehaviorGraphAsset asset,
-        LeafTable leaves,
-        bool preserveState = false)
+    internal bool SwapGraph(BehaviorGraphAsset asset, LeafTable leaves, bool preserveState = false)
     {
         RequireMutable();
         var candidate = BehaviorGraphBinding.Create(asset, leaves, NextRevision(), _owner.OwnerType);
@@ -336,7 +318,8 @@ public sealed partial class BehaviorRunner : IDisposable
         if (_driving)
         {
             throw new InvalidOperationException(
-                "A behavior runner cannot be disposed from one of its suspended callbacks.");
+                "A behavior runner cannot be disposed from one of its suspended callbacks."
+            );
         }
 
         try
@@ -353,9 +336,7 @@ public sealed partial class BehaviorRunner : IDisposable
             // Only a stop that failed partway leaves anything here.
             ExitActivations(ExitCause.Cancelled);
             StatusCode status = DestroyNative(handle);
-            if (status != StatusCode.Ok &&
-                status != StatusCode.InvalidHandle &&
-                status != StatusCode.EntityDead)
+            if (status != StatusCode.Ok && status != StatusCode.InvalidHandle && status != StatusCode.EntityDead)
             {
                 throw NativeFailure("Native behavior destroy failed", status);
             }
@@ -371,7 +352,8 @@ public sealed partial class BehaviorRunner : IDisposable
         if (!ReferenceEquals(_active, candidate))
         {
             throw new InvalidOperationException(
-                "Native behavior swap completed without activating the candidate graph revision.");
+                "Native behavior swap completed without activating the candidate graph revision."
+            );
         }
 
         return true;
@@ -385,7 +367,8 @@ public sealed partial class BehaviorRunner : IDisposable
         if (_driving)
         {
             throw new InvalidOperationException(
-                "A behavior runner cannot begin another operation from a suspended callback.");
+                "A behavior runner cannot begin another operation from a suspended callback."
+            );
         }
     }
 

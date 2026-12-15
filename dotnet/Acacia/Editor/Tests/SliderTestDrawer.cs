@@ -21,8 +21,9 @@ public sealed class SliderTestDrawer : FieldDrawer
         built++;
         var step = field.HasArgument("Step") ? $"step {field.Argument<float>("Step")}" : "no step";
         (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(
-            $"{field.Node.Value} {field.Component.StableId} {field.Path.Value} '{field.DisplayName}' " +
-            $"max {field.Argument<float>("max")} {step}, build {built}");
+            $"{field.Node.Value} {field.Component.StableId} {field.Path.Value} '{field.DisplayName}' "
+                + $"max {field.Argument<float>("max")} {step}, build {built}"
+        );
         gui.Load("Editor/Slider.html");
     }
 }

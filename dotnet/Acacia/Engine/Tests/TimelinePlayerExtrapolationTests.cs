@@ -25,11 +25,14 @@ public class TimelinePlayerExtrapolationTests
     private static readonly TrackTypeId ColorId = new(90203);
     private static readonly TrackTypeId DispatchId = new(90204);
 
-    private sealed class RecordingBinder<T> : ITrackBinder<T> where T : struct
+    private sealed class RecordingBinder<T> : ITrackBinder<T>
+        where T : struct
     {
         public T LastApplied;
         public int ApplyCount;
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, T value)
         {
             LastApplied = value;
@@ -56,9 +59,15 @@ public class TimelinePlayerExtrapolationTests
     public void PostHold_Vector3Track_KeepsTheLastKeyAfterTheClip()
     {
         var last = new Vector3(1f, 2f, 3f);
-        var clip = CurveClip("move", 1f, 2f, new Curve<Vector3>(
-            new[] { new CurveKey<Vector3>(0f, Vector3.Zero), new CurveKey<Vector3>(2f, last) },
-            CurveInterpolation.Linear));
+        var clip = CurveClip(
+            "move",
+            1f,
+            2f,
+            new Curve<Vector3>(
+                new[] { new CurveKey<Vector3>(0f, Vector3.Zero), new CurveKey<Vector3>(2f, last) },
+                CurveInterpolation.Linear
+            )
+        );
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var (player, binder) = Start<RecordingBinder<Vector3>>(Vec3Id, clip);
 
@@ -86,7 +95,9 @@ public class TimelinePlayerExtrapolationTests
     public void PostLoopAndPingPong_FloatTrack_RepeatTheClip(ClipExtrapolation mode, float time, float expected)
     {
         var (player, binder) = Start<RecordingBinder<float>>(
-            FloatId, FloatClip("ramp", 1f, ClipExtrapolation.None, mode));
+            FloatId,
+            FloatClip("ramp", 1f, ClipExtrapolation.None, mode)
+        );
 
         PlayTo(player, time);
 
@@ -97,7 +108,9 @@ public class TimelinePlayerExtrapolationTests
     public void None_LeavesThePropertyUnwrittenOutsideTheClip()
     {
         var (player, binder) = Start<RecordingBinder<float>>(
-            FloatId, FloatClip("ramp", 1f, ClipExtrapolation.None, ClipExtrapolation.None));
+            FloatId,
+            FloatClip("ramp", 1f, ClipExtrapolation.None, ClipExtrapolation.None)
+        );
 
         PlayTo(player, 0.75f);
         Assert.Equal(0, binder.ApplyCount);
@@ -117,7 +130,8 @@ public class TimelinePlayerExtrapolationTests
         var (player, binder) = Start<RecordingBinder<float>>(
             FloatId,
             FloatClip("first", 0f, ClipExtrapolation.None, ClipExtrapolation.None),
-            FloatClip("second", 4f, ClipExtrapolation.Hold, ClipExtrapolation.None));
+            FloatClip("second", 4f, ClipExtrapolation.Hold, ClipExtrapolation.None)
+        );
 
         PlayTo(player, 1.5f);
         Assert.Equal(15f, binder.LastApplied, Tol);
@@ -141,12 +155,22 @@ public class TimelinePlayerExtrapolationTests
         TimelineRegistry.Register<RecordingBinder<Color>>(ColorId);
 
         // At t = 5 the looping clip is two periods past its start and samples its first key.
-        var looping = CurveClip("tint", 1f, 2f, new Curve<Color>(
-            new[] { new CurveKey<Color>(0f, Color.Red), new CurveKey<Color>(2f, Color.Green) },
-            CurveInterpolation.Linear));
+        var looping = CurveClip(
+            "tint",
+            1f,
+            2f,
+            new Curve<Color>(
+                new[] { new CurveKey<Color>(0f, Color.Red), new CurveKey<Color>(2f, Color.Green) },
+                CurveInterpolation.Linear
+            )
+        );
         looping.PostExtrapolation = ClipExtrapolation.Loop;
-        var steady = CurveClip("steady", 0f, 10f, new Curve<Color>(
-            new[] { new CurveKey<Color>(0f, Color.Blue) }, CurveInterpolation.Linear));
+        var steady = CurveClip(
+            "steady",
+            0f,
+            10f,
+            new Curve<Color>(new[] { new CurveKey<Color>(0f, Color.Blue) }, CurveInterpolation.Linear)
+        );
         var playerA = NewPlayer(ColorId, 0.7f, looping);
         var playerB = NewPlayer(ColorId, 0.3f, steady);
 
@@ -166,7 +190,8 @@ public class TimelinePlayerExtrapolationTests
     {
         var curve = new Curve<Color>(
             new[] { new CurveKey<Color>(0f, Color.Red), new CurveKey<Color>(2f, Color.Green) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         var clip = CurveClip("tint", 1f, 2f, curve);
         clip.PostExtrapolation = ClipExtrapolation.Loop;
         var (player, binder) = Start<RecordingBinder<Color>>(ColorId, clip);
@@ -232,11 +257,21 @@ public class TimelinePlayerExtrapolationTests
 
     /// <summary>A 2 s clip from <paramref name="start"/> whose curve reads 10 x its local time.</summary>
     private static TimelineCurveClip<float> FloatClip(
-        string id, float start, ClipExtrapolation pre, ClipExtrapolation post)
+        string id,
+        float start,
+        ClipExtrapolation pre,
+        ClipExtrapolation post
+    )
     {
-        var clip = CurveClip(id, start, 2f, new Curve<float>(
-            new[] { new CurveKey<float>(0f, 0f), new CurveKey<float>(2f, 20f) },
-            CurveInterpolation.Linear));
+        var clip = CurveClip(
+            id,
+            start,
+            2f,
+            new Curve<float>(
+                new[] { new CurveKey<float>(0f, 0f), new CurveKey<float>(2f, 20f) },
+                CurveInterpolation.Linear
+            )
+        );
         clip.PreExtrapolation = pre;
         clip.PostExtrapolation = post;
         return clip;
@@ -260,7 +295,8 @@ public class TimelinePlayerExtrapolationTests
     private static TimelinePlayer NewPlayer(TrackTypeId id, float weight, params TimelineClip[] clips)
     {
         var track = Track("Value", id);
-        foreach (var clip in clips) track.AddClip(clip);
+        foreach (var clip in clips)
+            track.AddClip(clip);
         var player = TimelineTestPlayers.Create(weight: weight);
         player.SetTimeline(Asset(10f, new[] { track }), RootBindings());
         player.Play();

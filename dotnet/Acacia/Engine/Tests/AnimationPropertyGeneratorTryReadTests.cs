@@ -22,14 +22,20 @@ public class AnimationPropertyGeneratorTryReadTests
         Assert.Empty(result.Diagnostics);
         Assert.DoesNotContain(compiled.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Contains($"public bool TryRead(global::Acacia.Engine.EntityRef entity, out {valueType} value) {{", source);
+        Assert.Contains(
+            $"public bool TryRead(global::Acacia.Engine.EntityRef entity, out {valueType} value) {{",
+            source
+        );
         Assert.Contains("entity.Node?.Get<global::Game.Lamp>() is { } target", source);
         Assert.Contains($"value = target.@{target};", source);
         // The generated method implements the interface member instead of leaving its default.
         var track = compiled.GetTypeByMetadataName("Game.LampTrack")!;
         var binder = Assert.Single(track.AllInterfaces, type => type.Name == "ITrackBinder" && type.Arity == 1);
         var tryRead = Assert.Single(binder.GetMembers("TryRead"));
-        Assert.Equal("Game.LampTrack", track.FindImplementationForInterfaceMember(tryRead)?.ContainingType.ToDisplayString());
+        Assert.Equal(
+            "Game.LampTrack",
+            track.FindImplementationForInterfaceMember(tryRead)?.ContainingType.ToDisplayString()
+        );
     }
 
     [Theory]
@@ -53,12 +59,15 @@ public class AnimationPropertyGeneratorTryReadTests
     }
 
     private static GeneratorRunResult Generate(string member, string target, out Compilation compiled) =>
-        AnimationPropertyGeneratorTests.GenerateSource($$"""
+        AnimationPropertyGeneratorTests.GenerateSource(
+            $$"""
             using Acacia.Engine;
             using Acacia.Engine.Timeline;
             namespace Game;
             public class Lamp : AcaciaScript { {{member}} }
             [AnimationProperty(typeof(Lamp), "{{target}}")]
             public sealed partial class LampTrack { }
-            """, out compiled);
+            """,
+            out compiled
+        );
 }

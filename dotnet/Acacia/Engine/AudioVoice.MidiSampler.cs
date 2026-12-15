@@ -8,8 +8,10 @@ public readonly partial struct AudioVoice
         {
             ThrowIfInvalid();
             FfiMidiSamplerOptions value;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_midi_sampler(Id.NativeValue, (IntPtr)(&value)),
-                "MIDI sampler options read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_midi_sampler(Id.NativeValue, (IntPtr)(&value)),
+                "MIDI sampler options read failed"
+            );
             return MidiSamplerOptions.FromNative(value);
         }
     }
@@ -20,8 +22,10 @@ public readonly partial struct AudioVoice
         set
         {
             ThrowIfInvalid();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_midi_looping(Id.NativeValue, value ? (byte)1 : (byte)0),
-                "MIDI looping change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_midi_looping(Id.NativeValue, value ? (byte)1 : (byte)0),
+                "MIDI looping change failed"
+            );
         }
     }
 
@@ -29,8 +33,10 @@ public readonly partial struct AudioVoice
     {
         ThrowIfInvalid();
         ulong id;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_midi_monitor_create(Id.NativeValue, (IntPtr)(&id)),
-            "MIDI sampler monitor creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_midi_monitor_create(Id.NativeValue, (IntPtr)(&id)),
+            "MIDI sampler monitor creation failed"
+        );
         return new(id);
     }
 
@@ -42,14 +48,25 @@ public readonly partial struct AudioVoice
         ThrowIfInvalid();
         var time = at.Native;
         fixed (byte* data = message.Bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_send_midi(Id.NativeValue, time.Kind, time.Value,
-                (IntPtr)data, message.Bytes.Length), "MIDI sampler input failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_send_midi(
+                    Id.NativeValue,
+                    time.Kind,
+                    time.Value,
+                    (IntPtr)data,
+                    message.Bytes.Length
+                ),
+                "MIDI sampler input failed"
+            );
     }
 
     public void ClearMidiMessages()
     {
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_clear_midi_messages(Id.NativeValue), "MIDI input clearing failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_clear_midi_messages(Id.NativeValue),
+            "MIDI input clearing failed"
+        );
     }
 
     public void SeekMidi(ulong frame)

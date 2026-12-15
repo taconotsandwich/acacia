@@ -26,4 +26,5 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
     IReadOnlyList<SettingsPageDeclaration> SettingsPages,
     IReadOnlyList<string> LoadedPluginAssemblies,
-    IReadOnlyList<Agentic.AgenticDeclaration> AgenticTools);
+    IReadOnlyList<Agentic.AgenticDeclaration> AgenticTools
+);

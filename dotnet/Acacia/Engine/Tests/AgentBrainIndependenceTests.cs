@@ -11,14 +11,8 @@ public class AgentBrainIndependenceTests
     {
         var entity = new Entity { Bits = 0x0000_0001_0000_2000UL };
 
-        var enemy = new EnemyBrain
-        {
-            Entity = new EntityRef(entity),
-        };
-        var patrol = new PatrolBrain
-        {
-            Entity = new EntityRef(entity),
-        };
+        var enemy = new EnemyBrain { Entity = new EntityRef(entity) };
+        var patrol = new PatrolBrain { Entity = new EntityRef(entity) };
 
         var enemyDriver = BrainTestHarness.Drive(enemy, EnemyBrain.BuildGraph(), out _);
         var patrolDriver = BrainTestHarness.Drive(patrol, PatrolBrain.BuildGraph(), out _);

@@ -7,11 +7,7 @@ namespace Acacia.Engine;
 /// </summary>
 public interface ISerializationCallbacks
 {
-    void OnBeforeSave()
-    {
-    }
+    void OnBeforeSave() { }
 
-    void OnAfterLoad()
-    {
-    }
+    void OnAfterLoad() { }
 }

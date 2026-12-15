@@ -5,14 +5,12 @@ using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     private static string StatefulReferenceAllDynamicManifest()
     {
         JsonObject root = JsonNode.Parse(StatefulReferenceManifest())!.AsObject();
@@ -25,7 +23,9 @@ public sealed partial class WeaverTests
             byte valueTag = 0,
             JsonArray? elementLayout = null,
             JsonArray? keyLayout = null,
-            JsonArray? valueLayout = null) => new()
+            JsonArray? valueLayout = null
+        ) =>
+            new()
             {
                 ["name"] = name,
                 ["memberPath"] = new JsonArray(name),
@@ -40,15 +40,16 @@ public sealed partial class WeaverTests
                 ["keyLayout"] = keyLayout ?? new JsonArray(),
                 ["valueLayout"] = valueLayout ?? new JsonArray(),
             };
-        JsonArray AggregateLayout() => new()
-        {
-            new JsonObject
+        JsonArray AggregateLayout() =>
+            new()
             {
-                ["path"] = "Id",
-                ["tag"] = 1,
-                ["referenceContract"] = null,
-            },
-        };
+                new JsonObject
+                {
+                    ["path"] = "Id",
+                    ["tag"] = 1,
+                    ["referenceContract"] = null,
+                },
+            };
         referenceType["dynamicFields"] = new JsonArray
         {
             Dynamic("AggregateList", 2, elementTag: 19, elementLayout: AggregateLayout()),
@@ -58,7 +59,8 @@ public sealed partial class WeaverTests
                 keyTag: 19,
                 valueTag: 19,
                 keyLayout: AggregateLayout(),
-                valueLayout: AggregateLayout()),
+                valueLayout: AggregateLayout()
+            ),
             Dynamic("AggregateSet", 4, elementTag: 19, elementLayout: AggregateLayout()),
             Dynamic("Assets", 2, elementTag: 17),
             Dynamic("Components", 2, elementTag: 18),
@@ -74,8 +76,7 @@ public sealed partial class WeaverTests
 
     private static string AddressReferenceArrayManifest()
     {
-        ulong typeId = XxHash64.Hash(
-            System.Text.Encoding.UTF8.GetBytes(AddressReferenceImplementationType));
+        ulong typeId = XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(AddressReferenceImplementationType));
         JsonObject contract = ReferenceContractJson(AddressReferenceImplementationType);
         return new JsonObject
         {
@@ -116,7 +117,8 @@ public sealed partial class WeaverTests
     private static string DynamicReferenceManifest(
         bool aggregateElement,
         string directFieldName = "Payloads",
-        int directKind = 1)
+        int directKind = 1
+    )
     {
         string fieldName = aggregateElement ? "Holders" : directFieldName;
         bool dictionary = !aggregateElement && directKind == 3;
@@ -126,7 +128,10 @@ public sealed partial class WeaverTests
             ["memberPath"] = new JsonArray(fieldName),
             ["kind"] = aggregateElement ? 1 : directKind,
             ["valueTag"] = dictionary ? 20 : 0,
-            ["elementTag"] = aggregateElement ? 19 : dictionary ? 0 : 20,
+            ["elementTag"] =
+                aggregateElement ? 19
+                : dictionary ? 0
+                : 20,
             ["keyTag"] = dictionary ? 13 : 0,
             ["hasInitializer"] = false,
             ["defaultValue"] = null,
@@ -167,10 +172,15 @@ public sealed partial class WeaverTests
 
     private static string AggregateKeyReferenceDictionaryManifest()
     {
-        JsonObject root = JsonNode.Parse(DynamicReferenceManifest(
-            aggregateElement: false,
-            directFieldName: "AggregateKeyPayloadMap",
-            directKind: 3))!.AsObject();
+        JsonObject root = JsonNode
+            .Parse(
+                DynamicReferenceManifest(
+                    aggregateElement: false,
+                    directFieldName: "AggregateKeyPayloadMap",
+                    directKind: 3
+                )
+            )!
+            .AsObject();
         JsonObject field = root["types"]![0]!["dynamicFields"]![0]!.AsObject();
         field["keyTag"] = 19;
         field["keyLayout"] = new JsonArray
@@ -187,10 +197,9 @@ public sealed partial class WeaverTests
 
     private static string NestedDirectReferenceListManifest()
     {
-        JsonObject root = JsonNode.Parse(DynamicReferenceManifest(
-            aggregateElement: false,
-            directFieldName: "PayloadList",
-            directKind: 2))!.AsObject();
+        JsonObject root = JsonNode
+            .Parse(DynamicReferenceManifest(aggregateElement: false, directFieldName: "PayloadList", directKind: 2))!
+            .AsObject();
         JsonObject scriptType = root["types"]![0]!.AsObject();
         JsonObject field = scriptType["dynamicFields"]![0]!.AsObject();
         field["name"] = "CollectionHolder.Items";
@@ -201,8 +210,7 @@ public sealed partial class WeaverTests
             {
                 ["name"] = "CollectionHolder",
                 ["memberPath"] = new JsonArray("CollectionHolder"),
-                ["typeName"] =
-                    "Acacia.Weaver.TestFixtures.ReferenceCollectionHolder",
+                ["typeName"] = "Acacia.Weaver.TestFixtures.ReferenceCollectionHolder",
                 ["isValueType"] = true,
             },
         };
@@ -214,42 +222,45 @@ public sealed partial class WeaverTests
         JsonObject root = JsonNode.Parse(StatefulReferenceManifest())!.AsObject();
         JsonObject referenceType = root["referenceTypes"]![0]!.AsObject();
         JsonArray fixedFields = referenceType["fixedFields"]!.AsArray();
-        fixedFields.Add(new JsonObject
-        {
-            ["name"] = "Nested.Count",
-            ["rustType"] = "i32",
-            ["memberPath"] = new JsonArray("Nested", "Count"),
-            ["size"] = 4,
-            ["align"] = 4,
-            ["typeTag"] = 1,
-            ["hasInitializer"] = true,
-            ["defaultValue"] = 13,
-            ["referenceContract"] = null,
-        });
-        fixedFields.Add(new JsonObject
-        {
-            ["name"] = "Nested.Fixed.Nested",
-            ["rustType"] = "u64",
-            ["memberPath"] = new JsonArray("Nested", "Fixed", "Nested"),
-            ["size"] = 8,
-            ["align"] = 8,
-            ["typeTag"] = 20,
-            ["hasInitializer"] = false,
-            ["defaultValue"] = null,
-            ["referenceContract"] =
-                ReferenceContractJson(StatefulReferenceImplementationType),
-        });
-
-        JsonArray ReferenceHolderLayout() => new()
-        {
+        fixedFields.Add(
             new JsonObject
             {
-                ["path"] = "Nested",
-                ["tag"] = 20,
-                ["referenceContract"] =
-                    ReferenceContractJson(StatefulReferenceImplementationType),
-            },
-        };
+                ["name"] = "Nested.Count",
+                ["rustType"] = "i32",
+                ["memberPath"] = new JsonArray("Nested", "Count"),
+                ["size"] = 4,
+                ["align"] = 4,
+                ["typeTag"] = 1,
+                ["hasInitializer"] = true,
+                ["defaultValue"] = 13,
+                ["referenceContract"] = null,
+            }
+        );
+        fixedFields.Add(
+            new JsonObject
+            {
+                ["name"] = "Nested.Fixed.Nested",
+                ["rustType"] = "u64",
+                ["memberPath"] = new JsonArray("Nested", "Fixed", "Nested"),
+                ["size"] = 8,
+                ["align"] = 8,
+                ["typeTag"] = 20,
+                ["hasInitializer"] = false,
+                ["defaultValue"] = null,
+                ["referenceContract"] = ReferenceContractJson(StatefulReferenceImplementationType),
+            }
+        );
+
+        JsonArray ReferenceHolderLayout() =>
+            new()
+            {
+                new JsonObject
+                {
+                    ["path"] = "Nested",
+                    ["tag"] = 20,
+                    ["referenceContract"] = ReferenceContractJson(StatefulReferenceImplementationType),
+                },
+            };
         JsonObject Dynamic(
             string name,
             int kind,
@@ -257,13 +268,14 @@ public sealed partial class WeaverTests
             byte keyTag = 0,
             byte valueTag = 0,
             JsonArray? elementLayout = null,
-            JsonArray? valueLayout = null) => new()
+            JsonArray? valueLayout = null
+        ) =>
+            new()
             {
                 ["name"] = name,
                 ["memberPath"] = new JsonArray(
-                name.Split('.')
-                    .Select(segment => (JsonNode?)JsonValue.Create(segment))
-                    .ToArray()),
+                    name.Split('.').Select(segment => (JsonNode?)JsonValue.Create(segment)).ToArray()
+                ),
                 ["kind"] = kind,
                 ["valueTag"] = valueTag,
                 ["elementTag"] = elementTag,
@@ -277,27 +289,10 @@ public sealed partial class WeaverTests
             };
         referenceType["dynamicFields"] = new JsonArray
         {
-            Dynamic(
-                "Nested.Array",
-                1,
-                elementTag: 19,
-                elementLayout: ReferenceHolderLayout()),
-            Dynamic(
-                "Nested.Dictionary",
-                3,
-                keyTag: 13,
-                valueTag: 19,
-                valueLayout: ReferenceHolderLayout()),
-            Dynamic(
-                "Nested.List",
-                2,
-                elementTag: 19,
-                elementLayout: ReferenceHolderLayout()),
-            Dynamic(
-                "Nested.Set",
-                4,
-                elementTag: 19,
-                elementLayout: ReferenceHolderLayout()),
+            Dynamic("Nested.Array", 1, elementTag: 19, elementLayout: ReferenceHolderLayout()),
+            Dynamic("Nested.Dictionary", 3, keyTag: 13, valueTag: 19, valueLayout: ReferenceHolderLayout()),
+            Dynamic("Nested.List", 2, elementTag: 19, elementLayout: ReferenceHolderLayout()),
+            Dynamic("Nested.Set", 4, elementTag: 19, elementLayout: ReferenceHolderLayout()),
         };
         referenceType["aggregateFields"] = new JsonArray
         {
@@ -305,8 +300,7 @@ public sealed partial class WeaverTests
             {
                 ["name"] = "Nested",
                 ["memberPath"] = new JsonArray("Nested"),
-                ["typeName"] =
-                    "Acacia.Weaver.TestFixtures.ReferenceAggregateCollections",
+                ["typeName"] = "Acacia.Weaver.TestFixtures.ReferenceAggregateCollections",
                 ["isValueType"] = true,
             },
             new JsonObject
@@ -324,16 +318,16 @@ public sealed partial class WeaverTests
     {
         JsonObject root = JsonNode.Parse(StatefulReferenceManifest())!.AsObject();
         JsonObject referenceType = root["referenceTypes"]![0]!.AsObject();
-        JsonArray Layout() => new()
-        {
-            new JsonObject
+        JsonArray Layout() =>
+            new()
             {
-                ["path"] = "Nested",
-                ["tag"] = 20,
-                ["referenceContract"] =
-                    ReferenceContractJson(StatefulReferenceImplementationType),
-            },
-        };
+                new JsonObject
+                {
+                    ["path"] = "Nested",
+                    ["tag"] = 20,
+                    ["referenceContract"] = ReferenceContractJson(StatefulReferenceImplementationType),
+                },
+            };
         JsonObject Dynamic(
             string name,
             int kind,
@@ -341,7 +335,9 @@ public sealed partial class WeaverTests
             byte keyTag = 0,
             byte valueTag = 0,
             JsonArray? elementLayout = null,
-            JsonArray? valueLayout = null) => new()
+            JsonArray? valueLayout = null
+        ) =>
+            new()
             {
                 ["name"] = name,
                 ["memberPath"] = new JsonArray(name),
@@ -358,35 +354,17 @@ public sealed partial class WeaverTests
             };
         referenceType["dynamicFields"] = new JsonArray
         {
-            Dynamic(
-                "AggregateReferenceArray",
-                1,
-                elementTag: 19,
-                elementLayout: Layout()),
-            Dynamic(
-                "AggregateReferenceList",
-                2,
-                elementTag: 19,
-                elementLayout: Layout()),
-            Dynamic(
-                "AggregateReferenceMap",
-                3,
-                keyTag: 13,
-                valueTag: 19,
-                valueLayout: Layout()),
-            Dynamic(
-                "AggregateReferenceSet",
-                4,
-                elementTag: 19,
-                elementLayout: Layout()),
+            Dynamic("AggregateReferenceArray", 1, elementTag: 19, elementLayout: Layout()),
+            Dynamic("AggregateReferenceList", 2, elementTag: 19, elementLayout: Layout()),
+            Dynamic("AggregateReferenceMap", 3, keyTag: 13, valueTag: 19, valueLayout: Layout()),
+            Dynamic("AggregateReferenceSet", 4, elementTag: 19, elementLayout: Layout()),
         };
         return root.ToJsonString();
     }
 
     private static string NestedScriptReferenceAggregateManifest()
     {
-        JsonObject root = JsonNode.Parse(StatefulNestedReferenceAggregateManifest())!
-            .AsObject();
+        JsonObject root = JsonNode.Parse(StatefulNestedReferenceAggregateManifest())!.AsObject();
         JsonObject referenceType = root["referenceTypes"]![0]!.AsObject();
         JsonArray Rewrite(IEnumerable<JsonNode?> entries)
         {
@@ -401,8 +379,11 @@ public sealed partial class WeaverTests
             }
             return result;
         }
-        JsonArray fixedFields = Rewrite(referenceType["fixedFields"]!.AsArray().Where(
-            node => node!["memberPath"]![0]!.GetValue<string>() == "Nested"));
+        JsonArray fixedFields = Rewrite(
+            referenceType["fixedFields"]!
+                .AsArray()
+                .Where(node => node!["memberPath"]![0]!.GetValue<string>() == "Nested")
+        );
         JsonArray dynamicFields = Rewrite(referenceType["dynamicFields"]!.AsArray());
         JsonArray aggregateFields = Rewrite(referenceType["aggregateFields"]!.AsArray());
         root["types"] = new JsonArray
@@ -423,21 +404,20 @@ public sealed partial class WeaverTests
     // Fixture staging
     // ------------------------------------------------------------------
 
-    private static string FixtureDll =>
-        Path.Combine(AppContext.BaseDirectory, "TestFixtures.dll");
+    private static string FixtureDll => Path.Combine(AppContext.BaseDirectory, "TestFixtures.dll");
 
-    private static string FixturePdb =>
-        Path.Combine(AppContext.BaseDirectory, "TestFixtures.pdb");
+    private static string FixturePdb => Path.Combine(AppContext.BaseDirectory, "TestFixtures.pdb");
 
     /// Reference paths seed the Cecil resolver: the engine implementation
     /// assembly copied next to the test binaries, plus the shared framework
     /// directory (so System.* resolves). This mirrors what the MSBuild target
     /// feeds via @(ReferencePath) in a real build.
-    private static IReadOnlyList<string> ReferencePaths => new[]
-    {
-        Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-        Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
-    };
+    private static IReadOnlyList<string> ReferencePaths =>
+        new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
+        };
 
     private static string StageFixture()
     {
@@ -483,8 +463,7 @@ public sealed partial class WeaverTests
         Assert.Equal(first.Version, second.Version);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        var markers = assembly.CustomAttributes
-            .Count(a => a.AttributeType.FullName == MarkerPass.MarkerFullName);
+        var markers = assembly.CustomAttributes.Count(a => a.AttributeType.FullName == MarkerPass.MarkerFullName);
         Assert.Equal(1, markers);
     }
 
@@ -607,6 +586,7 @@ public sealed partial class WeaverTests
         var introduced = wovenErrors.Except(baseline).ToList();
         Assert.True(
             introduced.Count == 0,
-            "weaving introduced new ILVerify error kinds: " + string.Join(", ", introduced));
+            "weaving introduced new ILVerify error kinds: " + string.Join(", ", introduced)
+        );
     }
 }

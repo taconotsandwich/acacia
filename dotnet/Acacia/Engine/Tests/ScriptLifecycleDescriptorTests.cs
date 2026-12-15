@@ -12,13 +12,15 @@ public sealed class ScriptLifecycleDescriptorTests
             1 << 2,
             (byte)ScriptLifecycleAccessMode.WorldExclusive,
             Array.Empty<ulong>(),
-            Array.Empty<ulong>());
+            Array.Empty<ulong>()
+        );
         ScriptRuntime.ValidateScriptLifecycleDescriptor(
             7,
             1 << 2,
             (byte)ScriptLifecycleAccessMode.Declared,
             Array.Empty<ulong>(),
-            new[] { 11UL, 7UL });
+            new[] { 11UL, 7UL }
+        );
     }
 
     [Theory]
@@ -35,7 +37,8 @@ public sealed class ScriptLifecycleDescriptorTests
             callbackBit,
             (byte)ScriptLifecycleAccessMode.WorldExclusive,
             Array.Empty<ulong>(),
-            Array.Empty<ulong>());
+            Array.Empty<ulong>()
+        );
     }
 
     [Fact]
@@ -47,7 +50,9 @@ public sealed class ScriptLifecycleDescriptorTests
                 (1 << 8) | (1 << 9),
                 (byte)ScriptLifecycleAccessMode.WorldExclusive,
                 Array.Empty<ulong>(),
-                Array.Empty<ulong>()));
+                Array.Empty<ulong>()
+            )
+        );
     }
 
     [Theory]
@@ -55,10 +60,7 @@ public sealed class ScriptLifecycleDescriptorTests
     [InlineData(7UL, 0, 0)]
     [InlineData(7UL, 3, 0)]
     [InlineData(7UL, 1, 2)]
-    public void Validation_rejects_invalid_identity_or_mode(
-        ulong typeId,
-        ushort callbackBit,
-        byte accessMode)
+    public void Validation_rejects_invalid_identity_or_mode(ulong typeId, ushort callbackBit, byte accessMode)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             ScriptRuntime.ValidateScriptLifecycleDescriptor(
@@ -66,7 +68,9 @@ public sealed class ScriptLifecycleDescriptorTests
                 callbackBit,
                 accessMode,
                 Array.Empty<ulong>(),
-                Array.Empty<ulong>()));
+                Array.Empty<ulong>()
+            )
+        );
     }
 
     [Fact]
@@ -78,20 +82,26 @@ public sealed class ScriptLifecycleDescriptorTests
                 1,
                 (byte)ScriptLifecycleAccessMode.Declared,
                 new[] { 1UL },
-                Array.Empty<ulong>()));
+                Array.Empty<ulong>()
+            )
+        );
         Assert.Throws<ArgumentException>(() =>
             ScriptRuntime.ValidateScriptLifecycleDescriptor(
                 7,
                 1,
                 (byte)ScriptLifecycleAccessMode.WorldExclusive,
                 Array.Empty<ulong>(),
-                new[] { 11UL, 7UL }));
+                new[] { 11UL, 7UL }
+            )
+        );
         Assert.Throws<ArgumentException>(() =>
             ScriptRuntime.ValidateScriptLifecycleDescriptor(
                 7,
                 1,
                 (byte)ScriptLifecycleAccessMode.Declared,
                 Array.Empty<ulong>(),
-                Array.Empty<ulong>()));
+                Array.Empty<ulong>()
+            )
+        );
     }
 }

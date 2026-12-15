@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal sealed class PendingContinuation
@@ -13,8 +12,7 @@ internal sealed class PendingContinuation
     public CancellationToken CancellationToken { get; }
     internal CancellationToken ScopeCancellationToken { get; set; }
 
-    public PendingContinuation(Func<bool> predicate, ulong entityBits = 0,
-        CancellationToken ct = default)
+    public PendingContinuation(Func<bool> predicate, ulong entityBits = 0, CancellationToken ct = default)
     {
         _predicate = predicate;
         EntityBits = entityBits;

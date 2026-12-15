@@ -16,13 +16,15 @@ internal static class FixedWork
             if (args is not ["--case", string caseId] || string.IsNullOrWhiteSpace(caseId))
                 throw new ArgumentException("usage: Acacia.Engine.Benchmarks --case <exact case id>");
 
-            MethodInfo[] matches = typeof(FixedWork).Assembly.GetTypes()
+            MethodInfo[] matches = typeof(FixedWork)
+                .Assembly.GetTypes()
                 .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
                 .Where(method => method.GetCustomAttribute<BenchmarkAttribute>()?.Description == caseId)
                 .ToArray();
             if (matches.Length != 1)
                 throw new InvalidOperationException(
-                    $"Expected one benchmark declared as '{caseId}', found {matches.Length}.");
+                    $"Expected one benchmark declared as '{caseId}', found {matches.Length}."
+                );
 
             MethodInfo benchmark = matches[0];
             Type type = benchmark.DeclaringType
@@ -76,12 +78,16 @@ internal static class FixedWork
                 invoke.KeepAlive();
             });
 
-            Console.WriteLine(JsonSerializer.Serialize(new
-            {
-                @case = caseId,
-                invocations = 1,
-                warmup = WarmupInvocations,
-            }));
+            Console.WriteLine(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        @case = caseId,
+                        invocations = 1,
+                        warmup = WarmupInvocations,
+                    }
+                )
+            );
             return 0;
         }
         catch (Exception error)
@@ -97,13 +103,24 @@ internal static class FixedWork
     {
         string path = System.Environment.GetEnvironmentVariable("ACACIA_BENCH_OUTPUT")
             ?? throw new InvalidOperationException("ACACIA_BENCH_OUTPUT is required.");
-        File.AppendAllText(path, JsonSerializer.Serialize(new { @case = caseId, metric, value }) + "\n");
+        File.AppendAllText(
+            path,
+            JsonSerializer.Serialize(
+                new
+                {
+                    @case = caseId,
+                    metric,
+                    value,
+                }
+            ) + "\n"
+        );
     }
 
     private static Action[] Hooks<TAttribute>(object instance, MethodInfo benchmark)
         where TAttribute : TargetedAttribute
     {
-        return instance.GetType()
+        return instance
+            .GetType()
             .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .Where(method => method.GetCustomAttributes<TAttribute>().Any(attribute => attribute.Match(benchmark)))
             .OrderBy(method => method.MetadataToken)
@@ -111,7 +128,8 @@ internal static class FixedWork
             {
                 if (method.GetParameters().Length != 0 || method.ReturnType != typeof(void))
                     throw new InvalidOperationException(
-                        $"Benchmark lifecycle method {method.Name} must return void and take no arguments.");
+                        $"Benchmark lifecycle method {method.Name} must return void and take no arguments."
+                    );
                 return method.CreateDelegate<Action>(instance);
             })
             .ToArray();
@@ -139,13 +157,17 @@ internal static class FixedWork
     private static IInvocation CreateInvocation(object instance, MethodInfo method)
     {
         Type result = method.ReturnType;
-        if (method.GetParameters().Length != 0 || method.ContainsGenericParameters
-            || result.IsByRef || result.IsByRefLike || result.IsPointer
+        if (
+            method.GetParameters().Length != 0
+            || method.ContainsGenericParameters
+            || result.IsByRef
+            || result.IsByRefLike
+            || result.IsPointer
             || typeof(Task).IsAssignableFrom(result)
             || result == typeof(ValueTask)
-            || (result.IsGenericType && result.GetGenericTypeDefinition() == typeof(ValueTask<>)))
-            throw new InvalidOperationException(
-                $"Benchmark {method.Name} must be a synchronous parameterless method.");
+            || (result.IsGenericType && result.GetGenericTypeDefinition() == typeof(ValueTask<>))
+        )
+            throw new InvalidOperationException($"Benchmark {method.Name} must be a synchronous parameterless method.");
 
         if (result == typeof(void))
             return new VoidInvocation(method.CreateDelegate<Action>(instance));
@@ -168,6 +190,7 @@ internal static class FixedWork
     private sealed class VoidInvocation(Action invoke) : IInvocation
     {
         public void Invoke() => invoke();
+
         public void KeepAlive() => GC.KeepAlive(invoke);
     }
 
@@ -176,6 +199,7 @@ internal static class FixedWork
         private TResult? _result;
 
         public void Invoke() => _result = invoke();
+
         public void KeepAlive() => GC.KeepAlive(_result);
     }
 
@@ -201,9 +225,11 @@ internal static class FixedWork
             try
             {
                 _start = Marshal.GetDelegateForFunctionPointer<Request>(
-                    NativeLibrary.GetExport(_library, "acacia_callgrind_start"));
+                    NativeLibrary.GetExport(_library, "acacia_callgrind_start")
+                );
                 _stop = Marshal.GetDelegateForFunctionPointer<Request>(
-                    NativeLibrary.GetExport(_library, "acacia_callgrind_stop"));
+                    NativeLibrary.GetExport(_library, "acacia_callgrind_stop")
+                );
                 // JIT and marshal the stop path before starting any measured work.
                 Stop();
             }
@@ -215,7 +241,9 @@ internal static class FixedWork
         }
 
         internal void Start() => _start();
+
         internal void Stop() => _stop();
+
         public void Dispose() => NativeLibrary.Free(_library);
     }
 }

@@ -11,25 +11,46 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationPropertyGeneratorTests
 {
-    private static GeneratorRunResult Generate(string member, string target, string declaration,
-        out Compilation compiled) => GenerateSource($$"""
+    private static GeneratorRunResult Generate(
+        string member,
+        string target,
+        string declaration,
+        out Compilation compiled
+    ) =>
+        GenerateSource(
+            $$"""
             using Acacia.Engine;
             using Acacia.Engine.Timeline;
             namespace Game;
             public class Lamp : AcaciaScript { {{member}} }
             [AnimationProperty(typeof(Lamp), "{{target}}")]
             {{declaration}}
-            """, out compiled);
+            """,
+            out compiled
+        );
 
     /// <summary>Run the generator over <paramref name="source"/> compiled against the engine.</summary>
     internal static GeneratorRunResult GenerateSource(string source, out Compilation compiled)
     {
         string directory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        var references = new[] { "System.Private.CoreLib", "System.Runtime", "System.Collections", "System.Numerics.Vectors" }
+        var references = new[]
+        {
+            "System.Private.CoreLib",
+            "System.Runtime",
+            "System.Collections",
+            "System.Numerics.Vectors",
+        }
             .Select(name => MetadataReference.CreateFromFile(Path.Combine(directory, name + ".dll")))
             .Append(MetadataReference.CreateFromFile(typeof(Component).Assembly.Location));
-        var input = CSharpCompilation.Create("PropertyTrackTests", new[] { CSharpSyntaxTree.ParseText(source) }, references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        var input = CSharpCompilation.Create(
+            "PropertyTrackTests",
+            new[] { CSharpSyntaxTree.ParseText(source) },
+            references,
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable
+            )
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new AnimationPropertyGenerator().AsSourceGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(input, out compiled, out _);
         return Assert.Single(driver.GetRunResult().Results);
@@ -58,12 +79,18 @@ public class AnimationPropertyGeneratorTests
     [Theory]
     [InlineData("public bool Lit;", "Lit", "bool>(AcaciaTrackTypeName, AcaciaTrackTypeId);")]
     [InlineData("public int Level { get; set; }", "Level", "int>(AcaciaTrackTypeName, AcaciaTrackTypeId);")]
-    [InlineData("public enum Mode { Off, On } public Mode Current;", "Current",
-        "global::Game.Lamp.Mode>(AcaciaTrackTypeName, AcaciaTrackTypeId, " +
-        "global::Acacia.Engine.Timeline.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());")]
-    [InlineData("public sealed class Glow : Asset { } public AssetRef<Glow> Halo { get; set; }", "Halo",
-        "global::Acacia.Engine.AssetRef<global::Game.Lamp.Glow>>(AcaciaTrackTypeName, AcaciaTrackTypeId, " +
-        "global::Acacia.Engine.Timeline.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());")]
+    [InlineData(
+        "public enum Mode { Off, On } public Mode Current;",
+        "Current",
+        "global::Game.Lamp.Mode>(AcaciaTrackTypeName, AcaciaTrackTypeId, "
+            + "global::Acacia.Engine.Timeline.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());"
+    )]
+    [InlineData(
+        "public sealed class Glow : Asset { } public AssetRef<Glow> Halo { get; set; }",
+        "Halo",
+        "global::Acacia.Engine.AssetRef<global::Game.Lamp.Glow>>(AcaciaTrackTypeName, AcaciaTrackTypeId, "
+            + "global::Acacia.Engine.Timeline.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());"
+    )]
     public void GeneratesSteppedBinderForDiscreteValueTypes(string member, string target, string registration)
     {
         var result = Generate(member, target, "public sealed partial class LampTrack { }", out var compiled);
@@ -110,8 +137,10 @@ public class AnimationPropertyGeneratorTests
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA901", error.Id);
         Assert.Contains("unsupported curve value type '" + valueType + "'", error.GetMessage());
-        Assert.Contains("use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>",
-            error.GetMessage());
+        Assert.Contains(
+            "use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>",
+            error.GetMessage()
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -119,43 +148,71 @@ public class AnimationPropertyGeneratorTests
     public void RejectsAnEnumWithAMemberThatReadsAsAnAssetReference()
     {
         // A 32-digit hex name parses as an asset id, so its keys could not be told apart.
-        var result = Generate("public enum Mode { Off, abcdefabcdefabcdefabcdefabcdefab } public Mode Current;",
-            "Current", "public partial class LampTrack { }", out _);
+        var result = Generate(
+            "public enum Mode { Off, abcdefabcdefabcdefabcdefabcdefab } public Mode Current;",
+            "Current",
+            "public partial class LampTrack { }",
+            out _
+        );
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA901", error.Id);
-        Assert.Contains("enum member 'Game.Lamp.Mode.abcdefabcdefabcdefabcdefabcdefab' reads as an asset reference " +
-            "and cannot be a timeline key", error.GetMessage());
+        Assert.Contains(
+            "enum member 'Game.Lamp.Mode.abcdefabcdefabcdefabcdefabcdefab' reads as an asset reference "
+                + "and cannot be a timeline key",
+            error.GetMessage()
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
     [Fact]
     public void GeneratedTrackRegistersItselfByTypeNameWhenItsAssemblyLoads()
     {
-        var result = Generate("public float Intensity;", "Intensity", "public sealed partial class LampTrack { }", out _);
+        var result = Generate(
+            "public float Intensity;",
+            "Intensity",
+            "public sealed partial class LampTrack { }",
+            out _
+        );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains("public const string AcaciaTrackTypeName = \"Game.LampTrack\";", source);
-        Assert.Contains("public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => " +
-            $"new global::Acacia.Engine.Timeline.TrackTypeId(0x{ExpectedTrackTypeId("Game.LampTrack"):X8}u);", source);
+        Assert.Contains(
+            "public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => "
+                + $"new global::Acacia.Engine.Timeline.TrackTypeId(0x{ExpectedTrackTypeId("Game.LampTrack"):X8}u);",
+            source
+        );
         Assert.Contains("[global::System.Runtime.CompilerServices.ModuleInitializer]", source);
         Assert.Contains("if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext)", source);
-        Assert.Contains("global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<global::Game.LampTrack, float>" +
-            "(AcaciaTrackTypeName, AcaciaTrackTypeId);", source);
+        Assert.Contains(
+            "global::Acacia.Engine.Timeline.TimelineRegistry.RegisterPropertyTrack<global::Game.LampTrack, float>"
+                + "(AcaciaTrackTypeName, AcaciaTrackTypeId);",
+            source
+        );
     }
 
     [Fact]
     public void TrackTypeIdIsStablePerTypeNameAndDistinctAcrossNames()
     {
         var ids = new HashSet<uint>();
-        foreach (var (space, track) in new[] { ("Game", "LampTrack"), ("Game", "LampFadeTrack"), ("Game.Lights", "LampTrack") })
+        foreach (
+            var (space, track) in new[]
+            {
+                ("Game", "LampTrack"),
+                ("Game", "LampFadeTrack"),
+                ("Game.Lights", "LampTrack"),
+            }
+        )
         {
-            var result = GenerateSource($$"""
+            var result = GenerateSource(
+                $$"""
                 using Acacia.Engine;
                 using Acacia.Engine.Timeline;
                 namespace {{space}};
                 public class Lamp : AcaciaScript { public float Intensity; }
                 [AnimationProperty(typeof(Lamp), nameof(Lamp.Intensity))]
                 public sealed partial class {{track}} { }
-                """, out _);
+                """,
+                out _
+            );
             uint id = ExpectedTrackTypeId(space + "." + track);
             Assert.Contains($"TrackTypeId(0x{id:X8}u);", Assert.Single(result.GeneratedSources).SourceText.ToString());
             Assert.True(ids.Add(id), $"'{space}.{track}' shares track type id 0x{id:X8}");
@@ -163,19 +220,25 @@ public class AnimationPropertyGeneratorTests
 
         // The test assembly's own build derived the same id from the same name.
         Assert.Equal(PropertyTestBinder.AcaciaTrackTypeName, typeof(PropertyTestBinder).FullName);
-        Assert.Equal(ExpectedTrackTypeId(PropertyTestBinder.AcaciaTrackTypeName), PropertyTestBinder.AcaciaTrackTypeId.Value);
+        Assert.Equal(
+            ExpectedTrackTypeId(PropertyTestBinder.AcaciaTrackTypeName),
+            PropertyTestBinder.AcaciaTrackTypeId.Value
+        );
     }
 
     [Fact]
     public void RejectsABuiltInTrackTypeName()
     {
-        var result = GenerateSource("""
+        var result = GenerateSource(
+            """
             using Acacia.Engine;
             using Acacia.Engine.Timeline;
             public class Lamp : AcaciaScript { public float Intensity; }
             [AnimationProperty(typeof(Lamp), nameof(Lamp.Intensity))]
             public sealed partial class Transform3DPosition { }
-            """, out _);
+            """,
+            out _
+        );
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA901", error.Id);
         Assert.Contains("'Transform3DPosition' is a built-in timeline track type name", error.GetMessage());
@@ -186,10 +249,18 @@ public class AnimationPropertyGeneratorTests
     public void GeneratedColorBinderAcceptsOnlyColorCurvesAndWritesTheMember()
     {
         var binder = new PropertyTintTestBinder();
-        var color = new TimelineCurveClip<Color>(new("Tint"), 0, 1,
-            new Curve<Color>(new[] { new CurveKey<Color>(0, Color.Red) }, CurveInterpolation.Linear));
-        var vector = new TimelineCurveClip<Vector4>(new("Tint"), 0, 1,
-            new Curve<Vector4>(new[] { new CurveKey<Vector4>(0, Vector4.One) }, CurveInterpolation.Linear));
+        var color = new TimelineCurveClip<Color>(
+            new("Tint"),
+            0,
+            1,
+            new Curve<Color>(new[] { new CurveKey<Color>(0, Color.Red) }, CurveInterpolation.Linear)
+        );
+        var vector = new TimelineCurveClip<Vector4>(
+            new("Tint"),
+            0,
+            1,
+            new Curve<Vector4>(new[] { new CurveKey<Vector4>(0, Vector4.One) }, CurveInterpolation.Linear)
+        );
         Assert.Null(binder.ValidateClip(color));
         Assert.Contains("TimelineCurveClip<Acacia.Engine.Mathematics.Color>", binder.ValidateClip(vector));
         Assert.Equal("Acacia.Engine.Tests.PropertyTestComponent.Tint", binder.PropertyPath);
@@ -216,11 +287,21 @@ public class AnimationPropertyGeneratorTests
     {
         var typeId = new TrackTypeId(60001);
         TimelineRegistry.Register<PropertyTestBinder>(typeId);
-        var track = new TimelineTrack(new("Lamp"), "lamp fade", typeId, TimelineTestHelpers.RootBindingId, new[]
-        {
-            new TimelineCurveClip<Vector3>(new("Fade"), 0, 1,
-                new Curve<Vector3>(new[] { new CurveKey<Vector3>(0, Vector3.One) }, CurveInterpolation.Linear)),
-        });
+        var track = new TimelineTrack(
+            new("Lamp"),
+            "lamp fade",
+            typeId,
+            TimelineTestHelpers.RootBindingId,
+            new[]
+            {
+                new TimelineCurveClip<Vector3>(
+                    new("Fade"),
+                    0,
+                    1,
+                    new Curve<Vector3>(new[] { new CurveKey<Vector3>(0, Vector3.One) }, CurveInterpolation.Linear)
+                ),
+            }
+        );
         var asset = TimelineTestHelpers.Asset(1f, new[] { track });
         var error = Assert.Single(TimelineValidator.Validate(asset), d => d.Code == "InvalidPropertyClip");
         Assert.Contains("lamp fade", error.Message);
@@ -233,9 +314,21 @@ public class AnimationPropertyGeneratorTests
     {
         var typeId = new TrackTypeId(60002);
         TimelineRegistry.Register<PropertyTestBinder>(typeId);
-        var track = new TimelineTrack(new("Lamp"), "lamp fade", typeId, TimelineTestHelpers.RootBindingId,
-            new[] { TimelineTestHelpers.CurveClip("Fade", 0, 1,
-                new Curve<float>(new[] { new CurveKey<float>(0, 1f) }, CurveInterpolation.Linear)) });
+        var track = new TimelineTrack(
+            new("Lamp"),
+            "lamp fade",
+            typeId,
+            TimelineTestHelpers.RootBindingId,
+            new[]
+            {
+                TimelineTestHelpers.CurveClip(
+                    "Fade",
+                    0,
+                    1,
+                    new Curve<float>(new[] { new CurveKey<float>(0, 1f) }, CurveInterpolation.Linear)
+                ),
+            }
+        );
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(TimelineTestHelpers.Asset(1f, new[] { track }), TimelineTestHelpers.RootBindings());
         player.ValidateOrThrow();

@@ -1,6 +1,6 @@
 using Acacia.Engine.Mathematics;
-using TileData2D = Acacia.Engine.Tilemap2D.TileData2D;
 using Xunit;
+using TileData2D = Acacia.Engine.Tilemap2D.TileData2D;
 
 namespace Acacia.Engine.Tests;
 
@@ -11,21 +11,30 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TileData2DTests
 {
-    private static bool Available() => NativeFfiFixture.IsAvailable("tilemap.tile-data", new[]
-    {
-        "acacia_tilemap2d_tile_data_new", "acacia_tilemap2d_tile_data_decode",
-        "acacia_tilemap2d_tile_data_dispose", "acacia_tilemap2d_tile_data_encode",
-        "acacia_tilemap2d_tile_data_get_cell_bounds", "acacia_tilemap2d_tile_data_get_tile",
-        "acacia_tilemap2d_tile_data_set_tile", "acacia_tilemap2d_tile_data_resize_bounds",
-        "acacia_tilemap2d_tile_data_compress_bounds",
-    });
+    private static bool Available() =>
+        NativeFfiFixture.IsAvailable(
+            "tilemap.tile-data",
+            new[]
+            {
+                "acacia_tilemap2d_tile_data_new",
+                "acacia_tilemap2d_tile_data_decode",
+                "acacia_tilemap2d_tile_data_dispose",
+                "acacia_tilemap2d_tile_data_encode",
+                "acacia_tilemap2d_tile_data_get_cell_bounds",
+                "acacia_tilemap2d_tile_data_get_tile",
+                "acacia_tilemap2d_tile_data_set_tile",
+                "acacia_tilemap2d_tile_data_resize_bounds",
+                "acacia_tilemap2d_tile_data_compress_bounds",
+            }
+        );
 
     private static RectInt Rect(int x, int y, int w, int h) => new(new Vector2Int(x, y), new Vector2Int(w, h));
 
     [Fact]
     public void EncodeDecodeRoundTripsCellsAndBounds()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData2D();
         Assert.Equal(default(RectInt), data.CellBounds);
 
@@ -45,7 +54,8 @@ public class TileData2DTests
     [Fact]
     public void ResizeAndCompressBoundsKeepTheTilesInside()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData2D();
         data.SetTile(new Vector2Int(0, 0), 1);
         data.SetTile(new Vector2Int(3, 2), 2);
@@ -65,7 +75,8 @@ public class TileData2DTests
     [Fact]
     public void InvalidBytesAndIdsAreRefused()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         Assert.Throws<InvalidDataException>(() => TileData2D.FromBytes(new byte[] { 0, 1, 2, 3 }));
         using var data = new TileData2D();
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(new Vector2Int(0, 0), -2));

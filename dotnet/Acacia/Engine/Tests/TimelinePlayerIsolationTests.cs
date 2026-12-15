@@ -22,7 +22,9 @@ public class TimelinePlayerIsolationTests
     private sealed class ValidatingBinder : ITrackBinder
     {
         public string? Rejection { get; set; }
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public string? ValidateClip(TimelineClip clip) => Rejection;
     }
 
@@ -56,13 +58,21 @@ public class TimelinePlayerIsolationTests
         var id = BuiltinTrackTypeId.Control.AsHandle();
         ulong nextSpawn = 0x0000_0001_0000_0030;
         var destroyed = new List<Node>();
-        TimelineRegistry.Register(id, () => new ControlTrackBinder(
-            _ => true,
-            (_, _) => { },
-            _ => new Node(new Entity { Bits = nextSpawn++ }),
-            destroyed.Add));
+        TimelineRegistry.Register(id, () =>
+            new ControlTrackBinder(
+                _ => true,
+                (_, _) => { },
+                _ => new Node(new Entity { Bits = nextSpawn++ }),
+                destroyed.Add
+            )
+        );
         var clip = new TimelineControlClip(
-            new TimelineClipId("Spawn"), 0f, 1f, PrefabBindingId, TimelineControlMode.SpawnPrefab);
+            new TimelineClipId("Spawn"),
+            0f,
+            1f,
+            PrefabBindingId,
+            TimelineControlMode.SpawnPrefab
+        );
         var track = Track("Control", id);
         track.AddClip(clip);
         var asset = Asset(
@@ -72,7 +82,8 @@ public class TimelinePlayerIsolationTests
             {
                 RootBindingSlot,
                 new TimelineBindingSlot(PrefabBindingId, TimelineBindingKind.Asset, Required: true),
-            });
+            }
+        );
         var bindings = RootBindings()
             .BindAsset(PrefabBindingId, AssetRef<NodeAsset>.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"));
         var playerA = Player(asset, bindings);
@@ -86,7 +97,7 @@ public class TimelinePlayerIsolationTests
         var spawnA = binderA.SpawnedPrefabs[clip.Id];
         var spawnB = binderB.SpawnedPrefabs[clip.Id];
 
-        playerB.Tick(1f);  // crosses the clip's exit
+        playerB.Tick(1f); // crosses the clip's exit
         playerB.Stop();
 
         Assert.Equal(new[] { spawnB }, destroyed);
@@ -100,9 +111,9 @@ public class TimelinePlayerIsolationTests
         TimelineRegistry.Reset();
         var id = BuiltinTrackTypeId.AnimationOverride.AsHandle();
         var speeds = new Dictionary<EntityRef, float> { [EntityA] = 1f, [EntityB] = 2f };
-        TimelineRegistry.Register(id, () => new AnimationOverrideBinder(
-            (entity, _) => speeds[entity],
-            (entity, _, value) => speeds[entity] = value));
+        TimelineRegistry.Register(id, () =>
+            new AnimationOverrideBinder((entity, _) => speeds[entity], (entity, _, value) => speeds[entity] = value)
+        );
         var curve = new Curve<float>(new[] { new CurveKey<float>(0f, 5f) }, CurveInterpolation.Linear);
         var clip = AnimationOverrideClip("Override", 0f, 1f, curve, "Speed");
         var track = Track("Override", id);
@@ -117,7 +128,7 @@ public class TimelinePlayerIsolationTests
         playerA.Tick(0.5f);
         playerB.Tick(0.5f);
 
-        playerA.Tick(1f);  // crosses the clip's exit
+        playerA.Tick(1f); // crosses the clip's exit
 
         Assert.Equal(1f, speeds[EntityA]);
         Assert.Equal(5f, speeds[EntityB]);

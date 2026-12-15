@@ -13,10 +13,13 @@ public enum RpcTarget
 {
     /// <summary>Send to every currently-known connection.</summary>
     All = 0,
+
     /// <summary>Send to the connection owning the originating entity.</summary>
     Owner = 1,
+
     /// <summary>Send to every connection except the owner.</summary>
     Others = 2,
+
     /// <summary>Send to a single connection passed at the call site.</summary>
     Single = 3,
     Observers = 4,

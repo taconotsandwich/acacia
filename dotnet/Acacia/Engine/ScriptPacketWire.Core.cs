@@ -51,10 +51,10 @@ internal static partial class ScriptPacketWire
     internal const int MaxParseNesting = 64;
 
     private const ScriptPacketFlags KnownPacketFlags =
-        ScriptPacketFlags.Response |
-        ScriptPacketFlags.ResetCaches |
-        ScriptPacketFlags.Unchanged |
-        ScriptPacketFlags.Fatal;
+        ScriptPacketFlags.Response
+        | ScriptPacketFlags.ResetCaches
+        | ScriptPacketFlags.Unchanged
+        | ScriptPacketFlags.Fatal;
 
     internal static int Align8(int value)
     {
@@ -118,7 +118,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(packet[36..]),
             BinaryPrimitives.ReadUInt64LittleEndian(packet[40..]),
             BinaryPrimitives.ReadUInt64LittleEndian(packet[48..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(packet[56..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(packet[56..])
+        );
         ValidateFlagState(header);
         ValidateHeaderRanges(packet.Length, header);
         return header;
@@ -151,7 +152,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[40..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[40..])
+        );
         owner.Validate();
         return owner;
     }
@@ -171,8 +173,17 @@ internal static partial class ScriptPacketWire
     {
         RequireSource(source, FetchQuerySize, nameof(source));
         var flags = (ScriptFetchFlags)BinaryPrimitives.ReadUInt16LittleEndian(source[62..]);
-        if ((flags & ~(ScriptFetchFlags.Fixed | ScriptFetchFlags.AllDynamic |
-            ScriptFetchFlags.ResolveReferences | ScriptFetchFlags.MetadataOnly)) != 0)
+        if (
+            (
+                flags
+                & ~(
+                    ScriptFetchFlags.Fixed
+                    | ScriptFetchFlags.AllDynamic
+                    | ScriptFetchFlags.ResolveReferences
+                    | ScriptFetchFlags.MetadataOnly
+                )
+            ) != 0
+        )
         {
             throw new InvalidDataException("Script fetch query carries unknown flags.");
         }
@@ -181,7 +192,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[48..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[56..]),
             BinaryPrimitives.ReadUInt16LittleEndian(source[60..]),
-            flags);
+            flags
+        );
     }
 
     internal static ScriptOwnerSnapshot ReadOwnerSnapshot(ReadOnlySpan<byte> source)
@@ -199,7 +211,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(source[88..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[92..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[96..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[100..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[100..])
+        );
     }
 
     internal static void WriteOwnerSnapshot(Span<byte> destination, ScriptOwnerSnapshot record)
@@ -238,7 +251,8 @@ internal static partial class ScriptPacketWire
             flags,
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[16..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[20..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[20..])
+        );
     }
 
     internal static void WriteDynamicField(Span<byte> destination, ScriptDynamicFieldRecord record)
@@ -265,9 +279,16 @@ internal static partial class ScriptPacketWire
         if (roleValue > (ushort)ScriptResolvedReferenceRole.DynamicValue)
             throw new InvalidDataException($"Resolved script reference role {roleValue} is not defined.");
         var flags = (ScriptResolvedReferenceFlags)BinaryPrimitives.ReadUInt16LittleEndian(source[14..]);
-        if ((flags & ~(ScriptResolvedReferenceFlags.Null |
-            ScriptResolvedReferenceFlags.HandlePresent |
-            ScriptResolvedReferenceFlags.NamePresent)) != 0)
+        if (
+            (
+                flags
+                & ~(
+                    ScriptResolvedReferenceFlags.Null
+                    | ScriptResolvedReferenceFlags.HandlePresent
+                    | ScriptResolvedReferenceFlags.NamePresent
+                )
+            ) != 0
+        )
         {
             throw new InvalidDataException("Resolved script reference carries unknown flags.");
         }
@@ -283,12 +304,11 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[40..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[48..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[56..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[60..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[60..])
+        );
     }
 
-    internal static void WriteResolvedReference(
-        Span<byte> destination,
-        ScriptResolvedReferenceRecord record)
+    internal static void WriteResolvedReference(Span<byte> destination, ScriptResolvedReferenceRecord record)
     {
         RequireDestination(destination, ResolvedReferenceSize, nameof(destination));
         if (record.FieldId == 0)
@@ -307,5 +327,4 @@ internal static partial class ScriptPacketWire
         BinaryPrimitives.WriteUInt32LittleEndian(destination[56..], record.CanonicalNameOffset);
         BinaryPrimitives.WriteUInt32LittleEndian(destination[60..], record.CanonicalNameLength);
     }
-
 }

@@ -36,7 +36,8 @@ namespace Acacia.SourceGenerator
             List<AggregateFieldInfo> aggregateFields,
             Location location,
             string? foreignAssembly = null,
-            IReadOnlyList<ForeignStoredField>? foreignStoredFields = null)
+            IReadOnlyList<ForeignStoredField>? foreignStoredFields = null
+        )
         {
             ForeignAssembly = foreignAssembly;
             ForeignStoredFields = foreignStoredFields ?? Array.Empty<ForeignStoredField>();

@@ -9,7 +9,8 @@ public sealed class AudioBankLease : IDisposable
 
     internal AudioBankLease(AudioBank bank, ulong identity)
     {
-        if (identity == 0) throw new ArgumentException("Bank lease identity must not be zero.", nameof(identity));
+        if (identity == 0)
+            throw new ArgumentException("Bank lease identity must not be zero.", nameof(identity));
         Bank = bank;
         _identity = identity;
     }
@@ -19,6 +20,9 @@ public sealed class AudioBankLease : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_release_lease(_identity), "Audio bank lease release failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_release_lease(_identity),
+                "Audio bank lease release failed"
+            );
     }
 }

@@ -14,7 +14,8 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://collision",
-            "type = \"CollisionSettingsAsset\"\n[presets.Player]\nmembership = 2\nmask = 5\n");
+            "type = \"CollisionSettingsAsset\"\n[presets.Player]\nmembership = 2\nmask = 5\n"
+        );
 
         CollisionPreset player = ProjectSettings.Get<CollisionSettingsAsset>().presets["Player"];
 

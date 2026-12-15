@@ -21,7 +21,8 @@ public partial class SourceGeneratorTests
             HeroWithAbility,
             new[] { CompileLibraryImage("AbilityLibrary", AbilityLibrary) },
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string storage = GeneratedSource(result, "ForeignReferenceStorage.g.cs");
@@ -31,40 +32,46 @@ public partial class SourceGeneratorTests
         Assert.Contains(
             $"internal sealed class {heavy}\n    {{\n        public int Damage;\n        public float Weight;\n    }}",
             storage.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             $"internal sealed class {silent}\n    {{\n    }}",
             storage.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain("Parry", storage, StringComparison.Ordinal);
         Assert.Contains(
             $"\"Library.Heavy\", static () => new global::Acacia.Generated.ForeignReferences.{heavy}());",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             $"ScriptReferenceRuntime.RegisterForeignReference<global::Library.Heavy, global::Acacia.Generated.ForeignReferences.{heavy}>(",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
-            "static (foreign, storage, synced) => { " +
-            "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Damage, synced.Damage)) " +
-            "{ synced.Damage = foreign.Damage; storage.Damage = foreign.Damage; } " +
-            "else { var stored = storage.Damage; " +
-            "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Damage)) " +
-            "{ synced.Damage = stored; foreign.Damage = stored; } } " +
-            "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Weight, synced.Weight)) " +
-            "{ synced.Weight = foreign.Weight; storage.Weight = foreign.Weight; } " +
-            "else { var stored = storage.Weight; " +
-            "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Weight)) " +
-            "{ synced.Weight = stored; foreign.Weight = stored; } } },",
+            "static (foreign, storage, synced) => { "
+                + "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Damage, synced.Damage)) "
+                + "{ synced.Damage = foreign.Damage; storage.Damage = foreign.Damage; } "
+                + "else { var stored = storage.Damage; "
+                + "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Damage)) "
+                + "{ synced.Damage = stored; foreign.Damage = stored; } } "
+                + "if (ScriptReferenceRuntime.ForeignBitsChanged(foreign.Weight, synced.Weight)) "
+                + "{ synced.Weight = foreign.Weight; storage.Weight = foreign.Weight; } "
+                + "else { var stored = storage.Weight; "
+                + "if (ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Weight)) "
+                + "{ synced.Weight = stored; foreign.Weight = stored; } } },",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
-            "static (storage, foreign, synced) => { " +
-            "foreign.Damage = storage.Damage; synced.Damage = foreign.Damage; " +
-            "foreign.Weight = storage.Weight; synced.Weight = foreign.Weight; });",
+            "static (storage, foreign, synced) => { "
+                + "foreign.Damage = storage.Damage; synced.Damage = foreign.Damage; "
+                + "foreign.Weight = storage.Weight; synced.Weight = foreign.Weight; });",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -89,34 +96,40 @@ public partial class SourceGeneratorTests
             HeroWithAbility,
             new[] { CompileLibraryImage("AbilityLibrary", library) },
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string registration = GeneratedSource(result, "ReferenceFactoryRegistration.g.cs");
         Assert.Contains(
-            "if (ScriptReferenceRuntime.ForeignValueChanged(foreign.Title, synced.Title)) " +
-            "{ synced.Title = foreign.Title; storage.Title = foreign.Title; } " +
-            "else { var stored = storage.Title; " +
-            "if (ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Title)) " +
-            "{ synced.Title = stored; foreign.Title = stored; } }",
+            "if (ScriptReferenceRuntime.ForeignValueChanged(foreign.Title, synced.Title)) "
+                + "{ synced.Title = foreign.Title; storage.Title = foreign.Title; } "
+                + "else { var stored = storage.Title; "
+                + "if (ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Title)) "
+                + "{ synced.Title = stored; foreign.Title = stored; } }",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "ScriptReferenceRuntime.ForeignBitsChanged(foreign.Kind, synced.Kind)",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "ScriptReferenceRuntime.ForeignBitsChanged(stored, synced.Kind)",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "ScriptReferenceRuntime.ForeignValueChanged(foreign.Target, synced.Target)",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "ScriptReferenceRuntime.ForeignValueChanged(stored, synced.Target)",
             registration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -142,7 +155,8 @@ public partial class SourceGeneratorTests
             HeroWithAbility,
             new[] { CompileLibraryImage("AbilityLibrary", library) },
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Diagnostic error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA013");
         Assert.Equal(DiagnosticSeverity.Error, error.Severity);
@@ -154,6 +168,5 @@ public partial class SourceGeneratorTests
         $"Reference_{XxHash64.Hash(Encoding.UTF8.GetBytes(canonicalName)):X16}";
 
     private static string GeneratedSource(GeneratorRunResult result, string hintName) =>
-        Assert.Single(result.GeneratedSources, generated => generated.HintName == hintName)
-            .SourceText.ToString();
+        Assert.Single(result.GeneratedSources, generated => generated.HintName == hintName).SourceText.ToString();
 }

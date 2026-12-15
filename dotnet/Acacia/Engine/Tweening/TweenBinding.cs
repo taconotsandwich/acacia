@@ -32,7 +32,8 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         _valid = true;
     }
 
-    internal TweenBinding(uint componentType, uint byteOffset, string path) : this(componentType, byteOffset) => FieldPath = path;
+    internal TweenBinding(uint componentType, uint byteOffset, string path)
+        : this(componentType, byteOffset) => FieldPath = path;
 
     /// <summary>
     /// Build a binding for a <c>float</c> field on the component struct <typeparamref name="T"/>.
@@ -46,9 +47,11 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         FieldInfo field = ExtractField(fieldSelector.Body, typeof(T));
         if (field.FieldType != typeof(float))
         {
-            throw TweenErrors.Create(TweenError.TypeMismatch,
+            throw TweenErrors.Create(
+                TweenError.TypeMismatch,
                 $"TweenBinding.Of<{typeof(T).Name}> field '{field.Name}' must be of type float, got '{field.FieldType.FullName}'.",
-                nameof(fieldSelector));
+                nameof(fieldSelector)
+            );
         }
         return TweenBindingCache.GetOrAdd(typeof(T), field);
     }
@@ -64,9 +67,11 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         FieldInfo field = ExtractField(fieldSelector.Body, typeof(T));
         if (field.FieldType != typeof(Vector4))
         {
-            throw TweenErrors.Create(TweenError.TypeMismatch,
+            throw TweenErrors.Create(
+                TweenError.TypeMismatch,
                 $"TweenBinding.OfColor<{typeof(T).Name}> field '{field.Name}' must be of type System.Numerics.Vector4, got '{field.FieldType.FullName}'.",
-                nameof(fieldSelector));
+                nameof(fieldSelector)
+            );
         }
         return TweenBindingCache.GetOrAdd(typeof(T), field);
     }
@@ -75,36 +80,49 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     {
         if (body is not MemberExpression member)
         {
-            throw TweenErrors.Create(TweenError.MissingBinding,
+            throw TweenErrors.Create(
+                TweenError.MissingBinding,
                 "TweenBinding selector must be a direct field-access expression, e.g. h => h.Field.",
-                nameof(body));
+                nameof(body)
+            );
         }
         if (member.Member is not FieldInfo field)
         {
-            throw TweenErrors.Create(TweenError.MissingBinding,
+            throw TweenErrors.Create(
+                TweenError.MissingBinding,
                 $"TweenBinding selector must target a field, not '{member.Member.MemberType}' '{member.Member.Name}'.",
-                nameof(body));
+                nameof(body)
+            );
         }
         if (field.DeclaringType is null || !field.DeclaringType.IsAssignableFrom(ownerType))
         {
-            throw TweenErrors.Create(TweenError.MissingBinding,
+            throw TweenErrors.Create(
+                TweenError.MissingBinding,
                 $"TweenBinding selector field '{field.Name}' does not belong to '{ownerType.FullName}'.",
-                nameof(body));
+                nameof(body)
+            );
         }
         return field;
     }
 
-    public bool Equals(TweenBinding other)
-        => _valid == other._valid && ComponentType == other.ComponentType && ByteOffset == other.ByteOffset;
+    public bool Equals(TweenBinding other) =>
+        _valid == other._valid && ComponentType == other.ComponentType && ByteOffset == other.ByteOffset;
 
     internal void Validate(string name)
     {
         if (!_valid)
-            throw TweenErrors.Create(TweenError.MissingBinding, $"{name} must reference a registered component type.", name);
+            throw TweenErrors.Create(
+                TweenError.MissingBinding,
+                $"{name} must reference a registered component type.",
+                name
+            );
     }
 
     public override bool Equals(object? obj) => obj is TweenBinding b && Equals(b);
+
     public override int GetHashCode() => HashCode.Combine(_valid, ComponentType, ByteOffset);
+
     public static bool operator ==(TweenBinding a, TweenBinding b) => a.Equals(b);
+
     public static bool operator !=(TweenBinding a, TweenBinding b) => !a.Equals(b);
 }

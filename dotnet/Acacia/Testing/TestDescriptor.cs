@@ -7,4 +7,5 @@ public sealed record TestDescriptor(
     int SourceLine,
     TestOptions Options,
     string[] Covers,
-    object?[] Parameters);
+    object?[] Parameters
+);

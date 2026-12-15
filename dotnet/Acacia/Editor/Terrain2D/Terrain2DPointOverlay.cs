@@ -56,8 +56,11 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         }
         content.OnAction("point-corner", action =>
         {
-            if (action.Is(UIEventId.Change) && action.Payload is UIActionPayload.Value { Data: UIValue.Boolean value }
-                && CanEdit(action) is { } current)
+            if (
+                action.Is(UIEventId.Change)
+                && action.Payload is UIActionPayload.Value { Data: UIValue.Boolean value }
+                && CanEdit(action) is { } current
+            )
                 Apply(current, current.Point with { Corner = value.Value });
         });
     }
@@ -72,8 +75,11 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
 
     private Target? Capture()
     {
-        if (Viewport.ActiveTool.Id != "acacia.terrain2d.shape" || Terrain2DShapeTool.Active is not { } tool
-            || !tool.TryGetSelectedPoint(out var node, out int index, out var point))
+        if (
+            Viewport.ActiveTool.Id != "acacia.terrain2d.shape"
+            || Terrain2DShapeTool.Active is not { } tool
+            || !tool.TryGetSelectedPoint(out var node, out int index, out var point)
+        )
             return null;
         return new Target(tool, node, index, point, tool.CanEditPoint);
     }
@@ -92,10 +98,10 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             var presentation = gui.Presentation;
             // Actions already retained belong to the previous point/value, so
             // join the stream at its live end.
-            firstAction = EditorActionReads.Unread(
-                presentation.ReadActions,
-                null,
-                failure => EditorReports.Error($"Acacia editor overlay 'acacia.terrain2d.point': {failure}"))
+            firstAction = EditorActionReads
+                .Unread(presentation.ReadActions, null, failure =>
+                    EditorReports.Error($"Acacia editor overlay 'acacia.terrain2d.point': {failure}")
+                )
                 .NextCursor.Value;
             SetText("point-x", next.Point.Position.X.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-y", next.Point.Position.Y.ToString("R", CultureInfo.InvariantCulture));
@@ -139,9 +145,15 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         var previous = target;
         Refresh();
-        if (!mounted || gui is null || target is not { Editable: true } current || previous != current
-            || action.Sequence < firstAction || !gui.Presentation.TryFindElement(action.AuthoredId, out var element)
-            || element != action.Source)
+        if (
+            !mounted
+            || gui is null
+            || target is not { Editable: true } current
+            || previous != current
+            || action.Sequence < firstAction
+            || !gui.Presentation.TryFindElement(action.AuthoredId, out var element)
+            || element != action.Source
+        )
             return null;
         return current;
     }
@@ -150,14 +162,16 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         if (CanEdit(action) is not { } current)
             return;
-        if (action.Is(UIEventId.Input)
-            && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
+        if (action.Is(UIEventId.Input) && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
             drafts[action.AuthoredId] = text.Value;
         else if (action.Is(UIEventId.Submit, UIEventPhase.Cancel))
             Refresh(force: true);
         else if (action.Is(UIEventId.Submit) || action.Is(UIEventId.Focus))
         {
-            if (drafts.Remove(action.AuthoredId, out var draft) && TryEdit(current.Point, action.AuthoredId, draft, out var point))
+            if (
+                drafts.Remove(action.AuthoredId, out var draft)
+                && TryEdit(current.Point, action.AuthoredId, draft, out var point)
+            )
                 Apply(current, point);
             Refresh(force: true);
         }
@@ -180,14 +194,24 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             point = current with { SpriteVariant = variant };
             return true;
         }
-        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) || !float.IsFinite(number))
+        if (
+            !float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+            || !float.IsFinite(number)
+        )
             return false;
         switch (field)
         {
-            case "point-x": point = current with { Position = current.Position with { X = number } }; return true;
-            case "point-y": point = current with { Position = current.Position with { Y = number } }; return true;
-            case "point-height" when number >= 0: point = current with { Height = number }; return true;
-            default: return false;
+            case "point-x":
+                point = current with { Position = current.Position with { X = number } };
+                return true;
+            case "point-y":
+                point = current with { Position = current.Position with { Y = number } };
+                return true;
+            case "point-height" when number >= 0:
+                point = current with { Height = number };
+                return true;
+            default:
+                return false;
         }
     }
 }

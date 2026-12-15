@@ -3,13 +3,10 @@ using System.Runtime.CompilerServices;
 using static Acacia.Engine.Serialization.ScriptReferenceWireEncoding;
 
 namespace Acacia.Engine;
+
 public static partial class ScriptReferenceRuntime
 {
-
-    private static T ReadFixedRaw<T>(
-        IAcaciaReferenceObject source,
-        uint fieldId,
-        int offset)
+    private static T ReadFixedRaw<T>(IAcaciaReferenceObject source, uint fieldId, int offset)
         where T : unmanaged
     {
         if (fieldId == 0)
@@ -27,7 +24,8 @@ public static partial class ScriptReferenceRuntime
         uint fieldId,
         int offset,
         T value,
-        byte serializedTypeTag)
+        byte serializedTypeTag
+    )
         where T : unmanaged
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -48,13 +46,12 @@ public static partial class ScriptReferenceRuntime
         int offset,
         object? value,
         byte serializedTypeTag,
-        Type managedType)
+        Type managedType
+    )
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(managedType);
-        object normalized = managedType.IsEnum
-            ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType))
-            : value;
+        object normalized = managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType)) : value;
         switch (serializedTypeTag)
         {
             case FixedTagF32:
@@ -82,36 +79,16 @@ public static partial class ScriptReferenceRuntime
                 WriteFixedValue(source, fieldId, offset, (ulong)normalized, serializedTypeTag);
                 break;
             case FixedTagVector2:
-                WriteFixedValue(
-                    source,
-                    fieldId,
-                    offset,
-                    (System.Numerics.Vector2)normalized,
-                    serializedTypeTag);
+                WriteFixedValue(source, fieldId, offset, (System.Numerics.Vector2)normalized, serializedTypeTag);
                 break;
             case FixedTagVector3:
-                WriteFixedValue(
-                    source,
-                    fieldId,
-                    offset,
-                    (System.Numerics.Vector3)normalized,
-                    serializedTypeTag);
+                WriteFixedValue(source, fieldId, offset, (System.Numerics.Vector3)normalized, serializedTypeTag);
                 break;
             case FixedTagVector4:
-                WriteFixedValue(
-                    source,
-                    fieldId,
-                    offset,
-                    (System.Numerics.Vector4)normalized,
-                    serializedTypeTag);
+                WriteFixedValue(source, fieldId, offset, (System.Numerics.Vector4)normalized, serializedTypeTag);
                 break;
             case FixedTagQuaternion:
-                WriteFixedValue(
-                    source,
-                    fieldId,
-                    offset,
-                    (System.Numerics.Quaternion)normalized,
-                    serializedTypeTag);
+                WriteFixedValue(source, fieldId, offset, (System.Numerics.Quaternion)normalized, serializedTypeTag);
                 break;
             case FixedTagU8:
                 WriteFixedValue(source, fieldId, offset, (byte)normalized, serializedTypeTag);
@@ -128,29 +105,24 @@ public static partial class ScriptReferenceRuntime
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(serializedTypeTag),
-                    $"Serialized type tag {serializedTypeTag} cannot be written through boxed fixed storage.");
+                    $"Serialized type tag {serializedTypeTag} cannot be written through boxed fixed storage."
+                );
         }
     }
 
-    public static ulong ReadFixedReferenceId(
-        IAcaciaReferenceObject source,
-        uint fieldId,
-        int offset)
+    public static ulong ReadFixedReferenceId(IAcaciaReferenceObject source, uint fieldId, int offset)
     {
         ulong referenceId = ReadFixedRaw<ulong>(source, fieldId, offset);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new InvalidOperationException(
-                $"Fixed reference field contains RID {referenceId}, which exceeds {ReferenceAttachment.MaxReferenceId}.");
+                $"Fixed reference field contains RID {referenceId}, which exceeds {ReferenceAttachment.MaxReferenceId}."
+            );
         }
         return referenceId;
     }
 
-    internal static byte[] ReadFixedFieldBytes(
-        IAcaciaReferenceObject source,
-        uint fieldId,
-        int offset,
-        int length)
+    internal static byte[] ReadFixedFieldBytes(IAcaciaReferenceObject source, uint fieldId, int offset, int length)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (fieldId == 0)
@@ -165,17 +137,15 @@ public static partial class ScriptReferenceRuntime
         return result;
     }
 
-    public static byte[] ReadDynamicFieldBytes(
-        IAcaciaReferenceObject source,
-        uint fieldId,
-        string fieldName)
-        => ReadDynamicFieldBytes(source, fieldId, fieldName, resolveReferences: false);
+    public static byte[] ReadDynamicFieldBytes(IAcaciaReferenceObject source, uint fieldId, string fieldName) =>
+        ReadDynamicFieldBytes(source, fieldId, fieldName, resolveReferences: false);
 
     internal static byte[] ReadDynamicFieldBytes(
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,
-        bool resolveReferences)
+        bool resolveReferences
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         if (fieldId == 0)
@@ -196,7 +166,8 @@ public static partial class ScriptReferenceRuntime
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,
-        ReadOnlySpan<byte> value)
+        ReadOnlySpan<byte> value
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         if (fieldId == 0)
@@ -209,50 +180,49 @@ public static partial class ScriptReferenceRuntime
         RequireExactSourceAttachment(source, attachment);
     }
 
-
     private static ReferenceAttachment RequireAttached(IAcaciaReferenceObject source)
     {
         ReferenceAttachment attachment = source.AcaciaReferenceAttachment;
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"Reference field storage requires an attached reference object; its current state is {attachment.State}.");
+                $"Reference field storage requires an attached reference object; its current state is {attachment.State}."
+            );
         }
-        if (attachment.EntityBits == 0 ||
-            attachment.TableOwnerId == 0 ||
-            attachment.ReferenceId == 0 ||
-            attachment.ReferenceId > ReferenceAttachment.MaxReferenceId ||
-            attachment.TypeId == 0 ||
-            attachment.LayoutId == 0)
+        if (
+            attachment.EntityBits == 0
+            || attachment.TableOwnerId == 0
+            || attachment.ReferenceId == 0
+            || attachment.ReferenceId > ReferenceAttachment.MaxReferenceId
+            || attachment.TypeId == 0
+            || attachment.LayoutId == 0
+        )
         {
-            throw new InvalidOperationException(
-                "Reference field storage received an incomplete attached identity.");
+            throw new InvalidOperationException("Reference field storage received an incomplete attached identity.");
         }
         return attachment;
     }
 
-    private static void RequireExactSourceAttachment(
-        IAcaciaReferenceObject source,
-        ReferenceAttachment expected)
+    private static void RequireExactSourceAttachment(IAcaciaReferenceObject source, ReferenceAttachment expected)
     {
         ReferenceAttachment actual = source.AcaciaReferenceAttachment;
         if (!actual.IsAttached || actual != expected)
         {
             throw new InvalidOperationException(
-                "Reference object attachment changed during an exact native field-storage operation.");
+                "Reference object attachment changed during an exact native field-storage operation."
+            );
         }
     }
 
     private static void RequireExactScriptSource(
         AcaciaScript source,
         ulong expectedEntityBits,
-        ulong expectedScriptTypeId)
+        ulong expectedScriptTypeId
+    )
     {
-        if (source.Entity.Inner.Bits != expectedEntityBits ||
-            source.ScriptTypeId != expectedScriptTypeId)
+        if (source.Entity.Inner.Bits != expectedEntityBits || source.ScriptTypeId != expectedScriptTypeId)
         {
-            throw new InvalidOperationException(
-                "Script attachment changed during an exact native reference mutation.");
+            throw new InvalidOperationException("Script attachment changed during an exact native reference mutation.");
         }
     }
 
@@ -261,7 +231,8 @@ public static partial class ScriptReferenceRuntime
         if (!ScriptThread.IsCurrent)
         {
             throw new InvalidOperationException(
-                "Script reference fields may only be accessed on the engine's script thread.");
+                "Script reference fields may only be accessed on the engine's script thread."
+            );
         }
     }
 
@@ -271,20 +242,23 @@ public static partial class ScriptReferenceRuntime
         if (serializedTypeTag == FixedTagReferenceRid)
         {
             throw new InvalidOperationException(
-                "RID fields cannot use generic fixed-value access; reads must use the RID helper and writes must use validated reference mutation APIs.");
+                "RID fields cannot use generic fixed-value access; reads must use the RID helper and writes must use validated reference mutation APIs."
+            );
         }
 
         if (!TryGetFixedWidth(serializedTypeTag, out int expectedWidth))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(serializedTypeTag),
-                $"Serialized type tag {serializedTypeTag} is not a supported fixed value tag.");
+                $"Serialized type tag {serializedTypeTag} is not a supported fixed value tag."
+            );
         }
         int actualWidth = Unsafe.SizeOf<T>();
         if (actualWidth != expectedWidth)
         {
             throw new InvalidOperationException(
-                $"Managed fixed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width {expectedWidth}.");
+                $"Managed fixed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width {expectedWidth}."
+            );
         }
     }
 
@@ -298,7 +272,8 @@ public static partial class ScriptReferenceRuntime
         }
 
         warningSink?.Invoke(
-            $"No managed reference factory is registered for '{canonicalTypeName}' (0x{typeId:X16}); the reference resolves to null.");
+            $"No managed reference factory is registered for '{canonicalTypeName}' (0x{typeId:X16}); the reference resolves to null."
+        );
     }
 
     internal static int RegisteredFactoryCount

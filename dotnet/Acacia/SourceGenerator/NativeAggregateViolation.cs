@@ -17,12 +17,16 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(NativeAggregateViolation? other)
         {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
-            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count) return false;
+            if (other is null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count)
+                return false;
             for (int i = 0; i < Sites.Count; i++)
             {
-                if (!Sites[i].Equals(other.Sites[i])) return false;
+                if (!Sites[i].Equals(other.Sites[i]))
+                    return false;
             }
             return true;
         }

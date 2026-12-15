@@ -33,13 +33,13 @@ public class BoundsIntTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Box(0, 0, 0, 1, 1, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Box(0, 0, int.MaxValue, 1, 1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => BoundsInt.FromMinMax(new Vector3Int(0, 0, int.MinValue), new Vector3Int(1, 1, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => BoundsInt.FromMinMax(new Vector3Int(0, 0, 2), new Vector3Int(1, 1, 1)));
-        Assert.Equal(
-            Box(-1, 2, 3, 2, 3, 1),
-            BoundsInt.FromMinMax(new Vector3Int(-1, 2, 3), new Vector3Int(1, 5, 4)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            BoundsInt.FromMinMax(new Vector3Int(0, 0, int.MinValue), new Vector3Int(1, 1, 1))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            BoundsInt.FromMinMax(new Vector3Int(0, 0, 2), new Vector3Int(1, 1, 1))
+        );
+        Assert.Equal(Box(-1, 2, 3, 2, 3, 1), BoundsInt.FromMinMax(new Vector3Int(-1, 2, 3), new Vector3Int(1, 5, 4)));
     }
 
     [Fact]
@@ -55,12 +55,17 @@ public class BoundsIntTests
         Assert.Equal(
             new[]
             {
-                new Vector3Int(-1, 0, 5), new Vector3Int(0, 0, 5),
-                new Vector3Int(-1, 1, 5), new Vector3Int(0, 1, 5),
-                new Vector3Int(-1, 0, 6), new Vector3Int(0, 0, 6),
-                new Vector3Int(-1, 1, 6), new Vector3Int(0, 1, 6),
+                new Vector3Int(-1, 0, 5),
+                new Vector3Int(0, 0, 5),
+                new Vector3Int(-1, 1, 5),
+                new Vector3Int(0, 1, 5),
+                new Vector3Int(-1, 0, 6),
+                new Vector3Int(0, 0, 6),
+                new Vector3Int(-1, 1, 6),
+                new Vector3Int(0, 1, 6),
             },
-            Box(-1, 0, 5, 2, 2, 2).AllPositionsWithin.ToArray());
+            Box(-1, 0, 5, 2, 2, 2).AllPositionsWithin.ToArray()
+        );
     }
 
     [Fact]

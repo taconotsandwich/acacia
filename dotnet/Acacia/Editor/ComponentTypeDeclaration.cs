@@ -9,6 +9,4 @@ using Acacia.Engine;
 
 namespace Acacia.Editor;
 
-internal sealed record ComponentTypeDeclaration(
-    string StableId,
-    string DisplayName);
+internal sealed record ComponentTypeDeclaration(string StableId, string DisplayName);

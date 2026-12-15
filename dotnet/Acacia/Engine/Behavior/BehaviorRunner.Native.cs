@@ -1,13 +1,10 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 public sealed partial class BehaviorRunner
 {
-    private static unsafe ulong CreateNative(
-        BehaviorOwnerIdentity owner,
-        byte[] graphBytes)
+    private static unsafe ulong CreateNative(BehaviorOwnerIdentity owner, byte[] graphBytes)
     {
         ulong handle = 0;
         StatusCode status;
@@ -19,7 +16,8 @@ public sealed partial class BehaviorRunner
                 owner.AttachmentIdentity,
                 (IntPtr)graphPointer,
                 graphBytes.Length,
-                (IntPtr)(&handle));
+                (IntPtr)(&handle)
+            );
         }
 
         if (status != StatusCode.Ok)
@@ -29,19 +27,14 @@ public sealed partial class BehaviorRunner
 
         if (handle == 0)
         {
-            throw new InvalidOperationException(
-                "Native behavior create returned a reserved zero handle.");
+            throw new InvalidOperationException("Native behavior create returned a reserved zero handle.");
         }
 
         return handle;
     }
 
     private StatusCode DestroyNative(ulong handle) =>
-        NativeMethods.acacia_behavior_destroy(
-            _owner.Entity,
-            _owner.ScriptTypeId,
-            _owner.AttachmentIdentity,
-            handle);
+        NativeMethods.acacia_behavior_destroy(_owner.Entity, _owner.ScriptTypeId, _owner.AttachmentIdentity, handle);
 
     private unsafe FfiBehaviorYield TickNative(float dt)
     {
@@ -52,7 +45,8 @@ public sealed partial class BehaviorRunner
             _owner.AttachmentIdentity,
             _handle,
             dt,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior tick failed");
         return next;
     }
@@ -68,7 +62,8 @@ public sealed partial class BehaviorRunner
             (byte)clock,
             step,
             dt,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior step failed");
         return next;
     }
@@ -82,7 +77,8 @@ public sealed partial class BehaviorRunner
             _handle,
             (byte)clock,
             tickInterval,
-            (byte)pausePolicy);
+            (byte)pausePolicy
+        );
         ThrowIfNativeFailed(status, "Native behavior clock configuration failed");
     }
 
@@ -97,7 +93,8 @@ public sealed partial class BehaviorRunner
             execution,
             kind,
             value,
-            (IntPtr)(&written));
+            (IntPtr)(&written)
+        );
         result = written;
         return status;
     }
@@ -111,7 +108,8 @@ public sealed partial class BehaviorRunner
             _owner.AttachmentIdentity,
             _handle,
             (byte)(value ? 1 : 0),
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior condition resume failed");
         return next;
     }
@@ -125,7 +123,8 @@ public sealed partial class BehaviorRunner
             _owner.AttachmentIdentity,
             _handle,
             (byte)value,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior task resume failed");
         return next;
     }
@@ -138,7 +137,8 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior action resume failed");
         return next;
     }
@@ -151,7 +151,8 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior event continuation failed");
         return next;
     }
@@ -164,7 +165,8 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&next));
+            (IntPtr)(&next)
+        );
         ThrowIfNativeFailed(status, "Native behavior reset failed");
         return next;
     }
@@ -178,7 +180,8 @@ public sealed partial class BehaviorRunner
             _owner.AttachmentIdentity,
             _handle,
             (byte)cause,
-            (IntPtr)(&yielded));
+            (IntPtr)(&yielded)
+        );
         next = yielded;
         return status;
     }
@@ -190,7 +193,8 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (byte)(paused ? 1 : 0));
+            (byte)(paused ? 1 : 0)
+        );
         ThrowIfNativeFailed(status, "Native behavior pause change failed");
     }
 
@@ -212,13 +216,15 @@ public sealed partial class BehaviorRunner
                 regionBytes.Length,
                 (IntPtr)statePointer,
                 stateBytes.Length,
-                (IntPtr)(&next));
+                (IntPtr)(&next)
+            );
         }
 
         if (status == StatusCode.InvalidArgument)
         {
             throw new ArgumentException(
-                NativeErrors.Describe("Native behavior force-state rejected its target", status));
+                NativeErrors.Describe("Native behavior force-state rejected its target", status)
+            );
         }
 
         ThrowIfNativeFailed(status, "Native behavior force-state failed");
@@ -239,13 +245,13 @@ public sealed partial class BehaviorRunner
                 (IntPtr)graphPointer,
                 graphBytes.Length,
                 (byte)(preserveState ? 1 : 0),
-                (IntPtr)(&next));
+                (IntPtr)(&next)
+            );
         }
 
         if (status == StatusCode.InvalidArgument)
         {
-            throw new ArgumentException(
-                NativeErrors.Describe("Native behavior swap rejected the graph", status));
+            throw new ArgumentException(NativeErrors.Describe("Native behavior swap rejected the graph", status));
         }
 
         ThrowIfNativeFailed(status, "Native behavior swap failed");
@@ -260,7 +266,8 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&value));
+            (IntPtr)(&value)
+        );
         state = value;
         return status;
     }
@@ -274,7 +281,8 @@ public sealed partial class BehaviorRunner
         if (state.GraphRevision != _active.Revision)
         {
             throw new InvalidOperationException(
-                $"Native behavior state revision {state.GraphRevision} does not match active revision {_active.Revision}.");
+                $"Native behavior state revision {state.GraphRevision} does not match active revision {_active.Revision}."
+            );
         }
 
         LayerStatus statusValue = ReadStatus(state.Status, "state");
@@ -290,7 +298,8 @@ public sealed partial class BehaviorRunner
             state.TickPhase,
             ReadPausePolicy(state.PausePolicy),
             state.RejectedTicks,
-            state.DroppedFeedback);
+            state.DroppedFeedback
+        );
     }
 
     private unsafe byte[] CopySnapshotNative()
@@ -301,12 +310,12 @@ public sealed partial class BehaviorRunner
             _owner.ScriptTypeId,
             _owner.AttachmentIdentity,
             _handle,
-            (IntPtr)(&length));
+            (IntPtr)(&length)
+        );
         ThrowIfNativeFailed(status, "Native behavior snapshot length query failed");
         if (length <= 0)
         {
-            throw new InvalidOperationException(
-                $"Native behavior snapshot reported invalid length {length}.");
+            throw new InvalidOperationException($"Native behavior snapshot reported invalid length {length}.");
         }
 
         var payload = new byte[length];
@@ -320,14 +329,16 @@ public sealed partial class BehaviorRunner
                 _handle,
                 (IntPtr)payloadPointer,
                 payload.Length,
-                (IntPtr)(&written));
+                (IntPtr)(&written)
+            );
         }
 
         ThrowIfNativeFailed(status, "Native behavior snapshot copy failed");
         if (written != payload.Length)
         {
             throw new InvalidOperationException(
-                $"Native behavior snapshot wrote {written} bytes after reporting {payload.Length}.");
+                $"Native behavior snapshot wrote {written} bytes after reporting {payload.Length}."
+            );
         }
 
         return payload;
@@ -341,11 +352,10 @@ public sealed partial class BehaviorRunner
                 _owner.Entity,
                 _owner.ScriptTypeId,
                 _owner.AttachmentIdentity,
-                _handle);
+                _handle
+            );
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static void ThrowIfNativeFailed(StatusCode status, string message)
@@ -356,59 +366,53 @@ public sealed partial class BehaviorRunner
         }
     }
 
-    private static LayerStatus ReadStatus(byte value, string field) => value switch
-    {
-        (byte)LayerStatus.Running => LayerStatus.Running,
-        (byte)LayerStatus.Success => LayerStatus.Success,
-        (byte)LayerStatus.Failure => LayerStatus.Failure,
-        _ => throw new InvalidOperationException(
-            $"Native behavior {field} reported invalid layer status {value}."),
-    };
+    private static LayerStatus ReadStatus(byte value, string field) =>
+        value switch
+        {
+            (byte)LayerStatus.Running => LayerStatus.Running,
+            (byte)LayerStatus.Success => LayerStatus.Success,
+            (byte)LayerStatus.Failure => LayerStatus.Failure,
+            _ => throw new InvalidOperationException($"Native behavior {field} reported invalid layer status {value}."),
+        };
 
     private static ExitCause ReadExitCause(byte value) =>
         value <= (byte)ExitCause.OwnerLost
             ? (ExitCause)value
-            : throw new InvalidOperationException(
-                $"Native behavior reported invalid exit cause {value}.");
+            : throw new InvalidOperationException($"Native behavior reported invalid exit cause {value}.");
 
     private static ExecutionPhase ReadPhase(byte value) =>
         value <= (byte)ExecutionPhase.Finished
             ? (ExecutionPhase)value
-            : throw new InvalidOperationException(
-                $"Native behavior reported invalid execution phase {value}.");
+            : throw new InvalidOperationException($"Native behavior reported invalid execution phase {value}.");
 
     private static BehaviorClock ReadClock(byte value) =>
         value <= (byte)BehaviorClock.Fixed
             ? (BehaviorClock)value
-            : throw new InvalidOperationException(
-                $"Native behavior reported invalid clock {value}.");
+            : throw new InvalidOperationException($"Native behavior reported invalid clock {value}.");
 
     private static PausePolicy ReadPausePolicy(byte value) =>
         value <= (byte)PausePolicy.CatchUp
             ? (PausePolicy)value
-            : throw new InvalidOperationException(
-                $"Native behavior reported invalid pause policy {value}.");
+            : throw new InvalidOperationException($"Native behavior reported invalid pause policy {value}.");
 
     private static FeedbackResult ReadFeedbackResult(byte value) =>
         value <= (byte)FeedbackResult.QueueFull
             ? (FeedbackResult)value
-            : throw new InvalidOperationException(
-                $"Native behavior reported invalid feedback result {value}.");
+            : throw new InvalidOperationException($"Native behavior reported invalid feedback result {value}.");
 
-    private static bool ReadBool(byte value, string field) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            $"Native behavior {field} reported invalid boolean byte {value}."),
-    };
+    private static bool ReadBool(byte value, string field) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException($"Native behavior {field} reported invalid boolean byte {value}."),
+        };
 
     private static void ValidateStatePadding(FfiBehaviorState state)
     {
         if (state.Reserved0 != 0 || state.Reserved1 != 0 || state.Reserved2 != 0)
         {
-            throw new InvalidOperationException(
-                "Native behavior state contained non-zero reserved bytes.");
+            throw new InvalidOperationException("Native behavior state contained non-zero reserved bytes.");
         }
     }
 
@@ -425,7 +429,8 @@ public sealed partial class BehaviorRunner
             uint tickPhase,
             PausePolicy pausePolicy,
             uint rejectedTicks,
-            uint droppedFeedback)
+            uint droppedFeedback
+        )
         {
             CurrentState = currentState;
             PreviousState = previousState;

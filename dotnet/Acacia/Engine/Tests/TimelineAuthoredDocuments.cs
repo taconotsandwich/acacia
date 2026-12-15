@@ -370,8 +370,7 @@ internal static class TimelineAuthoredDocuments
         """;
 
     /// <summary>Encode <paramref name="toml"/> the way the importer bakes a typed data asset.</summary>
-    internal static byte[] Bake(string toml) =>
-        BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);
+    internal static byte[] Bake(string toml) => BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);
 
     /// <summary>Hand the baked document to the data-asset reader under a new asset id.</summary>
     internal static AssetId Cache(string toml)

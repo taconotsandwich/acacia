@@ -11,7 +11,8 @@ public readonly struct InputValueType<T>
         ulong typeId,
         ulong schemaHash,
         int payloadSize,
-        InputValueReader<T> reader)
+        InputValueReader<T> reader
+    )
     {
         Kind = kind;
         Name = name;
@@ -36,10 +37,7 @@ public readonly struct InputValueType<T>
     /// <summary>The exact byte size for custom payloads, or 0 for built-in schemas.</summary>
     public int PayloadSize { get; }
 
-    public static InputValueType<T> BuiltIn(
-        InputValueKind kind,
-        string name,
-        InputValueReader<T> reader)
+    public static InputValueType<T> BuiltIn(InputValueKind kind, string name, InputValueReader<T> reader)
     {
         InputGuards.RequireValueKind(kind, nameof(kind));
         if (kind == InputValueKind.Custom)
@@ -54,12 +52,17 @@ public readonly struct InputValueType<T>
         ulong typeId,
         ulong schemaHash,
         int payloadSize,
-        InputValueReader<T> reader)
+        InputValueReader<T> reader
+    )
     {
         InputGuards.RequireName(name, nameof(name));
         InputGuards.RequireCustomSchema(typeId, schemaHash, nameof(InputValueType<T>));
         if (payloadSize < 0)
-            throw new ArgumentOutOfRangeException(nameof(payloadSize), payloadSize, "Custom input payload size must be non-negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(payloadSize),
+                payloadSize,
+                "Custom input payload size must be non-negative."
+            );
         ArgumentNullException.ThrowIfNull(reader);
         return new(InputValueKind.Custom, name, typeId, schemaHash, payloadSize, reader);
     }
@@ -83,7 +86,8 @@ public readonly struct InputValueType<T>
             throw new ArgumentOutOfRangeException(
                 $"{name}.{nameof(PayloadSize)}",
                 PayloadSize,
-                "Custom input payload size must be non-negative.");
+                "Custom input payload size must be non-negative."
+            );
         if (_reader == null)
             throw new ArgumentException("Input value type must have a reader.", name);
     }

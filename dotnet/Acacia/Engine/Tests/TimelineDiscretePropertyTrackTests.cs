@@ -11,10 +11,12 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public sealed class TimelineDiscretePropertyTrackTests : IDisposable
 {
-    private static readonly AssetRef<PropertyTrackGlow> Bright =
-        AssetRef<PropertyTrackGlow>.Parse("5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1");
-    private static readonly AssetRef<PropertyTrackGlow> Dim =
-        AssetRef<PropertyTrackGlow>.Parse("0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e");
+    private static readonly AssetRef<PropertyTrackGlow> Bright = AssetRef<PropertyTrackGlow>.Parse(
+        "5f0c6a52-3d1e-4b8a-9c47-2e61d0f3a9b1"
+    );
+    private static readonly AssetRef<PropertyTrackGlow> Dim = AssetRef<PropertyTrackGlow>.Parse(
+        "0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e"
+    );
     private readonly EntityRef _lampEntity = new(new Entity { Bits = 0x0000_0001_0000_0302 });
 
     public TimelineDiscretePropertyTrackTests()
@@ -37,10 +39,13 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
         Assert.Equal(
             new[]
             {
-                LampLitTrack.AcaciaTrackTypeId, LampLevelTrack.AcaciaTrackTypeId,
-                LampModeTrack.AcaciaTrackTypeId, LampGlowTrack.AcaciaTrackTypeId,
+                LampLitTrack.AcaciaTrackTypeId,
+                LampLevelTrack.AcaciaTrackTypeId,
+                LampModeTrack.AcaciaTrackTypeId,
+                LampGlowTrack.AcaciaTrackTypeId,
             },
-            LoadDiscreteTracks().Tracks.Select(track => track.TypeId));
+            LoadDiscreteTracks().Tracks.Select(track => track.TypeId)
+        );
     }
 
     [Fact]
@@ -104,10 +109,16 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
     // Every clip of the document keys times 0, 1 and 1.5 and covers [0, 2).
     private static void AssertLampAt(float t, PropertyTrackLamp lamp)
     {
-        int key = t < 1f ? 0 : t < 1.5f ? 1 : 2;
+        int key =
+            t < 1f ? 0
+            : t < 1.5f ? 1
+            : 2;
         Assert.Equal(new[] { true, false, true }[key], lamp.Lit);
         Assert.Equal(new[] { 3, int.MinValue, int.MaxValue }[key], lamp.Level);
-        Assert.Equal(new[] { PropertyTrackLampMode.On, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking }[key], lamp.Mode);
+        Assert.Equal(
+            new[] { PropertyTrackLampMode.On, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking }[key],
+            lamp.Mode
+        );
         Assert.Equal(new[] { Bright, AssetRef<PropertyTrackGlow>.Empty, Dim }[key], lamp.Glow);
     }
 }

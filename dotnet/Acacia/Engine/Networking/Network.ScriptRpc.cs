@@ -7,16 +7,22 @@ public static partial class Network
     /// (the last step outside one) as its <see cref="RpcContext.InputTick"/>.
     /// </summary>
     public static unsafe void SendScriptRpc(
-        AcaciaScript script, ulong method, RpcTarget? target,
-        ClientId recipient, ReadOnlySpan<byte> payload)
+        AcaciaScript script,
+        ulong method,
+        RpcTarget? target,
+        ClientId recipient,
+        ReadOnlySpan<byte> payload
+    )
     {
         ArgumentNullException.ThrowIfNull(script);
         if (payload.Length > 65536)
             throw new ArgumentOutOfRangeException(nameof(payload));
         if (script.Entity.Inner.Bits == 0 || script.AttachmentIdentity == 0)
             throw new InvalidOperationException("RPC requires a live script attachment.");
-        if (target is < RpcTarget.All or > RpcTarget.Observers ||
-            (target != RpcTarget.Single && recipient != ClientId.None))
+        if (
+            target is < RpcTarget.All or > RpcTarget.Observers
+            || (target != RpcTarget.Single && recipient != ClientId.None)
+        )
             throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
         FfiScriptRpcRequest request = new()
         {
@@ -29,8 +35,10 @@ public static partial class Network
         };
         fixed (byte* bytes = payload)
         {
-            NetStatus.ThrowIfError(NativeMethods.acacia_net_script_rpc_send(
-                (IntPtr)(&request), (IntPtr)bytes, payload.Length), "Send script RPC");
+            NetStatus.ThrowIfError(
+                NativeMethods.acacia_net_script_rpc_send((IntPtr)(&request), (IntPtr)bytes, payload.Length),
+                "Send script RPC"
+            );
         }
     }
 }

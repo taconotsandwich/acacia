@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -30,17 +29,33 @@ public class AudioCaptureTests
     [Fact]
     public void StartCapture_BadArguments_ThrowBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => AudioMixer.StartCapture(AudioBusId.Master, null!, new AudioCaptureOptions()));
-        Assert.Throws<ArgumentException>(() => AudioMixer.StartCapture(AudioBusId.Master, "", new AudioCaptureOptions()));
-        Assert.Throws<ArgumentException>(() => AudioMixer.StartCapture(AudioBusId.Master, "   ", new AudioCaptureOptions()));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { BufferMs = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { Format = (AudioCaptureFormat)2 }));
+        Assert.Throws<ArgumentNullException>(() =>
+            AudioMixer.StartCapture(AudioBusId.Master, null!, new AudioCaptureOptions())
+        );
+        Assert.Throws<ArgumentException>(() =>
+            AudioMixer.StartCapture(AudioBusId.Master, "", new AudioCaptureOptions())
+        );
+        Assert.Throws<ArgumentException>(() =>
+            AudioMixer.StartCapture(AudioBusId.Master, "   ", new AudioCaptureOptions())
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { BufferMs = 0 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartCapture(
+                AudioBusId.Master,
+                "take.wav",
+                new AudioCaptureOptions { Format = (AudioCaptureFormat)2 }
+            )
+        );
     }
 
     [Fact]
     public void WithoutAWorld_EveryCallThrows()
     {
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions()));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions())
+        );
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopCapture(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.SetCapturePaused(AudioBusId.Master, true));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.IsCaptureRunning(AudioBusId.Master));

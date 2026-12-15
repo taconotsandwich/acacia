@@ -84,11 +84,7 @@ internal static class ZoneShapeValidation
         }
     }
 
-    internal static void ValidatePlacement2D(
-        ZoneShape2D shape,
-        Vector2 translation,
-        float rotation,
-        Vector2 scale)
+    internal static void ValidatePlacement2D(ZoneShape2D shape, Vector2 translation, float rotation, Vector2 scale)
     {
         if (shape is ZoneShape2D.Global)
             return;
@@ -97,7 +93,8 @@ internal static class ZoneShapeValidation
             throw InvalidTransform(
                 "Translation must contain finite coordinates.",
                 nameof(ZoneGeometry2D),
-                "translation");
+                "translation"
+            );
         }
         if (!float.IsFinite(rotation))
             throw InvalidTransform("Rotation angle must be finite.", nameof(ZoneGeometry2D), "rotation");
@@ -112,7 +109,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Shape requires non-zero x and y scale axes.",
                         nameof(ZoneGeometry2D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
             case ZoneShape2D.Circle:
@@ -121,7 +119,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Circle requires at least one non-zero scale axis.",
                         nameof(ZoneGeometry2D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
             case ZoneShape2D.Capsule capsule:
@@ -130,17 +129,14 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Capsule requires non-zero x scale and non-zero y scale for non-zero half-height.",
                         nameof(ZoneGeometry2D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
         }
     }
 
-    internal static void ValidatePlacement3D(
-        ZoneShape3D shape,
-        Vector3 translation,
-        Quaternion rotation,
-        Vector3 scale)
+    internal static void ValidatePlacement3D(ZoneShape3D shape, Vector3 translation, Quaternion rotation, Vector3 scale)
     {
         if (shape is ZoneShape3D.Global)
             return;
@@ -149,17 +145,24 @@ internal static class ZoneShapeValidation
             throw InvalidTransform(
                 "Translation must contain finite coordinates.",
                 nameof(ZoneGeometry3D),
-                "translation");
+                "translation"
+            );
         }
         float rotSq = rotation.LengthSquared();
-        if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y)
-            || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
-            || !float.IsFinite(rotSq) || rotSq <= 1e-24f)
+        if (
+            !float.IsFinite(rotation.X)
+            || !float.IsFinite(rotation.Y)
+            || !float.IsFinite(rotation.Z)
+            || !float.IsFinite(rotation.W)
+            || !float.IsFinite(rotSq)
+            || rotSq <= 1e-24f
+        )
         {
             throw InvalidTransform(
                 "Rotation quaternion must be finite and non-zero.",
                 nameof(ZoneGeometry3D),
-                "rotation");
+                "rotation"
+            );
         }
         if (!IsFinite(scale))
             throw InvalidTransform("Scale must contain finite axes.", nameof(ZoneGeometry3D), "scale");
@@ -173,7 +176,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Shape requires non-zero x, y, and z scale axes.",
                         nameof(ZoneGeometry3D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
             case ZoneShape3D.Sphere:
@@ -182,7 +186,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Sphere requires at least one non-zero scale axis.",
                         nameof(ZoneGeometry3D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
             case ZoneShape3D.Capsule capsule:
@@ -191,7 +196,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Capsule requires non-zero horizontal scale and non-zero y scale for non-zero half-height.",
                         nameof(ZoneGeometry3D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
             case ZoneShape3D.Cylinder:
@@ -200,7 +206,8 @@ internal static class ZoneShapeValidation
                     throw InvalidTransform(
                         "Cylinder requires non-zero horizontal scale and non-zero y scale.",
                         nameof(ZoneGeometry3D),
-                        "scale");
+                        "scale"
+                    );
                 }
                 break;
         }
@@ -227,9 +234,9 @@ internal static class ZoneShapeValidation
         float vertexEps = MathF.Max(diag * 1e-6f, 1e-6f);
         float vertexEpsSq = vertexEps * vertexEps;
         for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                if ((points[i] - points[j]).LengthSquared() <= vertexEpsSq)
-                    throw InvalidShape("Polygon vertices must be distinct.", nameof(ZoneShape2D), "points");
+        for (int j = i + 1; j < n; j++)
+            if ((points[i] - points[j]).LengthSquared() <= vertexEpsSq)
+                throw InvalidShape("Polygon vertices must be distinct.", nameof(ZoneShape2D), "points");
 
         Vector2 origin = points[0];
         float areaTwice = 0f;
@@ -261,7 +268,8 @@ internal static class ZoneShapeValidation
                         throw InvalidShape(
                             "Polygon contains overlapping backtracking edges.",
                             nameof(ZoneShape2D),
-                            "points");
+                            "points"
+                        );
                     }
                     continue;
                 }
@@ -322,7 +330,11 @@ internal static class ZoneShapeValidation
         foreach (Vector3 p in points)
         {
             float d = (p - p0).LengthSquared();
-            if (d > bestDistSq) { bestDistSq = d; p1 = p; }
+            if (d > bestDistSq)
+            {
+                bestDistSq = d;
+                p1 = p;
+            }
         }
         float len01 = MathF.Sqrt(bestDistSq);
         if (len01 <= MathF.Max(diag * 1e-6f, 1e-6f))
@@ -335,7 +347,11 @@ internal static class ZoneShapeValidation
         {
             Vector3 cross = Vector3.Cross(edge01, p - p0);
             float areaSq = cross.LengthSquared();
-            if (areaSq > bestAreaSq) { bestAreaSq = areaSq; bestCross = cross; }
+            if (areaSq > bestAreaSq)
+            {
+                bestAreaSq = areaSq;
+                bestCross = cross;
+            }
         }
         float area2 = MathF.Sqrt(bestAreaSq);
         if (!float.IsFinite(area2) || area2 <= len01 * MathF.Max(diag * 1e-6f, 1e-6f))
@@ -350,7 +366,8 @@ internal static class ZoneShapeValidation
             throw InvalidShape(
                 "Convex hull points are coplanar and enclose zero volume.",
                 nameof(ZoneShape3D),
-                "points");
+                "points"
+            );
         }
     }
 }

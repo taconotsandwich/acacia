@@ -16,7 +16,8 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(InterfaceViolationEntry? other)
         {
-            if (other is null) return false;
+            if (other is null)
+                return false;
             return InterfaceName == other.InterfaceName && RequiredBase == other.RequiredBase;
         }
 

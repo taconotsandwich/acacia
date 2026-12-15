@@ -4,7 +4,11 @@ public static unsafe partial class AudioMixer
 {
     /// <summary>Pause or resume an open file. Paused blocks are omitted; resuming continues the same file without inserting silence.</summary>
     public static void SetCapturePaused(AudioBusId bus, bool paused) =>
-        AudioInterop.Check(NativeMethods.acacia_audio_mixer_set_capture_paused(bus.Value, paused ? (byte)1 : (byte)0), "Audio capture pause failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_mixer_set_capture_paused(bus.Value, paused ? (byte)1 : (byte)0),
+            "Audio capture pause failed"
+        );
+
     /// <summary>
     /// Write the bus's post-fader output to a WAV file at <paramref name="path"/>, at the output's rate and channel count,
     /// until <see cref="StopCapture"/>. The file is created here; a capture already running on the bus is closed first. A
@@ -14,13 +18,24 @@ public static unsafe partial class AudioMixer
     {
         EnumGuards.ThrowIfUndefined(options.Format, $"{nameof(options)}.{nameof(AudioCaptureOptions.Format)}");
         if (options.BufferMs == 0)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioCaptureOptions.BufferMs)}", options.BufferMs, "BufferMs must be longer than zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioCaptureOptions.BufferMs)}",
+                options.BufferMs,
+                "BufferMs must be longer than zero."
+            );
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(path, nameof(path));
         fixed (byte* data = bytes)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_mixer_start_capture(bus.Value, (IntPtr)data, bytes.Length, (byte)options.Format, options.BufferMs),
-                "Audio capture start failed");
+                NativeMethods.acacia_audio_mixer_start_capture(
+                    bus.Value,
+                    (IntPtr)data,
+                    bytes.Length,
+                    (byte)options.Format,
+                    options.BufferMs
+                ),
+                "Audio capture start failed"
+            );
         }
     }
 
@@ -40,7 +55,10 @@ public static unsafe partial class AudioMixer
 
     /// <summary>Whether a capture runs on the bus.</summary>
     public static bool IsCaptureRunning(AudioBusId bus) =>
-        AudioInterop.ReadBool(NativeMethods.acacia_audio_mixer_is_capture_running(bus.Value), "Audio capture state read failed");
+        AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_mixer_is_capture_running(bus.Value),
+            "Audio capture state read failed"
+        );
 
     /// <summary>Where the bus's capture stands, or null without one. A capture whose writer failed stays until stopped, with its error set.</summary>
     public static AudioCaptureStatus? CaptureStatus(AudioBusId bus)
@@ -51,9 +69,10 @@ public static unsafe partial class AudioMixer
             throw new InvalidOperationException(NativeErrors.Describe("Audio capture status read failed"));
         if (status == 0)
             return null;
-        string? error = value.HasError != 0
-            ? AudioInterop.ReadText(bus.Value, NativeMethods.acacia_audio_mixer_get_capture_error)
-            : null;
+        string? error =
+            value.HasError != 0
+                ? AudioInterop.ReadText(bus.Value, NativeMethods.acacia_audio_mixer_get_capture_error)
+                : null;
         return new AudioCaptureStatus(value.Frames, value.DroppedFrames, value.Paused != 0, value.Finished != 0, error);
     }
 }

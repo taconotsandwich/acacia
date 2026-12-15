@@ -3,19 +3,20 @@ using Xunit;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptDispatchPacketTests {
 
-    private static byte[] BuildLifecycleControls(
-        params (ScriptDispatchControlKind Kind, ulong[] Handles)[] controls)
+public sealed partial class ScriptDispatchPacketTests
+{
+    private static byte[] BuildLifecycleControls(params (ScriptDispatchControlKind Kind, ulong[] Handles)[] controls)
     {
-        int entriesOffset = ScriptPacketWire.Align8(checked(
-            ScriptPacketWire.HeaderSize +
-            controls.Length * ScriptPacketWire.DispatchControlSize));
+        int entriesOffset = ScriptPacketWire.Align8(
+            checked(ScriptPacketWire.HeaderSize + controls.Length * ScriptPacketWire.DispatchControlSize)
+        );
         int usedBytes = entriesOffset;
         foreach ((_, ulong[] handles) in controls)
         {
-            usedBytes = ScriptPacketWire.Align8(checked(
-                usedBytes + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize));
+            usedBytes = ScriptPacketWire.Align8(
+                checked(usedBytes + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize)
+            );
         }
         var packet = new byte[Capacity];
         ScriptPacketWire.WriteHeader(
@@ -32,51 +33,45 @@ public sealed partial class ScriptDispatchPacketTests {
                 checked((uint)(usedBytes - entriesOffset)),
                 20,
                 0,
-                7));
+                7
+            )
+        );
 
         int cursor = entriesOffset;
         for (int controlIndex = 0; controlIndex < controls.Length; controlIndex++)
         {
             (ScriptDispatchControlKind kind, ulong[] handles) = controls[controlIndex];
             ScriptPacketWire.WriteDispatchControl(
-                packet.AsSpan(
-                    ScriptPacketWire.HeaderSize +
-                    controlIndex * ScriptPacketWire.DispatchControlSize),
-                new ScriptDispatchControlRecord(
-                    kind,
-                    checked((uint)cursor),
-                    checked((uint)handles.Length),
-                    1,
-                    0));
+                packet.AsSpan(ScriptPacketWire.HeaderSize + controlIndex * ScriptPacketWire.DispatchControlSize),
+                new ScriptDispatchControlRecord(kind, checked((uint)cursor), checked((uint)handles.Length), 1, 0)
+            );
             for (int entryIndex = 0; entryIndex < handles.Length; entryIndex++)
             {
                 ScriptPacketWire.WriteDispatchLifecycleEntry(
-                    packet.AsSpan(
-                        cursor + entryIndex * ScriptPacketWire.DispatchLifecycleEntrySize),
+                    packet.AsSpan(cursor + entryIndex * ScriptPacketWire.DispatchLifecycleEntrySize),
                     new ScriptDispatchLifecycleEntry(
                         handles[entryIndex],
                         checked(AttachmentEntityBits + (ulong)entryIndex),
-                        1));
+                        1
+                    )
+                );
             }
-            cursor = ScriptPacketWire.Align8(checked(
-                cursor + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize));
+            cursor = ScriptPacketWire.Align8(
+                checked(cursor + handles.Length * ScriptPacketWire.DispatchLifecycleEntrySize)
+            );
         }
         return packet;
     }
 
-    private static ulong RegisterManagedType<T>(T script) where T : AcaciaScript, new()
+    private static ulong RegisterManagedType<T>(T script)
+        where T : AcaciaScript, new()
     {
         Type type = typeof(T);
         string name = type.FullName ?? type.Name;
         ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(name));
         if (typeId == 0)
             typeId = 1;
-        ScriptRuntime.RegisterManagedScriptFactory<T>(
-            typeId,
-            script.ScriptLayoutId,
-            name,
-            0,
-            static () => new T());
+        ScriptRuntime.RegisterManagedScriptFactory<T>(typeId, script.ScriptLayoutId, name, 0, static () => new T());
         return typeId;
     }
 
@@ -85,11 +80,13 @@ public sealed partial class ScriptDispatchPacketTests {
         ulong typeId,
         ulong attachmentIdentity,
         bool includeLifecycle,
-        bool enabled = true)
+        bool enabled = true
+    )
     {
         int controlCount = includeLifecycle ? 3 : 1;
         int entriesOffset = ScriptPacketWire.Align8(
-            ScriptPacketWire.HeaderSize + controlCount * ScriptPacketWire.DispatchControlSize);
+            ScriptPacketWire.HeaderSize + controlCount * ScriptPacketWire.DispatchControlSize
+        );
         int awakeOffset = checked(entriesOffset + ScriptPacketWire.DispatchAttachmentEntrySize);
         int enableOffset = checked(awakeOffset + ScriptPacketWire.DispatchLifecycleEntrySize);
         int usedBytes = includeLifecycle
@@ -110,7 +107,9 @@ public sealed partial class ScriptDispatchPacketTests {
                 checked((uint)(usedBytes - entriesOffset)),
                 19,
                 0,
-                7));
+                7
+            )
+        );
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
             new ScriptDispatchControlRecord(
@@ -118,7 +117,9 @@ public sealed partial class ScriptDispatchPacketTests {
                 checked((uint)entriesOffset),
                 1,
                 1,
-                0));
+                0
+            )
+        );
         ScriptPacketWire.WriteDispatchAttachmentEntry(
             packet.AsSpan(entriesOffset),
             new ScriptDispatchAttachmentEntry(
@@ -126,30 +127,21 @@ public sealed partial class ScriptDispatchPacketTests {
                 AttachmentEntityBits,
                 typeId,
                 attachmentIdentity,
-                enabled ? (byte)1 : (byte)0));
+                enabled ? (byte)1 : (byte)0
+            )
+        );
         if (!includeLifecycle)
             return packet;
 
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize),
-            new ScriptDispatchControlRecord(
-                ScriptDispatchControlKind.Awake,
-                checked((uint)awakeOffset),
-                1,
-                1,
-                0));
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.Awake, checked((uint)awakeOffset), 1, 1, 0)
+        );
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(ScriptPacketWire.HeaderSize + 2 * ScriptPacketWire.DispatchControlSize),
-            new ScriptDispatchControlRecord(
-                ScriptDispatchControlKind.Enable,
-                checked((uint)enableOffset),
-                1,
-                1,
-                0));
-        var lifecycle = new ScriptDispatchLifecycleEntry(
-            gcHandle,
-            AttachmentEntityBits,
-            typeId);
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.Enable, checked((uint)enableOffset), 1, 1, 0)
+        );
+        var lifecycle = new ScriptDispatchLifecycleEntry(gcHandle, AttachmentEntityBits, typeId);
         ScriptPacketWire.WriteDispatchLifecycleEntry(packet.AsSpan(awakeOffset), lifecycle);
         ScriptPacketWire.WriteDispatchLifecycleEntry(packet.AsSpan(enableOffset), lifecycle);
         return packet;
@@ -173,26 +165,23 @@ public sealed partial class ScriptDispatchPacketTests {
                 0,
                 17,
                 0,
-                7));
+                7
+            )
+        );
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
-            new ScriptDispatchControlRecord(
-                ScriptDispatchControlKind.EntityDestroyed,
-                0,
-                0,
-                1,
-                entityBits));
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.EntityDestroyed, 0, 0, 1, entityBits)
+        );
         return packet;
     }
 
     private static byte[] BuildUpdatePhase(
         ReadOnlySpan<ulong> handles,
-        ScriptDispatchEntryFlags flags = ScriptDispatchEntryFlags.Invoke)
+        ScriptDispatchEntryFlags flags = ScriptDispatchEntryFlags.Invoke
+    )
     {
-        int entriesOffset = ScriptPacketWire.Align8(
-            ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
-        int usedBytes = checked(
-            entriesOffset + handles.Length * ScriptPacketWire.DispatchPhaseEntrySize);
+        int entriesOffset = ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
+        int usedBytes = checked(entriesOffset + handles.Length * ScriptPacketWire.DispatchPhaseEntrySize);
         var packet = new byte[usedBytes];
         ScriptPacketWire.WriteHeader(
             packet,
@@ -208,7 +197,9 @@ public sealed partial class ScriptDispatchPacketTests {
                 checked((uint)(handles.Length * ScriptPacketWire.DispatchPhaseEntrySize)),
                 18,
                 0,
-                7));
+                7
+            )
+        );
         ScriptPacketWire.WriteDispatchPhase(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
             new ScriptDispatchPhaseRecord(
@@ -216,18 +207,18 @@ public sealed partial class ScriptDispatchPacketTests {
                 checked((uint)entriesOffset),
                 checked((uint)handles.Length),
                 1,
-                1f / 60f));
+                1f / 60f
+            )
+        );
         for (int index = 0; index < handles.Length; index++)
         {
             ScriptPacketWire.WriteDispatchPhaseEntry(
                 packet.AsSpan(
                     entriesOffset + index * ScriptPacketWire.DispatchPhaseEntrySize,
-                    ScriptPacketWire.DispatchPhaseEntrySize),
-                new ScriptDispatchPhaseEntry(
-                    handles[index],
-                    checked(0x0000000100000001UL + (ulong)index),
-                    1,
-                    flags));
+                    ScriptPacketWire.DispatchPhaseEntrySize
+                ),
+                new ScriptDispatchPhaseEntry(handles[index], checked(0x0000000100000001UL + (ulong)index), 1, flags)
+            );
         }
         return packet;
     }

@@ -9,7 +9,8 @@ public partial class TimelinePlayer
         IReadOnlyDictionary<string, Node?>? Nodes,
         IReadOnlyDictionary<string, TimelinePlayer?>? TimeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? Assets,
-        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? Timelines);
+        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? Timelines
+    );
 
     [SerializeField]
     private AssetRef<TimelineAsset> _timelineAsset;
@@ -58,8 +59,7 @@ public partial class TimelinePlayer
     // Unit tests capture the errors the player logs here instead of calling the native log.
     private static Action<string> s_errorSink = LogError;
 
-    internal static void SetErrorSinkForTests(Action<string>? errorSink) =>
-        s_errorSink = errorSink ?? LogError;
+    internal static void SetErrorSinkForTests(Action<string>? errorSink) => s_errorSink = errorSink ?? LogError;
 
     private static void LogError(string message) => Debug.LogError(message, "Timeline");
 
@@ -67,14 +67,14 @@ public partial class TimelinePlayer
     /// Implements <see cref="IStart"/>. Loads <see cref="TimelineAssetRef"/> with the authored binding
     /// assignments, then honors <see cref="PlayOnStart"/>. Errors are logged and block playback.
     /// </summary>
-    public void Start() =>
-        StartWithAssignments(_nodeBindings, _timeControlBindings, _assetBindings, _timelineBindings);
+    public void Start() => StartWithAssignments(_nodeBindings, _timeControlBindings, _assetBindings, _timelineBindings);
 
     internal void StartWithAssignments(
         IReadOnlyDictionary<string, Node?>? nodes,
         IReadOnlyDictionary<string, TimelinePlayer?>? timeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? assets,
-        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? timelines)
+        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? timelines
+    )
     {
         var diagnostics = new List<TimelineValidationDiagnostic>();
         if (!_timelineAsset.IsEmpty && Timeline is null)
@@ -101,7 +101,8 @@ public partial class TimelinePlayer
         }
 
         bool hasError = ReportAuthoredDiagnostics(diagnostics);
-        if (PlayOnStart && !hasError) Play();
+        if (PlayOnStart && !hasError)
+            Play();
     }
 
     private bool ReportAuthoredDiagnostics(List<TimelineValidationDiagnostic> diagnostics)
@@ -110,7 +111,8 @@ public partial class TimelinePlayer
         bool hasError = false;
         foreach (var diagnostic in diagnostics)
         {
-            if (diagnostic.Severity != TimelineDiagnosticSeverity.Error) continue;
+            if (diagnostic.Severity != TimelineDiagnosticSeverity.Error)
+                continue;
             hasError = true;
             s_errorSink($"TimelinePlayer on {Entity}: {diagnostic.Message}");
         }
@@ -119,20 +121,32 @@ public partial class TimelinePlayer
 
     private void RefreshAuthoredTimeline()
     {
-        if (_authoredSource is not { } source || !source.Handle.IsLoaded
-            || source.Handle.Asset.Timeline is not { } asset || ReferenceEquals(asset, Timeline))
+        if (
+            _authoredSource is not { } source
+            || !source.Handle.IsLoaded
+            || source.Handle.Asset.Timeline is not { } asset
+            || ReferenceEquals(asset, Timeline)
+        )
             return;
 
         var diagnostics = new List<TimelineValidationDiagnostic>();
         var failures = new CallbackFailures();
         try
         {
-            var bindings = ResolveBindings(asset, source.Nodes, source.TimeControls, source.Assets, source.Timelines, diagnostics);
+            var bindings = ResolveBindings(
+                asset,
+                source.Nodes,
+                source.TimeControls,
+                source.Assets,
+                source.Timelines,
+                diagnostics
+            );
             AssignTimeline(asset, bindings, retainAuthoredSource: true, ref failures);
             _firedMarkers.Clear();
             _firedMethodCallClips.Clear();
             diagnostics.AddRange(Validate());
-            if (ReportAuthoredDiagnostics(diagnostics)) Stop(ref failures);
+            if (ReportAuthoredDiagnostics(diagnostics))
+                Stop(ref failures);
         }
         catch (Exception exception)
         {
@@ -157,7 +171,8 @@ public partial class TimelinePlayer
         IReadOnlyDictionary<string, TimelinePlayer?>? timeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? assets,
         IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? timelines,
-        List<TimelineValidationDiagnostic> diagnostics)
+        List<TimelineValidationDiagnostic> diagnostics
+    )
     {
         var bindings = new TimelineBindingSet();
         foreach (var slot in asset.Bindings)
@@ -190,7 +205,8 @@ public partial class TimelinePlayer
     private static TimelineDefinition? LoadTimeline(
         AssetRef<TimelineAsset> asset,
         TimelineBindingId? bindingId,
-        List<TimelineValidationDiagnostic> diagnostics)
+        List<TimelineValidationDiagnostic> diagnostics
+    )
     {
         using var handle = OpenTimeline(asset, bindingId, diagnostics);
         return handle?.Asset.Timeline;
@@ -199,17 +215,21 @@ public partial class TimelinePlayer
     private static AssetHandle<TimelineAsset>? OpenTimeline(
         AssetRef<TimelineAsset> asset,
         TimelineBindingId? bindingId,
-        List<TimelineValidationDiagnostic> diagnostics)
+        List<TimelineValidationDiagnostic> diagnostics
+    )
     {
         var handle = Assets.Load(asset);
         if (handle.IsLoaded && handle.Asset.Timeline is not null)
             return handle;
 
-        diagnostics.Add(new(
-            TimelineDiagnosticSeverity.Error,
-            "TimelineLoadFailed",
-            $"timeline asset '{asset}' could not be loaded: {handle.Error ?? "it built no timeline"}",
-            BindingId: bindingId));
+        diagnostics.Add(
+            new(
+                TimelineDiagnosticSeverity.Error,
+                "TimelineLoadFailed",
+                $"timeline asset '{asset}' could not be loaded: {handle.Error ?? "it built no timeline"}",
+                BindingId: bindingId
+            )
+        );
         handle.Dispose();
         return null;
     }

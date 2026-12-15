@@ -7,7 +7,8 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class DistanceJoint : Joint2D
 {
-    internal DistanceJoint(EntityRef entity) : base(entity) { }
+    internal DistanceJoint(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Maximum allowed distance between the two anchor points.</summary>
     public float MaxDistance

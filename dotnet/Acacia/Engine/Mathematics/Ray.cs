@@ -21,10 +21,14 @@ public readonly struct Ray : IEquatable<Ray>
     public Vector3 GetPoint(float distance) => Origin + Direction * distance;
 
     public bool Equals(Ray other) => Origin == other.Origin && Direction == other.Direction;
+
     public override bool Equals(object? obj) => obj is Ray r && Equals(r);
+
     public override int GetHashCode() => HashCode.Combine(Origin, Direction);
+
     public override string ToString() => $"Ray(Origin={Origin}, Direction={Direction})";
 
     public static bool operator ==(Ray left, Ray right) => left.Equals(right);
+
     public static bool operator !=(Ray left, Ray right) => !left.Equals(right);
 }

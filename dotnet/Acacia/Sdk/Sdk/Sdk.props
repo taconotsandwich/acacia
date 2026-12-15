@@ -2,8 +2,10 @@
   <PropertyGroup>
     <AcaciaSdkVersion>0.1.0</AcaciaSdkVersion>
     <AcaciaSdkRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</AcaciaSdkRoot>
-    <AcaciaProjectRoot Condition="'$(AcaciaProjectRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'acacia.toml'))</AcaciaProjectRoot>
-    <AcaciaCacheDir Condition="'$(AcaciaCacheDir)' == '' And '$(AcaciaProjectRoot)' != ''">$([MSBuild]::NormalizeDirectory('$(AcaciaProjectRoot)', 'caches', 'builds'))</AcaciaCacheDir>
+    <AcaciaProjectRoot Condition="'$(AcaciaProjectRoot)' == ''"
+      >$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'acacia.toml'))</AcaciaProjectRoot>
+    <AcaciaCacheDir Condition="'$(AcaciaCacheDir)' == '' And '$(AcaciaProjectRoot)' != ''"
+      >$([MSBuild]::NormalizeDirectory('$(AcaciaProjectRoot)', 'caches', 'builds'))</AcaciaCacheDir>
   </PropertyGroup>
 
   <!-- Redirect build outputs into caches/builds before Microsoft.NET.Sdk
@@ -13,15 +15,18 @@
   <PropertyGroup Condition="'$(AcaciaCacheDir)' != ''">
     <_AcaciaOutputSubdir>scripts</_AcaciaOutputSubdir>
     <_AcaciaOutputSubdir Condition="'$(AcaciaTestAssembly)' == 'true'">project-tests</_AcaciaOutputSubdir>
-    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">$(AcaciaCacheDir)$(_AcaciaOutputSubdir)/bin/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">$(AcaciaCacheDir)$(_AcaciaOutputSubdir)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''"
+      >$(AcaciaCacheDir)$(_AcaciaOutputSubdir)/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''"
+      >$(AcaciaCacheDir)$(_AcaciaOutputSubdir)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
   </PropertyGroup>
 
   <!-- Exclude conventional bin/obj trees under redirected projects, and keep
        project test sources out of normal builds unless AcaciaTestAssembly=true. -->
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
-    <DefaultItemExcludes Condition="'$(AcaciaTestAssembly)' != 'true' And '$(AcaciaProjectRoot)' != ''">$(DefaultItemExcludes);$([MSBuild]::NormalizeDirectory('$(AcaciaProjectRoot)', 'assets', 'scripts', 'csharp', 'Tests'))**/*.cs</DefaultItemExcludes>
+    <DefaultItemExcludes Condition="'$(AcaciaTestAssembly)' != 'true' And '$(AcaciaProjectRoot)' != ''"
+      >$(DefaultItemExcludes);$([MSBuild]::NormalizeDirectory('$(AcaciaProjectRoot)', 'assets', 'scripts', 'csharp', 'Tests'))**/*.cs</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup>

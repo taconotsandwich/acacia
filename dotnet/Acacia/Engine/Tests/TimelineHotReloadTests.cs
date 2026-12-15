@@ -24,7 +24,8 @@ public sealed class TimelineHotReloadTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var player in _players) player.OnDestroy();
+        foreach (var player in _players)
+            player.OnDestroy();
         PropertyTrackLamps.Placed.Remove(_first.Entity);
         PropertyTrackLamps.Placed.Remove(_second.Entity);
         TimelinePlayer.SetErrorSinkForTests(null);
@@ -119,8 +120,9 @@ public sealed class TimelineHotReloadTests : IDisposable
     public void Reload_WhenTheNewFactoryThrowsStopsWithoutRetryingEachFrame()
     {
         var (id, player) = Play();
-        TimelineRegistry.Register(LampIntensityTrack.AcaciaTrackTypeId,
-            () => throw new InvalidOperationException("factory failed"));
+        TimelineRegistry.Register(LampIntensityTrack.AcaciaTrackTypeId, () =>
+            throw new InvalidOperationException("factory failed")
+        );
         Reload(id, Document("20.0"));
 
         var error = Assert.Throws<InvalidOperationException>(() => Frame(player, 0.25f));
@@ -155,7 +157,10 @@ public sealed class TimelineHotReloadTests : IDisposable
         player.PlayOnStart = true;
         player.StartWithAssignments(
             new Dictionary<string, Node?> { ["Lamp"] = _first, ["Other"] = _second },
-            null, null, null);
+            null,
+            null,
+            null
+        );
         Assert.Empty(_errors);
         Frame(player, 0.25f);
         Assert.Equal(10f, _firstLamp.Intensity);
@@ -163,7 +168,8 @@ public sealed class TimelineHotReloadTests : IDisposable
     }
 
     private static string Document(string value, string binding = "Lamp") =>
-        TimelineAuthoredDocuments.OneKeyframe(LampIntensityTrack.AcaciaTrackTypeName, value)
+        TimelineAuthoredDocuments
+            .OneKeyframe(LampIntensityTrack.AcaciaTrackTypeName, value)
             .Replace("\"Lamp\"", $"\"{binding}\"", StringComparison.Ordinal);
 
     private static void Reload(AssetId id, string document) =>
@@ -180,10 +186,14 @@ public sealed class TimelineHotReloadTests : IDisposable
         private readonly ITrackBinder<float> _inner = new LampIntensityTrack();
 
         public string PropertyPath => _inner.PropertyPath;
+
         public void Apply(EntityRef entity, float value) => _inner.Apply(entity, value);
+
         public bool TryRead(EntityRef entity, out float value) => _inner.TryRead(entity, out value);
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
             _inner.Evaluate(entity, clip, localTime, normalizedTime);
+
         public void OnClipExit(EntityRef entity, TimelineClip clip) =>
             throw new InvalidOperationException("old clip exit failed");
     }

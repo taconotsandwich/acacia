@@ -6,14 +6,20 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TweenNativeLifecycleTests
 {
-    private static bool Available => NativeFfiFixture.IsAvailable("tween",
-        "acacia_tween_init", "acacia_tween_clip_play",
-        "acacia_events_drain", "acacia_test_world_install");
+    private static bool Available =>
+        NativeFfiFixture.IsAvailable(
+            "tween",
+            "acacia_tween_init",
+            "acacia_tween_clip_play",
+            "acacia_events_drain",
+            "acacia_test_world_install"
+        );
 
     [Fact]
     public void InitializingTwicePreservesActiveCallbacks()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4);
@@ -32,23 +38,33 @@ public sealed class TweenNativeLifecycleTests
     [Fact]
     public void TypedStartValuesValidateAgainstTheNativeTarget()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(8);
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            var position = TweenClip.FromTo(TweenTargets.LocalPosition3D(entity),
-                new Vector3(2, 3, 4), Vector3.One, 1).Play();
+            var position = TweenClip
+                .FromTo(TweenTargets.LocalPosition3D(entity), new Vector3(2, 3, 4), Vector3.One, 1)
+                .Play();
             position.Seek(0);
             Assert.Equal(new Vector3(2, 3, 4), new Transform3D(entity).LocalPosition);
-            var rotation = TweenClip.FromTo(TweenTargets.LocalRotation3D(entity),
-                new Quaternion(0, 0, 0, float.MaxValue), Quaternion.Identity, 1).Play();
+            var rotation = TweenClip
+                .FromTo(
+                    TweenTargets.LocalRotation3D(entity),
+                    new Quaternion(0, 0, 0, float.MaxValue),
+                    Quaternion.Identity,
+                    1
+                )
+                .Play();
             rotation.Seek(0);
             Assert.Equal(Quaternion.Identity, new Transform3D(entity).LocalRotation);
-            Assert.Throws<TweenException>(() => TweenClip.FromTo(
-                TweenTargets.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1));
-            Assert.Throws<TweenException>(() => TweenClip.FromTo(
-                TweenTargets.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1));
+            Assert.Throws<TweenException>(() =>
+                TweenClip.FromTo(TweenTargets.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1)
+            );
+            Assert.Throws<TweenException>(() =>
+                TweenClip.FromTo(TweenTargets.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1)
+            );
             var scale = TweenClip.FromTo(TweenTargets.UniformScale3D(entity), 0.5f, 2f, 1).Play();
             scale.Seek(0);
             Assert.Equal(new Vector3(0.5f), new Transform3D(entity).LocalScale);
@@ -59,7 +75,8 @@ public sealed class TweenNativeLifecycleTests
     [Fact]
     public void ResetReleasesPendingAndActiveCallbacksAndKeepsOldHandlesStale()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(8);
@@ -85,7 +102,8 @@ public sealed class TweenNativeLifecycleTests
     [Fact]
     public void RepeatedKillReclaimsBothCallbackOwners()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4);
@@ -105,14 +123,15 @@ public sealed class TweenNativeLifecycleTests
     [Fact]
     public void ReplacementAtFullCapacityReleasesOldDelegate()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4); // One callback reservation.
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            int oldInvocations = 0, newInvocations = 0;
-            var handle = Tween.Position(entity, Vector3.One, 1)
-                .OnComplete(() => oldInvocations++);
+            int oldInvocations = 0,
+                newInvocations = 0;
+            var handle = Tween.Position(entity, Vector3.One, 1).OnComplete(() => oldInvocations++);
             handle.OnComplete(() => newInvocations++);
             TweenPlugin.DrainCompletions();
             Assert.Equal(1, TweenCallbackRegistry.LiveCount);
@@ -127,7 +146,8 @@ public sealed class TweenNativeLifecycleTests
     [Fact]
     public void NativeBatchSurvivesAThrowingFirstCallback()
     {
-        if (!Available) return;
+        if (!Available)
+            return;
         WithWorld(() =>
         {
             TweenPlugin.Initialize(256);
@@ -136,11 +156,15 @@ public sealed class TweenNativeLifecycleTests
             for (int i = 0; i < 64; i++)
             {
                 int index = i;
-                Tween.Position(entity, Vector3.One, 1).OnComplete(() =>
-                {
-                    invoked++;
-                    if (index == 0) throw new InvalidOperationException("first callback");
-                }).Complete();
+                Tween
+                    .Position(entity, Vector3.One, 1)
+                    .OnComplete(() =>
+                    {
+                        invoked++;
+                        if (index == 0)
+                            throw new InvalidOperationException("first callback");
+                    })
+                    .Complete();
             }
             var error = Assert.Throws<AggregateException>(TweenPlugin.DrainCompletions);
             Assert.Single(error.InnerExceptions);
@@ -156,7 +180,10 @@ public sealed class TweenNativeLifecycleTests
         TweenCallbackRegistry.Clear();
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { test(); }
+        try
+        {
+            test();
+        }
         finally
         {
             TweenCallbackRegistry.Clear();

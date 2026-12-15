@@ -54,5 +54,6 @@ public readonly struct ParticleEmitParams3D
             Rotation,
             AngularVelocity,
             Color,
-            ApplyShapeToPosition);
+            ApplyShapeToPosition
+        );
 }

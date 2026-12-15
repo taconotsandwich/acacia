@@ -10,7 +10,8 @@ public readonly record struct AudioConcurrencyDecision(
     AudioConcurrencyReason Reason,
     AudioConcurrencyRule? Rule,
     ulong DspSample,
-    uint SampleRate)
+    uint SampleRate
+)
 {
     internal static AudioConcurrencyDecision DecodeEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
@@ -25,17 +26,21 @@ public readonly record struct AudioConcurrencyDecision(
         uint sampleRate = evt.U320;
         uint playback = evt.U321;
         uint replacement = evt.U322;
-        if (!EnumGuards.IsDefined((AudioConcurrencyDecisionKind)kind)
+        if (
+            !EnumGuards.IsDefined((AudioConcurrencyDecisionKind)kind)
             || !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)playbackKind)
             || !EnumGuards.IsDefined((AudioConcurrencyScope)scope)
             || !EnumGuards.IsDefined((AudioConcurrencyReason)reason)
             || (rule != byte.MaxValue && !EnumGuards.IsDefined((AudioConcurrencyRule)rule))
-            || sampleRate == 0)
+            || sampleRate == 0
+        )
             throw new InvalidOperationException("Invalid native concurrency decision.");
         bool stolen = kind == (byte)AudioConcurrencyDecisionKind.Stolen;
-        if (stolen
-            ? !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)replacementKind)
-            : replacementKind != byte.MaxValue)
+        if (
+            stolen
+                ? !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)replacementKind)
+                : replacementKind != byte.MaxValue
+        )
             throw new InvalidOperationException("Invalid native concurrency replacement.");
         return new(
             (AudioConcurrencyDecisionKind)kind,
@@ -47,6 +52,7 @@ public readonly record struct AudioConcurrencyDecision(
             (AudioConcurrencyReason)reason,
             rule == byte.MaxValue ? null : (AudioConcurrencyRule)rule,
             evt.U64Aux,
-            sampleRate);
+            sampleRate
+        );
     }
 }

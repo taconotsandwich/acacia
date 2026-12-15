@@ -37,9 +37,7 @@ public static partial class PlayModeRuntime
         internal bool[] Pending { get; }
     }
 
-    private readonly record struct EnterResponseRecordOwner(
-        EnterResponseOwnership Response,
-        int Index);
+    private readonly record struct EnterResponseRecordOwner(EnterResponseOwnership Response, int Index);
 
     internal static void TrackGCHandle(ulong gcHandle)
     {
@@ -69,9 +67,7 @@ public static partial class PlayModeRuntime
         ReleaseTakenGCHandle(gcHandle, null);
     }
 
-    internal static void ReleaseDispatchedGCHandle(
-        ulong gcHandle,
-        AcaciaScript? behaviour)
+    internal static void ReleaseDispatchedGCHandle(ulong gcHandle, AcaciaScript? behaviour)
     {
         if (!TryTakeGCHandleOwnership(gcHandle))
             return;
@@ -94,9 +90,7 @@ public static partial class PlayModeRuntime
 
     private static void MarkResponseRecordReleased(ulong gcHandle)
     {
-        if (!EnterResponseRecords.Remove(
-                gcHandle,
-                out EnterResponseRecordOwner owner))
+        if (!EnterResponseRecords.Remove(gcHandle, out EnterResponseRecordOwner owner))
         {
             return;
         }
@@ -104,9 +98,7 @@ public static partial class PlayModeRuntime
         owner.Response.Pending[owner.Index] = false;
     }
 
-    private static void ReleaseTakenGCHandle(
-        ulong gcHandle,
-        AcaciaScript? knownBehaviour)
+    private static void ReleaseTakenGCHandle(ulong gcHandle, AcaciaScript? knownBehaviour)
     {
         AcaciaScript? behaviour = knownBehaviour;
         if (behaviour is null)
@@ -120,8 +112,7 @@ public static partial class PlayModeRuntime
             TryBestEffort(behaviour.UnbindAttachment);
         }
 
-        TryBestEffort(() =>
-            (FreeGCHandleForTests ?? MarshalHelper.Free)(gcHandle));
+        TryBestEffort(() => (FreeGCHandleForTests ?? MarshalHelper.Free)(gcHandle));
     }
 
     private static void TryBestEffort(Action action)
@@ -130,9 +121,7 @@ public static partial class PlayModeRuntime
         {
             action();
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     private static void RegisterEnterResponse(nint response, IReadOnlyList<ulong> handles)
@@ -146,9 +135,7 @@ public static partial class PlayModeRuntime
             EnterResponses.Add(response, ownership);
             for (int index = 0; index < ownership.Handles.Length; index++)
             {
-                EnterResponseRecords.Add(
-                    ownership.Handles[index],
-                    new EnterResponseRecordOwner(ownership, index));
+                EnterResponseRecords.Add(ownership.Handles[index], new EnterResponseRecordOwner(ownership, index));
             }
         }
     }
@@ -222,7 +209,8 @@ public static partial class PlayModeRuntime
                     if (bufLen - offset < 10)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: entity/name header requires 10 bytes");
+                            $"managed play-enter request is truncated at byte {offset}: entity/name header requires 10 bytes"
+                        );
                     }
                     ulong entityBits = *(ulong*)(ptr + offset);
                     offset += 8;
@@ -232,7 +220,8 @@ public static partial class PlayModeRuntime
                     if (nameLen > bufLen - offset)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: script name requires {nameLen} bytes");
+                            $"managed play-enter request is truncated at byte {offset}: script name requires {nameLen} bytes"
+                        );
                     }
 
                     var scriptName = System.Text.Encoding.UTF8.GetString(ptr + offset, nameLen);
@@ -241,7 +230,8 @@ public static partial class PlayModeRuntime
                     if (bufLen - offset < 4)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: field length requires 4 bytes");
+                            $"managed play-enter request is truncated at byte {offset}: field length requires 4 bytes"
+                        );
                     }
                     uint fieldPayloadLen = *(uint*)(ptr + offset);
                     offset += 4;
@@ -250,7 +240,8 @@ public static partial class PlayModeRuntime
                     if (fieldLen > bufLen - offset)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: field payload requires {fieldLen} bytes");
+                            $"managed play-enter request is truncated at byte {offset}: field payload requires {fieldLen} bytes"
+                        );
                     }
 
                     offset += fieldLen;
@@ -262,21 +253,27 @@ public static partial class PlayModeRuntime
                     if (quarantined.Contains(scriptName))
                     {
                         Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, skipping");
+                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, skipping"
+                        );
                         continue;
                     }
 
-                    if (!ScriptRuntime.TryCreateScriptByName(
-                        scriptName,
-                        out ulong typeId,
-                        out ushort mask,
-                        out AcaciaScript? behaviour))
+                    if (
+                        !ScriptRuntime.TryCreateScriptByName(
+                            scriptName,
+                            out ulong typeId,
+                            out ushort mask,
+                            out AcaciaScript? behaviour
+                        )
+                    )
                     {
                         Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', skipping");
+                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', skipping"
+                        );
                         continue;
                     }
-                    if (behaviour == null) continue;
+                    if (behaviour == null)
+                        continue;
 
                     // Bind entity. A dimensional script on a node lacking the
                     // matching transform throws here; contain it per script so a
@@ -371,9 +368,9 @@ public static partial class PlayModeRuntime
         {
             TryBestEffort(behaviour.UnbindAttachment);
             Console.Error.WriteLine(
-                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}");
+                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}"
+            );
             return false;
         }
     }
-
 }

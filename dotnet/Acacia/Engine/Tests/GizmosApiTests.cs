@@ -20,12 +20,7 @@ public class GizmosApiTests
         try
         {
             var iconGuid = new Guid("12345678-9abc-def0-1234-56789abcdef0");
-            Span<Vector2> tri = stackalloc Vector2[]
-            {
-                new(0f, 0f),
-                new(2f, 0f),
-                new(1f, 3f),
-            };
+            Span<Vector2> tri = stackalloc Vector2[] { new(0f, 0f), new(2f, 0f), new(1f, 3f) };
 
             Gizmos2D.Line(new Vector2(1f, 2f), new Vector2(3f, 4f), Color.Red);
             Gizmos2D.PolygonFilled(tri, Color.Green);
@@ -86,27 +81,20 @@ public class GizmosApiTests
         Gizmos3D.ResetForTests();
         try
         {
-            var pose = new NodePose3D(
-                new Vector3(1f, 2f, 3f),
-                Quaternion.Identity,
-                new Vector3(2f, 3f, 4f));
+            var pose = new NodePose3D(new Vector3(1f, 2f, 3f), Quaternion.Identity, new Vector3(2f, 3f, 4f));
             var frustum = new Frustum(
                 new AcaciaPlane(Vector3.UnitX, 1f),
                 new AcaciaPlane(-Vector3.UnitX, 2f),
                 new AcaciaPlane(Vector3.UnitY, 3f),
                 new AcaciaPlane(-Vector3.UnitY, 4f),
                 new AcaciaPlane(Vector3.UnitZ, 5f),
-                new AcaciaPlane(-Vector3.UnitZ, 6f));
+                new AcaciaPlane(-Vector3.UnitZ, 6f)
+            );
 
             Gizmos3D.WireBox(pose, new Vector3(1f, 2f, 3f), Color.Red);
             Gizmos3D.Frustum(frustum, Color.Blue);
             Gizmos3D.Plane(new AcaciaPlane(Vector3.UnitY, 3f), 4f, Color.Green);
-            ReadOnlySpan<Vector3> meshVertices = stackalloc Vector3[]
-            {
-                Vector3.Zero,
-                Vector3.UnitX,
-                Vector3.UnitY,
-            };
+            ReadOnlySpan<Vector3> meshVertices = stackalloc Vector3[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY };
             ReadOnlySpan<uint> meshIndices = stackalloc uint[] { 0u, 1u, 2u };
             Gizmos3D.MeshFilled(meshVertices, meshIndices, Color.White);
 
@@ -166,8 +154,11 @@ public class GizmosApiTests
             Assert.False(Gizmos2D.PopMatrix());
 
             using (GizmoScope3D s1 = Gizmos3D.WithColor(Color.Red))
-            using (GizmoScope3D s2 = Gizmos3D.WithPose(
-                new NodePose3D(new Vector3(4f, 0f, 0f), Quaternion.Identity, Vector3.One)))
+            using (
+                GizmoScope3D s2 = Gizmos3D.WithPose(
+                    new NodePose3D(new Vector3(4f, 0f, 0f), Quaternion.Identity, Vector3.One)
+                )
+            )
             {
                 Gizmos3D.Line(Vector3.Zero, Vector3.UnitZ, Color.White);
                 s2.Dispose();
@@ -283,18 +274,17 @@ public class GizmosApiTests
         try
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos2D.Circle(Vector2.Zero, -1f, Color.White));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => Gizmos2D.Line(new Vector2(float.NaN, 0f), Vector2.One, Color.White));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Gizmos2D.Line(new Vector2(float.NaN, 0f), Vector2.One, Color.White)
+            );
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.WithDuration(-0.5f));
             Assert.Throws<ArgumentNullException>(() => Gizmos3D.Label(Vector3.Zero, null!, Color.White));
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos3D.Label(Vector3.Zero, "x", Color.White, 0f));
             Assert.Throws<EncoderFallbackException>(() => Gizmos3D.Label(Vector3.Zero, "\uD800", Color.White));
             Assert.Throws<ArgumentNullException>(() => Gizmos2D.Asset(NodePose2D.Identity, null!));
             Assert.Throws<ArgumentOutOfRangeException>(() => GizmoStyle.Default.WithLineWidth(0f));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => GizmoConfig.SetGroupStyle(GizmoGroup.General, 0f, 1f));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => GizmoConfig.SetGroupStyle(GizmoGroup.General, 1f, 1.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => GizmoConfig.SetGroupStyle(GizmoGroup.General, 0f, 1f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => GizmoConfig.SetGroupStyle(GizmoGroup.General, 1f, 1.5f));
 
             Gizmos2D.Line(Vector2.Zero, Vector2.One, Color.White);
             byte[] bytes = Gizmos2D.CaptureAndResetForTests();
@@ -322,11 +312,7 @@ public class GizmosApiTests
             Assert.Equal(6f, BinaryPrimitives.ReadSingleLittleEndian(bytes2.AsSpan(29, 4)));
             Assert.Equal(8 + 1 + 24 + 16, bytes2.Length);
 
-            Gizmos3D.Triangle(
-                new Vector3(1f, 2f, 3f),
-                new Vector3(4f, 5f, 6f),
-                new Vector3(7f, 8f, 9f),
-                Color.Green);
+            Gizmos3D.Triangle(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f), new Vector3(7f, 8f, 9f), Color.Green);
             byte[] bytes3 = Gizmos3D.CaptureAndResetForTests();
             AssertHeader(bytes3, expectedIs2D: false);
             Assert.Equal(0x48, bytes3[8]);

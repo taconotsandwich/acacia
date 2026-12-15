@@ -12,7 +12,9 @@ public sealed class EditorUndoTests
         var transport = new OperationTransport();
         using (EditorApi.InstallNativeHost(transport))
         {
-            EditorUndo.Execute(new CreateNodeOperation("Add logic", new("Logic", Dimension: Acacia.Engine.NodeDimension.General)));
+            EditorUndo.Execute(
+                new CreateNodeOperation("Add logic", new("Logic", Dimension: Acacia.Engine.NodeDimension.General))
+            );
         }
 
         using var request = JsonDocument.Parse(transport.Request!);
@@ -43,15 +45,11 @@ public sealed class EditorUndoTests
         {
             using (EditorUndo.BeginOperationScope("Add tile map"))
             {
-                using (EditorUndo.BeginOperationScope("Paint tiles"))
-                {
-                }
+                using (EditorUndo.BeginOperationScope("Paint tiles")) { }
             }
         }
 
-        Assert.Equal(
-            ["begin 'Add tile map' as 1", "begin 'Paint tiles' as 2", "end 2", "end 1"],
-            transport.Calls);
+        Assert.Equal(["begin 'Add tile map' as 1", "begin 'Paint tiles' as 2", "end 2", "end 1"], transport.Calls);
     }
 
     [Fact]
@@ -105,9 +103,7 @@ public sealed class EditorUndoTests
 
         private static string Response(string valueJson, string? error)
         {
-            var errorJson = error is null
-                ? "null"
-                : JsonSerializer.Serialize(new { kind = "State", message = error });
+            var errorJson = error is null ? "null" : JsonSerializer.Serialize(new { kind = "State", message = error });
             return $$"""
                 {
                   "value": {{valueJson}},

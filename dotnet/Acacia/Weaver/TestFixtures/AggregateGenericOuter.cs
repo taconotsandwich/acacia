@@ -10,6 +10,7 @@ public class AggregateGenericOuter<TOuter>
     {
         [SerializeField]
         private TOuter _outer = default!;
+
         [SerializeField]
         private TInner _inner = default!;
 

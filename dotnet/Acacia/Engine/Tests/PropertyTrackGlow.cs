@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-public sealed class PropertyTrackGlow : Asset
-{
-}
+public sealed class PropertyTrackGlow : Asset { }

@@ -45,7 +45,8 @@ public static partial class EditorPluginBootstrap
         {
             stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
-            projectIdentity = paths.State?.ProjectIdentity ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
+            projectIdentity = paths.State?.ProjectIdentity
+                ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
             bridge = new EditorHostBridge(host);
             loadContext = new EditorPluginLoadContext(paths.All);
@@ -56,14 +57,15 @@ public static partial class EditorPluginBootstrap
         internal ManagedEditorWindowHost Windows => host.Windows;
 
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
-            (stateStore is null) == (previous.stateStore is null) &&
-            string.Equals(projectIdentity, previous.projectIdentity, StringComparison.Ordinal);
+            (stateStore is null) == (previous.stateStore is null)
+            && string.Equals(projectIdentity, previous.projectIdentity, StringComparison.Ordinal);
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => host.Overlays;
 
         /// <summary>The settings pages this session declares and the one Project Settings shows.</summary>
-        internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } = new(Array.Empty<SettingsPageEntry>());
+        internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } =
+            new(Array.Empty<SettingsPageEntry>());
 
         internal EditorToolHost Tools { get; } = new();
 
@@ -105,12 +107,18 @@ public static partial class EditorPluginBootstrap
                         .GroupBy(source => source.Assembly)
                         .ToDictionary(group => group.Key, group => group.Max(source => source.Level));
                     session.assemblies = ReferenceOrder(levels.Keys.ToArray());
-                    var assemblies = session.assemblies
-                        .Select(assembly => (Level: levels[assembly], Assembly: assembly))
+                    var assemblies = session
+                        .assemblies.Select(assembly => (Level: levels[assembly], Assembly: assembly))
                         .ToArray();
                     var enginePackages = paths.EnginePackages.ToHashSet(StringComparer.Ordinal);
                     var tables = assemblies
-                        .Select(source => (source.Level, source.Assembly, Table: EditorDeclarationTable.Read(source.Assembly, enginePackages)))
+                        .Select(source =>
+                            (
+                                source.Level,
+                                source.Assembly,
+                                Table: EditorDeclarationTable.Read(source.Assembly, enginePackages)
+                            )
+                        )
                         .Where(source => source.Table is not null)
                         .Select(source => (source.Level, source.Assembly, Table: source.Table!))
                         .ToArray();
@@ -136,14 +144,17 @@ public static partial class EditorPluginBootstrap
                     session.validators = tables.SelectMany(source => source.Table.Validators).ToArray();
                     session.windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
                     session.buildProcessors = new ManagedBuildProcessors(
-                        tables.SelectMany(source => source.Table.BuildProcessors));
+                        tables.SelectMany(source => source.Table.BuildProcessors)
+                    );
                     session.assetPostprocessors = new ManagedAssetPostprocessors(
-                        tables.SelectMany(source => source.Table.AssetPostprocessors));
+                        tables.SelectMany(source => source.Table.AssetPostprocessors)
+                    );
                     static string Name(Assembly assembly) =>
                         assembly.GetName().Name ?? assembly.FullName ?? string.Empty;
                     session.ComponentEditors = ComponentEditorRegistry.Create(
                         tables.Select(source => (source.Level, Name(source.Assembly), source.Table.ComponentEditors)),
-                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers)));
+                        tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers))
+                    );
                     session.Declarations = CreateDeclarations(
                         session.assemblies,
                         session.hooks,
@@ -152,7 +163,8 @@ public static partial class EditorPluginBootstrap
                         session.ComponentEditors,
                         session.buildProcessors.Types,
                         session.assetPostprocessors.Types,
-                        session.Agentic.Declarations);
+                        session.Agentic.Declarations
+                    );
                 });
                 return session;
             }
@@ -178,7 +190,9 @@ public static partial class EditorPluginBootstrap
                 host.Windows.BeginInitialization();
                 RunHooks(EditorHook.CodeLoaded);
                 previous ??= ReadWindowState();
-                var restored = previous.Select(state => (state.Id, state.DeclarationId, Window: Restore(state))).ToArray();
+                var restored = previous
+                    .Select(state => (state.Id, state.DeclarationId, Window: Restore(state)))
+                    .ToArray();
                 foreach (var (id, declarationId, window) in restored)
                     host.Windows.StageRestored(id, declarationId, window);
                 RunHooks(EditorHook.CodeInitializing);
@@ -206,7 +220,8 @@ public static partial class EditorPluginBootstrap
                     ComponentEditors,
                     buildProcessors.Types,
                     assetPostprocessors.Types,
-                    Agentic.Declarations);
+                    Agentic.Declarations
+                );
             });
         }
 
@@ -232,7 +247,12 @@ public static partial class EditorPluginBootstrap
 
         private IReadOnlyList<EditorWindowState> ReadWindowState()
         {
-            try { return ignoreSavedState ? Array.Empty<EditorWindowState>() : stateStore?.Read() ?? Array.Empty<EditorWindowState>(); }
+            try
+            {
+                return ignoreSavedState
+                    ? Array.Empty<EditorWindowState>()
+                    : stateStore?.Read() ?? Array.Empty<EditorWindowState>();
+            }
             catch (Exception error)
             {
                 EditorReports.Warn($"Acacia editor window state could not be loaded: {error.Message}");
@@ -249,7 +269,10 @@ public static partial class EditorPluginBootstrap
 
             var stopped = false;
             Invoke(() => stopped = Agentic.TryStop());
-            if (!stopped) throw new InvalidOperationException("Agentic tasks are still cancelling; retry retirement after they settle");
+            if (!stopped)
+                throw new InvalidOperationException(
+                    "Agentic tasks are still cancelling; retry retirement after they settle"
+                );
 
             var captured = Array.Empty<EditorWindowState>();
             try
@@ -265,8 +288,13 @@ public static partial class EditorPluginBootstrap
                         ComponentEditors.Close();
                         if (capture)
                         {
-                            captured = closed.Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window)).ToArray();
-                            try { stateStore?.Write(captured); }
+                            captured = closed
+                                .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
+                                .ToArray();
+                            try
+                            {
+                                stateStore?.Write(captured);
+                            }
                             catch (Exception error)
                             {
                                 EditorReports.Warn($"Acacia editor window state could not be saved: {error.Message}");
@@ -364,7 +392,8 @@ public static partial class EditorPluginBootstrap
                     catch (Exception error)
                     {
                         EditorReports.Error(
-                            $"Acacia editor menu validator for '{validator.CommandId}' failed: {error}");
+                            $"Acacia editor menu validator for '{validator.CommandId}' failed: {error}"
+                        );
                         enabled = false;
                     }
 
@@ -425,14 +454,23 @@ public static partial class EditorPluginBootstrap
         {
             var arguments = call.Arguments;
             var provider = host.Declarations.PreviewProvider(arguments.Provider)
-                ?? throw new InvalidOperationException($"No asset preview provider '{arguments.Provider}' is registered.");
+                ?? throw new InvalidOperationException(
+                    $"No asset preview provider '{arguments.Provider}' is registered."
+                );
             switch (call.Operation)
             {
                 case "assetPreviewOpen":
-                    return AssetPreviewReply.Of(provider.Open(new AssetPreviewRequest(
-                        arguments.Request,
-                        arguments.Project ?? throw new InvalidOperationException("An asset preview open has no project."),
-                        arguments.Asset ?? throw new InvalidOperationException("An asset preview open has no asset."))));
+                    return AssetPreviewReply.Of(
+                        provider.Open(
+                            new AssetPreviewRequest(
+                                arguments.Request,
+                                arguments.Project
+                                    ?? throw new InvalidOperationException("An asset preview open has no project."),
+                                arguments.Asset
+                                    ?? throw new InvalidOperationException("An asset preview open has no asset.")
+                            )
+                        )
+                    );
                 case "assetPreviewPoll":
                     return AssetPreviewReply.Of(provider.Poll(arguments.Request));
                 case "assetPreviewRelease":
@@ -479,7 +517,8 @@ public static partial class EditorPluginBootstrap
                 catch (Exception error)
                 {
                     EditorReports.Error(
-                        $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}");
+                        $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}"
+                    );
                 }
             }
         }
@@ -494,8 +533,9 @@ public static partial class EditorPluginBootstrap
                 if (ids.Length == 0)
                 {
                     EditorReports.Error(
-                        $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' names window " +
-                        $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left out.");
+                        $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' names window "
+                            + $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left out."
+                    );
                     continue;
                 }
 
@@ -508,7 +548,8 @@ public static partial class EditorPluginBootstrap
                     catch (Exception error)
                     {
                         EditorReports.Error(
-                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: {error.Message}");
+                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: {error.Message}"
+                        );
                     }
                 }
             }
@@ -521,7 +562,8 @@ public static partial class EditorPluginBootstrap
             byte[] payload = Array.Empty<byte>();
             try
             {
-                if (entry is not null) payload = entry.Capture(window);
+                if (entry is not null)
+                    payload = entry.Capture(window);
             }
             catch (Exception error)
             {
@@ -531,7 +573,8 @@ public static partial class EditorPluginBootstrap
             return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload);
         }
 
-        private static string WindowTypeKey(Type type) => type.Assembly.GetName().Name + ":" + (type.FullName ?? type.Name);
+        private static string WindowTypeKey(Type type) =>
+            type.Assembly.GetName().Name + ":" + (type.FullName ?? type.Name);
 
         // A new instance of the reloaded window type with its captured value
         // tree read back strictly; null when the type is gone, has no
@@ -540,7 +583,8 @@ public static partial class EditorPluginBootstrap
         private EditorWindow? Restore(EditorWindowState state)
         {
             var entry = windowTypes.FirstOrDefault(candidate =>
-                string.Equals(WindowTypeKey(candidate.WindowType), state.TypeName, StringComparison.Ordinal));
+                string.Equals(WindowTypeKey(candidate.WindowType), state.TypeName, StringComparison.Ordinal)
+            );
             if (entry?.Create is null)
             {
                 return null;
@@ -549,7 +593,8 @@ public static partial class EditorPluginBootstrap
             EditorWindow window;
             try
             {
-                window = host.Windows.RestorationTarget(state.Id, state.DeclarationId, entry.WindowType) ?? entry.Create();
+                window = host.Windows.RestorationTarget(state.Id, state.DeclarationId, entry.WindowType)
+                    ?? entry.Create();
             }
             catch (Exception error)
             {
@@ -559,15 +604,17 @@ public static partial class EditorPluginBootstrap
 
             try
             {
-                if (state.Payload.Length != 0) entry.Restore(window, state.Payload);
+                if (state.Payload.Length != 0)
+                    entry.Restore(window, state.Payload);
             }
             catch (Exception error)
             {
                 string at = error is TreeValueException { Path.Length: > 0 } tree ? $"'{tree.Path}'" : "the root";
                 string detail = error is TreeValueException value ? value.Detail : error.Message;
                 EditorReports.Warn(
-                    $"Acacia editor window '{state.Id}' ({entry.WindowType.FullName}) state was dropped at {at} " +
-                    $"({detail.TrimEnd('.')}); the window opens with its defaults.");
+                    $"Acacia editor window '{state.Id}' ({entry.WindowType.FullName}) state was dropped at {at} "
+                        + $"({detail.TrimEnd('.')}); the window opens with its defaults."
+                );
                 return null;
             }
 
@@ -590,7 +637,8 @@ public static partial class EditorPluginBootstrap
                 foreach (var reference in assembly.GetReferencedAssemblies())
                 {
                     var match = loaded.FirstOrDefault(candidate =>
-                        AssemblyName.ReferenceMatchesDefinition(reference, candidate.GetName()));
+                        AssemblyName.ReferenceMatchesDefinition(reference, candidate.GetName())
+                    );
                     if (match is not null)
                     {
                         Visit(match);
@@ -610,9 +658,5 @@ public static partial class EditorPluginBootstrap
     }
 
     /// <summary>A window open when its session stopped, with its fields as an AVAL value tree.</summary>
-    internal sealed record EditorWindowState(
-        string Id,
-        string DeclarationId,
-        string TypeName,
-        byte[] Payload);
+    internal sealed record EditorWindowState(string Id, string DeclarationId, string TypeName, byte[] Payload);
 }

@@ -12,13 +12,20 @@ public sealed unsafe class MidiScheduler : IDisposable
         MidiQueueOptions resolved = options ?? new MidiQueueOptions();
         resolved.Validate();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_midi_scheduler_create(resolved.Capacity, resolved.MaxBytes, (IntPtr)(&handle)), "MIDI scheduler creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_midi_scheduler_create(resolved.Capacity, resolved.MaxBytes, (IntPtr)(&handle)),
+            "MIDI scheduler creation failed"
+        );
         _handle = handle;
     }
 
     private ulong Handle
     {
-        get { ObjectDisposedException.ThrowIf(_handle == 0, this); return _handle; }
+        get
+        {
+            ObjectDisposedException.ThrowIf(_handle == 0, this);
+            return _handle;
+        }
     }
 
     public MidiQueueStatus Status
@@ -28,13 +35,18 @@ public sealed unsafe class MidiScheduler : IDisposable
             lock (_gate)
             {
                 FfiMidiQueueStatus value;
-                AudioInterop.Check(NativeMethods.acacia_audio_midi_scheduler_status(Handle, (IntPtr)(&value)), "MIDI queue status failed");
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_midi_scheduler_status(Handle, (IntPtr)(&value)),
+                    "MIDI queue status failed"
+                );
                 return MidiQueueStatus.FromNative(value);
             }
         }
     }
 
-    public MidiScheduleId Schedule(ulong sample, MidiMessage message) => Schedule(AudioScheduledTime.AtSample(sample), message);
+    public MidiScheduleId Schedule(ulong sample, MidiMessage message) =>
+        Schedule(AudioScheduledTime.AtSample(sample), message);
+
     public MidiScheduleId Schedule(AudioScheduledTime at, MidiMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -43,15 +55,28 @@ public sealed unsafe class MidiScheduler : IDisposable
             var time = at.Native;
             ulong id;
             fixed (byte* data = message.Bytes)
-                AudioInterop.Check(NativeMethods.acacia_audio_midi_scheduler_schedule(Handle, time.Kind, time.Value,
-                    (IntPtr)data, message.Bytes.Length, (IntPtr)(&id)), "MIDI scheduling failed");
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_midi_scheduler_schedule(
+                        Handle,
+                        time.Kind,
+                        time.Value,
+                        (IntPtr)data,
+                        message.Bytes.Length,
+                        (IntPtr)(&id)
+                    ),
+                    "MIDI scheduling failed"
+                );
             return new(id);
         }
     }
 
     public bool Cancel(MidiScheduleId id)
     {
-        lock (_gate) return AudioInterop.ReadBool(NativeMethods.acacia_audio_midi_scheduler_cancel(Handle, id.Value), "MIDI cancellation failed");
+        lock (_gate)
+            return AudioInterop.ReadBool(
+                NativeMethods.acacia_audio_midi_scheduler_cancel(Handle, id.Value),
+                "MIDI cancellation failed"
+            );
     }
 
     public int Clear()
@@ -59,7 +84,8 @@ public sealed unsafe class MidiScheduler : IDisposable
         lock (_gate)
         {
             int count = NativeMethods.acacia_audio_midi_scheduler_clear(Handle);
-            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("MIDI queue clear failed"));
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("MIDI queue clear failed"));
             return count;
         }
     }
@@ -69,8 +95,14 @@ public sealed unsafe class MidiScheduler : IDisposable
         FfiMidiDispatchInfo value = default;
         int length;
         fixed (byte* data = destination)
-            length = NativeMethods.acacia_audio_midi_scheduler_read(Handle, (IntPtr)data, destination.Length, (IntPtr)(&value));
-        if (length < 0) throw new InvalidOperationException(NativeErrors.Describe("MIDI dispatch failed"));
+            length = NativeMethods.acacia_audio_midi_scheduler_read(
+                Handle,
+                (IntPtr)data,
+                destination.Length,
+                (IntPtr)(&value)
+            );
+        if (length < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("MIDI dispatch failed"));
         info = value;
         return length;
     }
@@ -81,7 +113,8 @@ public sealed unsafe class MidiScheduler : IDisposable
         lock (_gate)
         {
             int length = Read(destination, out var value);
-            if (length > destination.Length) throw new ArgumentException("MIDI destination is too short.", nameof(destination));
+            if (length > destination.Length)
+                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
             info = MidiDispatchInfo.FromNative(value);
             return length != 0;
         }
@@ -92,18 +125,21 @@ public sealed unsafe class MidiScheduler : IDisposable
         lock (_gate)
         {
             int length = Read(Span<byte>.Empty, out _);
-            if (length == 0) return null;
+            if (length == 0)
+                return null;
             byte[] bytes = new byte[length];
             while (true)
             {
                 length = Read(bytes, out var info);
-                if (length == 0) return null;
+                if (length == 0)
+                    return null;
                 if (length > bytes.Length)
                 {
                     bytes = new byte[Math.Min(MidiMessage.MaxBytes, Math.Max(length, bytes.Length * 2))];
                     continue;
                 }
-                if (length != bytes.Length) Array.Resize(ref bytes, length);
+                if (length != bytes.Length)
+                    Array.Resize(ref bytes, length);
                 return new(new(info.Id), info.ScheduledSample, info.ActualSample, MidiMessage.FromNative(bytes));
             }
         }
@@ -113,7 +149,8 @@ public sealed unsafe class MidiScheduler : IDisposable
     {
         lock (_gate)
         {
-            if (_handle == 0) return;
+            if (_handle == 0)
+                return;
             ulong handle = _handle;
             _handle = 0;
             AudioInterop.Check(NativeMethods.acacia_audio_midi_release(handle), "MIDI scheduler release failed");

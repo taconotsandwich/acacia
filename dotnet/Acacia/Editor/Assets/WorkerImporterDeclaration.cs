@@ -11,4 +11,5 @@ internal sealed record WorkerImporterDeclaration(
     string AlgorithmVersion,
     string Package,
     IReadOnlyList<string> Extensions,
-    string Stage);
+    string Stage
+);

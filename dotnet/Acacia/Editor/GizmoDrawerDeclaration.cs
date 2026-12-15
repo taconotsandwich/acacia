@@ -14,4 +14,5 @@ internal sealed record GizmoDrawerDeclaration(
     string TypeName,
     string Method,
     bool Selected,
-    bool NotSelected);
+    bool NotSelected
+);

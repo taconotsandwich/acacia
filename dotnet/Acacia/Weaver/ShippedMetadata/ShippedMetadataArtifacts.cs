@@ -10,4 +10,5 @@ public sealed record ShippedMetadataArtifacts(
     string DescriptorManifest,
     string BehaviorTaskManifest,
     string ZoneSchemaManifest,
-    IReadOnlyList<ShippedMetadataTypeFingerprint> TypeFingerprints);
+    IReadOnlyList<ShippedMetadataTypeFingerprint> TypeFingerprints
+);

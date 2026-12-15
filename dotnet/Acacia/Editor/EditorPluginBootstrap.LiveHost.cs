@@ -13,9 +13,12 @@ public static partial class EditorPluginBootstrap
     public static unsafe int ReadStartupError(byte* output, int capacity)
     {
         var bytes = startupError;
-        if (bytes is null) return 0;
-        if (output is null && capacity == 0) return bytes.Length;
-        if (output is null || capacity < bytes.Length) return -1;
+        if (bytes is null)
+            return 0;
+        if (output is null && capacity == 0)
+            return bytes.Length;
+        if (output is null || capacity < bytes.Length)
+            return -1;
         bytes.CopyTo(new Span<byte>(output, capacity));
         startupError = null;
         return bytes.Length;
@@ -25,16 +28,14 @@ public static partial class EditorPluginBootstrap
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupHost))]
-    public static unsafe void BindStartupHost(
-        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback) =>
+    public static unsafe void BindStartupHost(delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback) =>
         startupHostCallback = callback;
 
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> StartupHostCallback() =>
         startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
-    public static unsafe void BindStartupReports(
-        delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
+    public static unsafe void BindStartupReports(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
         EditorReports.Bind(callback);
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindPluginErrors))]
@@ -43,8 +44,8 @@ public static partial class EditorPluginBootstrap
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindPluginSignatureCheck))]
     public static unsafe void BindPluginSignatureCheck(
-        delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check) =>
-        NativePluginSignatures.BindHost(check);
+        delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check
+    ) => NativePluginSignatures.BindHost(check);
 
     [ThreadStatic]
     private static byte[]? windowSnapshot;
@@ -65,9 +66,12 @@ public static partial class EditorPluginBootstrap
         {
             using var request = JsonDocument.Parse(json);
             var root = request.RootElement;
-            startupSession!.Windows.CompleteClose(root.GetProperty("id").GetString()!,
-                root.GetProperty("instance").GetUInt64(), root.GetProperty("request").GetUInt64(),
-                root.GetProperty("decision").GetString()!);
+            startupSession!.Windows.CompleteClose(
+                root.GetProperty("id").GetString()!,
+                root.GetProperty("instance").GetUInt64(),
+                root.GetProperty("request").GetUInt64(),
+                root.GetProperty("decision").GetString()!
+            );
         });
 
     [UnmanagedCallersOnly(EntryPoint = nameof(UpdateStartupWindows))]
@@ -75,24 +79,30 @@ public static partial class EditorPluginBootstrap
     {
         var updated = false;
         var result = WithStartupSession(input, length, (session, json) =>
-            session.Invoke(() => updated = session.Windows.UpdateWindows(JsonSerializer.Deserialize<double>(json, JsonOptions))));
+            session.Invoke(() =>
+                updated = session.Windows.UpdateWindows(JsonSerializer.Deserialize<double>(json, JsonOptions))
+            )
+        );
         return result == 0 && updated ? 1 : result;
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(SetStartupWindowVisibility))]
     public static unsafe int SetStartupWindowVisibility(byte* input, int length) =>
-        InvokeStartupString(input, length, json => startupSession!.Windows.SetVisibility(
-            JsonSerializer.Deserialize<string[]>(json, JsonOptions)
-                ?? throw new ArgumentException("Window visibility must be an array.")));
+        InvokeStartupString(input, length, json =>
+            startupSession!.Windows.SetVisibility(
+                JsonSerializer.Deserialize<string[]>(json, JsonOptions)
+                    ?? throw new ArgumentException("Window visibility must be an array.")
+            )
+        );
 
     [UnmanagedCallersOnly(EntryPoint = nameof(FocusStartupWindow))]
-    public static unsafe int FocusStartupWindow(byte* input, int length) =>
-        InvokeStartupString(input, length, json =>
+    public static unsafe int FocusStartupWindow(byte* input, int length) => InvokeStartupString(input, length, json =>
         {
             using var request = JsonDocument.Parse(json);
             startupSession!.Windows.SetFocus(
                 request.RootElement.GetProperty("previous").GetString(),
-                request.RootElement.GetProperty("current").GetString());
+                request.RootElement.GetProperty("current").GetString()
+            );
         });
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupWindows))]
@@ -102,7 +112,8 @@ public static partial class EditorPluginBootstrap
             capacity,
             ref windowSnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(), JsonOptions),
-            "window");
+            "window"
+        );
 
     /// <summary>
     /// Read the live overlays of every open viewport as camelCase JSON
@@ -116,7 +127,8 @@ public static partial class EditorPluginBootstrap
             capacity,
             ref overlaySnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.Overlays.Snapshot(), JsonOptions),
-            "overlay");
+            "overlay"
+        );
 
     /// <summary>
     /// Read the settings page Project Settings shows as camelCase JSON
@@ -130,14 +142,16 @@ public static partial class EditorPluginBootstrap
             capacity,
             ref settingsPageSnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.SettingsPages.Snapshot(), JsonOptions),
-            "settings page");
+            "settings page"
+        );
 
     private static unsafe int ReadStartupSnapshot(
         byte* output,
         int capacity,
         ref byte[]? snapshot,
         Func<EditorPluginStartupSession, byte[]> take,
-        string what)
+        string what
+    )
     {
         try
         {

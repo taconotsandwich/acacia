@@ -24,7 +24,9 @@ public partial class SourceGeneratorTests
     [Fact]
     public void DataAssets_TwoReferenceImplementationsWithOneShortNameAreAnError()
     {
-        string source = AbilitySource(AbilityActions, """
+        string source = AbilitySource(
+            AbilityActions,
+            """
             [Serializable] public sealed class Step { [Reference] public AbilityAction? Action; }
 
             public sealed class AbilityData : AcaciaDataAsset
@@ -32,7 +34,8 @@ public partial class SourceGeneratorTests
                 [Reference] public List<AbilityAction> actions = new();
                 public List<Step> steps = new();
             }
-            """);
+            """
+        );
 
         RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -40,21 +43,25 @@ public partial class SourceGeneratorTests
         Assert.Equal(("ACASER002", DiagnosticSeverity.Error), (error.Id, error.Severity));
         Assert.Equal(
             "'[Reference]' base 'AbilityAction' has two implementations named 'ApplyDamageAction'",
-            error.GetMessage(CultureInfo.InvariantCulture));
+            error.GetMessage(CultureInfo.InvariantCulture)
+        );
         Assert.Equal("actions", LocationText(error));
     }
 
     [Fact]
     public void DataAssets_ReachedThroughAValueAlsoNeedDistinctShortNames()
     {
-        string source = AbilitySource(AbilityActions, """
+        string source = AbilitySource(
+            AbilityActions,
+            """
             [Serializable] public sealed class Step { [Reference] public AbilityAction? Action; }
 
             public sealed class AbilityData : AcaciaDataAsset
             {
                 public Step step = new();
             }
-            """);
+            """
+        );
 
         RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -66,9 +73,12 @@ public partial class SourceGeneratorTests
     [Fact]
     public void ShortNamesMatterOnlyForReferencesADataAssetReaches()
     {
-        string source = AbilitySource(AbilityActions, """
+        string source = AbilitySource(
+            AbilityActions,
+            """
             [Serializable] public sealed class SaveState { [Reference] public List<AbilityAction> actions = new(); }
-            """);
+            """
+        );
 
         RunTreeCodecGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -79,14 +89,15 @@ public partial class SourceGeneratorTests
     public void DataAssets_AReferenceImplementationWithAFieldNamedTypeIsAnError()
     {
         string source = AbilitySource(
-            "[Serializable] public abstract class AbilityAction { }\n" +
-            "[Serializable] public sealed class Rename : AbilityAction { public string type = \"\"; }",
+            "[Serializable] public abstract class AbilityAction { }\n"
+                + "[Serializable] public sealed class Rename : AbilityAction { public string type = \"\"; }",
             """
             public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public AbilityAction? action;
             }
-            """);
+            """
+        );
 
         RunTreeCodecGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -94,7 +105,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(("ACASER004", DiagnosticSeverity.Error), (error.Id, error.Severity));
         Assert.Equal(
             "'type' is a reserved key in data assets; '[Reference]' implementations cannot have a field named 'type'",
-            error.GetMessage(CultureInfo.InvariantCulture));
+            error.GetMessage(CultureInfo.InvariantCulture)
+        );
         Assert.Equal("type", LocationText(error));
     }
 
@@ -108,7 +120,8 @@ public partial class SourceGeneratorTests
             {
                 public List<DamageTypeRule> rules = new();
             }
-            """);
+            """
+        );
 
         RunTreeCodecGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -119,16 +132,21 @@ public partial class SourceGeneratorTests
     public void DataAssets_ReadReferencesByTheirShortOrCanonicalName()
     {
         string source = AbilitySource(
-            "[Serializable] public abstract class AbilityAction { }\n" +
-            "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }",
+            "[Serializable] public abstract class AbilityAction { }\n"
+                + "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }",
             """
             public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public List<AbilityAction> actions = new();
             }
-            """);
+            """
+        );
 
-        GeneratorRunResult result = RunTreeCodecGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string codecs = Assert.Single(result.GeneratedSources).SourceText.ToString();
@@ -153,7 +171,10 @@ public partial class SourceGeneratorTests
     public void DataAssets_AGenericImplementationTakesItsTypeArgumentsFromTheField()
     {
         GeneratorRunResult result = RunTreeCodecGenerator(
-            AbilitySource(Effects, OnHit), out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+            AbilitySource(Effects, OnHit),
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string codecs = Assert.Single(result.GeneratedSources).SourceText.ToString();
@@ -164,14 +185,19 @@ public partial class SourceGeneratorTests
     [Theory]
     [InlineData(
         "[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }",
-        "generic implementation 'Game.Spread<T, TRadius>' for 'Game.IEffect<Game.Fire>' has type parameters that cannot be inferred from the closed contract")]
+        "generic implementation 'Game.Spread<T, TRadius>' for 'Game.IEffect<Game.Fire>' has type parameters that cannot be inferred from the closed contract"
+    )]
     [InlineData(
         "[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }",
-        "generic implementation 'Game.Chill<T>' cannot be constructed for closed contract 'Game.IEffect<Game.Fire>' because its generic constraints are not satisfied")]
+        "generic implementation 'Game.Chill<T>' cannot be constructed for closed contract 'Game.IEffect<Game.Fire>' because its generic constraints are not satisfied"
+    )]
     public void DataAssets_AGenericImplementationThatCannotBeClosedIsAnError(string implementation, string reason)
     {
         RunTreeCodecGenerator(
-            AbilitySource(Effects + "\n" + implementation, OnHit), out _, out ImmutableArray<Diagnostic> diagnostics);
+            AbilitySource(Effects + "\n" + implementation, OnHit),
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Diagnostic error = Assert.Single(diagnostics);
         Assert.Equal(("ACASER001", DiagnosticSeverity.Error), (error.Id, error.Severity));
@@ -180,16 +206,25 @@ public partial class SourceGeneratorTests
     }
 
     [Theory]
-    [InlineData("[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }", "cannot be inferred from the closed contract")]
-    [InlineData("[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }", "generic constraints are not satisfied")]
+    [InlineData(
+        "[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }",
+        "cannot be inferred from the closed contract"
+    )]
+    [InlineData(
+        "[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }",
+        "generic constraints are not satisfied"
+    )]
     public void ScriptReferences_AGenericImplementationThatCannotBeClosedIsAnError(string implementation, string reason)
     {
-        string source = AbilitySource(Effects + "\n" + implementation, """
+        string source = AbilitySource(
+            Effects + "\n" + implementation,
+            """
             public partial class Caster : AcaciaScript
             {
                 [Reference] public IEffect<Fire>? effect;
             }
-            """);
+            """
+        );
 
         RunBehaviourGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
 
@@ -201,24 +236,34 @@ public partial class SourceGeneratorTests
     public void DataAssets_TheManifestListsTheImplementationsOfAReferenceField()
     {
         string source = AbilitySource(
-            "[Serializable] public abstract class AbilityAction { }\n" +
-            "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }\n" +
-            Effects,
+            "[Serializable] public abstract class AbilityAction { }\n"
+                + "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }\n"
+                + Effects,
             """
             public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public AbilityAction? action;
                 [Reference] public List<IEffect<Fire>> onHit = new();
             }
-            """);
+            """
+        );
 
-        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunDataAssetGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
-        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
-        JsonElement[] fields = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray())
-            .GetProperty("fields").EnumerateArray().ToArray();
+        JsonElement[] fields = Assert
+            .Single(document.RootElement.GetProperty("types").EnumerateArray())
+            .GetProperty("fields")
+            .EnumerateArray()
+            .ToArray();
         Assert.Equal(new[] { "action", "onHit" }, fields.Select(field => field.GetProperty("name").GetString()));
 
         JsonElement action = fields[0].GetProperty("type");
@@ -227,14 +272,21 @@ public partial class SourceGeneratorTests
         JsonElement onHit = fields[1].GetProperty("type");
         Assert.Equal("array", onHit.GetProperty("kind").GetString());
         Assert.Equal("reference", onHit.GetProperty("element").GetProperty("kind").GetString());
-        AssertContract(onHit.GetProperty("element").GetProperty("contract"), "Game.IEffect<Game.Fire>", "Game.Burn<Game.Fire>");
+        AssertContract(
+            onHit.GetProperty("element").GetProperty("contract"),
+            "Game.IEffect<Game.Fire>",
+            "Game.Burn<Game.Fire>"
+        );
 
         static void AssertContract(JsonElement contract, string declaredType, string implementer)
         {
             Assert.Equal(declaredType, contract.GetProperty("declared_type").GetString());
             JsonElement only = Assert.Single(contract.GetProperty("implementers").EnumerateArray());
             Assert.Equal(implementer, only.GetProperty("full_name").GetString());
-            Assert.Equal(XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(implementer)), only.GetProperty("type_id").GetUInt64());
+            Assert.Equal(
+                XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(implementer)),
+                only.GetProperty("type_id").GetUInt64()
+            );
         }
     }
 
@@ -252,5 +304,7 @@ public partial class SourceGeneratorTests
         """;
 
     private static string LocationText(Diagnostic diagnostic) =>
-        diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(diagnostic.Location.SourceSpan);
+        diagnostic
+            .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+            .ToString(diagnostic.Location.SourceSpan);
 }

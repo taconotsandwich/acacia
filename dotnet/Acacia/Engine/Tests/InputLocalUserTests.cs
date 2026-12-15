@@ -6,15 +6,19 @@ namespace Acacia.Engine.Tests;
 public sealed class InputLocalUserTests : IDisposable
 {
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
-    private const string Pads = """[{"id":7,"layout":"Gamepad","name":"First"},{"id":9,"layout":"Gamepad","name":"Second"}]""";
-    private const string Actions = """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
+    private const string Pads =
+        """[{"id":7,"layout":"Gamepad","name":"First"},{"id":9,"layout":"Gamepad","name":"Second"}]""";
+    private const string Actions =
+        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
 
-    public InputLocalUserTests() =>
-        ManagedServiceStartGate.BeginGeneration(static () => true, static () => { });
+    public InputLocalUserTests() => ManagedServiceStartGate.BeginGeneration(static () => true, static () => { });
 
     public void Dispose()
     {
-        try { InputSession.End(); }
+        try
+        {
+            InputSession.End();
+        }
         finally
         {
             _world.Dispose();

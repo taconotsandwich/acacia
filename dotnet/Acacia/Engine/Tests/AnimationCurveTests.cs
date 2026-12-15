@@ -23,9 +23,7 @@ public class AnimationCurveTests
     [Fact]
     public void FindSegment_BasicSamplePoints_HitExpectedSegments()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(0f, 0f), Kf(1f, 1f), Kf(2f, 2f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(0f, 0f), Kf(1f, 1f), Kf(2f, 2f) }, CurveInterpolation.Linear);
 
         var (idx, alpha) = curve.FindSegment(0f);
         Assert.Equal(0, idx);
@@ -51,9 +49,7 @@ public class AnimationCurveTests
     [Fact]
     public void FindSegment_OutOfRangeTimes_ClampToFirstAndLastSegments()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(1f, 0f), Kf(2f, 1f), Kf(3f, 2f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(1f, 0f), Kf(2f, 1f), Kf(3f, 2f) }, CurveInterpolation.Linear);
 
         var (idx, alpha) = curve.FindSegment(0f);
         Assert.Equal(0, idx);
@@ -67,9 +63,7 @@ public class AnimationCurveTests
     [Fact]
     public void Constructor_UnorderedKeyframes_AreSortedByTime()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(2f, 2f), Kf(0f, 0f), Kf(1f, 1f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(2f, 2f), Kf(0f, 0f), Kf(1f, 1f) }, CurveInterpolation.Linear);
 
         Assert.Equal(0f, curve.Keys[0].Time, Tol);
         Assert.Equal(1f, curve.Keys[1].Time, Tol);
@@ -84,9 +78,7 @@ public class AnimationCurveTests
     [Fact]
     public void SampleFloat_LinearMidpoint_ReturnsLerpedValue()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(0f, 1f), Kf(1f, 2f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(0f, 1f), Kf(1f, 2f) }, CurveInterpolation.Linear);
 
         Assert.Equal(1.5f, curve.Sample(0.5f), Tol);
     }
@@ -94,9 +86,7 @@ public class AnimationCurveTests
     [Fact]
     public void SampleFloat_LinearAtEndpoints_ReturnsKeyframeValuesExactly()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(0f, 1f), Kf(1f, 5f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(0f, 1f), Kf(1f, 5f) }, CurveInterpolation.Linear);
 
         Assert.Equal(1f, curve.Sample(0f), Tol);
         Assert.Equal(5f, curve.Sample(1f), Tol);
@@ -110,12 +100,9 @@ public class AnimationCurveTests
     public void SampleVec3_LinearMidpoint_ReturnsLerpedVector()
     {
         var curve = new Curve<Vector3>(
-            new[]
-            {
-                Kf(0f, Vector3.Zero),
-                Kf(1f, new Vector3(2f, 4f, 6f)),
-            },
-            CurveInterpolation.Linear);
+            new[] { Kf(0f, Vector3.Zero), Kf(1f, new Vector3(2f, 4f, 6f)) },
+            CurveInterpolation.Linear
+        );
 
         var v = curve.Sample(0.5f);
         Assert.Equal(1f, v.X, Tol);
@@ -138,9 +125,7 @@ public class AnimationCurveTests
 
         Assert.True(Quaternion.Dot(a, b) < 0f);
 
-        var curve = new Curve<Quaternion>(
-            new[] { Kf(0f, a), Kf(1f, b) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<Quaternion>(new[] { Kf(0f, a), Kf(1f, b) }, CurveInterpolation.Linear);
 
         var mid = curve.Sample(0.5f);
         // Shortest-arc slerp should match interpolating toward the equivalent positive quat.
@@ -157,18 +142,19 @@ public class AnimationCurveTests
     /// Sample times against stepped keys at 0, 1 and 2 s, each with the index of the key held
     /// there: the first key holds before the curve and the last one after it.
     /// </summary>
-    public static TheoryData<float, int> StepTimes => new()
-    {
-        { -1f, 0 },
-        { 0f, 0 },
-        { 0.5f, 0 },
-        { MathF.BitDecrement(1f), 0 },
-        { 1f, 1 },
-        { 1.5f, 1 },
-        { MathF.BitDecrement(2f), 1 },
-        { 2f, 2 },
-        { 99f, 2 },
-    };
+    public static TheoryData<float, int> StepTimes =>
+        new()
+        {
+            { -1f, 0 },
+            { 0f, 0 },
+            { 0.5f, 0 },
+            { MathF.BitDecrement(1f), 0 },
+            { 1f, 1 },
+            { 1.5f, 1 },
+            { MathF.BitDecrement(2f), 1 },
+            { 2f, 2 },
+            { 99f, 2 },
+        };
 
     [Theory]
     [MemberData(nameof(StepTimes))]
@@ -184,7 +170,8 @@ public class AnimationCurveTests
             static (c, t) => c.Sample(t),
             Quaternion.Identity,
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f),
-            Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2f));
+            Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2f)
+        );
         AssertStepHolds(time, held, static (c, t) => c.Sample(t), Color.Red, Color.Green, Color.Blue);
     }
 
@@ -215,9 +202,12 @@ public class AnimationCurveTests
         TimelineRegistry.Register<FloatRecorder>(typeId);
 
         // Off at 0 s and on at 1 s; the clip runs to 2 s and holds its end after that.
-        var clip = CurveClip("switch", 0f, 2f, new Curve<float>(
-            new[] { Kf(0f, 0f), Kf(1f, 1f) },
-            CurveInterpolation.Step));
+        var clip = CurveClip(
+            "switch",
+            0f,
+            2f,
+            new Curve<float>(new[] { Kf(0f, 0f), Kf(1f, 1f) }, CurveInterpolation.Step)
+        );
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var track = Track("Switch", typeId);
         track.AddClip(clip);
@@ -237,13 +227,20 @@ public class AnimationCurveTests
         Assert.Equal(new[] { 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f }, recorder.Applied);
     }
 
-    private enum Lamp { Off, On, Blinking }
+    private enum Lamp
+    {
+        Off,
+        On,
+        Blinking,
+    }
 
     /// <summary>Records every value the blend coordinator applies to the track.</summary>
     private sealed class FloatRecorder : ITrackBinder<float>
     {
         public readonly List<float> Applied = new();
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, float value) => Applied.Add(value);
     }
 
@@ -251,8 +248,7 @@ public class AnimationCurveTests
     /// Keys <paramref name="values"/> one second apart from 0 s on a stepped curve, and assert
     /// <paramref name="sample"/> at <paramref name="time"/> returns the value at <paramref name="held"/>.
     /// </summary>
-    private static void AssertStepHolds<T>(
-        float time, int held, Func<Curve<T>, float, T> sample, params T[] values)
+    private static void AssertStepHolds<T>(float time, int held, Func<Curve<T>, float, T> sample, params T[] values)
     {
         var curve = new Curve<T>(values.Select((value, i) => Kf((float)i, value)), CurveInterpolation.Step);
         Assert.Equal(values[held], sample(curve, time));
@@ -299,9 +295,7 @@ public class AnimationCurveTests
     [Fact]
     public void Duration_ReturnsLastKeyframeTime()
     {
-        var curve = new Curve<float>(
-            new[] { Kf(0f, 0f), Kf(1.25f, 1f), Kf(3f, 2f) },
-            CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { Kf(0f, 0f), Kf(1.25f, 1f), Kf(3f, 2f) }, CurveInterpolation.Linear);
         Assert.Equal(3f, curve.Duration, Tol);
     }
 }

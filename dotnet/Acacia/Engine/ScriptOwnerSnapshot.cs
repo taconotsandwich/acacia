@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptOwnerSnapshot(
@@ -13,4 +12,5 @@ internal readonly record struct ScriptOwnerSnapshot(
     uint ReferencesOffset,
     uint ReferenceCount,
     uint CanonicalNameOffset,
-    uint CanonicalNameLength);
+    uint CanonicalNameLength
+);

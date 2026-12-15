@@ -1,4 +1,3 @@
-
 #nullable enable
 
 namespace Acacia.Engine.Behavior;

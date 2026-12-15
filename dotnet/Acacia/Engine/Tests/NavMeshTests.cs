@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -87,7 +86,8 @@ public class NavMeshTests
             bidirectional: true,
             area: 3,
             width: 0.75f,
-            tag: "Jump");
+            tag: "Jump"
+        );
         Assert.Equal(new Vector3(1, 2, 3), link.Start);
         Assert.Equal(new Vector3(4, 5, 6), link.End);
         Assert.True(link.Bidirectional);
@@ -191,26 +191,35 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent3D_Radius_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef())
-        {
-            Radius = 1.25f,
-        };
+        var agent = new NavMeshAgent3D(new EntityRef()) { Radius = 1.25f };
         Assert.Equal(1.25f, agent.Radius);
     }
 
     [Fact]
     public void NavigationWorld_StaticQueries_RejectInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavigationWorld3D.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
-            _ = NavigationWorld3D.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), cancellationToken: TestContext.Current.CancellationToken);
+            _ = NavigationWorld3D.FindPathAsync(
+                Vector3.Zero,
+                new Vector3(float.PositiveInfinity, 0f, 0f),
+                cancellationToken: TestContext.Current.CancellationToken
+            );
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.SamplePosition(Vector3.Zero, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.FindPath(new Vector2(float.NaN, 0f), Vector2.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavigationWorld3D.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavigationWorld2D.FindPath(new Vector2(float.NaN, 0f), Vector2.Zero)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.SamplePosition(Vector2.Zero, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.Raycast(Vector2.Zero, new Vector2(float.NaN, 0f), out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavigationWorld2D.Raycast(Vector2.Zero, new Vector2(float.NaN, 0f), out _)
+        );
     }
 
     [Fact]
@@ -259,11 +268,7 @@ public class NavMeshTests
     [Fact]
     public void OffMeshLink_Tag_Roundtrip_For_Jump()
     {
-        var link = new OffMeshLink(
-            new Vector3(0, 0, 0),
-            new Vector3(5, 0, 0),
-            bidirectional: false,
-            tag: "jump");
+        var link = new OffMeshLink(new Vector3(0, 0, 0), new Vector3(5, 0, 0), bidirectional: false, tag: "jump");
         Assert.Equal("jump", link.Tag);
     }
 }

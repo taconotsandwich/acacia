@@ -24,7 +24,8 @@ internal sealed class ManagedEditorOverlayHost
                     return true;
                 case EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS:
                     response = EditorHostResponse.Success(
-                        registrations.Values.Select(registration => registration.Descriptor).ToArray());
+                        registrations.Values.Select(registration => registration.Descriptor).ToArray()
+                    );
                     return true;
                 default:
                     response = EditorHostResponse.Success();
@@ -111,7 +112,9 @@ internal sealed class ManagedEditorOverlayHost
             }
             catch (Exception error)
             {
-                failures.Add($"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}");
+                failures.Add(
+                    $"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}"
+                );
             }
         }
 
@@ -143,8 +146,16 @@ internal sealed class ManagedEditorOverlayHost
                     visible = false;
                 }
 
-                states.Add(new ViewportOverlayState(
-                    viewport, entry.Id, visible, entry.Gui.DocumentPath, entry.Repaints, entry.Instance));
+                states.Add(
+                    new ViewportOverlayState(
+                        viewport,
+                        entry.Id,
+                        visible,
+                        entry.Gui.DocumentPath,
+                        entry.Repaints,
+                        entry.Instance
+                    )
+                );
             }
         }
 
@@ -169,7 +180,8 @@ internal sealed class ManagedEditorOverlayHost
                     canvas,
                     $"Acacia editor overlay '{id}' in viewport '{viewport}'",
                     $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
-                    () => ReferenceEquals(Find(viewport, id), entry));
+                    () => ReferenceEquals(Find(viewport, id), entry)
+                );
             }
         }
     }
@@ -186,7 +198,8 @@ internal sealed class ManagedEditorOverlayHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay.");
+                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay."
+            );
         }
 
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
@@ -195,7 +208,8 @@ internal sealed class ManagedEditorOverlayHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"An editor overlay is already registered with id '{descriptor.Id}'.");
+                $"An editor overlay is already registered with id '{descriptor.Id}'."
+            );
         }
 
         registrations[descriptor.Id] = new OverlayRegistration(descriptor, factory);

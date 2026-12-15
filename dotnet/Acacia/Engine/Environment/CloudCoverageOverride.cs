@@ -6,6 +6,7 @@ namespace Acacia.Engine.Environment;
 public partial struct CloudCoverageOverride
 {
     public CloudCoverageOverride() { }
+
     [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, 1.0 })]
     public ZoneValue<float> Coverage { get; set; } = ZoneValue<float>.Inherit(0.5f);
 }

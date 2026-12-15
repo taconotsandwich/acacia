@@ -27,7 +27,8 @@ public sealed partial class TestInput
         RecordingSession recording = _recording ?? throw new InvalidOperationException("No input recording is active.");
         _recording = null;
         RequireRecordingClock(recording);
-        if (_frame() < recording.Start) throw new InvalidOperationException("The recording frame clock moved backwards.");
+        if (_frame() < recording.Start)
+            throw new InvalidOperationException("The recording frame clock moved backwards.");
         ulong duration = Math.Max(1UL, _frame() - recording.Start);
         if (recording.Commands.Count > 0)
             duration = Math.Max(duration, checked(recording.Commands[^1].Frame + 1));
@@ -54,7 +55,8 @@ public sealed partial class TestInput
             int next = 0;
             for (ulong offset = 0; offset < recording.DurationFrames; offset++)
             {
-                if (!ReferenceEquals(_replay, owner)) return;
+                if (!ReferenceEquals(_replay, owner))
+                    return;
                 recording.RequireClock(_clock());
                 if (_frame() != checked(start + offset))
                     throw new InvalidOperationException("Input replay requires consecutive engine frames.");
@@ -66,7 +68,11 @@ public sealed partial class TestInput
             if (_frame() != checked(start + recording.DurationFrames))
                 throw new InvalidOperationException("Input replay requires consecutive engine frames.");
         }
-        finally { if (ReferenceEquals(_replay, owner)) _replay = null; }
+        finally
+        {
+            if (ReferenceEquals(_replay, owner))
+                _replay = null;
+        }
     }
 
     internal void Finish(bool canceled)
@@ -82,8 +88,14 @@ public sealed partial class TestInput
     {
         if (_recording is { } recording)
         {
-            try { RequireRecordingClock(recording); }
-            catch (Exception error) { recording.ClockFailure ??= error; }
+            try
+            {
+                RequireRecordingClock(recording);
+            }
+            catch (Exception error)
+            {
+                recording.ClockFailure ??= error;
+            }
         }
     }
 
@@ -100,8 +112,10 @@ public sealed partial class TestInput
 
     private void RequireRecordingClock(RecordingSession recording)
     {
-        if (recording.ClockFailure is { } error) throw new InvalidOperationException("Input recording clock changed during capture.", error);
-        if (_clock() != recording.Clock) throw new InvalidOperationException("Input recording clock changed during capture.");
+        if (recording.ClockFailure is { } error)
+            throw new InvalidOperationException("Input recording clock changed during capture.", error);
+        if (_clock() != recording.Clock)
+            throw new InvalidOperationException("Input recording clock changed during capture.");
     }
 
     private sealed class RecordingSession(ulong start, (float FrameDelta, float FixedDelta) clock)

@@ -28,8 +28,10 @@ public static class TimelineTomlReaders
 
     /// <summary>Read an optional float; returns <paramref name="defaultValue"/> when absent.</summary>
     public static float ReadFloatOrDefault(
-        IReadOnlyDictionary<string, object?> entry, string key, float defaultValue = 0f)
-        => TryReadFloat(entry, key, out float value) ? value : defaultValue;
+        IReadOnlyDictionary<string, object?> entry,
+        string key,
+        float defaultValue = 0f
+    ) => TryReadFloat(entry, key, out float value) ? value : defaultValue;
 
     internal static bool TryReadFloat(IReadOnlyDictionary<string, object?> entry, string key, out float value)
     {
@@ -43,21 +45,23 @@ public static class TimelineTomlReaders
     }
 
     /// <summary>Read a required string.</summary>
-    public static string ReadString(IReadOnlyDictionary<string, object?> entry, string key)
-        => ReadStringOrNull(entry, key)
-            ?? throw new FormatException($"timeline TOML: missing required string key '{key}'");
+    public static string ReadString(IReadOnlyDictionary<string, object?> entry, string key) =>
+        ReadStringOrNull(entry, key)
+        ?? throw new FormatException($"timeline TOML: missing required string key '{key}'");
 
     /// <summary>Read an optional string; returns null when absent and rejects any other value.</summary>
-    public static string? ReadStringOrNull(IReadOnlyDictionary<string, object?> entry, string key)
-        => !entry.TryGetValue(key, out var raw)
+    public static string? ReadStringOrNull(IReadOnlyDictionary<string, object?> entry, string key) =>
+        !entry.TryGetValue(key, out var raw)
             ? null
             : raw as string
                 ?? throw new FormatException($"timeline TOML: '{key}' must be a string (got {raw?.GetType()})");
 
     /// <summary>Read an optional bool.</summary>
     public static bool ReadBoolOrDefault(
-        IReadOnlyDictionary<string, object?> entry, string key, bool defaultValue = false)
-        => TryReadBool(entry, key, out bool value) ? value : defaultValue;
+        IReadOnlyDictionary<string, object?> entry,
+        string key,
+        bool defaultValue = false
+    ) => TryReadBool(entry, key, out bool value) ? value : defaultValue;
 
     internal static bool TryReadBool(IReadOnlyDictionary<string, object?> entry, string key, out bool value)
     {
@@ -71,20 +75,24 @@ public static class TimelineTomlReaders
     }
 
     /// <summary>Read a required TOML boolean.</summary>
-    public static bool ReadBool(IReadOnlyDictionary<string, object?> entry, string key) => RequireKey(entry, key) switch
-    {
-        bool value => value,
-        var raw => throw new FormatException($"timeline TOML: '{key}' must be a boolean (got {raw.GetType()})"),
-    };
+    public static bool ReadBool(IReadOnlyDictionary<string, object?> entry, string key) =>
+        RequireKey(entry, key) switch
+        {
+            bool value => value,
+            var raw => throw new FormatException($"timeline TOML: '{key}' must be a boolean (got {raw.GetType()})"),
+        };
 
     /// <summary>Read a required TOML integer within the <see cref="int"/> range.</summary>
-    public static int ReadInt32(IReadOnlyDictionary<string, object?> entry, string key) => RequireKey(entry, key) switch
-    {
-        int value => value,
-        long value when value is >= int.MinValue and <= int.MaxValue => (int)value,
-        long value => throw new FormatException($"timeline TOML: '{key}' must be within the Int32 range (got {value})"),
-        var raw => throw new FormatException($"timeline TOML: '{key}' must be an integer (got {raw.GetType()})"),
-    };
+    public static int ReadInt32(IReadOnlyDictionary<string, object?> entry, string key) =>
+        RequireKey(entry, key) switch
+        {
+            int value => value,
+            long value when value is >= int.MinValue and <= int.MaxValue => (int)value,
+            long value => throw new FormatException(
+                $"timeline TOML: '{key}' must be within the Int32 range (got {value})"
+            ),
+            var raw => throw new FormatException($"timeline TOML: '{key}' must be an integer (got {raw.GetType()})"),
+        };
 
     private static object RequireKey(IReadOnlyDictionary<string, object?> entry, string key) =>
         entry.TryGetValue(key, out var raw) && raw is not null
@@ -147,7 +155,8 @@ public static class TimelineTomlReaders
         foreach (var element in enumerable)
         {
             float value = ConvertToFloat(element, key);
-            if (count < values.Length) values[count] = value;
+            if (count < values.Length)
+                values[count] = value;
             count++;
         }
         if (count != values.Length)
@@ -156,13 +165,18 @@ public static class TimelineTomlReaders
 
     /// <summary>Read a list of nested tables (e.g. a clip's <c>keyframes</c>).</summary>
     public static IReadOnlyList<IReadOnlyDictionary<string, object?>> ReadTableList(
-        IReadOnlyDictionary<string, object?> entry, string key)
-        => TryReadTableList(entry, key, out var items)
+        IReadOnlyDictionary<string, object?> entry,
+        string key
+    ) =>
+        TryReadTableList(entry, key, out var items)
             ? items
             : throw new FormatException($"timeline TOML: missing required list key '{key}'");
 
-    internal static bool TryReadTableList(IReadOnlyDictionary<string, object?> entry, string key,
-        out IReadOnlyList<IReadOnlyDictionary<string, object?>> items)
+    internal static bool TryReadTableList(
+        IReadOnlyDictionary<string, object?> entry,
+        string key,
+        out IReadOnlyList<IReadOnlyDictionary<string, object?>> items
+    )
     {
         if (!entry.TryGetValue(key, out var raw) || raw is not System.Collections.IEnumerable enumerable)
         {
@@ -173,11 +187,14 @@ public static class TimelineTomlReaders
         var list = new List<IReadOnlyDictionary<string, object?>>();
         foreach (var element in enumerable)
         {
-            if (element is IReadOnlyDictionary<string, object?> dict) list.Add(dict);
+            if (element is IReadOnlyDictionary<string, object?> dict)
+                list.Add(dict);
             else if (element is IDictionary<string, object?> mut)
                 list.Add((IReadOnlyDictionary<string, object?>)mut);
-            else throw new FormatException(
-                $"timeline TOML: list '{key}' must contain table elements, found {element?.GetType()}");
+            else
+                throw new FormatException(
+                    $"timeline TOML: list '{key}' must contain table elements, found {element?.GetType()}"
+                );
         }
         items = list;
         return true;
@@ -201,14 +218,16 @@ public static class TimelineTomlReaders
             ? mode
             : throw new FormatException($"timeline TOML: unknown interpolation mode '{raw}'");
 
-    internal static float ConvertToFloat(object? raw, string field) => raw switch
-    {
-        null => throw new FormatException($"timeline TOML: '{field}' is null"),
-        float f => f,
-        double d => (float)d,
-        int i => i,
-        long l => l,
-        _ => throw new FormatException(
-            $"timeline TOML: '{field}' cannot be converted to float (got {raw.GetType()})"),
-    };
+    internal static float ConvertToFloat(object? raw, string field) =>
+        raw switch
+        {
+            null => throw new FormatException($"timeline TOML: '{field}' is null"),
+            float f => f,
+            double d => (float)d,
+            int i => i,
+            long l => l,
+            _ => throw new FormatException(
+                $"timeline TOML: '{field}' cannot be converted to float (got {raw.GetType()})"
+            ),
+        };
 }

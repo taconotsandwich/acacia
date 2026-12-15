@@ -32,8 +32,7 @@ internal ref struct HttpNativeFrameReader
         return (int)value;
     }
 
-    internal string ReadUtf8(int length) =>
-        RuntimeReferenceGuards.StrictUtf8.GetString(ReadBytes(length));
+    internal string ReadUtf8(int length) => RuntimeReferenceGuards.StrictUtf8.GetString(ReadBytes(length));
 
     internal ReadOnlySpan<byte> ReadBytes(int length)
     {

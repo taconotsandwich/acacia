@@ -1,3 +1,9 @@
 namespace Acacia.Engine;
 
-public enum AudioClipAnalysisState : byte { Ready, Running, Finished, Failed }
+public enum AudioClipAnalysisState : byte
+{
+    Ready,
+    Running,
+    Finished,
+    Failed,
+}

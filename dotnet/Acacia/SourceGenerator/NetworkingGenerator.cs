@@ -44,7 +44,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Method '{0}' on '{1}' is marked '{2}' but returns '{3}' instead of void; networking RPCs must return void",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor SideAttributeOnNonScriptRule = new DiagnosticDescriptor(
             id: "ACACIA103",
@@ -52,7 +53,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Class '{0}' is marked '{1}' but does not derive from AcaciaScript. Side-restriction attributes only apply to script classes.",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor NetMessageTargetRule = new DiagnosticDescriptor(
             id: "ACACIA105",
@@ -60,7 +62,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Type '{0}' is marked [NetMessage] but is not a struct",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor NetMessageInterfaceRule = new DiagnosticDescriptor(
             id: "ACACIA106",
@@ -68,7 +71,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.Networking.INetMessage",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor RpcDeclarationRule = new DiagnosticDescriptor(
             id: "ACACIA107",
@@ -76,7 +80,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "{0}",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         internal static bool HasPostcardCodec(Compilation compilation) =>
             compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter")?.ContainingAssembly.Name
@@ -87,26 +92,27 @@ namespace Acacia.SourceGenerator
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct types.
-            IncrementalValuesProvider<NetMessageInfo?> messageProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
-                    predicate: static (node, _) =>
-                        node is StructDeclarationSyntax || node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetNetMessageInfo(ctx))
+            IncrementalValuesProvider<NetMessageInfo?> messageProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) => node is StructDeclarationSyntax || node is ClassDeclarationSyntax,
+                    transform: static (ctx, _) => GetNetMessageInfo(ctx)
+                )
                 .Where(static info => info != null);
 
             // Collect RPC-method / side-restricted script classes.
-            IncrementalValuesProvider<NetworkScriptInfo?> scriptProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<NetworkScriptInfo?> scriptProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetNetworkScriptInfo(ctx))
+                    transform: static (ctx, _) => GetNetworkScriptInfo(ctx)
+                )
                 .Where(static info => info != null);
 
             IncrementalValueProvider<(ImmutableArray<NetMessageInfo?>, ImmutableArray<NetworkScriptInfo?>)> combined =
                 messageProvider.Collect().Combine(scriptProvider.Collect());
 
             // The input frames, and the compilation to bind frame parameters in.
-            IncrementalValueProvider<(List<InputFrameType> Left, Compilation Right)> frames =
-                InputFrameTypes(context).Combine(context.CompilationProvider);
+            IncrementalValueProvider<(List<InputFrameType> Left, Compilation Right)> frames = InputFrameTypes(context)
+                .Combine(context.CompilationProvider);
 
             context.RegisterSourceOutput(combined.Combine(frames), static (spc, input) =>
             {
@@ -117,12 +123,14 @@ namespace Acacia.SourceGenerator
                 List<NetMessageInfo> messages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo? item in items.Item1)
                 {
-                    if (item != null) messages.Add(item);
+                    if (item != null)
+                        messages.Add(item);
                 }
                 List<NetworkScriptInfo> scripts = new List<NetworkScriptInfo>();
                 foreach (NetworkScriptInfo? item in items.Item2)
                 {
-                    if (item != null) scripts.Add(item);
+                    if (item != null)
+                        scripts.Add(item);
                 }
                 scripts = ResolveInputFrames(scripts, input.Right.Left, input.Right.Right);
 
@@ -131,23 +139,37 @@ namespace Acacia.SourceGenerator
                 {
                     if (message.Kind == NetMessageKind.Message && !message.IsStruct)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            NetMessageTargetRule, message.DeclarationLocation,
-                            message.FullyQualifiedName));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                NetMessageTargetRule,
+                                message.DeclarationLocation,
+                                message.FullyQualifiedName
+                            )
+                        );
                     }
-                    if (message.Kind == NetMessageKind.Message
-                        && message.IsStruct
-                        && !message.ImplementsINetMessage)
+                    if (message.Kind == NetMessageKind.Message && message.IsStruct && !message.ImplementsINetMessage)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            NetMessageInterfaceRule, message.DeclarationLocation,
-                            message.FullyQualifiedName));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                NetMessageInterfaceRule,
+                                message.DeclarationLocation,
+                                message.FullyQualifiedName
+                            )
+                        );
                     }
                     foreach (NetFieldViolation v in message.FieldViolations)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
-                            $"Field '{v.FieldName}'", message.FullyQualifiedName, v.TypeDisplay, "a network message", v.Reason));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                SerializationDiagnostics.UnsupportedFieldRule,
+                                v.Location,
+                                $"Field '{v.FieldName}'",
+                                message.FullyQualifiedName,
+                                v.TypeDisplay,
+                                "a network message",
+                                v.Reason
+                            )
+                        );
                     }
                 }
 
@@ -157,21 +179,41 @@ namespace Acacia.SourceGenerator
                         spc.ReportDiagnostic(Diagnostic.Create(RpcDeclarationRule, v.Location, v.Reason));
                     foreach (RpcMethodViolation v in script.RpcReturnViolations)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            RpcReturnTypeRule, v.Location,
-                            v.MethodName, script.FullyQualifiedName, v.AttributeName, v.ReturnType));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                RpcReturnTypeRule,
+                                v.Location,
+                                v.MethodName,
+                                script.FullyQualifiedName,
+                                v.AttributeName,
+                                v.ReturnType
+                            )
+                        );
                     }
                     foreach (SideAttributeViolation v in script.SideAttributeViolations)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            SideAttributeOnNonScriptRule, v.Location,
-                            script.FullyQualifiedName, v.AttributeName));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                SideAttributeOnNonScriptRule,
+                                v.Location,
+                                script.FullyQualifiedName,
+                                v.AttributeName
+                            )
+                        );
                     }
                     foreach (RpcParamViolation v in script.RpcParamViolations)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            SerializationDiagnostics.UnsupportedFieldRule, v.Location,
-                            $"Parameter '{v.ParamName}'", script.FullyQualifiedName + "." + v.MethodName, v.TypeDisplay, "an RPC", v.Reason));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                SerializationDiagnostics.UnsupportedFieldRule,
+                                v.Location,
+                                $"Parameter '{v.ParamName}'",
+                                script.FullyQualifiedName + "." + v.MethodName,
+                                v.TypeDisplay,
+                                "an RPC",
+                                v.Reason
+                            )
+                        );
                     }
                 }
 
@@ -184,8 +226,7 @@ namespace Acacia.SourceGenerator
                 List<NetMessageInfo> validMessages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo message in messages)
                 {
-                    if (message.Kind == NetMessageKind.Message
-                        && (!message.IsStruct || !message.ImplementsINetMessage))
+                    if (message.Kind == NetMessageKind.Message && (!message.IsStruct || !message.ImplementsINetMessage))
                     {
                         continue;
                     }
@@ -198,7 +239,8 @@ namespace Acacia.SourceGenerator
                 }
                 spc.AddSource(
                     "NetworkRegistration.g.cs",
-                    SourceText.From(BuildNetworkRegistration(validMessages, scripts), Encoding.UTF8));
+                    SourceText.From(BuildNetworkRegistration(validMessages, scripts), Encoding.UTF8)
+                );
             });
         }
 
@@ -227,11 +269,19 @@ namespace Acacia.SourceGenerator
                 if (IsEngineAttribute(attr, "ServerRpcAttribute"))
                 {
                     // ServerRpc-as-derive on a struct (parallels Rust's derive).
-                    if (decl is StructDeclarationSyntax) { kind = NetMessageKind.ServerRpcType; break; }
+                    if (decl is StructDeclarationSyntax)
+                    {
+                        kind = NetMessageKind.ServerRpcType;
+                        break;
+                    }
                 }
                 if (IsEngineAttribute(attr, "ClientRpcAttribute"))
                 {
-                    if (decl is StructDeclarationSyntax) { kind = NetMessageKind.ClientRpcType; break; }
+                    if (decl is StructDeclarationSyntax)
+                    {
+                        kind = NetMessageKind.ClientRpcType;
+                        break;
+                    }
                 }
             }
             if (kind == null)
@@ -249,18 +299,25 @@ namespace Acacia.SourceGenerator
             var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
-                if (member is not IFieldSymbol field) continue;
-                if (field.IsStatic || field.IsConst) continue;
+                if (member is not IFieldSymbol field)
+                    continue;
+                if (field.IsStatic || field.IsConst)
+                    continue;
                 // A property's backing field goes through the property below.
-                if (field.AssociatedSymbol is IPropertySymbol) continue;
+                if (field.AssociatedSymbol is IPropertySymbol)
+                    continue;
                 AddField(field, field.Type, isProperty: false);
             }
             foreach (ISymbol member in symbol.GetMembers())
             {
-                if (member is not IPropertySymbol prop) continue;
-                if (prop.IsStatic || prop.IsIndexer) continue;
-                if (prop.DeclaredAccessibility != Accessibility.Public) continue;
-                if (prop.SetMethod == null) continue;
+                if (member is not IPropertySymbol prop)
+                    continue;
+                if (prop.IsStatic || prop.IsIndexer)
+                    continue;
+                if (prop.DeclaredAccessibility != Accessibility.Public)
+                    continue;
+                if (prop.SetMethod == null)
+                    continue;
                 AddField(prop, prop.Type, isProperty: true);
             }
 
@@ -289,7 +346,8 @@ namespace Acacia.SourceGenerator
                 defaultChannel,
                 fields,
                 violations,
-                decl.Identifier.GetLocation());
+                decl.Identifier.GetLocation()
+            );
         }
     }
 }

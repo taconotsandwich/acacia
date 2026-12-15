@@ -49,7 +49,9 @@ public abstract class ImportedMorphBinding
                         _bindingSignature,
                         (nint)ptr,
                         bytes.Length,
-                        (nint)(&weight)));
+                        (nint)(&weight)
+                    )
+                );
             }
             return weight;
         }
@@ -72,7 +74,9 @@ public abstract class ImportedMorphBinding
                         _bindingSignature,
                         (nint)ptr,
                         bytes.Length,
-                        value));
+                        value
+                    )
+                );
             }
         }
     }

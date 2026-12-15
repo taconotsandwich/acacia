@@ -63,7 +63,8 @@ public class InputValueTests
             42UL,
             99UL,
             new byte[] { 1, 2 },
-            true);
+            true
+        );
         Assert.Equal(InputValueKind.Custom, custom.Kind);
         Assert.True(custom.IsActuated);
         Assert.True(custom.TryGetCustom(42UL, 99UL, out ReadOnlyMemory<byte> payload));
@@ -77,32 +78,27 @@ public class InputValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromNative(1, 2f, 0f));
         Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(7, 0f, 0f));
         Assert.Throws<InvalidOperationException>(() => InputValue.FromNative(255, 0f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromNative(
-            255,
-            0f,
-            0f,
-            0f,
-            0f,
-            0f,
-            0f,
-            0f,
-            0UL,
-            99UL,
-            ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValue.FromNative(255, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 99UL, ReadOnlySpan<byte>.Empty)
+        );
     }
 
     [Fact]
     public void InputValue_FiniteShapesAreRequired()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromAxis(float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector2(new Vector2(float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValue.FromVector2(new Vector2(float.PositiveInfinity, 0f))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromVector3(new Vector3(0f, float.NaN, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromQuaternion(new Quaternion(0f, 0f, 0f, float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValue.FromQuaternion(new Quaternion(0f, 0f, 0f, float.NaN))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromQuaternion(default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(
-            new InputPose(Vector3.Zero, new Quaternion(0f, 0f, float.NegativeInfinity, 1f))));
-        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(
-            new InputPose(Vector3.Zero, default)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputValue.FromPose(new InputPose(Vector3.Zero, new Quaternion(0f, 0f, float.NegativeInfinity, 1f)))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromPose(new InputPose(Vector3.Zero, default)));
     }
 
     [Fact]
@@ -138,7 +134,8 @@ public class InputValueTests
 
                 result = BitConverter.ToInt32(data.Span);
                 return true;
-            });
+            }
+        );
 
         InputValue value = InputValue.FromCustom(typeId, schemaHash, BitConverter.GetBytes(123));
 
@@ -153,20 +150,21 @@ public class InputValueTests
     [Fact]
     public void CustomValueType_RequiresCompleteSchema()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            InputValue.FromCustom(0UL, 99UL, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputValue.FromCustom(0UL, 99UL, ReadOnlySpan<byte>.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             InputValueType<int>.Custom("Broken", 42UL, 0UL, 4, (InputValue value, out int result) =>
             {
                 result = 0;
                 return false;
-            }));
+            })
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             InputValueType<int>.Custom("Broken", 42UL, 99UL, -1, (InputValue value, out int result) =>
             {
                 result = 0;
                 return false;
-            }));
+            })
+        );
     }
 
     [Fact]
@@ -181,10 +179,10 @@ public class InputValueTests
             0,
             (InputValue value, out bool result) =>
             {
-                result = value.TryGetCustom(typeId, schemaHash, out ReadOnlyMemory<byte> data) &&
-                    data.Length == 0;
+                result = value.TryGetCustom(typeId, schemaHash, out ReadOnlyMemory<byte> data) && data.Length == 0;
                 return result;
-            });
+            }
+        );
 
         Assert.False(markerType.TryRead(InputValue.None, out bool noneResult));
         Assert.False(noneResult);
@@ -296,9 +294,11 @@ public class InputValueTests
         };
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new InputActionContext(action, invalidRange, ReadOnlySpan<byte>.Empty));
+            new InputActionContext(action, invalidRange, ReadOnlySpan<byte>.Empty)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new InputActionContext(action, missingSchema, ReadOnlySpan<byte>.Empty));
+            new InputActionContext(action, missingSchema, ReadOnlySpan<byte>.Empty)
+        );
     }
 
     [Fact]
@@ -325,7 +325,9 @@ public class InputValueTests
     public void InputDevice_PlatformUserIsNoneUnlessTheProviderReportsOne()
     {
         using var world = NativeInputWorld.Install();
-        world.DeviceFrame("""{"devices":[{"id":10,"layout":"Gamepad","name":"Pad"},{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}""");
+        world.DeviceFrame(
+            """{"devices":[{"id":10,"layout":"Gamepad","name":"Pad"},{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}"""
+        );
         Assert.True(default(PlatformUserId).IsNone);
         Assert.True(Input.Devices[0].PlatformUser.IsNone);
         Assert.Equal(new PlatformUserId(7), Input.Devices[1].PlatformUser);

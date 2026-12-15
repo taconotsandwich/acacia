@@ -16,7 +16,9 @@ public sealed class InputRecording
         FrameDelta = frameDelta;
         FixedDelta = fixedDelta;
         DurationFrames = durationFrames;
-        Commands = Array.AsReadOnly(commands.Select(entry => new RecordedInput(entry.Frame, entry.Command.Clone())).ToArray());
+        Commands = Array.AsReadOnly(
+            commands.Select(entry => new RecordedInput(entry.Frame, entry.Command.Clone())).ToArray()
+        );
         Validate();
     }
 
@@ -53,10 +55,16 @@ public sealed class InputRecording
         foreach (JsonElement entry in root.GetProperty("commands").EnumerateArray())
         {
             RequireFields(entry, ["frame", "command"]);
-            commands.Add(new RecordedInput(entry.GetProperty("frame").GetUInt64(), entry.GetProperty("command").Clone()));
+            commands.Add(
+                new RecordedInput(entry.GetProperty("frame").GetUInt64(), entry.GetProperty("command").Clone())
+            );
         }
-        return new InputRecording(root.GetProperty("frame_delta_secs").GetSingle(),
-            root.GetProperty("fixed_delta_secs").GetSingle(), root.GetProperty("duration_frames").GetUInt64(), commands);
+        return new InputRecording(
+            root.GetProperty("frame_delta_secs").GetSingle(),
+            root.GetProperty("fixed_delta_secs").GetSingle(),
+            root.GetProperty("duration_frames").GetUInt64(),
+            commands
+        );
     }
 
     internal void RequireClock((float FrameDelta, float FixedDelta) clock)
@@ -68,9 +76,15 @@ public sealed class InputRecording
 
     internal static void ValidateClock((float FrameDelta, float FixedDelta) clock)
     {
-        if (!float.IsFinite(clock.FrameDelta) || clock.FrameDelta <= 0 ||
-            !float.IsFinite(clock.FixedDelta) || clock.FixedDelta <= 0)
-            throw new InvalidOperationException("Input recording requires positive resolved frame/fixed clock deltas in a live engine frame.");
+        if (
+            !float.IsFinite(clock.FrameDelta)
+            || clock.FrameDelta <= 0
+            || !float.IsFinite(clock.FixedDelta)
+            || clock.FixedDelta <= 0
+        )
+            throw new InvalidOperationException(
+                "Input recording requires positive resolved frame/fixed clock deltas in a live engine frame."
+            );
     }
 
     private void Validate()
@@ -82,7 +96,9 @@ public sealed class InputRecording
         foreach (RecordedInput entry in Commands)
         {
             if (entry.Frame < previous || entry.Frame >= DurationFrames)
-                throw new ArgumentException("Recorded input offsets must be ordered and precede the final application frame.");
+                throw new ArgumentException(
+                    "Recorded input offsets must be ordered and precede the final application frame."
+                );
             ValidateInput(entry.Command);
             previous = entry.Frame;
         }
@@ -92,8 +108,10 @@ public sealed class InputRecording
     {
         var remaining = new HashSet<string>(names, StringComparer.Ordinal);
         foreach (JsonProperty property in value.EnumerateObject())
-            if (!remaining.Remove(property.Name)) throw new ArgumentException("Unknown or duplicate recording field.");
-        if (remaining.Count != 0) throw new ArgumentException("Missing recording field.");
+            if (!remaining.Remove(property.Name))
+                throw new ArgumentException("Unknown or duplicate recording field.");
+        if (remaining.Count != 0)
+            throw new ArgumentException("Missing recording field.");
     }
 
     private static void ValidateInput(JsonElement command)
@@ -104,13 +122,15 @@ public sealed class InputRecording
             "press" or "release" => command.GetProperty("key").GetString() is { Length: > 0 },
             "press_mouse" or "release_mouse" => command.GetProperty("button").GetString() is { Length: > 0 },
             "type_text" => command.GetProperty("text").GetString() is not null,
-            "move_pointer" or "scroll" => float.IsFinite(command.GetProperty("x").GetSingle()) && float.IsFinite(command.GetProperty("y").GetSingle()),
+            "move_pointer" or "scroll" => float.IsFinite(command.GetProperty("x").GetSingle())
+                && float.IsFinite(command.GetProperty("y").GetSingle()),
             "set_gamepad_button" => ValidGamepadButton(command),
             "set_gamepad_axis" => ValidGamepadAxis(command),
             "release_all" => true,
             _ => false,
         };
-        if (!valid) throw new ArgumentException("Recordings contain only valid input commands.");
+        if (!valid)
+            throw new ArgumentException("Recordings contain only valid input commands.");
     }
 
     private static bool ValidGamepadButton(JsonElement command)

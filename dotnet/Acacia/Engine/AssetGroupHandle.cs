@@ -22,7 +22,8 @@ public sealed class AssetGroupHandle : IDisposable
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireProgress(
                 NativeMethods.acacia_asset_handle_progress(_handle),
-                "asset group progress");
+                "asset group progress"
+            );
         }
     }
 
@@ -33,7 +34,8 @@ public sealed class AssetGroupHandle : IDisposable
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
                 NativeMethods.acacia_asset_group_total_count(_handle),
-                "asset group total count");
+                "asset group total count"
+            );
         }
     }
 
@@ -44,7 +46,8 @@ public sealed class AssetGroupHandle : IDisposable
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
                 NativeMethods.acacia_asset_group_loaded_count(_handle),
-                "asset group loaded count");
+                "asset group loaded count"
+            );
         }
     }
 
@@ -55,7 +58,8 @@ public sealed class AssetGroupHandle : IDisposable
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
                 NativeMethods.acacia_asset_group_failed_count(_handle),
-                "asset group failed count");
+                "asset group failed count"
+            );
         }
     }
 
@@ -77,8 +81,9 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireBool(
-                NativeMethods.acacia_asset_group_has_failed(_handle),
-                "asset group failure flag") != 0;
+                    NativeMethods.acacia_asset_group_has_failed(_handle),
+                    "asset group failure flag"
+                ) != 0;
         }
     }
 
@@ -97,7 +102,8 @@ public sealed class AssetGroupHandle : IDisposable
         {
             if (IsDone)
                 return new AcaciaAwaitable<AssetGroupHandle>(
-                    new CompletedFuncValueContinuation<AssetGroupHandle>(GetReadyResult));
+                    new CompletedFuncValueContinuation<AssetGroupHandle>(GetReadyResult)
+                );
 
             var continuation = new PredicateValueContinuation<AssetGroupHandle>(() => IsDone, GetReadyResult);
             ContinuationScheduler.Add(continuation.CreatePending());
@@ -124,11 +130,10 @@ public sealed class AssetGroupHandle : IDisposable
         if (errors.Count == 0)
             throw new InvalidOperationException("Asset group load failed.");
 
-        var details = string.Join(
-            System.Environment.NewLine,
-            errors.Select(error => $"{error.Id}: {error.Message}"));
+        var details = string.Join(System.Environment.NewLine, errors.Select(error => $"{error.Id}: {error.Message}"));
         throw new InvalidOperationException(
-            $"Asset group load failed with {errors.Count} error(s):{System.Environment.NewLine}{details}");
+            $"Asset group load failed with {errors.Count} error(s):{System.Environment.NewLine}{details}"
+        );
     }
 
     private unsafe List<AssetLoadError> GetErrors()
@@ -142,7 +147,8 @@ public sealed class AssetGroupHandle : IDisposable
             var status = NativeMethods.acacia_asset_group_error_id(_handle, i, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset group error id read failed at {i}", status));
+                    NativeErrors.Describe($"Asset group error id read failed at {i}", status)
+                );
 
             var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
             errors.Add(new AssetLoadError(id, GetErrorMessage(i)));
@@ -156,21 +162,19 @@ public sealed class AssetGroupHandle : IDisposable
         int len = NativeMethods.acacia_asset_group_error_message(_handle, index, IntPtr.Zero, 0);
         if (len < 0)
             throw new InvalidOperationException(
-                NativeErrors.Describe($"Asset group error message read failed at {index}."));
+                NativeErrors.Describe($"Asset group error message read failed at {index}.")
+            );
         if (len == 0)
             throw new InvalidOperationException($"Asset group error message at {index} must not be empty.");
 
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
-            int required = NativeMethods.acacia_asset_group_error_message(
-                _handle,
-                index,
-                (IntPtr)ptr,
-                bytes.Length);
+            int required = NativeMethods.acacia_asset_group_error_message(_handle, index, (IntPtr)ptr, bytes.Length);
             if (required != bytes.Length)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"Asset group error message buffer contract was violated at {index}."));
+                    NativeErrors.Describe($"Asset group error message buffer contract was violated at {index}.")
+                );
         }
 
         return RuntimeReferenceGuards.GetUtf8String(bytes);

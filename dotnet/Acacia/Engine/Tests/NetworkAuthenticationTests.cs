@@ -12,7 +12,8 @@ public sealed partial class NetworkAuthenticationTests
     public void JoinTicket_RoundTripsSubjectClaimsAndBase64Url()
     {
         var time = new MutableTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000));
-        byte[] secret = Enumerable.Range(0, JoinTicketSigningKey.SecretSize)
+        byte[] secret = Enumerable
+            .Range(0, JoinTicketSigningKey.SecretSize)
             .Select(static value => (byte)value)
             .ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(0x01020304, secret);
@@ -20,12 +21,10 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
             key,
             ValidationOptions(Audience),
-            time);
+            time
+        );
         Guid subject = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
-        using IssuedJoinTicket ticket = issuer.Issue(
-            subject,
-            TimeSpan.FromSeconds(30),
-            new byte[] { 1, 2, 3, 4 });
+        using IssuedJoinTicket ticket = issuer.Issue(subject, TimeSpan.FromSeconds(30), new byte[] { 1, 2, 3, 4 });
         using NetworkCredentials credentials = NetworkCredentials.JoinTicket(ticket.ExportBase64Url());
         byte[] snapshot = credentials.CreateSnapshot();
 
@@ -48,7 +47,8 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, $"  {Audience}  ");
         using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
             key,
-            ValidationOptions($"  {Audience}  "));
+            ValidationOptions($"  {Audience}  ")
+        );
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         byte[] snapshot = ticket.CreateSnapshot();
 
@@ -70,38 +70,50 @@ public sealed partial class NetworkAuthenticationTests
         using IssuedJoinTicket issued = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         byte[] ticket = issued.CreateSnapshot();
 
-        using (JoinTicketAuthenticator wrongAudience = JoinTicketAuthenticator.Create(
-                   key,
-                   ValidationOptions("another-server"),
-                   time))
+        using (
+            JoinTicketAuthenticator wrongAudience = JoinTicketAuthenticator.Create(
+                key,
+                ValidationOptions("another-server"),
+                time
+            )
+        )
         {
             Assert.False(wrongAudience.TryValidate(ticket, out _));
         }
 
         byte[] mutated = ticket.ToArray();
         mutated[^1] ^= 0x80;
-        using (JoinTicketAuthenticator mutationVerifier = JoinTicketAuthenticator.Create(
-                   key,
-                   ValidationOptions(Audience),
-                   time))
+        using (
+            JoinTicketAuthenticator mutationVerifier = JoinTicketAuthenticator.Create(
+                key,
+                ValidationOptions(Audience),
+                time
+            )
+        )
         {
             Assert.False(mutationVerifier.TryValidate(mutated, out _));
         }
 
-        using (JoinTicketAuthenticator replayVerifier = JoinTicketAuthenticator.Create(
-                   key,
-                   ValidationOptions(Audience),
-                   time))
+        using (
+            JoinTicketAuthenticator replayVerifier = JoinTicketAuthenticator.Create(
+                key,
+                ValidationOptions(Audience),
+                time
+            )
+        )
         {
             Assert.True(replayVerifier.TryValidate(ticket, out _));
             Assert.False(replayVerifier.TryValidate(ticket, out _));
         }
 
         time.Advance(TimeSpan.FromSeconds(11));
-        using (JoinTicketAuthenticator expiredVerifier = JoinTicketAuthenticator.Create(
-                   key,
-                   ValidationOptions(Audience),
-                   time))
+        using (
+            JoinTicketAuthenticator expiredVerifier = JoinTicketAuthenticator.Create(
+                key,
+                ValidationOptions(Audience),
+                time
+            )
+        )
         {
             Assert.False(expiredVerifier.TryValidate(ticket, out _));
         }
@@ -110,10 +122,13 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketIssuer futureIssuer = JoinTicketIssuer.Create(key, Audience, futureIssuerTime);
         using IssuedJoinTicket futureIssued = futureIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         byte[] futureTicket = futureIssued.CreateSnapshot();
-        using (JoinTicketAuthenticator futureVerifier = JoinTicketAuthenticator.Create(
-                   key,
-                   ValidationOptions(Audience),
-                   time))
+        using (
+            JoinTicketAuthenticator futureVerifier = JoinTicketAuthenticator.Create(
+                key,
+                ValidationOptions(Audience),
+                time
+            )
+        )
         {
             Assert.False(futureVerifier.TryValidate(futureTicket, out _));
         }
@@ -140,7 +155,8 @@ public sealed partial class NetworkAuthenticationTests
                 MaxLifetime = TimeSpan.FromMinutes(5),
                 ReplayCapacity = 1,
             },
-            time);
+            time
+        );
         using IssuedJoinTicket first = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         using IssuedJoinTicket second = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(10));
         byte[] firstBytes = first.CreateSnapshot();
@@ -178,18 +194,9 @@ public sealed partial class NetworkAuthenticationTests
 
         Assert.True(cache.TrySpend(first, expiresAt: 50, oldestAcceptedExpiration: 31));
         Assert.False(cache.TrySpend(first, expiresAt: 60, oldestAcceptedExpiration: 31));
-        Assert.True(cache.TrySpend(
-            new JoinTicketNonce(1, 5),
-            expiresAt: 60,
-            oldestAcceptedExpiration: 21));
-        Assert.False(cache.TrySpend(
-            new JoinTicketNonce(1, 6),
-            expiresAt: 70,
-            oldestAcceptedExpiration: 40));
-        Assert.True(cache.TrySpend(
-            new JoinTicketNonce(1, 6),
-            expiresAt: 70,
-            oldestAcceptedExpiration: 41));
+        Assert.True(cache.TrySpend(new JoinTicketNonce(1, 5), expiresAt: 60, oldestAcceptedExpiration: 21));
+        Assert.False(cache.TrySpend(new JoinTicketNonce(1, 6), expiresAt: 70, oldestAcceptedExpiration: 40));
+        Assert.True(cache.TrySpend(new JoinTicketNonce(1, 6), expiresAt: 70, oldestAcceptedExpiration: 41));
         Assert.Equal(3, cache.Count);
 
         cache.Clear();
@@ -202,10 +209,7 @@ public sealed partial class NetworkAuthenticationTests
     {
         int capacity = JoinTicketWire.MaxReplayCapacity;
         var cache = new JoinTicketReplayCache(capacity);
-        Assert.True(cache.TrySpend(
-            new JoinTicketNonce(0, 1),
-            expiresAt: 100,
-            oldestAcceptedExpiration: 0));
+        Assert.True(cache.TrySpend(new JoinTicketNonce(0, 1), expiresAt: 100, oldestAcceptedExpiration: 0));
 
         bool allAccepted = true;
         for (int index = 1; index < capacity; index++)
@@ -213,37 +217,33 @@ public sealed partial class NetworkAuthenticationTests
             allAccepted &= cache.TrySpend(
                 new JoinTicketNonce(0, checked((ulong)index + 1)),
                 expiresAt: 100,
-                oldestAcceptedExpiration: 0);
+                oldestAcceptedExpiration: 0
+            );
         }
         Assert.True(allAccepted);
         Assert.Equal(capacity, cache.Count);
-        Assert.False(cache.TrySpend(
-            new JoinTicketNonce(1, 1),
-            expiresAt: 300,
-            oldestAcceptedExpiration: 100));
+        Assert.False(cache.TrySpend(new JoinTicketNonce(1, 1), expiresAt: 300, oldestAcceptedExpiration: 100));
 
-        Assert.True(cache.TrySpend(
-            new JoinTicketNonce(1, 1),
-            expiresAt: 300,
-            oldestAcceptedExpiration: 101));
+        Assert.True(cache.TrySpend(new JoinTicketNonce(1, 1), expiresAt: 300, oldestAcceptedExpiration: 101));
         allAccepted = true;
         for (int index = 1; index < capacity; index++)
         {
             allAccepted &= cache.TrySpend(
                 new JoinTicketNonce(1, checked((ulong)index + 1)),
                 expiresAt: 300,
-                oldestAcceptedExpiration: 101);
+                oldestAcceptedExpiration: 101
+            );
         }
         Assert.True(allAccepted);
         Assert.Equal(capacity, cache.Count);
-        Assert.False(cache.TrySpend(
-            new JoinTicketNonce(1, checked((ulong)capacity)),
-            expiresAt: 400,
-            oldestAcceptedExpiration: 101));
-        Assert.False(cache.TrySpend(
-            new JoinTicketNonce(2, 1),
-            expiresAt: 400,
-            oldestAcceptedExpiration: 101));
+        Assert.False(
+            cache.TrySpend(
+                new JoinTicketNonce(1, checked((ulong)capacity)),
+                expiresAt: 400,
+                oldestAcceptedExpiration: 101
+            )
+        );
+        Assert.False(cache.TrySpend(new JoinTicketNonce(2, 1), expiresAt: 400, oldestAcceptedExpiration: 101));
     }
 
     [Fact]
@@ -260,16 +260,18 @@ public sealed partial class NetworkAuthenticationTests
             nonce,
             Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"),
             audience,
-            new byte[] { 1, 2, 3, 4 });
+            new byte[] { 1, 2, 3, 4 }
+        );
 
         ReadOnlySpan<byte> body = ticket.AsSpan(0, ticket.Length - 32);
         Assert.Equal("41434A54", Convert.ToHexString(body[..4]));
         Assert.Equal(
-            "01020304000000006553F100000000006553F11E" +
-            "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF" +
-            "00112233445566778899AABBCCDDEEFF000C0004" +
-            "7365727665722D616C70686101020304",
-            Convert.ToHexString(body[5..]));
+            "01020304000000006553F100000000006553F11E"
+                + "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF"
+                + "00112233445566778899AABBCCDDEEFF000C0004"
+                + "7365727665722D616C70686101020304",
+            Convert.ToHexString(body[5..])
+        );
         Assert.Equal(HMACSHA256.HashData(key, body), ticket[^32..]);
 
         CryptographicOperations.ZeroMemory(key);

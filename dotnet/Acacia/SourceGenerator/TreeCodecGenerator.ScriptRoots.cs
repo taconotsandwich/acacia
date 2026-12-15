@@ -13,9 +13,17 @@ namespace Acacia.SourceGenerator
             /// </summary>
             public void AddScriptRoots()
             {
-                foreach (INamedTypeSymbol type in BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(_compilation))
+                foreach (
+                    INamedTypeSymbol type in BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(
+                        _compilation
+                    )
+                )
                 {
-                    if (type.IsFileLocal || !BehaviourRegistrationGenerator.TreeScripts.IsScript(type) || _objects.ContainsKey(type))
+                    if (
+                        type.IsFileLocal
+                        || !BehaviourRegistrationGenerator.TreeScripts.IsScript(type)
+                        || _objects.ContainsKey(type)
+                    )
                         continue;
                     var model = new ObjectModel(
                         type,
@@ -23,7 +31,8 @@ namespace Acacia.SourceGenerator
                         type.CanonicalName(),
                         isClass: true,
                         owned: true,
-                        dataAsset: false);
+                        dataAsset: false
+                    );
                     _objects.Add(type, model);
                     var fields = BehaviourRegistrationGenerator.TreeScripts.ReloadFields(type, _compilation);
                     fields.Sort((left, right) => CompareUtf8(left.Name, right.Name));
@@ -35,12 +44,14 @@ namespace Acacia.SourceGenerator
                             model.Problem = new Problem(
                                 field.Type.ToDisplayString(),
                                 "a non-public field of a type nested in a generic type cannot be reached",
-                                field);
+                                field
+                            );
                             break;
                         }
-                        string? ownerCast = !needsAccessor && GeneratorFields.FindHidingField(type, field) != null
-                            ? field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                            : null;
+                        string? ownerCast =
+                            !needsAccessor && GeneratorFields.FindHidingField(type, field) != null
+                                ? field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                                : null;
                         model.Fields.Add(new FieldModel(field, ReloadShape(field.Type), ownerCast, needsAccessor));
                     }
                 }
@@ -52,8 +63,12 @@ namespace Acacia.SourceGenerator
             /// </summary>
             private Shape ReloadShape(ITypeSymbol type)
             {
-                if (type.TypeKind != TypeKind.Class || type is not INamedTypeSymbol asset ||
-                    !GeneratorTypes.InheritsFrom(asset, "Asset") || !IsAccessible(type))
+                if (
+                    type.TypeKind != TypeKind.Class
+                    || type is not INamedTypeSymbol asset
+                    || !GeneratorTypes.InheritsFrom(asset, "Asset")
+                    || !IsAccessible(type)
+                )
                 {
                     return ValueShape(type);
                 }
@@ -61,7 +76,8 @@ namespace Acacia.SourceGenerator
                 return Shape.Leaf(
                     code,
                     "ScriptSerializer.LoadedAsset<" + code + ">({0})",
-                    "TreeWriter.Of(global::Acacia.Engine.AssetRef<" + code + ">.From({0}?.Id ?? default))");
+                    "TreeWriter.Of(global::Acacia.Engine.AssetRef<" + code + ">.From({0}?.Id ?? default))"
+                );
             }
         }
     }

@@ -22,7 +22,8 @@ internal static class ManagedServiceStartGate
             if (s_state is GateState.Opening or GateState.Closing)
             {
                 throw new InvalidOperationException(
-                    "Managed service registration is blocked during play administration.");
+                    "Managed service registration is blocked during play administration."
+                );
             }
             checked
             {
@@ -45,7 +46,8 @@ internal static class ManagedServiceStartGate
             if (s_activeAdmissions != 0)
             {
                 throw new InvalidOperationException(
-                    "Managed service admission remained active during browser play shutdown.");
+                    "Managed service admission remained active during browser play shutdown."
+                );
             }
 #else
             while (s_activeAdmissions != 0)
@@ -63,8 +65,7 @@ internal static class ManagedServiceStartGate
         {
             if (s_state == GateState.Opening)
             {
-                throw new InvalidOperationException(
-                    "A managed play generation transition is already in progress.");
+                throw new InvalidOperationException("A managed play generation transition is already in progress.");
             }
             checked
             {
@@ -76,7 +77,8 @@ internal static class ManagedServiceStartGate
             {
                 s_state = GateState.Closing;
                 throw new InvalidOperationException(
-                    "Managed service admission remained active during browser play startup.");
+                    "Managed service admission remained active during browser play startup."
+                );
             }
 #else
             while (s_activeAdmissions != 0)
@@ -104,15 +106,15 @@ internal static class ManagedServiceStartGate
         {
             if (s_transitionEpoch != transition || s_state != GateState.Opening)
             {
-                throw new InvalidOperationException(
-                    "Managed play generation activation was superseded by shutdown.");
+                throw new InvalidOperationException("Managed play generation activation was superseded by shutdown.");
             }
             if (!accepted)
             {
                 s_state = GateState.Closing;
                 Monitor.PulseAll(Gate);
                 throw new InvalidOperationException(
-                    "A managed play generation cannot adopt pre-existing service ownership.");
+                    "A managed play generation cannot adopt pre-existing service ownership."
+                );
             }
             try
             {
@@ -131,7 +133,11 @@ internal static class ManagedServiceStartGate
 
     internal static bool IsActive
     {
-        get { lock (Gate) return s_state == GateState.Active; }
+        get
+        {
+            lock (Gate)
+                return s_state == GateState.Active;
+        }
     }
 
     internal static bool IsBlockedForTests
@@ -150,7 +156,8 @@ internal static class ManagedServiceStartGate
             if (s_activeAdmissions != 0)
             {
                 throw new InvalidOperationException(
-                    "Managed service admission cannot reset while operations are active.");
+                    "Managed service admission cannot reset while operations are active."
+                );
             }
             checked
             {

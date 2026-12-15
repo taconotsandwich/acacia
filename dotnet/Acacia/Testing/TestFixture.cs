@@ -1,5 +1,5 @@
-using Acacia.Engine;
 using System.Text.Json.Serialization.Metadata;
+using Acacia.Engine;
 
 namespace Acacia.Testing;
 
@@ -9,7 +9,11 @@ public sealed class TestFixture
     private readonly Func<CancellationToken> _cancellationToken;
     private readonly Action _requireOwningThread;
 
-    internal TestFixture(Func<string, Node> resolve, Func<CancellationToken> cancellationToken, Action requireOwningThread)
+    internal TestFixture(
+        Func<string, Node> resolve,
+        Func<CancellationToken> cancellationToken,
+        Action requireOwningThread
+    )
     {
         _resolve = resolve;
         _cancellationToken = cancellationToken;

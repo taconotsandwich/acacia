@@ -6,6 +6,7 @@ namespace Acacia.Engine.Post;
 public partial struct TonemapOverride
 {
     public TonemapOverride() { }
+
     [ZoneField(Blend = ZoneBlend.Lerp)]
     public ZoneValue<float> Contrast { get; set; } = ZoneValue<float>.Inherit(1.0f);
 }

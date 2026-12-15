@@ -8,6 +8,4 @@ using Acacia.Engine;
 namespace Acacia.Editor.Tests;
 
 [ExecutionOrder(30)]
-public sealed class DeclaredAssetPostprocessorALast : AssetPostprocessor
-{
-}
+public sealed class DeclaredAssetPostprocessorALast : AssetPostprocessor { }

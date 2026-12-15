@@ -14,4 +14,5 @@ internal sealed record EditorWindowDeclaration(
     string Category,
     string DefaultDockArea,
     string Instances,
-    IReadOnlyList<EditorWindowOpens> Opens);
+    IReadOnlyList<EditorWindowOpens> Opens
+);

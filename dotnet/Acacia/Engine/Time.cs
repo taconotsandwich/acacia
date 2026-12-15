@@ -14,6 +14,7 @@ public static class Time
 
     [ThreadStatic]
     private static float _deltaTime;
+
     [ThreadStatic]
     private static float _fixedDeltaTime;
 
@@ -66,9 +67,11 @@ public static class Time
     public static bool Paused
     {
         get => NativeMethods.acacia_time_get_paused() != 0;
-        set => ThrowIfFailed(
-            NativeMethods.acacia_time_set_paused(value ? (byte)1 : (byte)0),
-            "failed to set time pause state");
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_time_set_paused(value ? (byte)1 : (byte)0),
+                "failed to set time pause state"
+            );
     }
 
     /// <summary>Add a custom named clock initialized to 1.0x unpaused.</summary>
@@ -79,7 +82,8 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_add_clock((IntPtr)ptr, bytes.Length),
-                $"failed to add clock '{name}'");
+                $"failed to add clock '{name}'"
+            );
         }
     }
 
@@ -91,7 +95,8 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_remove_clock((IntPtr)ptr, bytes.Length),
-                $"failed to remove clock '{name}'");
+                $"failed to remove clock '{name}'"
+            );
         }
     }
 
@@ -104,7 +109,8 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_has_clock((IntPtr)ptr, bytes.Length, (IntPtr)(&exists)),
-                $"failed to query clock '{name}'");
+                $"failed to query clock '{name}'"
+            );
         }
         return exists != 0;
     }
@@ -118,13 +124,15 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_get_clock((IntPtr)ptr, bytes.Length, (IntPtr)(&state)),
-                $"failed to read clock '{name}'");
+                $"failed to read clock '{name}'"
+            );
         }
         return new ClockState(
             RequireNonNegativeNative(state.Scale, "clock scale"),
             state.Paused != 0,
             RequireNonNegativeNative(state.DeltaSecs, "clock delta"),
-            RequireNonNegativeNativeDouble(state.ElapsedSecs, "clock elapsed"));
+            RequireNonNegativeNativeDouble(state.ElapsedSecs, "clock elapsed")
+        );
     }
 
     /// <summary>Set the scale multiplier of a named clock.</summary>
@@ -136,7 +144,8 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_set_clock_scale((IntPtr)ptr, bytes.Length, scale),
-                $"failed to set clock '{name}' scale");
+                $"failed to set clock '{name}' scale"
+            );
         }
     }
 
@@ -148,7 +157,8 @@ public static class Time
         {
             ThrowIfFailed(
                 NativeMethods.acacia_time_set_clock_paused((IntPtr)ptr, bytes.Length, paused ? (byte)1 : (byte)0),
-                $"failed to set clock '{name}' pause state");
+                $"failed to set clock '{name}' pause state"
+            );
         }
     }
 

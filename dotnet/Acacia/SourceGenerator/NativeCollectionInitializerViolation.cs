@@ -9,9 +9,7 @@ namespace Acacia.SourceGenerator
         public string ClassName { get; }
         public List<NativeCollectionInitializerSite> Sites { get; }
 
-        public NativeCollectionInitializerViolation(
-            string className,
-            List<NativeCollectionInitializerSite> sites)
+        public NativeCollectionInitializerViolation(string className, List<NativeCollectionInitializerSite> sites)
         {
             ClassName = className;
             Sites = sites;
@@ -19,12 +17,16 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(NativeCollectionInitializerViolation? other)
         {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
-            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count) return false;
+            if (other is null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count)
+                return false;
             for (int i = 0; i < Sites.Count; i++)
             {
-                if (!Sites[i].Equals(other.Sites[i])) return false;
+                if (!Sites[i].Equals(other.Sites[i]))
+                    return false;
             }
             return true;
         }

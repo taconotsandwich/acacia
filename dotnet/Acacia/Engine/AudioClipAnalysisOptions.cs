@@ -20,7 +20,8 @@ public sealed record AudioClipAnalysisOptions
     {
         if (EndFrame is ulong end && end < StartFrame)
             throw new ArgumentOutOfRangeException(nameof(EndFrame), "EndFrame must be at least StartFrame.");
-        FfiAudioClipAnalysisOptions value = new() {
+        FfiAudioClipAnalysisOptions value = new()
+        {
             Flags = (Loudness ? 1u : 0u) | (EndFrame.HasValue ? 32u : 0u),
             StartFrame = StartFrame,
             EndFrame = EndFrame ?? 0,

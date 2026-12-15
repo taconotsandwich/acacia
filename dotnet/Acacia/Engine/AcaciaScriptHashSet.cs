@@ -11,20 +11,15 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
     private readonly ScriptCollectionCodec<T> _codec;
     private readonly IEqualityComparer<T> _comparer;
 
-    internal AcaciaScriptHashSet(
-        AcaciaScript owner,
-        uint fieldId,
-        string name,
-        ScriptCollectionCodec<T> codec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, codec)
-    {
-    }
+    internal AcaciaScriptHashSet(AcaciaScript owner, uint fieldId, string name, ScriptCollectionCodec<T> codec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, codec) { }
 
     internal AcaciaScriptHashSet(
         IScriptCollectionStorageBackend storage,
         uint fieldId,
         string name,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         ArgumentNullException.ThrowIfNull(storage);
         if (fieldId == 0)
@@ -318,15 +313,12 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
             _hasCurrent = false;
         }
 
-        public readonly void Dispose()
-        {
-        }
+        public readonly void Dispose() { }
 
         private readonly void CheckVersion()
         {
             if (_version != _set.FieldVersion)
-                throw new InvalidOperationException(
-                    "Collection was modified; enumeration operation may not execute.");
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
         }
 
         private readonly void RequireCurrent()

@@ -5,4 +5,5 @@ public readonly record struct TimelineMarkerEvent(
     TimelineMarkerId Id,
     MarkerTypeId TypeId,
     TimelineBindingId? BindingId,
-    IReadOnlyDictionary<string, string> Payload);
+    IReadOnlyDictionary<string, string> Payload
+);

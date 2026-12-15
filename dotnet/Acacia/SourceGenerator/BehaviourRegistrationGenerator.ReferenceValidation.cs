@@ -10,59 +10,72 @@ namespace Acacia.SourceGenerator
     {
         private static void ReportReferenceViolations(
             SourceProductionContext context,
-            IReadOnlyList<BehaviourInfo> behaviours)
+            IReadOnlyList<BehaviourInfo> behaviours
+        )
         {
             var reported = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ReferenceViolation violation in behaviours
-                .SelectMany(behaviour => behaviour.ReferenceViolations))
+            foreach (ReferenceViolation violation in behaviours.SelectMany(behaviour => behaviour.ReferenceViolations))
             {
-                string key = violation.Kind + "\u001f" + violation.FieldName + "\u001f" +
-                    violation.Detail + "\u001f" + violation.ImplementationName + "\u001f" +
-                    violation.Location.SourceTree?.FilePath + "\u001f" + violation.Location.SourceSpan;
+                string key =
+                    violation.Kind
+                    + "\u001f"
+                    + violation.FieldName
+                    + "\u001f"
+                    + violation.Detail
+                    + "\u001f"
+                    + violation.ImplementationName
+                    + "\u001f"
+                    + violation.Location.SourceTree?.FilePath
+                    + "\u001f"
+                    + violation.Location.SourceSpan;
                 if (!reported.Add(key))
                     continue;
 
                 switch (violation.Kind)
                 {
                     case ReferenceViolationKind.StructImplementation:
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            ReferenceStructImplementationRule,
-                            violation.Location,
-                            violation.FieldName,
-                            violation.ImplementationName ?? violation.FieldName));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(
+                                ReferenceStructImplementationRule,
+                                violation.Location,
+                                violation.FieldName,
+                                violation.ImplementationName ?? violation.FieldName
+                            )
+                        );
                         break;
                     case ReferenceViolationKind.UnsupportedContract:
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            UnsupportedReferenceContractRule,
-                            violation.Location,
-                            violation.FieldName,
-                            violation.Detail));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(
+                                UnsupportedReferenceContractRule,
+                                violation.Location,
+                                violation.FieldName,
+                                violation.Detail
+                            )
+                        );
                         break;
                     case ReferenceViolationKind.InvalidInitializer:
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            InvalidReferenceInitializerRule,
-                            violation.Location,
-                            violation.FieldName));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(InvalidReferenceInitializerRule, violation.Location, violation.FieldName)
+                        );
                         break;
                 }
             }
         }
 
-        private static bool HasReferenceAttribute(IFieldSymbol field)
-            => field.GetAttributes().Any(IsReferenceAttribute);
+        private static bool HasReferenceAttribute(IFieldSymbol field) =>
+            field.GetAttributes().Any(IsReferenceAttribute);
 
-        private static bool IsReferenceAttribute(AttributeData attribute)
-            => GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
+        private static bool IsReferenceAttribute(AttributeData attribute) =>
+            GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReferenceAttribute");
 
         private static Location ReferenceAttributeLocation(IFieldSymbol field)
         {
             AttributeData? attribute = field.GetAttributes().FirstOrDefault(IsReferenceAttribute);
-            return attribute?.ApplicationSyntaxReference?.GetSyntax().GetLocation() ??
-                SymbolLocation(field);
+            return attribute?.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? SymbolLocation(field);
         }
 
-        private static bool IsDirectReferenceType(ITypeSymbol type)
-            => type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Interface;
+        private static bool IsDirectReferenceType(ITypeSymbol type) =>
+            type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Interface;
 
         private static bool ContainsOpenType(ITypeSymbol type)
         {
@@ -79,12 +92,12 @@ namespace Acacia.SourceGenerator
             return named.TypeArguments.Any(ContainsOpenType);
         }
 
-        private static bool IsDirectReferenceFieldType(ITypeSymbol type)
-            => IsDirectReferenceType(type) &&
-                type is not IArrayTypeSymbol &&
-                !GeneratorTypes.IsListType(type, out _) &&
-                !GeneratorTypes.IsHashSetType(type, out _) &&
-                !GeneratorTypes.IsDictionaryType(type, out _, out _);
+        private static bool IsDirectReferenceFieldType(ITypeSymbol type) =>
+            IsDirectReferenceType(type)
+            && type is not IArrayTypeSymbol
+            && !GeneratorTypes.IsListType(type, out _)
+            && !GeneratorTypes.IsHashSetType(type, out _)
+            && !GeneratorTypes.IsDictionaryType(type, out _, out _);
 
         private static bool IsAssignableTo(INamedTypeSymbol candidate, ITypeSymbol contract)
         {
@@ -92,8 +105,9 @@ namespace Acacia.SourceGenerator
                 return true;
             if (contract.TypeKind == TypeKind.Interface)
             {
-                return candidate.AllInterfaces.Any(
-                    implemented => SymbolEqualityComparer.Default.Equals(implemented, contract));
+                return candidate.AllInterfaces.Any(implemented =>
+                    SymbolEqualityComparer.Default.Equals(implemented, contract)
+                );
             }
 
             INamedTypeSymbol? current = candidate.BaseType;
@@ -130,8 +144,8 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static Location SymbolLocation(ISymbol symbol)
-            => symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
+        private static Location SymbolLocation(ISymbol symbol) =>
+            symbol.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None;
 
         /// <summary>Field category of each built-in serializable value type, keyed by CLR name.</summary>
         private static readonly Dictionary<string, string> SerializableFieldCategories = new Dictionary<string, string>
@@ -166,7 +180,8 @@ namespace Acacia.SourceGenerator
         private static List<SerializableFieldInfo> CollectSerializableFields(
             INamedTypeSymbol symbol,
             Compilation compilation,
-            ReferenceModelBuilder? referenceBuilder = null)
+            ReferenceModelBuilder? referenceBuilder = null
+        )
         {
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
             IAssemblySymbol consumer = compilation.Assembly;
@@ -175,8 +190,7 @@ namespace Acacia.SourceGenerator
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string fullTypeName = field.Type.ClrName();
 
-                ReferenceContractInfo? referenceContract =
-                    referenceBuilder?.AnalyzeField(field);
+                ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
                     continue;
 
@@ -187,30 +201,37 @@ namespace Acacia.SourceGenerator
                     fullTypeName,
                     field.Type,
                     referenceContract: referenceContract,
-                    referenceBuilder: referenceBuilder);
+                    referenceBuilder: referenceBuilder
+                );
                 if (info != null)
                 {
-                    bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
-                        GetCollectionAggregateRoles(field.Type).Count > 0;
-                    bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
-                        IsSerializableAggregateType(field.Type) &&
-                        TryAnalyzeAggregateType(
+                    bool hasAggregateContract =
+                        IsSerializableAggregateType(field.Type) || GetCollectionAggregateRoles(field.Type).Count > 0;
+                    bool isAggregateNativeBacked =
+                        field.Type is INamedTypeSymbol aggregateType
+                        && IsSerializableAggregateType(field.Type)
+                        && TryAnalyzeAggregateType(
                             consumer,
                             aggregateType,
                             collectionRole: false,
                             field.Name,
                             out _,
                             out _,
-                            referenceBuilder);
+                            referenceBuilder
+                        );
                     info.SetNativeBacked(
-                        IsFixedNativeField(field) || referenceContract != null ||
-                            IsNativeBackedDynamicField(info) ||
-                            isAggregateNativeBacked || hasAggregateContract);
+                        IsFixedNativeField(field)
+                            || referenceContract != null
+                            || IsNativeBackedDynamicField(info)
+                            || isAggregateNativeBacked
+                            || hasAggregateContract
+                    );
                     FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
                     info.SetDefaultValue(
                         fieldDefault.HasInitializer,
                         fieldDefault.DefaultValueJson,
-                        fieldDefault.DescriptorDefaultValueJson);
+                        fieldDefault.DescriptorDefaultValueJson
+                    );
                     info.SetFormerNames(GeneratorTypes.FormerNames(field));
                     List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
                     if (fieldAttrs.Count > 0)
@@ -231,14 +252,16 @@ namespace Acacia.SourceGenerator
                     property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                     property.Type.ClrName(),
                     property.Type,
-                    referenceBuilder: referenceBuilder);
+                    referenceBuilder: referenceBuilder
+                );
                 if (wovenInfo == null)
                     continue;
                 wovenInfo.SetNativeBacked(true);
                 wovenInfo.SetDefaultValue(
                     inherited.Default.HasInitializer,
                     inherited.Default.DefaultValueJson,
-                    inherited.Default.DescriptorDefaultValueJson);
+                    inherited.Default.DescriptorDefaultValueJson
+                );
                 wovenInfo.SetFormerNames(GeneratorTypes.FormerNames(property));
                 wovenInfo.Attributes.AddRange(CollectFieldAttributes(property));
                 fields.Add(wovenInfo);
@@ -301,17 +324,21 @@ namespace Acacia.SourceGenerator
                 if (attrClass == null)
                     continue;
 
-                if (KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info) &&
-                    GeneratorTypes.IsExactEngineType(attrClass, attrClass.Name))
+                if (
+                    KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info)
+                    && GeneratorTypes.IsExactEngineType(attrClass, attrClass.Name)
+                )
                 {
                     result.Add(FieldAttributeFrom(info.Kind, attr, info.ParamNames, includeNamed: false));
                 }
                 else if (GeneratorTypes.InheritsFrom(attrClass, "InspectorAttribute"))
                 {
-                    string[] paramNames = attr.AttributeConstructor?.Parameters
-                        .Select(parameter => parameter.Name)
-                        .ToArray() ?? Array.Empty<string>();
-                    result.Add(FieldAttributeFrom(InspectorAttributeKey(attrClass), attr, paramNames, includeNamed: true));
+                    string[] paramNames = attr.AttributeConstructor?.Parameters.Select(parameter => parameter.Name)
+                        .ToArray()
+                        ?? Array.Empty<string>();
+                    result.Add(
+                        FieldAttributeFrom(InspectorAttributeKey(attrClass), attr, paramNames, includeNamed: true)
+                    );
                 }
             }
             return result;
@@ -323,7 +350,8 @@ namespace Acacia.SourceGenerator
             string kind,
             AttributeData attr,
             string[] paramNames,
-            bool includeNamed)
+            bool includeNamed
+        )
         {
             var parameters = new Dictionary<string, string>();
             var jsonParameters = new Dictionary<string, string>();

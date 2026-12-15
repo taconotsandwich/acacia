@@ -11,14 +11,16 @@ using System.Text;
 
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
+public sealed partial class NetSession
+{
     // -----------------------------------------------------------------------
     // Internal helpers.
     // -----------------------------------------------------------------------
 
     internal bool CanReceiveNativeEngineEvent =>
-        !_disposed && _backend is NativeNetBackend && CanPumpOnCurrentThread
+        !_disposed
+        && _backend is NativeNetBackend
+        && CanPumpOnCurrentThread
         && (_backendActive || _standaloneHandle != 0);
 
     private void DispatchManagedEvents(ReadOnlySpan<NetLifecycleEvent> events)
@@ -34,19 +36,22 @@ public sealed partial class NetSession {
                 NetLifecycleEventKind.Connected,
                 new ClientId(evt.SourceId),
                 evt.Flags != 0,
-                0),
+                0
+            ),
             EngineEventId.NetDisconnected => new NetLifecycleEvent(
                 NetLifecycleEventKind.Disconnected,
                 new ClientId(evt.SourceId),
                 evt.Flags != 0,
                 checked((byte)evt.U320),
-                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()),
+                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()
+            ),
             EngineEventId.NetError => new NetLifecycleEvent(
                 NetLifecycleEventKind.Error,
                 new ClientId(evt.SourceId),
                 evt.Flags != 0,
                 0,
-                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()),
+                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()
+            ),
             _ => throw new InvalidOperationException($"Unknown net engine event id 0x{evt.EventId:X4}."),
         };
 
@@ -54,76 +59,76 @@ public sealed partial class NetSession {
     {
         switch (ev.Kind)
         {
-                case NetLifecycleEventKind.Connected:
+            case NetLifecycleEventKind.Connected:
+            {
+                var client = ev.Connection;
+                bool isClientRole;
+                lock (_stateLock)
+                {
+                    _connections.Add(client);
+                    _connectionsView = null;
+                    isClientRole = _isClient && !_isServer;
+                    if (isClientRole)
                     {
-                        var client = ev.Connection;
-                        bool isClientRole;
-                        lock (_stateLock)
+                        if (!_pendingServerConnection.IsValid || _pendingServerConnection != client)
                         {
-                            _connections.Add(client);
-                            _connectionsView = null;
-                            isClientRole = _isClient && !_isServer;
-                            if (isClientRole)
-                            {
-                                if (!_pendingServerConnection.IsValid
-                                    || _pendingServerConnection != client)
-                                {
-                                    throw new InvalidOperationException(
-                                        "Authenticated server connection did not match the pending dial.");
-                                }
-                                _pendingServerConnection = ClientId.None;
-                                _serverConnection = client;
-                            }
+                            throw new InvalidOperationException(
+                                "Authenticated server connection did not match the pending dial."
+                            );
                         }
-                        if (isClientRole && !TryPublishLocalClientId())
-                        {
-                            FailClientIdentityPublication(client);
-                            return;
-                        }
-                        NotifyEcsIrPeerConnected(client);
-                        RaiseClientConnected(client);
-                        break;
+                        _pendingServerConnection = ClientId.None;
+                        _serverConnection = client;
                     }
-                case NetLifecycleEventKind.Disconnected:
+                }
+                if (isClientRole && !TryPublishLocalClientId())
+                {
+                    FailClientIdentityPublication(client);
+                    return;
+                }
+                NotifyEcsIrPeerConnected(client);
+                RaiseClientConnected(client);
+                break;
+            }
+            case NetLifecycleEventKind.Disconnected:
+            {
+                var client = ev.Connection;
+                bool clearLocal;
+                bool upstreamDisconnected;
+                lock (_stateLock)
+                {
+                    clearLocal = _isClient && !_isServer;
+                    upstreamDisconnected = clearLocal && _serverConnection == client;
+                    if (clearLocal && _pendingServerConnection == client)
                     {
-                        var client = ev.Connection;
-                        bool clearLocal;
-                        bool upstreamDisconnected;
-                        lock (_stateLock)
-                        {
-                            clearLocal = _isClient && !_isServer;
-                            upstreamDisconnected = clearLocal && _serverConnection == client;
-                            if (clearLocal && _pendingServerConnection == client)
-                            {
-                                _pendingServerConnection = ClientId.None;
-                                upstreamDisconnected = true;
-                            }
-                            if (upstreamDisconnected)
-                                SetCachedLocalClientId(0);
-                            _connections.Remove(client);
-                            _connectionsView = null;
-                            if (_serverConnection == client)
-                                _serverConnection = ClientId.None;
-                            if (upstreamDisconnected)
-                            {
-                                _isClient = false;
-                                _isHost = false;
-                            }
-                        }
-                        NotifyEcsIrPeerDisconnected(client);
-                        if (upstreamDisconnected)
-                            StopBackendAfterClientTerminalEvent();
-                        RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
-                        break;
+                        _pendingServerConnection = ClientId.None;
+                        upstreamDisconnected = true;
                     }
-                case NetLifecycleEventKind.Error:
+                    if (upstreamDisconnected)
+                        SetCachedLocalClientId(0);
+                    _connections.Remove(client);
+                    _connectionsView = null;
+                    if (_serverConnection == client)
+                        _serverConnection = ClientId.None;
+                    if (upstreamDisconnected)
                     {
-                        var client = ev.HasConnection ? ev.Connection : ClientId.None;
-                        SetLastErrorDetail(ev.Detail, ev.DetailTruncated);
-                        ResetClientRoleAfterError(client);
-                        RaiseConnectionError(client, NetError.Transport);
-                        break;
+                        _isClient = false;
+                        _isHost = false;
                     }
+                }
+                NotifyEcsIrPeerDisconnected(client);
+                if (upstreamDisconnected)
+                    StopBackendAfterClientTerminalEvent();
+                RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
+                break;
+            }
+            case NetLifecycleEventKind.Error:
+            {
+                var client = ev.HasConnection ? ev.Connection : ClientId.None;
+                SetLastErrorDetail(ev.Detail, ev.DetailTruncated);
+                ResetClientRoleAfterError(client);
+                RaiseConnectionError(client, NetError.Transport);
+                break;
+            }
         }
     }
 
@@ -152,9 +157,10 @@ public sealed partial class NetSession {
         lock (_stateLock)
         {
             bool generationChanged = status.Generation != _nativeGeneration;
-            newlyDropped = generationChanged || status.EngineEventsDropped < _engineEventsDropped
-                ? status.EngineEventsDropped
-                : status.EngineEventsDropped - _engineEventsDropped;
+            newlyDropped =
+                generationChanged || status.EngineEventsDropped < _engineEventsDropped
+                    ? status.EngineEventsDropped
+                    : status.EngineEventsDropped - _engineEventsDropped;
             refreshConnections = newlyDropped != 0;
             _nativeGeneration = status.Generation;
             _engineEventsDropped = status.EngineEventsDropped;
@@ -192,9 +198,7 @@ public sealed partial class NetSession {
         ulong newlyDropped;
         lock (_stateLock)
         {
-            newlyDropped = dropped < _managedEventsDropped
-                ? dropped
-                : dropped - _managedEventsDropped;
+            newlyDropped = dropped < _managedEventsDropped ? dropped : dropped - _managedEventsDropped;
             _managedEventsDropped = dropped;
             _engineEventsDropped = 0;
         }
@@ -202,7 +206,8 @@ public sealed partial class NetSession {
             return;
 
         ReconcileConnections(_backend.ConnectionsSnapshot());
-        string detail = $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was reconciled.";
+        string detail =
+            $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was reconciled.";
         SetLastErrorDetail(detail, truncated: false);
         RaiseConnectionError(ClientId.None, NetError.Backpressure);
     }
@@ -222,15 +227,12 @@ public sealed partial class NetSession {
 
             if (_isClient && !_isServer)
             {
-                ClientId upstream = _serverConnection.IsValid
-                    ? _serverConnection
-                    : _pendingServerConnection;
+                ClientId upstream = _serverConnection.IsValid ? _serverConnection : _pendingServerConnection;
                 if (!upstream.IsValid)
                 {
                     if (next.Count != 0)
                     {
-                        throw new InvalidOperationException(
-                            "Authenticated server connection has no pending dial.");
+                        throw new InvalidOperationException("Authenticated server connection has no pending dial.");
                     }
                 }
                 else if (next.Contains(upstream))
@@ -246,7 +248,8 @@ public sealed partial class NetSession {
                 else if (next.Count != 0)
                 {
                     throw new InvalidOperationException(
-                        "Authenticated server connection did not match the pending dial.");
+                        "Authenticated server connection did not match the pending dial."
+                    );
                 }
                 else
                 {
@@ -290,7 +293,8 @@ public sealed partial class NetSession {
     {
         SetLastErrorDetail(
             "Authenticated client connection lost its authoritative identity before publication.",
-            truncated: false);
+            truncated: false
+        );
         ResetClientRoleAfterError(client);
         RaiseConnectionError(client, NetError.Transport);
     }
@@ -309,8 +313,7 @@ public sealed partial class NetSession {
         bool resetLocalId = false;
         lock (_stateLock)
         {
-            if (!_isClient
-                || (_serverConnection != client && _pendingServerConnection != client))
+            if (!_isClient || (_serverConnection != client && _pendingServerConnection != client))
                 return;
             resetLocalId = !_isServer;
             if (resetLocalId)

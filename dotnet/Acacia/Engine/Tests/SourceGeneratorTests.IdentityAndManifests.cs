@@ -10,7 +10,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Fact]
     public void BehaviourRegistrationGenerator_RequiresExactEngineAndSystemIdentities()
     {
@@ -101,37 +100,35 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string behaviorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedBehaviorManifest.g.cs")
+        string behaviorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedBehaviorManifest.g.cs")
             .SourceText.ToString();
-        using JsonDocument behaviorDocument = JsonDocument.Parse(
-            ExtractGeneratedConstString(behaviorSource, "Json"));
-        Dictionary<string, JsonElement> behaviors = behaviorDocument.RootElement
-            .GetProperty("behaviors")
+        using JsonDocument behaviorDocument = JsonDocument.Parse(ExtractGeneratedConstString(behaviorSource, "Json"));
+        Dictionary<string, JsonElement> behaviors = behaviorDocument
+            .RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(item => item.GetProperty("fullName").GetString()!);
         Assert.Equal(0, behaviors["Game.IdentityScript"].GetProperty("callbackMask").GetUInt16());
         Assert.Equal(4, behaviors["Game.ExactCallbackScript"].GetProperty("callbackMask").GetUInt16());
 
-        string ecsSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string ecsSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
-        using JsonDocument ecsDocument = JsonDocument.Parse(
-            ExtractGeneratedConstString(ecsSource, "Json"));
-        JsonElement identityType = Assert.Single(
-            ecsDocument.RootElement.GetProperty("types").EnumerateArray(),
-            item => item.GetProperty("fullName").GetString() == "Game.IdentityScript");
+        using JsonDocument ecsDocument = JsonDocument.Parse(ExtractGeneratedConstString(ecsSource, "Json"));
+        JsonElement identityType = Assert.Single(ecsDocument.RootElement.GetProperty("types").EnumerateArray(), item =>
+            item.GetProperty("fullName").GetString() == "Game.IdentityScript"
+        );
         Assert.False(identityType.TryGetProperty("typeAliases", out _));
-        string[] fixedNames = identityType.GetProperty("fixedFields")
+        string[] fixedNames = identityType
+            .GetProperty("fixedFields")
             .EnumerateArray()
             .Select(field => field.GetProperty("name").GetString()!)
             .ToArray();
@@ -142,32 +139,32 @@ public partial class SourceGeneratorTests
         Assert.Empty(ecsDocument.RootElement.GetProperty("referenceTypes").EnumerateArray());
 
         ulong identityTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes("Game.IdentityScript"));
-        string registrationSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptRegistration.g.cs")
+        string registrationSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "ScriptRegistration.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain(
             $"SetScriptExecutionOrder(0x{identityTypeId:X16}UL",
             registrationSource,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain(
             $"SetScriptRequiredComponents(0x{identityTypeId:X16}UL",
             registrationSource,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain(
             $"SetScriptRequiredNativeComponents(0x{identityTypeId:X16}UL",
             registrationSource,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
 
-        string fieldMetadataSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "FieldMetadata.g.cs")
+        string fieldMetadataSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "FieldMetadata.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain("new FieldAttributeInfo(\"Range\"", fieldMetadataSource, StringComparison.Ordinal);
 
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain("spoof-catalog", descriptorSource, StringComparison.Ordinal);
     }
@@ -222,20 +219,19 @@ public partial class SourceGeneratorTests
         GeneratorRunResult spoofedResult = RunDataAssetGenerator(
             spoofedCode,
             out Compilation spoofedOutput,
-            out ImmutableArray<Diagnostic> spoofedDiagnostics);
-        Assert.DoesNotContain(
-            spoofedDiagnostics,
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            spoofedOutput.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+            out ImmutableArray<Diagnostic> spoofedDiagnostics
+        );
+        Assert.DoesNotContain(spoofedDiagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(spoofedOutput.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string spoofedManifestSource = Assert.Single(
-                spoofedResult.GeneratedSources,
-                source => source.HintName == "DataAssetManifest.g.cs")
+        string spoofedManifestSource = Assert
+            .Single(spoofedResult.GeneratedSources, source => source.HintName == "DataAssetManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument spoofedDocument = JsonDocument.Parse(
-            ExtractGeneratedConstString(spoofedManifestSource, "Json"));
+            ExtractGeneratedConstString(spoofedManifestSource, "Json")
+        );
         JsonElement type = Assert.Single(spoofedDocument.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal("Game.Imported", type.GetProperty("fullName").GetString());
         string[] fieldNames = type.GetProperty("fields")
@@ -246,9 +242,8 @@ public partial class SourceGeneratorTests
         Assert.Contains("Visible", fieldNames);
         Assert.DoesNotContain("Hidden", fieldNames);
 
-        string spoofedRegistration = Assert.Single(
-                spoofedResult.GeneratedSources,
-                source => source.HintName == "DataRegistration.g.cs")
+        string spoofedRegistration = Assert
+            .Single(spoofedResult.GeneratedSources, source => source.HintName == "DataRegistration.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain("spoof-settings", spoofedRegistration, StringComparison.Ordinal);
 
@@ -267,31 +262,29 @@ public partial class SourceGeneratorTests
         GeneratorRunResult exactResult = RunDataAssetGenerator(
             exactCode,
             out Compilation exactOutput,
-            out ImmutableArray<Diagnostic> exactDiagnostics);
-        Assert.DoesNotContain(
-            exactDiagnostics,
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            exactOutput.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        string exactRegistration = Assert.Single(
-                exactResult.GeneratedSources,
-                source => source.HintName == "DataRegistration.g.cs")
+            out ImmutableArray<Diagnostic> exactDiagnostics
+        );
+        Assert.DoesNotContain(exactDiagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(exactOutput.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
+        string exactRegistration = Assert
+            .Single(exactResult.GeneratedSources, source => source.HintName == "DataRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains("exact-settings", exactRegistration, StringComparison.Ordinal);
-        string exactManifestSource = Assert.Single(
-                exactResult.GeneratedSources,
-                source => source.HintName == "DataAssetManifest.g.cs")
+        string exactManifestSource = Assert
+            .Single(exactResult.GeneratedSources, source => source.HintName == "DataAssetManifest.g.cs")
             .SourceText.ToString();
-        using JsonDocument exactDocument = JsonDocument.Parse(
-            ExtractGeneratedConstString(exactManifestSource, "Json"));
+        using JsonDocument exactDocument = JsonDocument.Parse(ExtractGeneratedConstString(exactManifestSource, "Json"));
         Assert.Equal(
             new[] { "Internal", "Public" },
-            Assert.Single(exactDocument.RootElement.GetProperty("types").EnumerateArray())
+            Assert
+                .Single(exactDocument.RootElement.GetProperty("types").EnumerateArray())
                 .GetProperty("fields")
                 .EnumerateArray()
                 .Select(field => field.GetProperty("name").GetString()!)
-                .Order(StringComparer.Ordinal));
+                .Order(StringComparer.Ordinal)
+        );
     }
 
     [Fact]
@@ -313,25 +306,37 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBehaviorManifestTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        GeneratedSourceResult manifest = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedBehaviorManifest.g.cs");
+        GeneratedSourceResult manifest = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "GeneratedBehaviorManifest.g.cs"
+        );
         string source = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
 
         Assert.Contains("\"fullName\":\"MyGame.Player\"", source);
@@ -344,15 +349,19 @@ public partial class SourceGeneratorTests
         Assert.Contains("\"fullName\":\"MyGame.Enemy\"", source);
         Assert.Contains("\"name\":\"Enemy\"", source);
         Assert.DoesNotContain("BaseBrain", source);
-        string descriptorSource = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedDescriptorManifest.g.cs").SourceText.ToString();
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, s => s.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
-        Dictionary<string, string?> dimensions = descriptorDocument.RootElement
-            .GetProperty("components").EnumerateArray()
-            .ToDictionary(item => item.GetProperty("name").GetString()!,
-                item => item.GetProperty("dimension").GetString());
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral")
+        );
+        Dictionary<string, string?> dimensions = descriptorDocument
+            .RootElement.GetProperty("components")
+            .EnumerateArray()
+            .ToDictionary(
+                item => item.GetProperty("name").GetString()!,
+                item => item.GetProperty("dimension").GetString()
+            );
         Assert.Equal("any", dimensions["Player"]);
         Assert.Equal("requires2D", dimensions["Mover2D"]);
         Assert.Equal("requires3D", dimensions["Mover3D"]);
@@ -380,17 +389,18 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
 
         JsonElement health = components["PlayerHealth"];
         Assert.Equal("Health", health.GetProperty("displayName").GetString());
-        Assert.Equal(
-            "Gameplay/Combat",
-            health.GetProperty("category").GetProperty("custom").GetString());
+        Assert.Equal("Gameplay/Combat", health.GetProperty("category").GetProperty("custom").GetString());
         Assert.Equal(-10, health.GetProperty("menuOrder").GetInt32());
         AssertClassification(health, authoring: true, hidden: false);
 
@@ -455,13 +465,18 @@ public partial class SourceGeneratorTests
         Assert.Contains("cannot also carry an [AddComponentMenu] path", hidden.GetMessage());
         Assert.Equal(
             "HideInAddComponentMenu",
-            hidden.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(hidden.Location.SourceSpan));
+            hidden
+                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                .ToString(hidden.Location.SourceSpan)
+        );
         Assert.Contains(
             "every '/'-separated segment must be nonempty",
-            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.EmptySegment'")).GetMessage());
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.EmptySegment'")).GetMessage()
+        );
         Assert.Contains(
             "must not start or end with whitespace",
-            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Padded'")).GetMessage());
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Padded'")).GetMessage()
+        );
     }
 
     [Fact]
@@ -483,10 +498,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         JsonElement health = components["Health"];
         Assert.Equal("https://docs.example.com/health#top", health.GetProperty("helpUrl").GetString());
@@ -516,10 +534,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         Assert.True(components["Cart"].GetProperty("selectionBase").GetBoolean());
         Assert.False(components["Plain"].TryGetProperty("selectionBase", out _));
@@ -548,10 +569,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(
-            userCode,
-            out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
         Assert.Equal(4, errors.Length);
@@ -564,7 +582,10 @@ public partial class SourceGeneratorTests
         Diagnostic outside = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.OutsideAssets'"));
         Assert.Equal(
             "Icon(\"icons/health.png\")",
-            outside.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(outside.Location.SourceSpan));
+            outside
+                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                .ToString(outside.Location.SourceSpan)
+        );
         // A rejected icon is left out, so the descriptor stays well formed.
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         Assert.Equal(EditorIcons.Script, components["OutsideAssets"].GetProperty("icon").GetString());
@@ -595,9 +616,7 @@ public partial class SourceGeneratorTests
         Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
         Assert.Equal(4, errors.Length);
         Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
-        Assert.All(errors, error => Assert.Contains(
-            "is not an absolute http:// or https:// URL",
-            error.GetMessage()));
+        Assert.All(errors, error => Assert.Contains("is not an absolute http:// or https:// URL", error.GetMessage()));
         foreach (string script in new[] { "Relative", "Ftp", "NoHost", "Spaced" })
             Assert.NotNull(MessageFor(errors, script));
     }
@@ -608,12 +627,15 @@ public partial class SourceGeneratorTests
     /// <summary>The generated descriptor manifest's components by name.</summary>
     private static Dictionary<string, JsonElement> DescriptorComponents(GeneratorRunResult result)
     {
-        string descriptorSource = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedDescriptorManifest.g.cs").SourceText.ToString();
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, s => s.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(
-            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
-        return document.RootElement.GetProperty("components").EnumerateArray()
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral")
+        );
+        return document
+            .RootElement.GetProperty("components")
+            .EnumerateArray()
             .ToDictionary(item => item.GetProperty("name").GetString()!, item => item.Clone());
     }
 }

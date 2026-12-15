@@ -20,15 +20,14 @@ public sealed partial class EditorApiSurfaceTests
             Parent: null,
             SiblingIndex: 0,
             IsActive: false,
-            Children: Array.Empty<NodeRef>());
+            Children: Array.Empty<NodeRef>()
+        );
         host.ReturnValues["Acacia.Editor.World.Selection.Active"] = created;
         host.ReturnValues["Acacia.Editor.World.Selection.Nodes"] = new[] { created };
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            var node = WorldNodes.CreateNode(new NodeCreateOptions(
-                originalName,
-                NodeDimension.General));
+            var node = WorldNodes.CreateNode(new NodeCreateOptions(originalName, NodeDimension.General));
             Selection.Set(node);
             WorldNodes.Rename(node, renamedName);
             WorldNodes.SetEnabled(node, false);
@@ -42,20 +41,14 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new[] { created }, Selection.Nodes);
         }
 
-        var select = Assert.Single(
-            host.Calls,
-            call => call.Api == "Acacia.Editor.World.Selection.Set");
+        var select = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.Selection.Set");
         Assert.Equal(created, select.Arguments["node"]);
 
-        var rename = Assert.Single(
-            host.Calls,
-            call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
         Assert.Equal(created, rename.Arguments["node"]);
         Assert.Equal(renamedName, rename.Arguments["name"]);
 
-        var disable = Assert.Single(
-            host.Calls,
-            call => call.Api == "Acacia.Editor.World.WorldNodes.SetEnabled");
+        var disable = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.SetEnabled");
         Assert.Equal(created, disable.Arguments["node"]);
         Assert.Equal(false, disable.Arguments["enabled"]);
     }

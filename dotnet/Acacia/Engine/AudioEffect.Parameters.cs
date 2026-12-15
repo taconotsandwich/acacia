@@ -18,43 +18,57 @@ public readonly partial record struct AudioEffect
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         var handle = RequireHandle();
         FfiAudioEffectParameterInfo info;
-        AudioInterop.Check(NativeMethods.acacia_audio_effect_get_param_info(handle, (uint)index, (IntPtr)(&info)),
-            "Audio parameter description read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_get_param_info(handle, (uint)index, (IntPtr)(&info)),
+            "Audio parameter description read failed"
+        );
         string name = AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
-            NativeMethods.acacia_audio_effect_get_param_name(handle, (uint)index, buffer, capacity));
+            NativeMethods.acacia_audio_effect_get_param_name(handle, (uint)index, buffer, capacity)
+        );
         return AudioEffectParameterInfo.FromNative(
-            name, in info, info.Shape == 3 ? GetDataParameter(index, true) : default);
+            name,
+            in info,
+            info.Shape == 3 ? GetDataParameter(index, true) : default
+        );
     }
 
     public void SetIntegerParameter(int index, int value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        AudioInterop.Check(NativeMethods.acacia_audio_effect_set_param_int(RequireHandle(), (uint)index, value),
-            "Audio integer parameter change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_set_param_int(RequireHandle(), (uint)index, value),
+            "Audio integer parameter change failed"
+        );
     }
 
     public unsafe int GetIntegerParameter(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         int value;
-        AudioInterop.Check(NativeMethods.acacia_audio_effect_get_param_int(RequireHandle(), (uint)index, (IntPtr)(&value)),
-            "Audio integer parameter read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_get_param_int(RequireHandle(), (uint)index, (IntPtr)(&value)),
+            "Audio integer parameter read failed"
+        );
         return value;
     }
 
     public void SetBooleanParameter(int index, bool value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        AudioInterop.Check(NativeMethods.acacia_audio_effect_set_param_bool(RequireHandle(), (uint)index, value ? (byte)1 : (byte)0),
-            "Audio boolean parameter change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_set_param_bool(RequireHandle(), (uint)index, value ? (byte)1 : (byte)0),
+            "Audio boolean parameter change failed"
+        );
     }
 
     public unsafe bool GetBooleanParameter(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         byte value;
-        AudioInterop.Check(NativeMethods.acacia_audio_effect_get_param_bool(RequireHandle(), (uint)index, (IntPtr)(&value)),
-            "Audio boolean parameter read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_get_param_bool(RequireHandle(), (uint)index, (IntPtr)(&value)),
+            "Audio boolean parameter read failed"
+        );
         return value != 0;
     }
 
@@ -64,8 +78,15 @@ public readonly partial record struct AudioEffect
         if (value.Length > 65_536)
             throw new ArgumentOutOfRangeException(nameof(value), "Audio parameter data exceeds 65536 bytes.");
         fixed (byte* data = value)
-            AudioInterop.Check(NativeMethods.acacia_audio_effect_set_param_data(RequireHandle(), (uint)index, (IntPtr)data, value.Length),
-                "Audio data parameter change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_effect_set_param_data(
+                    RequireHandle(),
+                    (uint)index,
+                    (IntPtr)data,
+                    value.Length
+                ),
+                "Audio data parameter change failed"
+            );
     }
 
     /// <returns>The required byte count. An undersized destination is left untouched.</returns>
@@ -74,8 +95,13 @@ public readonly partial record struct AudioEffect
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         fixed (byte* data = destination)
         {
-            int length = NativeMethods.acacia_audio_effect_get_param_data(RequireHandle(), (uint)index,
-                defaultValue ? (byte)1 : (byte)0, (IntPtr)data, destination.Length);
+            int length = NativeMethods.acacia_audio_effect_get_param_data(
+                RequireHandle(),
+                (uint)index,
+                defaultValue ? (byte)1 : (byte)0,
+                (IntPtr)data,
+                destination.Length
+            );
             if (length < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio data parameter read failed"));
             return length;

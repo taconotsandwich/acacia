@@ -25,7 +25,8 @@ public sealed class EditorEventsTests
 
             Assert.Equal(
                 new[] { "subscribed in load 0", "first in load 0", "second in load 0", "play mode Playing in load 0" },
-                heard.Lines);
+                heard.Lines
+            );
         }
         finally
         {
@@ -42,7 +43,8 @@ public sealed class EditorEventsTests
         var events = new ManagedEditorEventHost();
 
         var error = Assert.ThrowsAny<FormatException>(() =>
-            events.Raise($$"""{"kind":"playModeChanged","state":"{{state}}"}"""));
+            events.Raise($$"""{"kind":"playModeChanged","state":"{{state}}"}""")
+        );
         Assert.Equal($"Field 'state': '{state}' is not a PlayModeState member.", error.Message);
     }
 
@@ -65,12 +67,20 @@ public sealed class EditorEventsTests
         var events = new ManagedEditorEventHost();
         ConsoleLogLevel? heard = null;
         Action<ConsoleLogEntry> handler = entry => heard = entry.Level;
-        Assert.True(events.TryDispatch(
-            new EditorHostRequest(
-                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
-                new Dictionary<string, object?> { ["kind"] = EditorEventKind.ConsoleEntryReceived, ["handler"] = handler },
-                ExpectedResultType: null),
-            out _));
+        Assert.True(
+            events.TryDispatch(
+                new EditorHostRequest(
+                    EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                    new Dictionary<string, object?>
+                    {
+                        ["kind"] = EditorEventKind.ConsoleEntryReceived,
+                        ["handler"] = handler,
+                    },
+                    ExpectedResultType: null
+                ),
+                out _
+            )
+        );
 
         events.Raise(ConsoleEntry(level));
 
@@ -140,12 +150,16 @@ public sealed class EditorEventsTests
         events.Close();
         Action handler = () => { };
 
-        Assert.True(events.TryDispatch(
-            new EditorHostRequest(
-                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
-                new Dictionary<string, object?> { ["kind"] = EditorEventKind.UndoChanged, ["handler"] = handler },
-                ExpectedResultType: null),
-            out var response));
+        Assert.True(
+            events.TryDispatch(
+                new EditorHostRequest(
+                    EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                    new Dictionary<string, object?> { ["kind"] = EditorEventKind.UndoChanged, ["handler"] = handler },
+                    ExpectedResultType: null
+                ),
+                out var response
+            )
+        );
 
         Assert.Equal(EditorHostErrorKind.HostFailure, response.Error?.Kind);
         Assert.Equal(0, events.Count);
@@ -168,7 +182,8 @@ public sealed class EditorEventsTests
         var heard = new Heard();
         AppDomain.CurrentDomain.SetData(
             Gate,
-            (Environment.CurrentManagedThreadId, (Action<string, AssemblyLoadContext>)heard.Hear));
+            (Environment.CurrentManagedThreadId, (Action<string, AssemblyLoadContext>)heard.Hear)
+        );
         AppDomain.CurrentDomain.SetData(Gate + ".heard", heard);
         return heard;
     }

@@ -23,11 +23,13 @@ public partial class SourceGeneratorTests
 
         FieldInfo categoriesField = typeof(BehaviourRegistrationGenerator).GetField(
             "SerializableFieldCategories",
-            BindingFlags.NonPublic | BindingFlags.Static)!;
+            BindingFlags.NonPublic | BindingFlags.Static
+        )!;
         Dictionary<string, string> categories = Assert.IsType<Dictionary<string, string>>(
-            categoriesField.GetValue(null));
-        string[] categoryTypeNames = categories.Keys
-            .Cast<string>()
+            categoriesField.GetValue(null)
+        );
+        string[] categoryTypeNames = categories
+            .Keys.Cast<string>()
             .Where(name => name.StartsWith("Acacia.", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
@@ -37,14 +39,12 @@ public partial class SourceGeneratorTests
             .ToArray();
 
         Assert.Equal(metadataTypeNames, categoryTypeNames);
-        Assert.All(
-            engineTypes,
-            entry =>
-            {
-                string typeName = entry.Type.FullName!;
-                Assert.NotNull(engineAssembly.GetType(typeName, throwOnError: false));
-                Assert.Equal(entry.Category, categories[typeName]);
-            });
+        Assert.All(engineTypes, entry =>
+        {
+            string typeName = entry.Type.FullName!;
+            Assert.NotNull(engineAssembly.GetType(typeName, throwOnError: false));
+            Assert.Equal(entry.Category, categories[typeName]);
+        });
 
         string userCode = $$"""
             using Acacia.Engine;
@@ -66,40 +66,45 @@ public partial class SourceGeneratorTests
             "BehaviourRegistrationGeneratorEngineTypeMetadataTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson")
+        );
         JsonElement component = Assert.Single(
-            descriptorDocument.RootElement.GetProperty("components").EnumerateArray());
-        Dictionary<string, JsonElement> fields = component.GetProperty("fields")
+            descriptorDocument.RootElement.GetProperty("components").EnumerateArray()
+        );
+        Dictionary<string, JsonElement> fields = component
+            .GetProperty("fields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
         Assert.Equal(metadataTypeNames.Length, fields.Count);
         Assert.Equal(
             new[] { 0.0, 0.0, 0.0, 0.0 },
-            fields["Tint"].GetProperty("defaultValue").EnumerateArray()
-                .Select(value => value.GetDouble()));
+            fields["Tint"].GetProperty("defaultValue").EnumerateArray().Select(value => value.GetDouble())
+        );
         Assert.Equal(
             new[] { 0.0, 0.0, 0.0, 0.0 },
-            fields["PackedTint"].GetProperty("defaultValue").EnumerateArray()
-                .Select(value => value.GetDouble()));
+            fields["PackedTint"].GetProperty("defaultValue").EnumerateArray().Select(value => value.GetDouble())
+        );
     }
 }

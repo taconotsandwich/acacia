@@ -16,10 +16,7 @@ namespace Acacia.SourceGenerator
         private const string TaskChoicesAttributeName = "Acacia.Engine.Behavior.BehaviorTaskChoicesAttribute";
         private const string TaskClaimAttributeName = "Acacia.Engine.Behavior.BehaviorTaskClaimAttribute";
 
-        private static void ReadFieldAnnotations(
-            IMethodSymbol constructor,
-            INamedTypeSymbol config,
-            TaskTypeInfo info)
+        private static void ReadFieldAnnotations(IMethodSymbol constructor, INamedTypeSymbol config, TaskTypeInfo info)
         {
             foreach (IParameterSymbol parameter in constructor.Parameters)
             {
@@ -27,10 +24,14 @@ namespace Acacia.SourceGenerator
                 if (field == null)
                     continue;
 
-                void Refuse(string reason) => info.Diagnostics.Add(Diagnostic.Create(
-                    InvalidTaskConfigRule,
-                    SourceLocation(parameter, info.Location),
-                    $"Field '{parameter.Name}' of '{config.Name}' {reason}."));
+                void Refuse(string reason) =>
+                    info.Diagnostics.Add(
+                        Diagnostic.Create(
+                            InvalidTaskConfigRule,
+                            SourceLocation(parameter, info.Location),
+                            $"Field '{parameter.Name}' of '{config.Name}' {reason}."
+                        )
+                    );
 
                 foreach (AttributeData attribute in parameter.GetAttributes())
                 {
@@ -46,14 +47,13 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string? ChoicesJson(
-            AttributeData attribute,
-            IMethodSymbol constructor,
-            Action<string> refuse)
+        private static string? ChoicesJson(AttributeData attribute, IMethodSymbol constructor, Action<string> refuse)
         {
-            if (attribute.ConstructorArguments.Length != 3 ||
-                attribute.ConstructorArguments[0].Value is not string domain ||
-                attribute.ConstructorArguments[1].Value is not string source)
+            if (
+                attribute.ConstructorArguments.Length != 3
+                || attribute.ConstructorArguments[0].Value is not string domain
+                || attribute.ConstructorArguments[1].Value is not string source
+            )
             {
                 return null;
             }
@@ -91,16 +91,19 @@ namespace Acacia.SourceGenerator
             AttributeData attribute,
             IParameterSymbol parameter,
             IMethodSymbol constructor,
-            Action<string> refuse)
+            Action<string> refuse
+        )
         {
-            if (attribute.ConstructorArguments.Length != 1 ||
-                attribute.ConstructorArguments[0].Value is not string group)
+            if (
+                attribute.ConstructorArguments.Length != 1
+                || attribute.ConstructorArguments[0].Value is not string group
+            )
             {
                 return null;
             }
 
-            string[] with = attribute.NamedArguments
-                .Where(static argument => argument.Key == "With")
+            string[] with = attribute
+                .NamedArguments.Where(static argument => argument.Key == "With")
                 .SelectMany(static argument => StringValues(argument.Value))
                 .ToArray();
             foreach (string name in with)
@@ -115,21 +118,22 @@ namespace Acacia.SourceGenerator
                 refuse("sets only one of HeldWhile and HeldValue");
             if (heldWhile != null && heldValue != null)
             {
-                bool names = Sibling(constructor, heldWhile)?.Type is INamedTypeSymbol { TypeKind: TypeKind.Enum } type &&
-                    type.GetMembers(heldValue).OfType<IFieldSymbol>().Any(static member => member.IsConst);
+                bool names =
+                    Sibling(constructor, heldWhile)?.Type is INamedTypeSymbol { TypeKind: TypeKind.Enum } type
+                    && type.GetMembers(heldValue).OfType<IFieldSymbol>().Any(static member => member.IsConst);
                 if (!names)
-                    refuse($"holds its claim while '{heldWhile}' is '{heldValue}', which no enum field of its configuration can be");
+                    refuse(
+                        $"holds its claim while '{heldWhile}' is '{heldValue}', which no enum field of its configuration can be"
+                    );
             }
 
             bool zeroIsFree = attribute.NamedArguments.Any(static argument =>
-                argument.Key == "ZeroIsFree" && argument.Value.Value is true);
+                argument.Key == "ZeroIsFree" && argument.Value.Value is true
+            );
             if (zeroIsFree && !(parameter.Type is INamedTypeSymbol named && IsIdentifierType(named)))
                 refuse("sets ZeroIsFree but is no identifier");
 
-            List<string> members = new List<string>
-            {
-                "\"group\":" + GeneratorStrings.JsonString(group),
-            };
+            List<string> members = new List<string> { "\"group\":" + GeneratorStrings.JsonString(group) };
             if (with.Length > 0)
                 members.Add("\"with\":" + JsonStrings(with));
             if (heldWhile != null && heldValue != null)
@@ -146,8 +150,8 @@ namespace Acacia.SourceGenerator
             constructor.Parameters.FirstOrDefault(parameter => parameter.Name == name);
 
         private static string? NamedString(AttributeData attribute, string name) =>
-            attribute.NamedArguments
-                .Where(argument => argument.Key == name)
+            attribute
+                .NamedArguments.Where(argument => argument.Key == name)
                 .Select(static argument => argument.Value.Value as string)
                 .FirstOrDefault();
 

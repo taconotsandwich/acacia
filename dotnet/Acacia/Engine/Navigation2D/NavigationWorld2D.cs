@@ -30,11 +30,9 @@ public static class NavigationWorld2D
                     fixed (uint* ptr = buffer)
                     {
                         NavigationGuards.ThrowIfFailed(
-                            NativeMethods.acacia_nav2d_loaded_agent_types(
-                                (IntPtr)ptr,
-                                capacity,
-                                (IntPtr)(&required)),
-                            "acacia_nav2d_loaded_agent_types failed");
+                            NativeMethods.acacia_nav2d_loaded_agent_types((IntPtr)ptr, capacity, (IntPtr)(&required)),
+                            "acacia_nav2d_loaded_agent_types failed"
+                        );
                     }
                     if (required > capacity)
                     {
@@ -67,7 +65,8 @@ public static class NavigationWorld2D
                 stats.VertexCount,
                 stats.PolygonCount,
                 new Vector2(stats.BoundsMin.X, stats.BoundsMin.Y),
-                new Vector2(stats.BoundsMax.X, stats.BoundsMax.Y));
+                new Vector2(stats.BoundsMax.X, stats.BoundsMax.Y)
+            );
         }
     }
 
@@ -75,7 +74,8 @@ public static class NavigationWorld2D
     {
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav2d_bake_scene(agentTypeId),
-            "NavigationWorld2D.BakeScene failed");
+            "NavigationWorld2D.BakeScene failed"
+        );
     }
 
     /// <summary>
@@ -90,19 +90,22 @@ public static class NavigationWorld2D
         Vec2 ffiStart = ToVec2(start);
         Vec2 ffiGoal = ToVec2(goal);
         return NavigationGuards.ReadPath<Vec2, NavPath2D>(
-            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav2d_find_path(
-                ffiStart,
-                ffiGoal,
-                agentTypeId,
-                ptr,
-                cap,
-                count,
-                complete,
-                totalLen),
+            (ptr, cap, count, complete, totalLen) =>
+                NativeMethods.acacia_nav2d_find_path(
+                    ffiStart,
+                    ffiGoal,
+                    agentTypeId,
+                    ptr,
+                    cap,
+                    count,
+                    complete,
+                    totalLen
+                ),
             NavPath2D.Empty,
             ToPath2D,
             "NavigationWorld2D.FindPath failed",
-            nameof(FindPath));
+            nameof(FindPath)
+        );
     }
 
     /// <summary>
@@ -113,20 +116,19 @@ public static class NavigationWorld2D
         Vector2 start,
         Vector2 goal,
         uint agentTypeId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        ulong handle = NativeMethods.acacia_nav2d_find_path_async(
-            ToVec2(start),
-            ToVec2(goal),
-            agentTypeId);
+        ulong handle = NativeMethods.acacia_nav2d_find_path_async(ToVec2(start), ToVec2(goal), agentTypeId);
         return NavigationGuards.FindPathAsync(
             handle,
             static h => NativeMethods.acacia_nav2d_path_handle_is_complete(h),
             TakePathFromHandle,
             static h => NativeMethods.acacia_nav2d_path_handle_destroy(h),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -137,7 +139,8 @@ public static class NavigationWorld2D
         Vector2 worldPos,
         float maxDistance,
         out NavMeshHit2D result,
-        uint agentTypeId = 0)
+        uint agentTypeId = 0
+    )
     {
         NavigationGuards.RequireFinite(worldPos, nameof(worldPos));
         NavigationGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
@@ -148,7 +151,8 @@ public static class NavigationWorld2D
                 ToVec2(worldPos),
                 maxDistance,
                 agentTypeId,
-                (IntPtr)(&ffiHit));
+                (IntPtr)(&ffiHit)
+            );
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav2d_sample_position)))
             {
                 result = default;
@@ -168,11 +172,9 @@ public static class NavigationWorld2D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav2d_is_reachable(
-                ToVec2(start),
-                ToVec2(goal),
-                agentTypeId),
-            nameof(NativeMethods.acacia_nav2d_is_reachable));
+            NativeMethods.acacia_nav2d_is_reachable(ToVec2(start), ToVec2(goal), agentTypeId),
+            nameof(NativeMethods.acacia_nav2d_is_reachable)
+        );
     }
 
     /// <summary>
@@ -191,7 +193,8 @@ public static class NavigationWorld2D
                 ToVec2(start),
                 ToVec2(end),
                 agentTypeId,
-                (IntPtr)(&ffiHit));
+                (IntPtr)(&ffiHit)
+            );
             if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav2d_raycast)))
             {
                 hit = default;
@@ -204,17 +207,13 @@ public static class NavigationWorld2D
 
     private static NavPath2D TakePathFromHandle(ulong handle) =>
         NavigationGuards.ReadPath<Vec2, NavPath2D>(
-            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav2d_path_handle_try_take(
-                handle,
-                ptr,
-                cap,
-                count,
-                complete,
-                totalLen),
+            (ptr, cap, count, complete, totalLen) =>
+                NativeMethods.acacia_nav2d_path_handle_try_take(handle, ptr, cap, count, complete, totalLen),
             NavPath2D.Empty,
             ToPath2D,
             "NavigationWorld2D async path read failed",
-            nameof(TakePathFromHandle));
+            nameof(TakePathFromHandle)
+        );
 
     internal static NavPath2D ToPath2D(Vec2[] buffer, int written, bool isComplete, float totalLength)
     {
@@ -232,5 +231,6 @@ public static class NavigationWorld2D
             new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
             hit.PolygonIndex,
-            (int)hit.Area);
+            (int)hit.Area
+        );
 }

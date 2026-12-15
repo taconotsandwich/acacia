@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -20,7 +18,8 @@ public sealed class BehaviorGraphDescriptor
     public BehaviorGraphDescriptor(
         string rootRegion,
         IReadOnlyList<RegionDescriptor> regions,
-        RootCompletion rootCompletion = RootCompletion.Repeat)
+        RootCompletion rootCompletion = RootCompletion.Repeat
+    )
     {
         BehaviorGuards.RequireName(rootRegion, nameof(rootRegion));
         ArgumentNullException.ThrowIfNull(regions);

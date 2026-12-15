@@ -22,7 +22,10 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     internal static TResult WithHashReferenceScope<TResult>(Func<TResult> action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        checked { s_hashReferenceScopeDepth++; }
+        checked
+        {
+            s_hashReferenceScopeDepth++;
+        }
         try
         {
             return action();
@@ -43,11 +46,11 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     {
         get
         {
-            if (_scriptTypeId == 0 &&
-                !ScriptRuntime.TryGetScriptTypeId(this, out _scriptTypeId))
+            if (_scriptTypeId == 0 && !ScriptRuntime.TryGetScriptTypeId(this, out _scriptTypeId))
             {
                 throw new InvalidOperationException(
-                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before accessing ECS-backed script fields.");
+                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before accessing ECS-backed script fields."
+                );
             }
             return _scriptTypeId;
         }
@@ -65,7 +68,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (layoutId == 0)
             {
                 throw new InvalidOperationException(
-                    "Script packet layout metadata is missing. Rebuild the gameplay assembly with the current Acacia Weaver.");
+                    "Script packet layout metadata is missing. Rebuild the gameplay assembly with the current Acacia Weaver."
+                );
             }
             return layoutId;
         }
@@ -78,13 +82,10 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (_attachmentIdentity == 0)
             {
                 throw new InvalidOperationException(
-                    "Script attachment identity is not bound. Attach the managed script instance before accessing ECS-backed fields.");
+                    "Script attachment identity is not bound. Attach the managed script instance before accessing ECS-backed fields."
+                );
             }
-            return ScriptOwnerKey.ForScript(
-                Entity.Inner.Bits,
-                ScriptTypeId,
-                ScriptLayoutId,
-                _attachmentIdentity);
+            return ScriptOwnerKey.ForScript(Entity.Inner.Bits, ScriptTypeId, ScriptLayoutId, _attachmentIdentity);
         }
     }
 
@@ -92,15 +93,15 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         Entity entity,
         ulong attachmentIdentity,
         bool enabled,
-        ScriptFixedBlob fixedBlob = default)
+        ScriptFixedBlob fixedBlob = default
+    )
     {
         if (entity.Bits == 0)
             throw new ArgumentOutOfRangeException(nameof(entity));
         if (attachmentIdentity == 0)
             throw new ArgumentOutOfRangeException(nameof(attachmentIdentity));
 
-        bool changed = Entity.Inner.Bits != entity.Bits ||
-            _attachmentIdentity != attachmentIdentity;
+        bool changed = Entity.Inner.Bits != entity.Bits || _attachmentIdentity != attachmentIdentity;
         Entity = new EntityRef(entity);
         BindDimensionalTransform(entity);
         if (changed)
@@ -174,7 +175,11 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         {
             byte enabled;
             var status = NativeMethods.acacia_script_get_enabled(
-                Entity.Inner, new ScriptTypeId { Id = ScriptTypeId }, _attachmentIdentity, (nint)(&enabled));
+                Entity.Inner,
+                new ScriptTypeId { Id = ScriptTypeId },
+                _attachmentIdentity,
+                (nint)(&enabled)
+            );
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Script enable-state read failed", status));
             return RuntimeReferenceGuards.ReadBoolByte(enabled, nameof(Enabled));
@@ -193,10 +198,10 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             Entity.Inner,
             new ScriptTypeId { Id = ScriptTypeId },
             _attachmentIdentity,
-            (byte)(value ? 1 : 0));
+            (byte)(value ? 1 : 0)
+        );
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Script enabled-state change failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Script enabled-state change failed", status));
     }
 
     internal void SetManagedEnabled(bool enabled) => _unboundEnabled = enabled;
@@ -225,34 +230,35 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         OwnerCache.WriteFixed(fieldId, offset, width, value);
     }
 
-    protected T? ReadSerializedReferenceField<T>(
-        uint fieldId,
-        int offset,
-        string storageName)
+    protected T? ReadSerializedReferenceField<T>(uint fieldId, int offset, string storageName)
         where T : class
     {
         RequirePacketFieldThread();
         ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
         ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong));
-        ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            blob);
+        ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(blob);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new InvalidOperationException(
-                $"Serialized reference field '{storageName}' contains invalid RID {referenceId}.");
+                $"Serialized reference field '{storageName}' contains invalid RID {referenceId}."
+            );
         }
 
-        if (!ownerCache.TryGetResolvedReference(
+        if (
+            !ownerCache.TryGetResolvedReference(
                 fieldId,
                 ScriptResolvedReferenceRole.Fixed,
                 checked((uint)offset),
                 out ScriptResolvedReferenceValue? resolvedValue,
-                out ScriptOwnerCache resolvedCache))
+                out ScriptOwnerCache resolvedCache
+            )
+        )
         {
             if (referenceId == 0)
                 return null;
             throw new InvalidDataException(
-                $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'.");
+                $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'."
+            );
         }
         // The RID comes from the live blob and its resolution from the last FETCH.
         // RID slots change only through reference transactions, which reset this
@@ -260,37 +266,36 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         if (resolvedValue!.Record.ReferenceId != referenceId)
         {
             throw new InvalidDataException(
-                $"Resolved reference for fixed field '{storageName}' names RID " +
-                $"{resolvedValue.Record.ReferenceId}, but the field holds RID {referenceId}.");
+                $"Resolved reference for fixed field '{storageName}' names RID "
+                    + $"{resolvedValue.Record.ReferenceId}, but the field holds RID {referenceId}."
+            );
         }
         IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
             resolvedCache,
             resolvedValue,
-            ScriptReferenceRuntime.Create);
+            ScriptReferenceRuntime.Create
+        );
         if (resolved is null)
             return null;
         if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'.");
+            $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'."
+        );
     }
 
-    protected void WriteSerializedReferenceField<T>(
-        uint fieldId,
-        int offset,
-        string storageName,
-        T? value)
+    protected void WriteSerializedReferenceField<T>(uint fieldId, int offset, string storageName, T? value)
         where T : class
     {
         RequirePacketFieldThread();
         ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
         ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong));
-        ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            blob);
+        ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(blob);
         if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new InvalidOperationException(
-                $"Serialized reference field '{storageName}' contains invalid RID {expectedPreviousReferenceId}.");
+                $"Serialized reference field '{storageName}' contains invalid RID {expectedPreviousReferenceId}."
+            );
         }
         ScriptReferenceRuntime.WriteScriptReferenceField(
             this,
@@ -298,7 +303,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             offset,
             storageName,
             expectedPreviousReferenceId,
-            value);
+            value
+        );
     }
 
     // -----------------------------------------------------------------
@@ -335,22 +341,24 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// all-zero slot resolves to <see cref="AssetRef{T}.Empty"/> (asset ids are
     /// stable, so no world lookup is involved).
     /// </summary>
-    protected AssetRef<T> ReadAssetRefField<T>(uint fieldId, int offset) where T : Asset
+    protected AssetRef<T> ReadAssetRefField<T>(uint fieldId, int offset)
+        where T : Asset
     {
         Guid id = ReadRefFieldGuid(fieldId, offset);
         return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
     }
 
     /// <summary>Write an <see cref="AssetRef{T}"/> field to its 16-byte blob slot.</summary>
-    protected void WriteAssetRefField<T>(uint fieldId, int offset, AssetRef<T> value) where T : Asset
-        => WriteRefFieldGuid(fieldId, offset, value.Id.Value);
+    protected void WriteAssetRefField<T>(uint fieldId, int offset, AssetRef<T> value)
+        where T : Asset => WriteRefFieldGuid(fieldId, offset, value.Id.Value);
 
     /// <summary>
     /// Read a node reference field from its 16-byte NodeId slot, resolving the
     /// live node through <see cref="World.TryGetNode"/>. An empty slot, a
     /// despawned target, or a dimensional-type mismatch resolves to <c>null</c>.
     /// </summary>
-    protected T? ReadNodeRefField<T>(uint fieldId, int offset) where T : Node
+    protected T? ReadNodeRefField<T>(uint fieldId, int offset)
+        where T : Node
     {
         Guid id = ReadRefFieldGuid(fieldId, offset);
         if (id == Guid.Empty)
@@ -362,8 +370,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// Write a node reference field, storing the target node's NodeId (or
     /// <see cref="Guid.Empty"/> when the node is null or no longer alive).
     /// </summary>
-    protected void WriteNodeRefField(uint fieldId, int offset, Node? node)
-        => WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+    protected void WriteNodeRefField(uint fieldId, int offset, Node? node) =>
+        WriteRefFieldGuid(fieldId, offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
 
     /// <summary>
     /// Read a component reference field. The slot stores the OWNING node's NodeId;
@@ -371,7 +379,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// found. An empty slot, a despawned node, or a missing component resolves to
     /// <c>null</c>.
     /// </summary>
-    protected T? ReadComponentRefField<T>(uint fieldId, int offset) where T : Component
+    protected T? ReadComponentRefField<T>(uint fieldId, int offset)
+        where T : Component
     {
         Guid id = ReadRefFieldGuid(fieldId, offset);
         if (id == Guid.Empty)
@@ -385,8 +394,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// Write a component reference field, storing the OWNING node's NodeId (or
     /// <see cref="Guid.Empty"/> when the component is null or no longer alive).
     /// </summary>
-    protected void WriteComponentRefField(uint fieldId, int offset, Component? component)
-        => WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+    protected void WriteComponentRefField(uint fieldId, int offset, Component? component) =>
+        WriteRefFieldGuid(fieldId, offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
 
     // -----------------------------------------------------------------
     // Woven string-field accessors (Tier-3, first variable-size target)
@@ -418,10 +427,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// <see cref="AcaciaScript"/> subclasses
     /// in the game assembly and invoke this through <c>this</c>. Never authored API.
     /// </remarks>
-    protected string? ReadStringField(
-        ref ScriptStringFieldCache cache,
-        uint fieldId,
-        string name)
+    protected string? ReadStringField(ref ScriptStringFieldCache cache, uint fieldId, string name)
     {
         // Thread check first, cheap and never compiled out — a woven accessor that
         // runs off the engine's script thread fails loudly before any FFI.
@@ -445,11 +451,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     /// <paramref name="cache"/> so the just-written value reads back without
     /// re-materialising until native storage changes again.
     /// </summary>
-    protected void WriteStringField(
-        ref ScriptStringFieldCache cache,
-        uint fieldId,
-        string name,
-        string? value)
+    protected void WriteStringField(ref ScriptStringFieldCache cache, uint fieldId, string name, string? value)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);

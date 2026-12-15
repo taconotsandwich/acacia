@@ -1,13 +1,13 @@
 using System.Text.Json;
-using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Reflection;
-using Acacia.Editor.World;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Xunit;
 using EditorLauncher = Acacia.Editor.Launcher.Launcher;
@@ -16,7 +16,6 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
-
     [Fact]
     public void EditorSurface_IncludesLauncherDiagnosticsAndReflectionLayers()
     {
@@ -37,8 +36,10 @@ public sealed partial class EditorApiSurfaceTests
     {
         Assert.Equal(
             new[] { "select", "move", "rotate", "scale" },
-            new[] { ViewportTool.Select, ViewportTool.Move, ViewportTool.Rotate, ViewportTool.Scale }
-                .Select(tool => tool.Id));
+            new[] { ViewportTool.Select, ViewportTool.Move, ViewportTool.Rotate, ViewportTool.Scale }.Select(tool =>
+                tool.Id
+            )
+        );
         Assert.Equal(ViewportTool.Move, new ViewportTool("move"));
         Assert.Equal("acme.paint", new ViewportTool("acme.paint").ToString());
     }
@@ -55,7 +56,8 @@ public sealed partial class EditorApiSurfaceTests
         {
             EditorCommands.Register(
                 new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
-                _ => commandRan = true);
+                _ => commandRan = true
+            );
             EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Test Command", "acacia.tests.command", 10));
             EditorCommands.RegisterShortcut(new ShortcutBinding("acacia.tests.command", "Ctrl+T"));
 
@@ -67,21 +69,27 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("Ctrl+T", Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
             Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.Search("test")).Id);
 
-            EditorCreateMenu.Register(new NodeCreationDescriptor(
-                "acacia.tests.create.node2d",
-                "Create/Node2D",
-                "Node2D",
-                NodeDimension.D2,
-                Array.Empty<ComponentTypeRef>(),
-                "rectangle-group",
-                0,
-                NodeCreationPlacement.Transform2D));
-            EditorTools.Register(new EditorToolDescriptor(
-                "acacia.tests.tool.paint",
-                "Paint",
-                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-                "assets/icons/paint.png",
-                0));
+            EditorCreateMenu.Register(
+                new NodeCreationDescriptor(
+                    "acacia.tests.create.node2d",
+                    "Create/Node2D",
+                    "Node2D",
+                    NodeDimension.D2,
+                    Array.Empty<ComponentTypeRef>(),
+                    "rectangle-group",
+                    0,
+                    NodeCreationPlacement.Transform2D
+                )
+            );
+            EditorTools.Register(
+                new EditorToolDescriptor(
+                    "acacia.tests.tool.paint",
+                    "Paint",
+                    EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                    "assets/icons/paint.png",
+                    0
+                )
+            );
             AssetActionRegistry.Register(
                 new AssetActionDescriptor(
                     "acacia.tests.asset.inspect-css",
@@ -89,24 +97,34 @@ public sealed partial class EditorApiSurfaceTests
                     "Inspect CSS",
                     new[] { ".css" },
                     "document-text",
-                    0),
-                context => assetAction = context);
+                    0
+                ),
+                context => assetAction = context
+            );
             AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
             EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", DefaultDisplay: false),
-                () => new TestOverlay());
+                () => new TestOverlay()
+            );
 
             var actionContext = new AssetActionContext(
                 "acacia.tests.asset.inspect-css",
                 AssetId.New(),
                 "assets/ui/theme.css",
-                new Dictionary<string, string>());
+                new Dictionary<string, string>()
+            );
             AssetActionRegistry.Execute(actionContext);
 
             Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
             Assert.Equal("acacia.tests.tool.paint", Assert.Single(EditorTools.GetRegisteredTools()).Id);
-            Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id);
-            Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id);
+            Assert.Equal(
+                "acacia.tests.asset.inspect-css",
+                Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id
+            );
+            Assert.Equal(
+                "acacia.tests.preview",
+                Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id
+            );
             Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
             Assert.Equal(actionContext, assetAction);
         }
@@ -139,74 +157,100 @@ public sealed partial class EditorApiSurfaceTests
         {
             EditorCommands.Register(
                 new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
-                _ => { });
+                _ => { }
+            );
 
-            Assert.Throws<ArgumentException>(
-                () => EditorCommands.Register(
+            Assert.Throws<ArgumentException>(() =>
+                EditorCommands.Register(
                     new CommandDescriptor("acacia.tests.command", "Duplicate", "Tests", "Duplicate."),
-                    _ => { }));
-            Assert.Throws<ArgumentException>(
-                () => EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0)));
-            Assert.Throws<ArgumentException>(
-                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
-                    "acacia.tests.bad-general-placement",
-                    "Create/Bad",
-                    "Bad",
-                    NodeDimension.General,
-                    Array.Empty<ComponentTypeRef>(),
-                    "document",
-                    0,
-                    NodeCreationPlacement.Transform2D)));
-            Assert.Throws<ArgumentException>(
-                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
-                    "acacia.tests.bad-icon",
-                    "Create/Bad Icon",
-                    "Bad Icon",
-                    NodeDimension.D2,
-                    Array.Empty<ComponentTypeRef>(),
-                    "not-a-heroicon",
-                    0)));
+                    _ => { }
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0))
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorCreateMenu.Register(
+                    new NodeCreationDescriptor(
+                        "acacia.tests.bad-general-placement",
+                        "Create/Bad",
+                        "Bad",
+                        NodeDimension.General,
+                        Array.Empty<ComponentTypeRef>(),
+                        "document",
+                        0,
+                        NodeCreationPlacement.Transform2D
+                    )
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorCreateMenu.Register(
+                    new NodeCreationDescriptor(
+                        "acacia.tests.bad-icon",
+                        "Create/Bad Icon",
+                        "Bad Icon",
+                        NodeDimension.D2,
+                        Array.Empty<ComponentTypeRef>(),
+                        "not-a-heroicon",
+                        0
+                    )
+                )
+            );
 
             // Hooks register after the old code stopped, so whatever the
             // declaration document could not carry is refused at the call.
-            Assert.Throws<ArgumentException>(
-                () => EditorCommands.Register(
+            Assert.Throws<ArgumentException>(() =>
+                EditorCommands.Register(
                     new CommandDescriptor("acacia.tests.no-description", "No Description", "Tests", null!),
-                    _ => { }));
-            Assert.Throws<ArgumentException>(
-                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
-                    "acacia.tests.unnamed-component",
-                    "Create/Unnamed Component",
-                    "Unnamed Component",
-                    NodeDimension.D2,
-                    new[] { new ComponentTypeRef("Sprite", null!) },
-                    "photo",
-                    0)));
-            Assert.Throws<ArgumentException>(
-                () => EditorWindowRegistry.Register(
+                    _ => { }
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorCreateMenu.Register(
+                    new NodeCreationDescriptor(
+                        "acacia.tests.unnamed-component",
+                        "Create/Unnamed Component",
+                        "Unnamed Component",
+                        NodeDimension.D2,
+                        new[] { new ComponentTypeRef("Sprite", null!) },
+                        "photo",
+                        0
+                    )
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorWindowRegistry.Register(
                     new EditorWindowDescriptor("acacia.tests.untitled", " ", "Tests", DockArea.Right),
-                    () => new MountedWindow()));
-            Assert.Throws<ArgumentException>(
-                () => EditorWindowRegistry.Register(
+                    () => new MountedWindow()
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorWindowRegistry.Register(
                     new EditorWindowDescriptor("acacia.tests.uncategorized", "Untitled", null!, DockArea.Right),
-                    () => new MountedWindow()));
-            Assert.Throws<ArgumentException>(
-                () => EditorWindowRegistry.Register(
+                    () => new MountedWindow()
+                )
+            );
+            Assert.Throws<ArgumentException>(() =>
+                EditorWindowRegistry.Register(
                     new EditorWindowDescriptor("acacia.tests.nowhere", "Nowhere", "Tests", (DockArea)999),
-                    () => new MountedWindow()));
+                    () => new MountedWindow()
+                )
+            );
 
-            foreach (var (id, icon) in new[]
+            foreach (
+                var (id, icon) in new[]
+                {
+                    ("move", "assets/icons/move.png"),
+                    ("acacia.tests.tool.heroicon", "move"),
+                    ("acacia.tests.tool.capitalised", "Assets/Icons/Paint.png"),
+                    ("acacia.tests.tool.backslash", "assets\\icons\\paint.png"),
+                    ("acacia.tests.tool.parent", "assets/../paint.png"),
+                }
+            )
             {
-                ("move", "assets/icons/move.png"),
-                ("acacia.tests.tool.heroicon", "move"),
-                ("acacia.tests.tool.capitalised", "Assets/Icons/Paint.png"),
-                ("acacia.tests.tool.backslash", "assets\\icons\\paint.png"),
-                ("acacia.tests.tool.parent", "assets/../paint.png"),
-            })
-            {
-                Assert.Throws<ArgumentException>(
-                    () => EditorTools.Register(
-                        new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0)));
+                Assert.Throws<ArgumentException>(() =>
+                    EditorTools.Register(new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0))
+                );
             }
         }
 
@@ -221,36 +265,36 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var profile = TestBuildProfile() with { Aot = JsonSerializer.Deserialize<bool?>(aotJson) };
-        transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] =
-            HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
+        transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] = HostSuccessBuildReport(
+            profile.Id,
+            BuildResultKind.Succeeded,
+            "/tmp/acacia-player"
+        );
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
         {
-            var report = BuildPipeline.Build(profile, new BuildOptions
-            {
-                Clean = true,
-                RunAfterBuild = false,
-                WaitForCompletion = true,
-            });
+            var report = BuildPipeline.Build(
+                profile,
+                new BuildOptions
+                {
+                    Clean = true,
+                    RunAfterBuild = false,
+                    WaitForCompletion = true,
+                }
+            );
 
             Assert.Equal(BuildResultKind.Succeeded, report.Result);
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
         }
 
-        var buildRequest = Assert.Single(
-            transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD);
+        var buildRequest = Assert.Single(transport.RequestJsons, requestJson =>
+            RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD
+        );
         using var document = JsonDocument.Parse(buildRequest);
         var arguments = document.RootElement.GetProperty("arguments");
-        Assert.Equal("desktop-dev", arguments
-            .GetProperty("profile")
-            .GetProperty("id")
-            .GetString());
+        Assert.Equal("desktop-dev", arguments.GetProperty("profile").GetProperty("id").GetString());
         Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
-        Assert.True(arguments
-            .GetProperty("options")
-            .GetProperty("clean")
-            .GetBoolean());
+        Assert.True(arguments.GetProperty("options").GetProperty("clean").GetBoolean());
     }
 
     [Fact]
@@ -332,8 +376,7 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
-    private const string PreviewOpen =
-        """
+    private const string PreviewOpen = """
         {"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7,"project":"/project",
         "asset":{"id":"a","path":"assets/a.acaciadata","kind":"acacia.data","dataType":"Swatch","revision":"r"}}}
         """;
@@ -342,37 +385,57 @@ public sealed partial class EditorApiSurfaceTests
     public void StartupSession_RunsAssetPreviewCallsOnTheRegisteredProvider()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(StartupPlugin).Assembly.Location });
+            new[] { typeof(StartupPlugin).Assembly.Location }
+        );
 
         Assert.Equal(new AssetPreviewReply(7, "ready", "Swatch", "/project"), session.CallAssetPreview(PreviewOpen));
         Assert.Equal(
             new AssetPreviewReply(),
             session.CallAssetPreview(
-                """{"operation":"assetPreviewRelease","arguments":{"provider":"acacia.tests.preview","request":7}}"""));
+                """{"operation":"assetPreviewRelease","arguments":{"provider":"acacia.tests.preview","request":7}}"""
+            )
+        );
     }
 
     [Fact]
     public void StartupSession_ReportsAssetPreviewFailuresAsTheirMessage()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(StartupPlugin).Assembly.Location });
+            new[] { typeof(StartupPlugin).Assembly.Location }
+        );
 
         Assert.Equal(
             "no decoder",
-            session.CallAssetPreview(
-                """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+            session
+                .CallAssetPreview(
+                    """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.preview","request":7}}"""
+                )
+                .Error
+        );
         Assert.Contains(
             "acacia.tests.missing",
-            session.CallAssetPreview(
-                """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.missing","request":7}}""").Error);
+            session
+                .CallAssetPreview(
+                    """{"operation":"assetPreviewPoll","arguments":{"provider":"acacia.tests.missing","request":7}}"""
+                )
+                .Error
+        );
         Assert.Contains(
             "assetPreviewUnknown",
-            session.CallAssetPreview(
-                """{"operation":"assetPreviewUnknown","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+            session
+                .CallAssetPreview(
+                    """{"operation":"assetPreviewUnknown","arguments":{"provider":"acacia.tests.preview","request":7}}"""
+                )
+                .Error
+        );
         Assert.Contains(
             "no project",
-            session.CallAssetPreview(
-                """{"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7}}""").Error);
+            session
+                .CallAssetPreview(
+                    """{"operation":"assetPreviewOpen","arguments":{"provider":"acacia.tests.preview","request":7}}"""
+                )
+                .Error
+        );
     }
 
     [Fact]
@@ -381,8 +444,9 @@ public sealed partial class EditorApiSurfaceTests
         var host = new NativeEditorHost(new RecordingTransport());
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            Assert.Throws<ArgumentException>(
-                () => AssetPreviewProviderRegistry.Register(() => new BlankDataTypePreviewProvider()));
+            Assert.Throws<ArgumentException>(() =>
+                AssetPreviewProviderRegistry.Register(() => new BlankDataTypePreviewProvider())
+            );
         }
     }
 
@@ -400,15 +464,10 @@ public sealed partial class EditorApiSurfaceTests
         public override AssetPreviewAnswer Open(AssetPreviewRequest request) =>
             AssetPreviewAnswer.Ready(request.Request, request.Asset.DataType ?? "untyped", request.Project);
 
-        public override AssetPreviewAnswer Poll(ulong request) =>
-            throw new InvalidOperationException("no decoder");
+        public override AssetPreviewAnswer Poll(ulong request) => throw new InvalidOperationException("no decoder");
 
-        public override void Release(ulong request)
-        {
-        }
+        public override void Release(ulong request) { }
     }
 
-    internal sealed class TestOverlay : EditorOverlay
-    {
-    }
+    internal sealed class TestOverlay : EditorOverlay { }
 }

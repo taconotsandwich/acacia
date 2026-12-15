@@ -16,8 +16,10 @@ namespace Acacia.SourceGenerator
     {
         /// <summary>The asset's path, which orders the generated sources.</summary>
         public string Path { get; }
+
         /// <summary>The asset's file name without extension; names the controls struct.</summary>
         public string Name { get; }
+
         /// <summary>The asset's sanitized `namespace` key, or null for the project namespace.</summary>
         public string? Namespace { get; }
         public Dictionary<string, List<InputActionInfo>> Maps { get; }
@@ -30,7 +32,8 @@ namespace Acacia.SourceGenerator
             string? ns,
             Dictionary<string, List<InputActionInfo>> maps,
             IReadOnlyDictionary<string, string> mapKeys,
-            IReadOnlyList<InputValueTypeInfo> valueTypes)
+            IReadOnlyList<InputValueTypeInfo> valueTypes
+        )
         {
             Path = path;
             Name = name;

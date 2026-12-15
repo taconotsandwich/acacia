@@ -43,9 +43,14 @@ public readonly struct CameraRef : IEquatable<CameraRef>
     internal static CameraRef FromEntityUnchecked(EntityRef entity) => new(entity);
 
     public bool Equals(CameraRef other) => Inner == other.Inner;
+
     public override bool Equals(object? obj) => obj is CameraRef other && Equals(other);
+
     public override int GetHashCode() => Inner.GetHashCode();
+
     public static bool operator ==(CameraRef left, CameraRef right) => left.Equals(right);
+
     public static bool operator !=(CameraRef left, CameraRef right) => !left.Equals(right);
+
     public override string ToString() => Inner.ToString();
 }

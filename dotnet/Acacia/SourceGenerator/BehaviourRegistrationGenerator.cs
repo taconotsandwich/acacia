@@ -29,7 +29,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "'{0}' implements '{1}' but does not inherit from '{2}'. This interface is only invoked on '{2}' subclasses.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor UnsupportedScriptShapeRule = new DiagnosticDescriptor(
             id: "ACACIA005",
@@ -37,7 +38,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Script class '{0}' must be a top-level non-generic class",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         // Reported on the entry assembly when it references an assembly that ships
         // AcaciaScript subclasses but was never woven by Acacia (no generated
@@ -50,7 +52,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses or input providers but was not built as an Acacia game assembly, so those types cannot register. Build it through a ProjectReference inside the project's assets/scripts/csharp so it is woven (it needs AcaciaGameAssembly), or remove the reference.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor ConstructorSerializedFieldWriteRule = new DiagnosticDescriptor(
             id: "ACACIA007",
@@ -58,15 +61,18 @@ namespace Acacia.SourceGenerator
             messageFormat: "Constructor on '{0}' writes serialized field '{1}'. Move the value to the field declaration so Acacia can bake it into native defaults, or assign it from a lifecycle callback after the script is attached.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
-        private static readonly DiagnosticDescriptor UnsupportedNativeCollectionInitializerRule = new DiagnosticDescriptor(
-            id: "ACACIA008",
-            title: "Unsupported native collection initializer",
-            messageFormat: "Field '{0}' on '{1}' has a Dictionary/HashSet initializer that cannot be baked into native ECS storage. Use null, default, an empty/default-comparer constructor, or a collection initializer containing deterministic scalar/string/reference values.",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+        private static readonly DiagnosticDescriptor UnsupportedNativeCollectionInitializerRule =
+            new DiagnosticDescriptor(
+                id: "ACACIA008",
+                title: "Unsupported native collection initializer",
+                messageFormat: "Field '{0}' on '{1}' has a Dictionary/HashSet initializer that cannot be baked into native ECS storage. Use null, default, an empty/default-comparer constructor, or a collection initializer containing deterministic scalar/string/reference values.",
+                category: "Acacia.Usage",
+                defaultSeverity: DiagnosticSeverity.Error,
+                isEnabledByDefault: true
+            );
 
         private static readonly DiagnosticDescriptor InvalidNativeAggregateRule = new DiagnosticDescriptor(
             id: "ACACIA009",
@@ -74,15 +80,18 @@ namespace Acacia.SourceGenerator
             messageFormat: "Native aggregate '{0}' is invalid: {1}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
-        private static readonly DiagnosticDescriptor UnsupportedNativeAggregateInitializerRule = new DiagnosticDescriptor(
-            id: "ACACIA010",
-            title: "Unsupported native aggregate initializer",
-            messageFormat: "Initializer for native aggregate '{0}' cannot be baked into ECS storage: {1}",
-            category: "Acacia.Usage",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+        private static readonly DiagnosticDescriptor UnsupportedNativeAggregateInitializerRule =
+            new DiagnosticDescriptor(
+                id: "ACACIA010",
+                title: "Unsupported native aggregate initializer",
+                messageFormat: "Initializer for native aggregate '{0}' cannot be baked into ECS storage: {1}",
+                category: "Acacia.Usage",
+                defaultSeverity: DiagnosticSeverity.Error,
+                isEnabledByDefault: true
+            );
 
         private static readonly DiagnosticDescriptor ReferenceStructImplementationRule = new DiagnosticDescriptor(
             id: "ACACIA012",
@@ -90,7 +99,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Reference contract '{0}' cannot use struct implementation '{1}'. [Reference] identity requires class instances.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor UnsupportedReferenceContractRule = new DiagnosticDescriptor(
             id: "ACACIA013",
@@ -98,7 +108,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "Reference contract on field '{0}' is unsupported: {1}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor InvalidReferenceInitializerRule = new DiagnosticDescriptor(
             id: "ACACIA014",
@@ -106,7 +117,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "[Reference] field '{0}' must use an implicit null, null, or default declaration initializer and reference objects must be constructed and assigned after declaration",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor InvalidReplicatedFieldRule = new DiagnosticDescriptor(
             id: "ACACIA015",
@@ -114,7 +126,8 @@ namespace Acacia.SourceGenerator
             messageFormat: "[Replicated] field '{0}' on '{1}' cannot be replicated: {2}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly Dictionary<string, string> SupportedFixedNativeTypes = new Dictionary<string, string>
         {
@@ -138,19 +151,20 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<BehaviourInfo?> behaviourProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<BehaviourInfo?> behaviourProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetBehaviourInfo(ctx))
+                    transform: static (ctx, _) => GetBehaviourInfo(ctx)
+                )
                 .Where(static info => info != null);
 
-            IncrementalValueProvider<ImmutableArray<BehaviourInfo?>> collected =
-                behaviourProvider.Collect();
+            IncrementalValueProvider<ImmutableArray<BehaviourInfo?>> collected = behaviourProvider.Collect();
 
-            IncrementalValueProvider<ImmutableArray<InheritableScriptInfo?>> inheritableScripts =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValueProvider<ImmutableArray<InheritableScriptInfo?>> inheritableScripts = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetInheritableScriptInfo(ctx))
+                    transform: static (ctx, _) => GetInheritableScriptInfo(ctx)
+                )
                 .Where(static info => info != null)
                 .Collect();
             context.RegisterSourceOutput(inheritableScripts, static (spc, scripts) =>
@@ -166,27 +180,30 @@ namespace Acacia.SourceGenerator
             // csproj (the entry plus any referenced library projects); Acacia.Engine.csproj
             // and Acacia.Engine.Tests.csproj don't set it. Game assemblies expose a
             // public registration facade the entry can drive.
-            IncrementalValueProvider<bool> isGameAssemblyProvider =
-                context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
+            IncrementalValueProvider<bool> isGameAssemblyProvider = context.AnalyzerConfigOptionsProvider.Select(
+                static (provider, _) =>
                 {
                     provider.GlobalOptions.TryGetValue("build_property.AcaciaGameAssembly", out string? value);
                     return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
-                });
+                }
+            );
 
             // AcaciaEntryAssembly marks the SINGLE leaf assembly that owns the FFI
             // surface. Only the entry emits GeneratedRuntimeBootstrap, so its
             // [UnmanagedCallersOnly] exports are defined exactly once for the whole
             // game — a second bootstrap in a library assembly would produce duplicate
             // native exports that break the NativeAOT link.
-            IncrementalValueProvider<bool> isEntryAssemblyProvider =
-                context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
+            IncrementalValueProvider<bool> isEntryAssemblyProvider = context.AnalyzerConfigOptionsProvider.Select(
+                static (provider, _) =>
                 {
                     provider.GlobalOptions.TryGetValue("build_property.AcaciaEntryAssembly", out string? value);
                     return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
-                });
+                }
+            );
 
-            IncrementalValueProvider<string?> assemblyNameProvider =
-                context.CompilationProvider.Select(static (compilation, _) => compilation.AssemblyName);
+            IncrementalValueProvider<string?> assemblyNameProvider = context.CompilationProvider.Select(
+                static (compilation, _) => compilation.AssemblyName
+            );
 
             // Walk referenced assemblies once to discover woven game-module facades
             // (to drive their registration from the entry bootstrap) and to flag any
@@ -194,9 +211,7 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<ReferencedModuleScan> referencedModuleProvider =
                 context.CompilationProvider.Select(static (compilation, _) => ScanReferencedModules(compilation));
 
-            context.RegisterSourceOutput(
-                collected.Combine(assemblyNameProvider),
-                static (spc, input) =>
+            context.RegisterSourceOutput(collected.Combine(assemblyNameProvider), static (spc, input) =>
             {
                 List<BehaviourInfo> behaviours = DedupBehaviours(input.Left);
 
@@ -207,17 +222,25 @@ namespace Acacia.SourceGenerator
                 {
                     foreach (ReplicatedFieldViolation violation in behaviour.ReplicationViolations)
                     {
-                        string key = behaviour.FullyQualifiedName + "\u001f" + violation.FieldName +
-                            "\u001f" + violation.Location.SourceTree?.FilePath + "\u001f" +
-                            violation.Location.SourceSpan;
+                        string key =
+                            behaviour.FullyQualifiedName
+                            + "\u001f"
+                            + violation.FieldName
+                            + "\u001f"
+                            + violation.Location.SourceTree?.FilePath
+                            + "\u001f"
+                            + violation.Location.SourceSpan;
                         if (!reportedReplicationViolations.Add(key))
                             continue;
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            InvalidReplicatedFieldRule,
-                            violation.Location,
-                            violation.FieldName,
-                            behaviour.FullyQualifiedName,
-                            violation.Reason));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                InvalidReplicatedFieldRule,
+                                violation.Location,
+                                violation.FieldName,
+                                behaviour.FullyQualifiedName,
+                                violation.Reason
+                            )
+                        );
                     }
                 }
 
@@ -225,19 +248,26 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("ScriptFactory.g.cs", SourceText.From(BuildFactory(behaviours), Encoding.UTF8));
                 spc.AddSource(
                     "ScriptSerializer.g.cs",
-                    SourceText.From(
-                        BuildSerializer(behaviours, input.Right),
-                        Encoding.UTF8));
+                    SourceText.From(BuildSerializer(behaviours, input.Right), Encoding.UTF8)
+                );
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
-                spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
-                spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
-                spc.AddSource("GeneratedEcsFieldManifest.g.cs", SourceText.From(BuildEcsFieldManifest(behaviours), Encoding.UTF8));
+                spc.AddSource(
+                    "GeneratedDescriptorManifest.g.cs",
+                    SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8)
+                );
+                spc.AddSource(
+                    "GeneratedBehaviorManifest.g.cs",
+                    SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8)
+                );
+                spc.AddSource(
+                    "GeneratedEcsFieldManifest.g.cs",
+                    SourceText.From(BuildEcsFieldManifest(behaviours), Encoding.UTF8)
+                );
                 List<ReferenceTypeInfo> referenceTypes = DedupReferenceTypes(behaviours);
                 spc.AddSource(
                     "ReferenceFactoryRegistration.g.cs",
-                    SourceText.From(
-                        BuildReferenceFactoryRegistration(referenceTypes),
-                        Encoding.UTF8));
+                    SourceText.From(BuildReferenceFactoryRegistration(referenceTypes), Encoding.UTF8)
+                );
                 string? foreignStorage = BuildForeignReferenceStorage(referenceTypes);
                 if (foreignStorage != null)
                     spc.AddSource("ForeignReferenceStorage.g.cs", SourceText.From(foreignStorage, Encoding.UTF8));
@@ -255,7 +285,8 @@ namespace Acacia.SourceGenerator
                     return;
                 spc.AddSource(
                     "AcaciaGeneratedModule.g.cs",
-                    SourceText.From(BuildGeneratedModuleFacade(input.AssemblyName), Encoding.UTF8));
+                    SourceText.From(BuildGeneratedModuleFacade(input.AssemblyName), Encoding.UTF8)
+                );
             });
 
             // The entry assembly emits the FFI bootstrap. It registers its own
@@ -270,7 +301,8 @@ namespace Acacia.SourceGenerator
                     return;
                 spc.AddSource(
                     "GeneratedRuntimeBootstrap.g.cs",
-                    SourceText.From(BuildRuntimeBootstrap(input.Scan.ModuleFacades), Encoding.UTF8));
+                    SourceText.From(BuildRuntimeBootstrap(input.Scan.ModuleFacades), Encoding.UTF8)
+                );
                 foreach (string unwoven in input.Scan.UnwovenAssemblies)
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(OutsideRootGameAssemblyRule, Location.None, unwoven));
@@ -280,108 +312,133 @@ namespace Acacia.SourceGenerator
             RegisterInputProviders(context, isGameAssemblyProvider);
             RegisterEditorDeclarations(context);
 
-            IncrementalValuesProvider<InterfaceViolation?> violationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<InterfaceViolation?> violationProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetInterfaceViolation(ctx))
+                    transform: static (ctx, _) => GetInterfaceViolation(ctx)
+                )
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(violationProvider, static (spc, violation) =>
             {
                 foreach (var tuple in violation!.Violations)
                 {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        InterfaceMisuseRule, violation.Location,
-                        violation.ClassName, tuple.InterfaceName, tuple.RequiredBase));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            InterfaceMisuseRule,
+                            violation.Location,
+                            violation.ClassName,
+                            tuple.InterfaceName,
+                            tuple.RequiredBase
+                        )
+                    );
                 }
             });
 
-            IncrementalValuesProvider<NativeFieldViolation?> nativeFieldViolationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<NativeFieldViolation?> nativeFieldViolationProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetNativeFieldViolation(ctx))
+                    transform: static (ctx, _) => GetNativeFieldViolation(ctx)
+                )
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(nativeFieldViolationProvider, static (spc, violation) =>
             {
                 foreach (var entry in violation!.Fields)
                 {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        SerializationDiagnostics.UnsupportedFieldRule, violation.Location,
-                        $"Field '{entry.FieldName}'", violation.ClassName, entry.TypeName, "the ECS data layer",
-                        "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            SerializationDiagnostics.UnsupportedFieldRule,
+                            violation.Location,
+                            $"Field '{entry.FieldName}'",
+                            violation.ClassName,
+                            entry.TypeName,
+                            "the ECS data layer",
+                            "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"
+                        )
+                    );
                 }
             });
 
             RegisterHiddenSerializedFieldDiagnostics(context);
 
-            IncrementalValuesProvider<UnsupportedScriptShapeViolation?> unsupportedScriptProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<UnsupportedScriptShapeViolation?> unsupportedScriptProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetUnsupportedScriptShapeViolation(ctx))
+                    transform: static (ctx, _) => GetUnsupportedScriptShapeViolation(ctx)
+                )
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(unsupportedScriptProvider, static (spc, violation) =>
             {
-                spc.ReportDiagnostic(Diagnostic.Create(
-                    UnsupportedScriptShapeRule,
-                    violation!.Location,
-                    violation.ClassName));
+                spc.ReportDiagnostic(
+                    Diagnostic.Create(UnsupportedScriptShapeRule, violation!.Location, violation.ClassName)
+                );
             });
 
-            IncrementalValuesProvider<ConstructorFieldWriteViolation?> constructorWriteProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<ConstructorFieldWriteViolation?> constructorWriteProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetConstructorFieldWriteViolation(ctx))
+                    transform: static (ctx, _) => GetConstructorFieldWriteViolation(ctx)
+                )
                 .Where(static violation => violation != null);
 
             context.RegisterSourceOutput(constructorWriteProvider, static (spc, violation) =>
             {
                 foreach (ConstructorFieldWriteSite site in violation!.Sites)
                 {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        ConstructorSerializedFieldWriteRule,
-                        site.Location,
-                        violation.ClassName,
-                        site.FieldName));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            ConstructorSerializedFieldWriteRule,
+                            site.Location,
+                            violation.ClassName,
+                            site.FieldName
+                        )
+                    );
                 }
             });
 
-            IncrementalValuesProvider<NativeCollectionInitializerViolation?> collectionInitializerProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<NativeCollectionInitializerViolation?> collectionInitializerProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetNativeCollectionInitializerViolation(ctx))
+                    transform: static (ctx, _) => GetNativeCollectionInitializerViolation(ctx)
+                )
                 .Where(static violation => violation != null);
 
             context.RegisterSourceOutput(collectionInitializerProvider, static (spc, violation) =>
             {
                 foreach (NativeCollectionInitializerSite site in violation!.Sites)
                 {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        UnsupportedNativeCollectionInitializerRule,
-                        site.Location,
-                        site.FieldName,
-                        violation.ClassName));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            UnsupportedNativeCollectionInitializerRule,
+                            site.Location,
+                            site.FieldName,
+                            violation.ClassName
+                        )
+                    );
                 }
             });
 
-            IncrementalValuesProvider<NativeAggregateViolation?> aggregateViolationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<NativeAggregateViolation?> aggregateViolationProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetNativeAggregateViolation(ctx))
+                    transform: static (ctx, _) => GetNativeAggregateViolation(ctx)
+                )
                 .Where(static violation => violation != null);
 
             context.RegisterSourceOutput(aggregateViolationProvider, static (spc, violation) =>
             {
                 foreach (NativeAggregateViolationSite site in violation!.Sites)
                 {
-                    spc.ReportDiagnostic(Diagnostic.Create(
-                        site.IsInitializer
-                            ? UnsupportedNativeAggregateInitializerRule
-                            : InvalidNativeAggregateRule,
-                        site.Location,
-                        site.AggregatePath,
-                        site.Message));
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            site.IsInitializer ? UnsupportedNativeAggregateInitializerRule : InvalidNativeAggregateRule,
+                            site.Location,
+                            site.AggregatePath,
+                            site.Message
+                        )
+                    );
                 }
             });
         }

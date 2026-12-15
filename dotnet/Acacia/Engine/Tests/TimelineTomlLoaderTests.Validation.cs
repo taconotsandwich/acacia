@@ -12,7 +12,8 @@ public partial class TimelineTomlLoaderTests
     {
         var track = Tbl(("id", "T"), ("name", "T"), ("type", type), ("binding", "Root"));
         var error = Assert.Throws<FormatException>(() =>
-            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track }))));
+            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track })))
+        );
         Assert.Contains("track type", error.Message);
     }
 
@@ -23,7 +24,8 @@ public partial class TimelineTomlLoaderTests
     {
         var marker = Tbl(("id", "M"), ("type", type), ("time", 0.0));
         var error = Assert.Throws<FormatException>(() =>
-            TimelineTomlLoader.Load(Timeline(("markers", new[] { marker }))));
+            TimelineTomlLoader.Load(Timeline(("markers", new[] { marker })))
+        );
         Assert.Contains("marker type", error.Message);
     }
 
@@ -36,10 +38,16 @@ public partial class TimelineTomlLoaderTests
     public void Load_PresentOptionalClipValue_RejectsTheWrongType(string key, object value)
     {
         var clip = Tbl(("id", "C"), ("start", 0.0), ("duration", 1.0), (key, value));
-        var track = Tbl(("id", "T"), ("name", "T"), ("type", "Activation"),
-            ("binding", "Root"), ("clips", new[] { clip }));
+        var track = Tbl(
+            ("id", "T"),
+            ("name", "T"),
+            ("type", "Activation"),
+            ("binding", "Root"),
+            ("clips", new[] { clip })
+        );
         var error = Assert.Throws<FormatException>(() =>
-            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track }))));
+            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track })))
+        );
         Assert.Contains(key, error.Message);
     }
 
@@ -48,10 +56,10 @@ public partial class TimelineTomlLoaderTests
     [InlineData("locked")]
     public void Load_PresentOptionalTrackFlag_RejectsTheWrongType(string key)
     {
-        var track = Tbl(("id", "T"), ("name", "T"), ("type", "Activation"),
-            ("binding", "Root"), (key, "false"));
+        var track = Tbl(("id", "T"), ("name", "T"), ("type", "Activation"), ("binding", "Root"), (key, "false"));
         var error = Assert.Throws<FormatException>(() =>
-            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track }))));
+            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track })))
+        );
         Assert.Contains(key, error.Message);
     }
 
@@ -66,11 +74,16 @@ public partial class TimelineTomlLoaderTests
             TimelineRegistry.Reset();
             TimelineRegistry.ResetForPlayExit();
         }
-        var track = Tbl(("id", "T"), ("name", "T"),
-            ("type", LampIntensityTrack.AcaciaTrackTypeName), ("binding", "Root"),
-            ("misspelled_setting", true));
+        var track = Tbl(
+            ("id", "T"),
+            ("name", "T"),
+            ("type", LampIntensityTrack.AcaciaTrackTypeName),
+            ("binding", "Root"),
+            ("misspelled_setting", true)
+        );
         var error = Assert.Throws<FormatException>(() =>
-            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track }))));
+            TimelineTomlLoader.Load(Timeline(("tracks", new[] { track })))
+        );
         Assert.Contains("misspelled_setting", error.Message);
     }
 }

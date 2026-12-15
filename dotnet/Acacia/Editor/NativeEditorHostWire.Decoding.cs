@@ -15,7 +15,6 @@ namespace Acacia.Editor;
 
 internal static partial class NativeEditorHostWire
 {
-
     private static EditorSession SessionValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
@@ -24,7 +23,8 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "projectName"),
             Version.Parse(RequiredString(fields, "engineVersion")),
             RequiredBool(fields, "isDirty"),
-            RequiredEnum<PlayModeState>(fields, "playModeState"));
+            RequiredEnum<PlayModeState>(fields, "playModeState")
+        );
     }
 
     private static AssetInfo AssetInfoValue(EditorHostWireValue value)
@@ -38,7 +38,8 @@ internal static partial class NativeEditorHostWire
             fields.TryGetValue("labels", out var labels)
                 ? labels.AsList().Select(item => item.AsString()).ToArray()
                 : Array.Empty<string>(),
-            AssetStateFromHost(fields));
+            AssetStateFromHost(fields)
+        );
     }
 
     private static LauncherSettings LauncherSettingsValue(EditorHostWireValue value)
@@ -46,7 +47,8 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new LauncherSettings(
             RequiredString(fields, "defaultProjectDirectory"),
-            RequiredEnum<LauncherTheme>(fields, "theme"));
+            RequiredEnum<LauncherTheme>(fields, "theme")
+        );
     }
 
     private static LauncherProjectStatus LauncherProjectStatusValue(EditorHostWireValue value)
@@ -56,7 +58,8 @@ internal static partial class NativeEditorHostWire
             RequiredEnum<LauncherProjectStatusKind>(fields, "kind"),
             RequiredString(fields, "name"),
             RequiredString(fields, "engineVersion"),
-            RequiredString(fields, "message"));
+            RequiredString(fields, "message")
+        );
     }
 
     private static LauncherProjectInfo LauncherProjectInfoValue(EditorHostWireValue value)
@@ -67,7 +70,8 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "name"),
             RequiredString(fields, "engineVersion"),
             DateTimeOffset.Parse(RequiredString(fields, "lastOpened")),
-            RequiredEnum<LauncherProjectStatusKind>(fields, "status"));
+            RequiredEnum<LauncherProjectStatusKind>(fields, "status")
+        );
     }
 
     private static AssetFolderInfo AssetFolderInfoValue(EditorHostWireValue value)
@@ -77,7 +81,8 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "path"),
             RequiredString(fields, "name"),
             (int)RequiredI64(fields, "assetCount"),
-            (int)RequiredI64(fields, "childFolderCount"));
+            (int)RequiredI64(fields, "childFolderCount")
+        );
     }
 
     private static AssetSearchResult AssetSearchResultValue(EditorHostWireValue value)
@@ -85,7 +90,8 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new AssetSearchResult(
             RequiredList(fields, "assets").Select(AssetInfoValue).ToArray(),
-            (int)RequiredI64(fields, "totalCount"));
+            (int)RequiredI64(fields, "totalCount")
+        );
     }
 
     private static AssetPreview AssetPreviewValue(EditorHostWireValue value)
@@ -95,7 +101,8 @@ internal static partial class NativeEditorHostWire
             AssetId.Parse(RequiredString(fields, "asset")),
             (int)RequiredI64(fields, "width"),
             (int)RequiredI64(fields, "height"),
-            Texture: null);
+            Texture: null
+        );
     }
 
     private static AssetDependencyInfo AssetDependencyInfoValue(EditorHostWireValue value)
@@ -103,12 +110,9 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new AssetDependencyInfo(
             AssetId.Parse(RequiredString(fields, "asset")),
-            RequiredList(fields, "directDependencies")
-                .Select(item => AssetId.Parse(item.AsString()))
-                .ToArray(),
-            RequiredList(fields, "referencedBy")
-                .Select(item => AssetId.Parse(item.AsString()))
-                .ToArray());
+            RequiredList(fields, "directDependencies").Select(item => AssetId.Parse(item.AsString())).ToArray(),
+            RequiredList(fields, "referencedBy").Select(item => AssetId.Parse(item.AsString())).ToArray()
+        );
     }
 
     private static AssetRefreshResult AssetRefreshResultValue(EditorHostWireValue value)
@@ -117,17 +121,17 @@ internal static partial class NativeEditorHostWire
         return new AssetRefreshResult(
             (int)RequiredI64(fields, "assetCount"),
             (int)RequiredI64(fields, "staleCount"),
-            (int)RequiredI64(fields, "importedCount"));
+            (int)RequiredI64(fields, "importedCount")
+        );
     }
 
     private static EditorJobStart EditorJobStartValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
         return new EditorJobStart(
-            RequiredValue(fields, "jobId").Kind == EditorHostWireValueKind.Null
-                ? null
-                : RequiredU64(fields, "jobId"),
-            RequiredString(fields, "message"));
+            RequiredValue(fields, "jobId").Kind == EditorHostWireValueKind.Null ? null : RequiredU64(fields, "jobId"),
+            RequiredString(fields, "message")
+        );
     }
 
     private static NodePose3D NodePose3DValue(EditorHostWireValue value)
@@ -136,7 +140,8 @@ internal static partial class NativeEditorHostWire
         return new NodePose3D(
             Vector3Value(fields["position"], "position"),
             QuaternionValue(fields["rotation"], "rotation"),
-            Vector3Value(fields["scale"], "scale"));
+            Vector3Value(fields["scale"], "scale")
+        );
     }
 
     private static NodePose2D NodePose2DValue(EditorHostWireValue value)
@@ -145,7 +150,8 @@ internal static partial class NativeEditorHostWire
         return new NodePose2D(
             Vector2Value(fields["position"], "position"),
             FiniteF32(fields["rotation"], "rotation"),
-            Vector2Value(fields["scale"], "scale"));
+            Vector2Value(fields["scale"], "scale")
+        );
     }
 
     private static ComponentTypeRef ComponentTypeRefValue(EditorHostWireValue value)
@@ -159,7 +165,8 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new ComponentTypeRef(
             RequiredString(fields, "stableId"),
-            OptionalString(fields, "displayName") ?? RequiredString(fields, "stableId"));
+            OptionalString(fields, "displayName") ?? RequiredString(fields, "stableId")
+        );
     }
 
     private static PropertyPath PropertyPathValue(EditorHostWireValue value) =>
@@ -167,29 +174,31 @@ internal static partial class NativeEditorHostWire
             ? new PropertyPath(value.AsString())
             : new PropertyPath(RequiredString(value.AsObject(), "value"));
 
-    private static PropertyValue PropertyValueValue(
-        EditorHostWireValue value,
-        NativeEditorHostEntityMap? entities)
+    private static PropertyValue PropertyValueValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
     {
         var fields = value.AsObject();
         var kind = RequiredEnum<PropertyValueKind>(fields, "kind");
         return kind switch
         {
             PropertyValueKind.Null => PropertyValue.Null,
-            PropertyValueKind.Value => DecodeValue(
-                RequiredValue(fields, "value"),
-                OptionalString(fields, "typeName")),
+            PropertyValueKind.Value => DecodeValue(RequiredValue(fields, "value"), OptionalString(fields, "typeName")),
             PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Enum => PropertyValue.Enum(
                 OptionalString(fields, "textValue") ?? string.Empty,
-                OptionalString(fields, "typeName") ?? string.Empty),
+                OptionalString(fields, "typeName") ?? string.Empty
+            ),
             PropertyValueKind.Array => PropertyValue.Array(
-                RequiredList(fields, "items").Select(item => PropertyValueValue(item, entities)).ToArray()),
+                RequiredList(fields, "items").Select(item => PropertyValueValue(item, entities)).ToArray()
+            ),
             PropertyValueKind.Table => PropertyValue.Table(
-                RequiredValue(fields, "fields").AsObject().ToDictionary(
-                    member => member.Key,
-                    member => PropertyValueValue(member.Value, entities),
-                    StringComparer.Ordinal)),
+                RequiredValue(fields, "fields")
+                    .AsObject()
+                    .ToDictionary(
+                        member => member.Key,
+                        member => PropertyValueValue(member.Value, entities),
+                        StringComparer.Ordinal
+                    )
+            ),
             _ => throw new InvalidOperationException($"unsupported property value kind '{kind}'"),
         };
     }
@@ -216,8 +225,7 @@ internal static partial class NativeEditorHostWire
             "asset" => PropertyValue.Asset(PropertyAssetReference(entry.Value.AsString()), typeName),
             "id" => PropertyValue.Id(entry.Value.AsU64()),
             "string" => PropertyValue.String(entry.Value.AsString()),
-            "list" => PropertyValue.List(
-                entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
+            "list" => PropertyValue.List(entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
             _ => throw new InvalidOperationException($"unsupported property value shape '{entry.Key}'"),
         };
     }
@@ -243,7 +251,8 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "displayName"),
             RequiredEnum<InspectorSchemaSource>(fields, "source"),
             RequiredBool(fields, "allowMultiple"),
-            RequiredList(fields, "properties").Select(PropertySchemaValue).ToArray());
+            RequiredList(fields, "properties").Select(PropertySchemaValue).ToArray()
+        );
     }
 
     private static PropertySchema PropertySchemaValue(EditorHostWireValue value)
@@ -261,51 +270,52 @@ internal static partial class NativeEditorHostWire
             OptionalString(fields, "tooltip"),
             OptionalF64(fields, "min"),
             OptionalF64(fields, "max"),
-            RequiredList(fields, "options").Select(PropertyOptionValue).ToArray());
+            RequiredList(fields, "options").Select(PropertyOptionValue).ToArray()
+        );
     }
 
     private static PropertyOption PropertyOptionValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new PropertyOption(
-            RequiredString(fields, "value"),
-            RequiredString(fields, "displayName"));
+        return new PropertyOption(RequiredString(fields, "value"), RequiredString(fields, "displayName"));
     }
 
     private static InspectorContext InspectorContextValue(
         EditorHostWireValue value,
-        NativeEditorHostEntityMap? entities)
+        NativeEditorHostEntityMap? entities
+    )
     {
         var fields = value.AsObject();
         return new InspectorContext(
             RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
-            RequiredList(fields, "components")
-                .Select(item => InspectorComponentStateValue(item, entities))
-                .ToArray());
+            RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray()
+        );
     }
 
     private static InspectorComponentState InspectorComponentStateValue(
         EditorHostWireValue value,
-        NativeEditorHostEntityMap? entities)
+        NativeEditorHostEntityMap? entities
+    )
     {
         var fields = value.AsObject();
         return new InspectorComponentState(
             ComponentSchemaValue(RequiredValue(fields, "schema")),
-            RequiredList(fields, "properties")
-                .Select(item => InspectorPropertyStateValue(item, entities))
-                .ToArray());
+            RequiredList(fields, "properties").Select(item => InspectorPropertyStateValue(item, entities)).ToArray()
+        );
     }
 
     private static InspectorPropertyState InspectorPropertyStateValue(
         EditorHostWireValue value,
-        NativeEditorHostEntityMap? entities)
+        NativeEditorHostEntityMap? entities
+    )
     {
         var fields = value.AsObject();
         return new InspectorPropertyState(
             PropertySchemaValue(RequiredValue(fields, "schema")),
             PropertyValueValue(RequiredValue(fields, "value"), entities),
             RequiredBool(fields, "hasMultipleValues"),
-            RequiredBool(fields, "isOverridden"));
+            RequiredBool(fields, "isOverridden")
+        );
     }
 
     private static BuildReport BuildReportValue(EditorHostWireValue value)
@@ -317,7 +327,8 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "outputPath"),
             TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
             RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
-            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray());
+            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray()
+        );
     }
 
     // The Terrain2D shape outline decoding reads unnamed vector values.
@@ -345,7 +356,8 @@ internal static partial class NativeEditorHostWire
             FiniteF32(RequiredValue(fields, "r"), name),
             FiniteF32(RequiredValue(fields, "g"), name),
             FiniteF32(RequiredValue(fields, "b"), name),
-            FiniteF32(RequiredValue(fields, "a"), name));
+            FiniteF32(RequiredValue(fields, "a"), name)
+        );
     }
 
     private static double FiniteF64(EditorHostWireValue value, string name)
@@ -361,9 +373,11 @@ internal static partial class NativeEditorHostWire
         var items = value.AsList();
         if (items.Count < least || items.Count > most)
         {
-            throw new InvalidOperationException(least == most
-                ? $"field '{name}' requires {least} numbers, got {items.Count}"
-                : $"field '{name}' requires {least} to {most} numbers, got {items.Count}");
+            throw new InvalidOperationException(
+                least == most
+                    ? $"field '{name}' requires {least} numbers, got {items.Count}"
+                    : $"field '{name}' requires {least} to {most} numbers, got {items.Count}"
+            );
         }
 
         var numbers = new float[items.Count];
@@ -400,7 +414,8 @@ internal static partial class NativeEditorHostWire
             Category: RequiredString(fields, "source"),
             Message: RequiredString(fields, "message"),
             Source: RequiredString(fields, "source"),
-            StackTrace: null);
+            StackTrace: null
+        );
     }
 
     private static ConsoleCommand ConsoleCommandValue(EditorHostWireValue value)
@@ -410,15 +425,14 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "id"),
             RequiredString(fields, "displayName"),
             RequiredString(fields, "description"),
-            RequiredString(fields, "usage"));
+            RequiredString(fields, "usage")
+        );
     }
 
     private static ConsoleCommandResult ConsoleCommandResultValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new ConsoleCommandResult(
-            RequiredBool(fields, "success"),
-            RequiredString(fields, "message"));
+        return new ConsoleCommandResult(RequiredBool(fields, "success"), RequiredString(fields, "message"));
     }
 
     private static ProfilerConfig ProfilerConfigValue(EditorHostWireValue value)
@@ -428,7 +442,8 @@ internal static partial class NativeEditorHostWire
             RequiredBool(fields, "enabled"),
             RequiredEnum<ProfilerDetailLevel>(fields, "detailLevel"),
             RequiredBool(fields, "gpuProfiling"),
-            checked((int)RequiredU64(fields, "ringBufferCapacity")));
+            checked((int)RequiredU64(fields, "ringBufferCapacity"))
+        );
     }
 
     private static PhaseTimings PhaseTimingsValue(EditorHostWireValue value)
@@ -442,7 +457,8 @@ internal static partial class NativeEditorHostWire
             RequiredF64(fields, "preRenderUs"),
             RequiredF64(fields, "renderUs"),
             RequiredF64(fields, "postRenderUs"),
-            RequiredU64(fields, "fixedUpdateIterations"));
+            RequiredU64(fields, "fixedUpdateIterations")
+        );
     }
 
     private static SystemTiming SystemTimingValue(EditorHostWireValue value)
@@ -454,7 +470,8 @@ internal static partial class NativeEditorHostWire
             RequiredF64(fields, "startUs"),
             RequiredF64(fields, "durationUs"),
             checked((int)RequiredU64(fields, "threadIndex")),
-            RequiredBool(fields, "exclusive"));
+            RequiredBool(fields, "exclusive")
+        );
     }
 
     private static SpanRecord SpanRecordValue(EditorHostWireValue value)
@@ -465,39 +482,32 @@ internal static partial class NativeEditorHostWire
             RequiredF64(fields, "startUs"),
             RequiredF64(fields, "durationUs"),
             checked((uint)RequiredU64(fields, "depth")),
-            RequiredU64(fields, "threadId"));
+            RequiredU64(fields, "threadId")
+        );
     }
 
     private static CounterRecord CounterRecordValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new CounterRecord(
-            RequiredString(fields, "name"),
-            RequiredI64(fields, "value"));
+        return new CounterRecord(RequiredString(fields, "name"), RequiredI64(fields, "value"));
     }
 
     private static GaugeRecord GaugeRecordValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new GaugeRecord(
-            RequiredString(fields, "name"),
-            RequiredF64(fields, "value"));
+        return new GaugeRecord(RequiredString(fields, "name"), RequiredF64(fields, "value"));
     }
 
     private static GpuPassTiming GpuPassTimingValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new GpuPassTiming(
-            RequiredString(fields, "name"),
-            RequiredF64(fields, "durationUs"));
+        return new GpuPassTiming(RequiredString(fields, "name"), RequiredF64(fields, "durationUs"));
     }
 
     private static ProfilerFrameSummary ProfilerFrameSummaryValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new ProfilerFrameSummary(
-            RequiredU64(fields, "frameNumber"),
-            RequiredF64(fields, "totalUs"));
+        return new ProfilerFrameSummary(RequiredU64(fields, "frameNumber"), RequiredF64(fields, "totalUs"));
     }
 
     private static ProfilerFrame ProfilerFrameValue(EditorHostWireValue value)
@@ -512,7 +522,8 @@ internal static partial class NativeEditorHostWire
             RequiredList(fields, "spans").Select(SpanRecordValue).ToArray(),
             RequiredList(fields, "counters").Select(CounterRecordValue).ToArray(),
             RequiredList(fields, "gauges").Select(GaugeRecordValue).ToArray(),
-            RequiredList(fields, "gpuPasses").Select(GpuPassTimingValue).ToArray());
+            RequiredList(fields, "gpuPasses").Select(GpuPassTimingValue).ToArray()
+        );
     }
 
     private static ProfilerSnapshot ProfilerSnapshotValue(EditorHostWireValue value)
@@ -520,10 +531,10 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         var target = RequiredEnum<ProfilerTarget>(fields, "target");
         var summaries = RequiredList(fields, "summaries").Select(ProfilerFrameSummaryValue).ToArray();
-        var selected = fields.TryGetValue("selectedFrame", out var frame)
-            && frame.Kind != EditorHostWireValueKind.Null
-            ? ProfilerFrameValue(frame)
-            : null;
+        var selected =
+            fields.TryGetValue("selectedFrame", out var frame) && frame.Kind != EditorHostWireValueKind.Null
+                ? ProfilerFrameValue(frame)
+                : null;
         return new ProfilerSnapshot(target, summaries, selected);
     }
 
@@ -533,7 +544,8 @@ internal static partial class NativeEditorHostWire
         return new EnginePackageState(
             RequiredStringList(fields, "requested"),
             RequiredStringList(fields, "enabled"),
-            RequiredValue(fields, "packages").AsList().Select(EnginePackageInfoValue).ToArray());
+            RequiredValue(fields, "packages").AsList().Select(EnginePackageInfoValue).ToArray()
+        );
     }
 
     private static EnginePackageSelection EnginePackageSelectionValue(EditorHostWireValue value)
@@ -541,7 +553,8 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new EnginePackageSelection(
             RequiredStringList(fields, "requested"),
-            RequiredStringList(fields, "enabled"));
+            RequiredStringList(fields, "enabled")
+        );
     }
 
     private static EnginePackageInfo EnginePackageInfoValue(EditorHostWireValue value)
@@ -554,12 +567,11 @@ internal static partial class NativeEditorHostWire
             RequiredBool(fields, "required"),
             RequiredStringList(fields, "requires"),
             RequiredBool(fields, "requested"),
-            RequiredBool(fields, "enabled"));
+            RequiredBool(fields, "enabled")
+        );
     }
 
-    private static WorldNodeInfo WorldNodeInfoValue(
-        EditorHostWireValue value,
-        NativeEditorHostEntityMap? entities)
+    private static WorldNodeInfo WorldNodeInfoValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
     {
         var fields = value.AsObject();
         var node = RequiredNode(fields, "node");
@@ -572,7 +584,8 @@ internal static partial class NativeEditorHostWire
             OptionalNode(fields, "parent"),
             (int)RequiredI64(fields, "siblingIndex"),
             RequiredBool(fields, "isActive"),
-            children);
+            children
+        );
     }
 
     private static AssetImporterDescriptor AssetImporterDescriptorValue(EditorHostWireValue value)
@@ -587,9 +600,9 @@ internal static partial class NativeEditorHostWire
             {
                 "source" => AssetImportStage.Source,
                 "aggregate" => AssetImportStage.Aggregate,
-                var stage => throw new InvalidOperationException(
-                    $"unsupported asset importer stage '{stage}'"),
-            });
+                var stage => throw new InvalidOperationException($"unsupported asset importer stage '{stage}'"),
+            }
+        );
     }
 
     private static AssetState AssetStateFromHost(IReadOnlyDictionary<string, EditorHostWireValue> fields)
@@ -605,81 +618,70 @@ internal static partial class NativeEditorHostWire
         };
     }
 
-    private static string RequiredString(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static string RequiredString(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsString()
             : throw new InvalidOperationException($"missing string field '{name}'");
 
-    private static string? OptionalString(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
-        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
-            ? value.AsString()
-            : null;
+    private static string? OptionalString(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsString() : null;
 
-    private static bool RequiredBool(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static bool RequiredBool(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsBool()
             : throw new InvalidOperationException($"missing bool field '{name}'");
 
     private static IReadOnlyList<string> RequiredStringList(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+        string name
+    ) =>
         fields.TryGetValue(name, out var value)
             ? value.AsList().Select(item => item.AsString()).ToArray()
             : throw new InvalidOperationException($"missing string list field '{name}'");
 
     // Protocol enums follow the authored enum rule: a declared name, its snake_case
     // form, or a declared integer value.
-    private static T RequiredEnum<T>(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name)
+    private static T RequiredEnum<T>(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
         where T : struct, Enum
     {
         var value = RequiredValue(fields, name);
-        return (T)DataValueReader.ToEnum(typeof(T), value.Kind switch
-        {
-            EditorHostWireValueKind.String => value.AsString(),
-            EditorHostWireValueKind.I64 => value.AsI64(),
-            _ => value.Kind,
-        }, name);
+        return (T)
+            DataValueReader.ToEnum(
+                typeof(T),
+                value.Kind switch
+                {
+                    EditorHostWireValueKind.String => value.AsString(),
+                    EditorHostWireValueKind.I64 => value.AsI64(),
+                    _ => value.Kind,
+                },
+                name
+            );
     }
 
     private static EditorHostWireValue RequiredValue(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+        string name
+    ) =>
         fields.TryGetValue(name, out var value)
             ? value
             : throw new InvalidOperationException($"missing field '{name}'");
 
-    private static long RequiredI64(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static long RequiredI64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsI64()
             : throw new InvalidOperationException($"missing integer field '{name}'");
 
-    private static ulong RequiredU64(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static ulong RequiredU64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsU64()
             : throw new InvalidOperationException($"missing unsigned integer field '{name}'");
 
-    private static double RequiredF64(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static double RequiredF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsF64()
             : throw new InvalidOperationException($"missing number field '{name}'");
 
-    private static double RequiredFiniteF64(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name)
+    private static double RequiredFiniteF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
     {
         double number = RequiredF64(fields, name);
         return double.IsFinite(number)
@@ -690,29 +692,25 @@ internal static partial class NativeEditorHostWire
     private static EntityRef RequiredEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name,
-        NativeEditorHostEntityMap? entities) =>
+        NativeEditorHostEntityMap? entities
+    ) =>
         fields.TryGetValue(name, out var value)
             ? EntityValue(value, entities)
             : throw new InvalidOperationException($"missing entity field '{name}'");
 
-    private static NodeRef RequiredNode(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+    private static NodeRef RequiredNode(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? NodeValue(value)
             : throw new InvalidOperationException($"missing node field '{name}'");
 
-    private static NodeRef? OptionalNode(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
-        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
-            ? NodeValue(value)
-            : null;
+    private static NodeRef? OptionalNode(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? NodeValue(value) : null;
 
     private static EntityRef? OptionalEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name,
-        NativeEditorHostEntityMap? entities) =>
+        NativeEditorHostEntityMap? entities
+    ) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
             ? EntityValue(value, entities)
             : null;
@@ -735,17 +733,14 @@ internal static partial class NativeEditorHostWire
 
     private static IReadOnlyList<EditorHostWireValue> RequiredList(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
+        string name
+    ) =>
         fields.TryGetValue(name, out var value)
             ? value.AsList()
             : throw new InvalidOperationException($"missing list field '{name}'");
 
-    private static double? OptionalF64(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name) =>
-        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
-            ? value.AsF64()
-            : null;
+    private static double? OptionalF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsF64() : null;
 
     private static EditorHostErrorKind MapErrorKind(string kind) =>
         kind switch
@@ -757,15 +752,18 @@ internal static partial class NativeEditorHostWire
 
     private sealed record WireRequest(
         [property: JsonPropertyName("api")] string Api,
-        [property: JsonPropertyName("arguments")] IReadOnlyDictionary<string, EditorHostWireValue> Arguments);
+        [property: JsonPropertyName("arguments")] IReadOnlyDictionary<string, EditorHostWireValue> Arguments
+    );
 
     private sealed record WireResponse(
         [property: JsonPropertyName("value")] EditorHostWireValue? Value,
         [property: JsonPropertyName("error")] WireError? Error,
         [property: JsonPropertyName("message")] string Message,
-        [property: JsonPropertyName("refreshHints")] IReadOnlyList<string> RefreshHints);
+        [property: JsonPropertyName("refreshHints")] IReadOnlyList<string> RefreshHints
+    );
 
     private sealed record WireError(
         [property: JsonPropertyName("kind")] string Kind,
-        [property: JsonPropertyName("message")] string Message);
+        [property: JsonPropertyName("message")] string Message
+    );
 }

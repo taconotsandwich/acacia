@@ -16,34 +16,41 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static void RedirectCollectionEnumerator(
-        ModuleDefinition module, MethodDefinition method, EnumeratorRetype retype)
+        ModuleDefinition module,
+        MethodDefinition method,
+        EnumeratorRetype retype
+    )
     {
-        GenericInstanceType closed = MakeClosedType(
-            module, retype.TargetEnumerator, retype.TypeArguments);
+        GenericInstanceType closed = MakeClosedType(module, retype.TargetEnumerator, retype.TypeArguments);
         retype.Local.VariableType = closed;
 
         foreach (Instruction instruction in method.Body.Instructions)
         {
-            if ((instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt) &&
-                instruction.Operand is MethodReference called &&
-                SafeResolve(called.DeclaringType)?.FullName == retype.SourceEnumeratorFullName &&
-                instruction.Previous is Instruction receiver &&
-                LoadsLocalAddress(receiver, retype.Local))
+            if (
+                (instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt)
+                && instruction.Operand is MethodReference called
+                && SafeResolve(called.DeclaringType)?.FullName == retype.SourceEnumeratorFullName
+                && instruction.Previous is Instruction receiver
+                && LoadsLocalAddress(receiver, retype.Local)
+            )
             {
                 MethodDefinition? member = FindShimMember(retype.TargetEnumerator, called);
                 if (member is null)
                 {
                     throw new WeaverException(
-                        $"the foreach enumerator member '{called.FullName}' has no matching live-view " +
-                        $"equivalent in {method.FullName}.");
+                        $"the foreach enumerator member '{called.FullName}' has no matching live-view "
+                            + $"equivalent in {method.FullName}."
+                    );
                 }
                 instruction.Operand = MakeMemberRef(module, member, retype.TypeArguments);
             }
-            else if (instruction.OpCode == OpCodes.Constrained &&
-                     instruction.Operand is TypeReference constrained &&
-                     SafeResolve(constrained)?.FullName == retype.SourceEnumeratorFullName &&
-                     instruction.Previous is Instruction address &&
-                     LoadsLocalAddress(address, retype.Local))
+            else if (
+                instruction.OpCode == OpCodes.Constrained
+                && instruction.Operand is TypeReference constrained
+                && SafeResolve(constrained)?.FullName == retype.SourceEnumeratorFullName
+                && instruction.Previous is Instruction address
+                && LoadsLocalAddress(address, retype.Local)
+            )
             {
                 instruction.Operand = closed;
             }
@@ -65,16 +72,16 @@ public sealed partial class Tier1FieldWeavePass
     private static bool IsExactEngineType(TypeReference? type, string fullName)
     {
         TypeDefinition? definition = SafeResolve(type);
-        return definition is not null &&
-            string.Equals(definition.FullName, fullName, StringComparison.Ordinal) &&
-            string.Equals(
-                definition.Module.Assembly.Name.Name,
-                EngineAssemblyName,
-                StringComparison.Ordinal);
+        return definition is not null
+            && string.Equals(definition.FullName, fullName, StringComparison.Ordinal)
+            && string.Equals(definition.Module.Assembly.Name.Name, EngineAssemblyName, StringComparison.Ordinal);
     }
 
     private static bool IsLiveViewAssignable(
-        TypeReference target, string concreteSourceFullName, HashSet<string> interfaceClosure)
+        TypeReference target,
+        string concreteSourceFullName,
+        HashSet<string> interfaceClosure
+    )
     {
         TypeDefinition? resolved = SafeResolve(target);
         if (resolved?.FullName == concreteSourceFullName)
@@ -85,15 +92,20 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static string DictionaryDiag(
-        WovenDictionaryField woven, MethodDefinition method, Instruction at, string reason)
-        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (Dictionary): {reason} in " +
-           $"{method.FullName} at IL_{at.Offset:x4}";
+        WovenDictionaryField woven,
+        MethodDefinition method,
+        Instruction at,
+        string reason
+    ) =>
+        $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (Dictionary): {reason} in "
+        + $"{method.FullName} at IL_{at.Offset:x4}";
 
     private static void RewriteSetFieldAccess(
         ModuleDefinition module,
         WeaveApi api,
         List<MethodDefinition> methods,
-        Dictionary<FieldDefinition, WovenSetField> setPlan)
+        Dictionary<FieldDefinition, WovenSetField> setPlan
+    )
     {
         if (setPlan.Count == 0)
         {
@@ -135,20 +147,23 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (AssignedByDirectUnsupportedComparerConstruction(
-                        instruction, HashSetOpenTypeFullName))
+                    if (AssignedByDirectUnsupportedComparerConstruction(instruction, HashSetOpenTypeFullName))
                     {
-                        diagnostics.Add(SetDiag(
-                            woven,
-                            method,
-                            instruction,
-                            "an assigned HashSet<T> is constructed with a custom comparer"));
+                        diagnostics.Add(
+                            SetDiag(
+                                woven,
+                                method,
+                                instruction,
+                                "an assigned HashSet<T> is constructed with a custom comparer"
+                            )
+                        );
                         continue;
                     }
 
                     bool constructorScratch =
-                        isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction);
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction);
                     if (!constructorScratch || !woven.PreserveConstructorScratch)
                     {
                         stores.Add((instruction, woven, constructorScratch));
@@ -156,8 +171,9 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
-                    diagnostics.Add(SetDiag(
-                        woven, method, instruction, "the set field is taken by managed address (ldflda)"));
+                    diagnostics.Add(
+                        SetDiag(woven, method, instruction, "the set field is taken by managed address (ldflda)")
+                    );
                 }
             }
 
@@ -194,10 +210,12 @@ public sealed partial class Tier1FieldWeavePass
         if (diagnostics.Count > 0)
         {
             throw new WeaverException(
-                "a woven serialized HashSet<T> field is used in a shape the live-view rewrite cannot weave. " +
-                "Supported set members, foreach, whole-field assignment, and interface/LINQ uses remain " +
-                "live. Custom comparers, concrete HashSet<T> sinks, and unsupported concrete members are " +
-                "not supported. Sites:\n" + string.Join("\n", diagnostics));
+                "a woven serialized HashSet<T> field is used in a shape the live-view rewrite cannot weave. "
+                    + "Supported set members, foreach, whole-field assignment, and interface/LINQ uses remain "
+                    + "live. Custom comparers, concrete HashSet<T> sinks, and unsupported concrete members are "
+                    + "not supported. Sites:\n"
+                    + string.Join("\n", diagnostics)
+            );
         }
     }
 
@@ -206,7 +224,8 @@ public sealed partial class Tier1FieldWeavePass
         WeaveApi api,
         MethodDefinition method,
         Instruction load,
-        WovenSetField woven)
+        WovenSetField woven
+    )
     {
         (Instruction? consumer, int depth, int pops, string? diagnostic) = FindCollectionConsumer(load);
         if (consumer is null)
@@ -215,8 +234,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var use = new LiveCollectionUse();
-        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt ||
-            consumer.OpCode == OpCodes.Newobj)
+        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt || consumer.OpCode == OpCodes.Newobj)
         {
             if (consumer.Operand is not MethodReference called)
             {
@@ -244,7 +262,8 @@ public sealed partial class Tier1FieldWeavePass
                             null,
                             new[] { woven.ElementType },
                             use,
-                            "set");
+                            "set"
+                        );
                         return use;
                     }
 
@@ -252,23 +271,22 @@ public sealed partial class Tier1FieldWeavePass
                     if (member is null)
                     {
                         use.Diagnostic =
-                            $"the HashSet<T> member '{called.Name}' with signature '{called.FullName}' " +
-                            "has no live-view equivalent";
+                            $"the HashSet<T> member '{called.Name}' with signature '{called.FullName}' "
+                            + "has no live-view equivalent";
                         return use;
                     }
                     use.Redirects.Add((consumer, MakeMemberRef(module, member, woven.ElementType)));
                     return use;
                 }
 
-                if (declaring is not null &&
-                    api.HashSetShimInterfaceClosure.Contains(declaring.FullName))
+                if (declaring is not null && api.HashSetShimInterfaceClosure.Contains(declaring.FullName))
                 {
                     return use;
                 }
 
                 use.Diagnostic =
-                    $"the set is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', " +
-                    "which the live view does not implement";
+                    $"the set is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', "
+                    + "which the live view does not implement";
                 return use;
             }
 
@@ -278,21 +296,23 @@ public sealed partial class Tier1FieldWeavePass
                 use.Diagnostic = "the set argument position could not be resolved";
                 return use;
             }
-            if (!IsLiveViewAssignable(
-                called.Parameters[parameterIndex].ParameterType,
-                HashSetOpenTypeFullName,
-                api.HashSetShimInterfaceClosure))
+            if (
+                !IsLiveViewAssignable(
+                    called.Parameters[parameterIndex].ParameterType,
+                    HashSetOpenTypeFullName,
+                    api.HashSetShimInterfaceClosure
+                )
+            )
             {
                 use.Diagnostic =
-                    $"the set is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a concrete " +
-                    "HashSet<T> parameter";
+                    $"the set is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a concrete "
+                    + "HashSet<T> parameter";
             }
             return use;
         }
 
         TypeReference? sink = SinkTargetType(method, consumer);
-        if (sink is null || !IsLiveViewAssignable(
-            sink, HashSetOpenTypeFullName, api.HashSetShimInterfaceClosure))
+        if (sink is null || !IsLiveViewAssignable(sink, HashSetOpenTypeFullName, api.HashSetShimInterfaceClosure))
         {
             use.Diagnostic = sink is null
                 ? "the set escapes to an operation the live view cannot satisfy"
@@ -301,17 +321,19 @@ public sealed partial class Tier1FieldWeavePass
         return use;
     }
 
-    private static bool AssignedByDirectUnsupportedComparerConstruction(
-        Instruction store, string collectionFullName)
+    private static bool AssignedByDirectUnsupportedComparerConstruction(Instruction store, string collectionFullName)
     {
         Instruction? producer = store.Previous;
         while (producer is not null && producer.OpCode == OpCodes.Nop)
         {
             producer = producer.Previous;
         }
-        if (producer?.OpCode != OpCodes.Newobj || producer.Operand is not MethodReference ctor ||
-            SafeResolve(ctor.DeclaringType)?.FullName != collectionFullName ||
-            !ctor.Parameters.Any(parameter => IsEqualityComparerType(parameter.ParameterType)))
+        if (
+            producer?.OpCode != OpCodes.Newobj
+            || producer.Operand is not MethodReference ctor
+            || SafeResolve(ctor.DeclaringType)?.FullName != collectionFullName
+            || !ctor.Parameters.Any(parameter => IsEqualityComparerType(parameter.ParameterType))
+        )
         {
             return false;
         }
@@ -330,15 +352,16 @@ public sealed partial class Tier1FieldWeavePass
         {
             return true;
         }
-        if ((producer.OpCode == OpCodes.Call || producer.OpCode == OpCodes.Callvirt) &&
-            producer.Operand is MethodReference method)
+        if (
+            (producer.OpCode == OpCodes.Call || producer.OpCode == OpCodes.Callvirt)
+            && producer.Operand is MethodReference method
+        )
         {
             string declaring = method.DeclaringType is GenericInstanceType generic
                 ? generic.ElementType.FullName
                 : method.DeclaringType.FullName;
-            return method.Name == "get_Default" &&
-                    declaring == "System.Collections.Generic.EqualityComparer`1" ||
-                method.Name == "get_Ordinal" && declaring == "System.StringComparer";
+            return method.Name == "get_Default" && declaring == "System.Collections.Generic.EqualityComparer`1"
+                || method.Name == "get_Ordinal" && declaring == "System.StringComparer";
         }
         return false;
     }
@@ -349,10 +372,9 @@ public sealed partial class Tier1FieldWeavePass
         return element.FullName == "System.Collections.Generic.IEqualityComparer`1";
     }
 
-    private static string SetDiag(
-        WovenSetField woven, MethodDefinition method, Instruction at, string reason)
-        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (HashSet): {reason} in " +
-           $"{method.FullName} at IL_{at.Offset:x4}";
+    private static string SetDiag(WovenSetField woven, MethodDefinition method, Instruction at, string reason) =>
+        $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (HashSet): {reason} in "
+        + $"{method.FullName} at IL_{at.Offset:x4}";
 
     private static HashSet<Instruction> CollectBranchTargets(MethodDefinition method)
     {
@@ -411,8 +433,8 @@ public sealed partial class Tier1FieldWeavePass
 
     private const int PopAllSentinel = int.MaxValue;
 
-    private static (int Pops, int Pushes) StackDelta(Instruction instruction)
-        => (PopCount(instruction), PushCount(instruction));
+    private static (int Pops, int Pushes) StackDelta(Instruction instruction) =>
+        (PopCount(instruction), PushCount(instruction));
 
     private static int PopCount(Instruction instruction)
     {
@@ -510,28 +532,43 @@ public sealed partial class Tier1FieldWeavePass
 
         if (instruction.Operand is IMethodSignature signature)
         {
-            return signature.ReturnType is not null && signature.ReturnType.MetadataType != MetadataType.Void
-                ? 1
-                : 0;
+            return signature.ReturnType is not null && signature.ReturnType.MetadataType != MetadataType.Void ? 1 : 0;
         }
 
         return 0;
     }
 
-    private static bool IsLdelem(OpCode op) => op.Code is
-        Code.Ldelem_I or Code.Ldelem_I1 or Code.Ldelem_I2 or Code.Ldelem_I4 or Code.Ldelem_I8
-        or Code.Ldelem_U1 or Code.Ldelem_U2 or Code.Ldelem_U4 or Code.Ldelem_R4 or Code.Ldelem_R8
-        or Code.Ldelem_Ref or Code.Ldelem_Any;
+    private static bool IsLdelem(OpCode op) =>
+        op.Code
+            is Code.Ldelem_I
+                or Code.Ldelem_I1
+                or Code.Ldelem_I2
+                or Code.Ldelem_I4
+                or Code.Ldelem_I8
+                or Code.Ldelem_U1
+                or Code.Ldelem_U2
+                or Code.Ldelem_U4
+                or Code.Ldelem_R4
+                or Code.Ldelem_R8
+                or Code.Ldelem_Ref
+                or Code.Ldelem_Any;
 
-    private static bool IsStelem(OpCode op) => op.Code is
-        Code.Stelem_I or Code.Stelem_I1 or Code.Stelem_I2 or Code.Stelem_I4 or Code.Stelem_I8
-        or Code.Stelem_R4 or Code.Stelem_R8 or Code.Stelem_Ref or Code.Stelem_Any;
+    private static bool IsStelem(OpCode op) =>
+        op.Code
+            is Code.Stelem_I
+                or Code.Stelem_I1
+                or Code.Stelem_I2
+                or Code.Stelem_I4
+                or Code.Stelem_I8
+                or Code.Stelem_R4
+                or Code.Stelem_R8
+                or Code.Stelem_Ref
+                or Code.Stelem_Any;
 
-    private static bool IsFlowBreak(OpCode op) => op.FlowControl is
-        FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw;
+    private static bool IsFlowBreak(OpCode op) =>
+        op.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw;
 
     // ------------------------------------------------------------------
     // Woven-field metadata attribute
     // ------------------------------------------------------------------
-
 }

@@ -15,7 +15,8 @@ public readonly record struct CameraLens(
     float Aperture,
     float FocusDistance,
     int BladeCount,
-    float BladeRotation)
+    float BladeRotation
+)
 {
     /// <summary>A full-frame f/2.8 lens focused at 10 m with five blades.</summary>
     public static CameraLens Default => new(24.0f, 2.8f, 10.0f, 5, 0.0f);
@@ -27,7 +28,8 @@ public readonly record struct CameraLens(
             data.LensAperture,
             data.LensFocusDistance,
             (int)data.LensBladeCount,
-            data.LensBladeRotation);
+            data.LensBladeRotation
+        );
     }
 
     internal void WriteTo(ref FfiCamera3D data)

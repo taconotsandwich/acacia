@@ -3,57 +3,55 @@ using System.Text.Json.Nodes;
 using Acacia.Shared;
 using Mono.Cecil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-    private const string ChainReferenceImplementationType =
-        "Acacia.Weaver.TestFixtures.ReferenceChainNode";
-    private const string ChainReferenceScriptType =
-        "Acacia.Weaver.TestFixtures.ReferenceChainScript";
+    private const string ChainReferenceImplementationType = "Acacia.Weaver.TestFixtures.ReferenceChainNode";
+    private const string ChainReferenceScriptType = "Acacia.Weaver.TestFixtures.ReferenceChainScript";
 
     private static string ReferenceChainManifest()
     {
-        ulong typeId = XxHash64.Hash(
-            System.Text.Encoding.UTF8.GetBytes(ChainReferenceImplementationType));
-        JsonObject Contract() => new()
-        {
-            ["declaredType"] = ChainReferenceImplementationType,
-            ["implementers"] = new JsonArray
+        ulong typeId = XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(ChainReferenceImplementationType));
+        JsonObject Contract() =>
+            new()
             {
-                new JsonObject
+                ["declaredType"] = ChainReferenceImplementationType,
+                ["implementers"] = new JsonArray
                 {
-                    ["fullName"] = ChainReferenceImplementationType,
-                    ["typeId"] = JsonValue.Create(typeId),
+                    new JsonObject
+                    {
+                        ["fullName"] = ChainReferenceImplementationType,
+                        ["typeId"] = JsonValue.Create(typeId),
+                    },
                 },
-            },
-        };
-        JsonObject LinkArray(string name, bool hasInitializer) => new()
-        {
-            ["name"] = name,
-            ["memberPath"] = new JsonArray(name),
-            ["kind"] = 1,
-            ["valueTag"] = 0,
-            ["elementTag"] = 19,
-            ["keyTag"] = 0,
-            ["hasInitializer"] = hasInitializer,
-            ["defaultValue"] = null,
-            ["referenceContract"] = null,
-            ["elementLayout"] = new JsonArray
+            };
+        JsonObject LinkArray(string name, bool hasInitializer) =>
+            new()
             {
-                new JsonObject
+                ["name"] = name,
+                ["memberPath"] = new JsonArray(name),
+                ["kind"] = 1,
+                ["valueTag"] = 0,
+                ["elementTag"] = 19,
+                ["keyTag"] = 0,
+                ["hasInitializer"] = hasInitializer,
+                ["defaultValue"] = null,
+                ["referenceContract"] = null,
+                ["elementLayout"] = new JsonArray
                 {
-                    ["path"] = "Target",
-                    ["tag"] = 20,
-                    ["referenceContract"] = Contract(),
+                    new JsonObject
+                    {
+                        ["path"] = "Target",
+                        ["tag"] = 20,
+                        ["referenceContract"] = Contract(),
+                    },
                 },
-            },
-            ["keyLayout"] = new JsonArray(),
-            ["valueLayout"] = new JsonArray(),
-        };
+                ["keyLayout"] = new JsonArray(),
+                ["valueLayout"] = new JsonArray(),
+            };
         return new JsonObject
         {
             ["schemaVersion"] = EcsManifestSchema,
@@ -130,11 +128,17 @@ public sealed partial class WeaverTests
         using (var assembly = AssemblyDefinition.ReadAssembly(woven))
         {
             TypeDefinition node = assembly.MainModule.GetType(ChainReferenceImplementationType);
-            foreach (string name in new[]
-                     {
-                         "LinkedAnd", "LinkedOr", "LinkedChoice", "LinkedIf", "LinkedCount",
-                         "BumpLinkedCount",
-                     })
+            foreach (
+                string name in new[]
+                {
+                    "LinkedAnd",
+                    "LinkedOr",
+                    "LinkedChoice",
+                    "LinkedIf",
+                    "LinkedCount",
+                    "BumpLinkedCount",
+                }
+            )
             {
                 MethodDefinition method = node.Methods.Single(candidate => candidate.Name == name);
                 Assert.Equal(1, CountCalls(method.Body.Instructions, "<Chain>k__ReferenceArrayGet"));
@@ -144,7 +148,9 @@ public sealed partial class WeaverTests
                 1,
                 CountCalls(
                     node.Methods.Single(method => method.Name == "Link").Body.Instructions,
-                    "<Chain>k__ReferenceArraySet"));
+                    "<Chain>k__ReferenceArraySet"
+                )
+            );
         }
 
         if (ilverify is not null)
@@ -161,19 +167,19 @@ public sealed partial class WeaverTests
 
         var loadContext = new AssemblyLoadContext(
             "acacia-reference-chain-" + Guid.NewGuid().ToString("N"),
-            isCollectible: true);
+            isCollectible: true
+        );
         loadContext.Resolving += (_, name) =>
             name.Name == "Acacia.Engine" ? typeof(Acacia.Engine.AcaciaScript).Assembly : null;
         try
         {
-            Type nodeType = loadContext.LoadFromAssemblyPath(dll).GetType(
-                ChainReferenceImplementationType,
-                throwOnError: true)!;
+            Type nodeType = loadContext
+                .LoadFromAssemblyPath(dll)
+                .GetType(ChainReferenceImplementationType, throwOnError: true)!;
             object root = Activator.CreateInstance(nodeType)!;
             object child = Activator.CreateInstance(nodeType)!;
             object other = Activator.CreateInstance(nodeType)!;
-            object? Call(string name, params object?[] arguments) =>
-                nodeType.GetMethod(name)!.Invoke(root, arguments);
+            object? Call(string name, params object?[] arguments) => nodeType.GetMethod(name)!.Invoke(root, arguments);
 
             Assert.Equal(-1, Call("LinkedCount"));
             Call("Link", 0, child);

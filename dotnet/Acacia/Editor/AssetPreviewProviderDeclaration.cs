@@ -14,4 +14,5 @@ internal sealed record AssetPreviewProviderDeclaration(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     IReadOnlyList<string> DataTypes,
-    int Order);
+    int Order
+);

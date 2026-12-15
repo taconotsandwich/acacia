@@ -7,8 +7,11 @@ public sealed class InputActionProviderTests : IDisposable
 {
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly ActionProvider _provider = new();
-    private const string Actions = """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}},"Menu":{"actions":{"Select":{"type":"Button"}}}}}""";
-    private static InputAction<bool> Fire(InputUser user) => new(user, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
+    private const string Actions =
+        """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}},"Menu":{"actions":{"Select":{"type":"Button"}}}}}""";
+
+    private static InputAction<bool> Fire(InputUser user) =>
+        new(user, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
     public InputActionProviderTests()
     {
@@ -21,8 +24,15 @@ public sealed class InputActionProviderTests : IDisposable
 
     public void Dispose()
     {
-        try { InputSession.End(); }
-        finally { _world.Dispose(); ManagedServiceStartGate.ResetForTests(); }
+        try
+        {
+            InputSession.End();
+        }
+        finally
+        {
+            _world.Dispose();
+            ManagedServiceStartGate.ResetForTests();
+        }
     }
 
     private void Poll()
@@ -47,7 +57,9 @@ public sealed class InputActionProviderTests : IDisposable
         InputProviderRegistration.Register(() => bound);
         Poll();
         Assert.True(Fire(user).IsActuated);
-        Assert.Throws<InvalidOperationException>(() => bound.Context.Events.WriteAction(user, Fire(user).Untyped, InputValue.FromButton(true)));
+        Assert.Throws<InvalidOperationException>(() =>
+            bound.Context.Events.WriteAction(user, Fire(user).Untyped, InputValue.FromButton(true))
+        );
     }
 
     [Fact]
@@ -77,8 +89,18 @@ public sealed class InputActionProviderTests : IDisposable
         var second = new OtherProvider(InputResolution.Actions);
         InputProviderRegistration.Register(() => second);
         Poll();
-        _provider.OnPanel = user => { Assert.True(user.IsValid); Assert.False(user.OpenBindingPanel()); return false; };
-        second.OnPanel = user => { Assert.True(user.IsValid); user.Pair(second.Device); return true; };
+        _provider.OnPanel = user =>
+        {
+            Assert.True(user.IsValid);
+            Assert.False(user.OpenBindingPanel());
+            return false;
+        };
+        second.OnPanel = user =>
+        {
+            Assert.True(user.IsValid);
+            user.Pair(second.Device);
+            return true;
+        };
         Assert.True(Input.PrimaryUser.OpenBindingPanel());
         Assert.Equal(1, _provider.Panels);
         Assert.Equal(1, second.Panels);
@@ -93,7 +115,11 @@ public sealed class InputActionProviderTests : IDisposable
         var second = new OtherProvider(InputResolution.Actions);
         InputProviderRegistration.Register(() => second);
         Poll();
-        _provider.OnPanel = _ => { InputSession.End(); return false; };
+        _provider.OnPanel = _ =>
+        {
+            InputSession.End();
+            return false;
+        };
         second.OnPanel = _ => throw new InvalidOperationException("provider survived play exit");
         Assert.False(Input.PrimaryUser.OpenBindingPanel());
         Assert.Equal(0, second.Panels);
@@ -155,7 +181,12 @@ public sealed class InputActionProviderTests : IDisposable
         InputProviderRegistration.Register(() => second);
         Poll();
         second.Reports.Clear();
-        _provider.OnMaps = (user, maps) => { Assert.True(user.IsValid); InputProviderRuntime.DispatchMaps(); InputSession.End(); };
+        _provider.OnMaps = (user, maps) =>
+        {
+            Assert.True(user.IsValid);
+            InputProviderRuntime.DispatchMaps();
+            InputSession.End();
+        };
         Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.HashUtf8("Menu"), "Menu"));
         Poll();
         Assert.Empty(second.Reports);
@@ -164,23 +195,45 @@ public sealed class InputActionProviderTests : IDisposable
     [Fact]
     public void BackgroundCustomActionValuesUseTheDeclaredSchemaAndPassThroughEvents()
     {
-        _world.LoadActions("""{"valueTypes":{"Marker":{"actuation":"none","fields":[{"name":"X","type":"Axis"}]}},"maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"PassThrough","value":"Marker"}}}}}""");
+        _world.LoadActions(
+            """{"valueTypes":{"Marker":{"actuation":"none","fields":[{"name":"X","type":"Axis"}]}},"maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"PassThrough","value":"Marker"}}}}}"""
+        );
         var user = Input.PrimaryUser;
         ulong id = XxHash64.HashUtf8("Gameplay/Marker");
         ulong type = NativeMethods.acacia_input_action_value_type_id(user.Index, id);
         ulong schema = NativeMethods.acacia_input_action_value_schema_hash(user.Index, id);
-        static bool Read(InputValue value, out InputValue result) { result = value; return value.Kind == InputValueKind.Custom; }
-        var action = new InputAction<InputValue>(user, id, "Gameplay/Marker", InputValueType<InputValue>.Custom("Marker", type, schema, 4, Read));
+        static bool Read(InputValue value, out InputValue result)
+        {
+            result = value;
+            return value.Kind == InputValueKind.Custom;
+        }
+        var action = new InputAction<InputValue>(
+            user,
+            id,
+            "Gameplay/Marker",
+            InputValueType<InputValue>.Custom("Marker", type, schema, 4, Read)
+        );
         var events = new List<InputValue>();
         void Performed(in InputActionContext<InputValue> context) => events.Add(context.Value);
         action.Performed += Performed;
         Exception? failure = null;
         var thread = new Thread(() =>
         {
-            try { _provider.Context.Events.WriteAction(user, action.Untyped, InputValue.FromCustom(type, schema, BitConverter.GetBytes(1f))); }
-            catch (Exception error) { failure = error; }
+            try
+            {
+                _provider.Context.Events.WriteAction(
+                    user,
+                    action.Untyped,
+                    InputValue.FromCustom(type, schema, BitConverter.GetBytes(1f))
+                );
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
         });
-        thread.Start(); thread.Join();
+        thread.Start();
+        thread.Join();
         Assert.Null(failure);
         Assert.Empty(events);
         Poll();
@@ -189,9 +242,17 @@ public sealed class InputActionProviderTests : IDisposable
         Assert.False(action.IsActuated);
         Poll();
         Assert.Single(events);
-        _provider.Context.Events.WriteAction(user, action.Untyped, InputValue.FromCustom(type, schema + 1, BitConverter.GetBytes(2f)));
+        _provider.Context.Events.WriteAction(
+            user,
+            action.Untyped,
+            InputValue.FromCustom(type, schema + 1, BitConverter.GetBytes(2f))
+        );
         Assert.Throws<InvalidOperationException>(Poll);
-        _provider.Context.Events.WriteAction(user, action.Untyped, InputValue.FromCustom(type, schema, BitConverter.GetBytes(2f)));
+        _provider.Context.Events.WriteAction(
+            user,
+            action.Untyped,
+            InputValue.FromCustom(type, schema, BitConverter.GetBytes(2f))
+        );
         Poll();
         Assert.Equal(2, events.Count);
         Assert.True(action.RawValue.TryGetCustom(type, schema, out data));
@@ -208,14 +269,30 @@ public sealed class InputActionProviderTests : IDisposable
         internal Func<InputUser, bool>? OnPanel;
         internal readonly List<(InputUser User, IReadOnlyList<InputActionMap> Maps)> Reports = new();
         protected internal override InputResolution Resolution => resolution;
+
         protected internal override void Start(InputProviderContext context)
         {
             Context = context;
             Device = context.AddDevice(new(InputLayouts.Gamepad, "Action provider"));
         }
-        protected internal override void Poll() { if (WriteRaw) Context.Events.Write(Device, InputControlPath.Of(GamepadButton.South), true); }
-        protected internal override void ActiveMapsChanged(InputUser user, IReadOnlyList<InputActionMap> maps) { Reports.Add((user, maps)); OnMaps?.Invoke(user, maps); }
-        protected internal override bool OpenBindingPanel(InputUser user) { Panels++; return OnPanel?.Invoke(user) ?? false; }
+
+        protected internal override void Poll()
+        {
+            if (WriteRaw)
+                Context.Events.Write(Device, InputControlPath.Of(GamepadButton.South), true);
+        }
+
+        protected internal override void ActiveMapsChanged(InputUser user, IReadOnlyList<InputActionMap> maps)
+        {
+            Reports.Add((user, maps));
+            OnMaps?.Invoke(user, maps);
+        }
+
+        protected internal override bool OpenBindingPanel(InputUser user)
+        {
+            Panels++;
+            return OnPanel?.Invoke(user) ?? false;
+        }
     }
 
     private sealed class OtherProvider(InputResolution resolution) : ActionProvider(resolution);

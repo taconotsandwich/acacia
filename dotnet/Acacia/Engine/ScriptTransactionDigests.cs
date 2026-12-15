@@ -8,8 +8,7 @@ internal static class ScriptTransactionDigests
 {
     private const ulong NonzeroFallback = 0xa5a55a5ad3c4b2e1;
     private static ReadOnlySpan<byte> PlanDomain => "acacia-script-plan\0"u8;
-    private static ReadOnlySpan<byte> RetirementDomain =>
-        "acacia-script-retirement-ack\0"u8;
+    private static ReadOnlySpan<byte> RetirementDomain => "acacia-script-retirement-ack\0"u8;
     private static ReadOnlySpan<byte> TerminalDomain => "acacia-script-terminal\0"u8;
 
     internal static ScriptDigest128 Plan(
@@ -17,7 +16,8 @@ internal static class ScriptTransactionDigests
         ReadOnlySpan<byte> fixedBytes,
         IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> dynamicFields,
         IReadOnlyList<ScriptAdoptionIdentityRecord> adoptions,
-        IReadOnlyList<ScriptRetirementIdentityRecord> retirements)
+        IReadOnlyList<ScriptRetirementIdentityRecord> retirements
+    )
     {
         ArgumentNullException.ThrowIfNull(dynamicFields);
         ArgumentNullException.ThrowIfNull(adoptions);
@@ -29,7 +29,8 @@ internal static class ScriptTransactionDigests
         KeyValuePair<byte[], ReadOnlyMemory<byte>>[] ordered = dynamicFields
             .Select(field => new KeyValuePair<byte[], ReadOnlyMemory<byte>>(
                 RuntimeReferenceGuards.StrictUtf8.GetBytes(field.Key),
-                field.Value))
+                field.Value
+            ))
             .OrderBy(static field => field.Key, ByteArrayComparer.Instance)
             .ToArray();
         WriteU32(stream, checked((uint)ordered.Length));
@@ -49,7 +50,8 @@ internal static class ScriptTransactionDigests
 
     internal static ScriptDigest128 RetirementAcknowledgement(
         ScriptDigest128 plan,
-        IReadOnlyList<ScriptRetirementIdentityRecord> retirements)
+        IReadOnlyList<ScriptRetirementIdentityRecord> retirements
+    )
     {
         ArgumentNullException.ThrowIfNull(retirements);
         using var stream = new MemoryStream();
@@ -69,7 +71,8 @@ internal static class ScriptTransactionDigests
         ulong graphRevision,
         ulong tableOwnerId,
         uint adoptedCount,
-        uint retiredCount)
+        uint retiredCount
+    )
     {
         using var stream = new MemoryStream();
         stream.Write(TerminalDomain);
@@ -127,8 +130,7 @@ internal static class ScriptTransactionDigests
 
     private static ScriptDigest128 Hash(MemoryStream stream)
     {
-        UInt128 hash = XxHash128.HashToUInt128(
-            stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
+        UInt128 hash = XxHash128.HashToUInt128(stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
         return new ScriptDigest128((ulong)hash, (ulong)(hash >> 64));
     }
 

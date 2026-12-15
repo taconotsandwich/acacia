@@ -13,8 +13,7 @@ internal static class BinaryValueWriter
     private const byte TagArray = BinaryValueReader.TagArray;
     private const byte TagTable = BinaryValueReader.TagTable;
 
-    internal static byte[] EncodeTable(IReadOnlyDictionary<string, object> table)
-        => EncodeValue(table);
+    internal static byte[] EncodeTable(IReadOnlyDictionary<string, object> table) => EncodeValue(table);
 
     internal static byte[] EncodeValue(object value)
     {
@@ -30,7 +29,8 @@ internal static class BinaryValueWriter
         // The reader rejects a value nested past the limit, so writing one would only fail later.
         if (depth > BinaryValueReader.MaxDepth)
             throw new InvalidOperationException(
-                $"Binary value nesting exceeds the {BinaryValueReader.MaxDepth} level limit.");
+                $"Binary value nesting exceeds the {BinaryValueReader.MaxDepth} level limit."
+            );
 
         switch (value)
         {
@@ -81,7 +81,8 @@ internal static class BinaryValueWriter
                 return;
             default:
                 throw new InvalidOperationException(
-                    $"Binary value cannot encode runtime type '{value.GetType().FullName}'.");
+                    $"Binary value cannot encode runtime type '{value.GetType().FullName}'."
+                );
         }
     }
 
@@ -112,10 +113,7 @@ internal static class BinaryValueWriter
             WriteValue(writer, item, depth + 1);
     }
 
-    private static void WriteTable(
-        ArrayBufferWriter<byte> writer,
-        IReadOnlyDictionary<string, object> table,
-        int depth)
+    private static void WriteTable(ArrayBufferWriter<byte> writer, IReadOnlyDictionary<string, object> table, int depth)
     {
         WriteByte(writer, TagTable);
         WriteU32(writer, checked((uint)table.Count));

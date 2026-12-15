@@ -8,7 +8,10 @@ public static partial class Network
     public static unsafe bool TryFind(ulong networkId, out Node? node)
     {
         Entity entity = default;
-        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)), "acacia_net_entity_find");
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)),
+            "acacia_net_entity_find"
+        );
         node = Node.TryFromEntity(entity);
         return node is not null;
     }
@@ -30,7 +33,9 @@ public static partial class Network
             return 0;
         ulong networkId = IdentityOf(entity.Inner).NetworkId;
         if (networkId == 0)
-            throw new InvalidOperationException($"{entity} has no network identity; only replicated entities can be sent.");
+            throw new InvalidOperationException(
+                $"{entity} has no network identity; only replicated entities can be sent."
+            );
         return networkId;
     }
 
@@ -38,14 +43,20 @@ public static partial class Network
     internal static unsafe EntityRef EntityOf(ulong networkId)
     {
         Entity entity = default;
-        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)), "acacia_net_entity_find");
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)),
+            "acacia_net_entity_find"
+        );
         return new EntityRef(entity);
     }
 
     private static unsafe NetworkIdentity IdentityOf(Entity entity)
     {
         FfiNetworkIdentity snapshot = default;
-        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_identity(entity, (IntPtr)(&snapshot)), "acacia_net_entity_identity");
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_identity(entity, (IntPtr)(&snapshot)),
+            "acacia_net_entity_identity"
+        );
         return new NetworkIdentity(snapshot.NetworkId, new ClientId(snapshot.Owner));
     }
 
@@ -53,7 +64,10 @@ public static partial class Network
     public static void SetOwner(Node node, ClientId owner)
     {
         ArgumentNullException.ThrowIfNull(node);
-        NetStatus.ThrowIfError(NativeMethods.acacia_net_entity_set_owner(node.Inner, owner.Raw), "acacia_net_entity_set_owner");
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_set_owner(node.Inner, owner.Raw),
+            "acacia_net_entity_set_owner"
+        );
     }
 
     /// <summary>

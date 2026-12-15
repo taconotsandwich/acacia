@@ -14,7 +14,8 @@ public static partial class Audio
         get
         {
             int frames = NativeMethods.acacia_audio_get_modulation_latency_frames();
-            if (frames < 0) throw new InvalidOperationException(NativeErrors.Describe("Modulation latency read failed"));
+            if (frames < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Modulation latency read failed"));
             return frames;
         }
     }
@@ -45,7 +46,8 @@ public static partial class Audio
                 scope.Ambisonic,
                 scope.AttenuationCurve,
                 scope.AttenuationCurveCount,
-                (IntPtr)(&voiceId));
+                (IntPtr)(&voiceId)
+            );
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
 
@@ -59,7 +61,8 @@ public static partial class Audio
     public static AudioVoice PlaySoundfield(
         AudioClipAsset clip,
         AmbisonicOrder order,
-        in AudioPlayOptions options = default)
+        in AudioPlayOptions options = default
+    )
     {
         ArgumentNullException.ThrowIfNull(clip);
         EnsureUsableAsset(clip);
@@ -68,7 +71,8 @@ public static partial class Audio
         if (options.MixMatrix is not null || options.Ambisonic is not null || options.Spatializer is not null)
             throw new ArgumentException(
                 "Soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix.",
-                nameof(options));
+                nameof(options)
+            );
 
         unsafe
         {
@@ -90,7 +94,8 @@ public static partial class Audio
                 scope.Ambisonic,
                 scope.AttenuationCurve,
                 scope.AttenuationCurveCount,
-                (IntPtr)(&voiceId));
+                (IntPtr)(&voiceId)
+            );
             AudioInterop.Check(status, "Audio soundfield play failed");
             return new AudioVoice(voiceId);
         }
@@ -102,13 +107,23 @@ public static partial class Audio
     public static void RotateSoundfield(AudioVoice voice, AmbisonicOrder order, Quaternion rotation)
     {
         order.Validate();
-        if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y)
-            || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
-            || rotation == new Quaternion())
+        if (
+            !float.IsFinite(rotation.X)
+            || !float.IsFinite(rotation.Y)
+            || !float.IsFinite(rotation.Z)
+            || !float.IsFinite(rotation.W)
+            || rotation == new Quaternion()
+        )
             throw new ArgumentOutOfRangeException(nameof(rotation), "Rotation must be finite and nonzero.");
 
         StatusCode status = NativeMethods.acacia_audio_rotate_soundfield(
-            voice.Id.NativeValue, order.Value, rotation.X, rotation.Y, rotation.Z, rotation.W);
+            voice.Id.NativeValue,
+            order.Value,
+            rotation.X,
+            rotation.Y,
+            rotation.Z,
+            rotation.W
+        );
         AudioInterop.Check(status, "Audio soundfield rotation failed");
     }
 
@@ -121,7 +136,8 @@ public static partial class Audio
         if (options.Playback.Placement.HasValue)
             throw new ArgumentException(
                 "Spawned audio source owns voice placement; use AudioSpawnOptions.Placement instead.",
-                nameof(options));
+                nameof(options)
+            );
 
         if (options.Placement is { } placement)
         {
@@ -163,7 +179,8 @@ public static partial class Audio
         if (options.Playback.Placement.HasValue)
             throw new ArgumentException(
                 "Spawned audio source owns voice placement; use AudioSpawnOptions.Placement instead.",
-                nameof(options));
+                nameof(options)
+            );
 
         if (options.Placement is { } placement)
         {
@@ -200,11 +217,12 @@ public static partial class Audio
     {
         if (spatializer is { } selection && string.IsNullOrWhiteSpace(selection.Name))
             throw new ArgumentException("Spatializer must name a registered renderer.", nameof(spatializer));
-        byte[]? bytes = spatializer is { } renderer
-            ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
+        byte[]? bytes = spatializer is { } renderer ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
         fixed (byte* name = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_set_default_spatializer((IntPtr)name, bytes?.Length ?? 0),
-                "Audio default spatializer change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_set_default_spatializer((IntPtr)name, bytes?.Length ?? 0),
+                "Audio default spatializer change failed"
+            );
     }
 
     /// <summary>Pause or resume the global audio clock.</summary>
@@ -251,7 +269,9 @@ public static partial class Audio
             AudioGuards.RequirePositive(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_set_speed_of_sound(value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio speed-of-sound change failed", status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Audio speed-of-sound change failed", status)
+                );
         }
     }
 
@@ -300,7 +320,8 @@ public static partial class Audio
         AudioSource3D source,
         AudioClipAsset sound,
         in AudioSpawnOptions options,
-        bool destroyOwnedNode)
+        bool destroyOwnedNode
+    )
     {
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         if (!options.ShouldAutoPlay)
@@ -315,7 +336,8 @@ public static partial class Audio
         AudioSource2D source,
         AudioClipAsset sound,
         in AudioSpawnOptions options,
-        bool destroyOwnedNode)
+        bool destroyOwnedNode
+    )
     {
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         if (!options.ShouldAutoPlay)

@@ -10,7 +10,8 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il,
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
-        AggregateRootLeaf leaf)
+        AggregateRootLeaf leaf
+    )
     {
         ResolvedAggregateSegment terminal = leaf.Segments[^1];
         VariableDefinition parent = AggregateLeafParentLocal(root, nodeLocals, leaf.Segments);
@@ -21,25 +22,21 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         ILProcessor il,
         AggregateRoleCodec? codec,
-        TypeReference valueType)
+        TypeReference valueType
+    )
     {
         if (codec is null)
         {
-            throw new WeaverException(
-                $"aggregate staging for '{valueType.FullName}' is missing its encoder.");
+            throw new WeaverException($"aggregate staging for '{valueType.FullName}' is missing its encoder.");
         }
-        EmitAggregateCodecDelegate(
-            module,
-            il,
-            codec.Encode,
-            valueType,
-            new ArrayType(module.TypeSystem.Byte));
+        EmitAggregateCodecDelegate(module, il, codec.Encode, valueType, new ArrayType(module.TypeSystem.Byte));
     }
 
     private static Dictionary<string, VariableDefinition> CreateAggregateNodeLocals(
         ModuleDefinition module,
         MethodDefinition method,
-        IReadOnlyList<AggregateNode> nodes)
+        IReadOnlyList<AggregateNode> nodes
+    )
     {
         var result = new Dictionary<string, VariableDefinition>(System.StringComparer.Ordinal);
         foreach (AggregateNode node in nodes)
@@ -55,13 +52,15 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         ILProcessor il,
         VariableDefinition local,
-        TypeReference type)
+        TypeReference type
+    )
     {
         if (IsValueType(type))
         {
             TypeDefinition? definition = SafeResolve(type);
             MethodDefinition? constructor = definition?.Methods.FirstOrDefault(method =>
-                method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0);
+                method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0
+            );
             if (constructor is not null)
             {
                 il.Emit(OpCodes.Newobj, CloseAggregateHostMethod(module, constructor, type));
@@ -83,14 +82,14 @@ public sealed partial class Tier1FieldWeavePass
     private static VariableDefinition AggregateLeafParentLocal(
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodes,
-        IReadOnlyList<ResolvedAggregateSegment> segments)
+        IReadOnlyList<ResolvedAggregateSegment> segments
+    )
     {
         if (segments.Count == 1)
         {
             return root;
         }
-        string key = string.Join("\u001f", segments.Take(segments.Count - 1).Select(
-            segment => segment.Field.Name));
+        string key = string.Join("\u001f", segments.Take(segments.Count - 1).Select(segment => segment.Field.Name));
         return nodes[key];
     }
 
@@ -99,17 +98,18 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il,
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
-        IReadOnlyList<AggregateNode> nodes)
+        IReadOnlyList<AggregateNode> nodes
+    )
     {
         foreach (AggregateNode node in nodes.OrderByDescending(candidate => candidate.Depth))
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateReceiver(il, parent, node.Segment.OwnerType);
             il.Emit(OpCodes.Ldloc, nodeLocals[node.Key]);
-            il.Emit(OpCodes.Call, CloseAggregateAccessor(
-                module, node.Segment.Accessors.Setter, node.Segment.OwnerType));
+            il.Emit(
+                OpCodes.Call,
+                CloseAggregateAccessor(module, node.Segment.Accessors.Setter, node.Segment.OwnerType)
+            );
         }
     }
 
@@ -118,7 +118,8 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il,
         VariableDefinition local,
         TypeReference type,
-        string site)
+        string site
+    )
     {
         var nonNull = Instruction.Create(OpCodes.Nop);
         var exact = Instruction.Create(OpCodes.Nop);
@@ -129,25 +130,32 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Br, exact);
         il.Append(nonNull);
         il.Emit(OpCodes.Ldloc, local);
-        il.Emit(OpCodes.Callvirt, module.ImportReference(
-            typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!));
+        il.Emit(
+            OpCodes.Callvirt,
+            module.ImportReference(typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!)
+        );
         il.Emit(OpCodes.Ldtoken, type);
-        il.Emit(OpCodes.Call, module.ImportReference(
-            typeof(Type).GetMethod(
-                nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!));
+        il.Emit(
+            OpCodes.Call,
+            module.ImportReference(
+                typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!
+            )
+        );
         il.Emit(OpCodes.Ceq);
         il.Emit(OpCodes.Brtrue, exact);
-        il.Emit(OpCodes.Ldstr,
-            $"aggregate field '{site}' rejects runtime subtypes of '{type.FullName}'.");
-        il.Emit(OpCodes.Newobj, module.ImportReference(
-            typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!));
+        il.Emit(OpCodes.Ldstr, $"aggregate field '{site}' rejects runtime subtypes of '{type.FullName}'.");
+        il.Emit(
+            OpCodes.Newobj,
+            module.ImportReference(typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!)
+        );
         il.Emit(OpCodes.Throw);
         il.Append(exact);
     }
 
     private static List<AggregateMutationRewrite> PlanAggregateMutations(
         IReadOnlyList<MethodDefinition> methods,
-        IReadOnlyDictionary<FieldDefinition, WovenAggregateField> plan)
+        IReadOnlyDictionary<FieldDefinition, WovenAggregateField> plan
+    )
     {
         var rewrites = new List<AggregateMutationRewrite>();
         var diagnostics = new List<string>();
@@ -156,23 +164,26 @@ public sealed partial class Tier1FieldWeavePass
             HashSet<Instruction> boundaries = CollectBranchTargets(method);
             foreach (Instruction instruction in method.Body.Instructions)
             {
-                if (instruction.Operand is not FieldReference reference ||
-                    reference.Resolve() is not FieldDefinition definition ||
-                    !plan.TryGetValue(definition, out WovenAggregateField? woven))
+                if (
+                    instruction.Operand is not FieldReference reference
+                    || reference.Resolve() is not FieldDefinition definition
+                    || !plan.TryGetValue(definition, out WovenAggregateField? woven)
+                )
                 {
                     continue;
                 }
-                if (woven.PreserveConstructorScratch &&
-                    method.IsConstructor &&
-                    !method.IsStatic &&
-                    method.DeclaringType == woven.Field.DeclaringType)
+                if (
+                    woven.PreserveConstructorScratch
+                    && method.IsConstructor
+                    && !method.IsStatic
+                    && method.DeclaringType == woven.Field.DeclaringType
+                )
                 {
                     continue;
                 }
 
                 bool addressRoot = instruction.OpCode == OpCodes.Ldflda;
-                bool classValueRoot = instruction.OpCode == OpCodes.Ldfld &&
-                                      !IsValueType(woven.Field.FieldType);
+                bool classValueRoot = instruction.OpCode == OpCodes.Ldfld && !IsValueType(woven.Field.FieldType);
                 if (!addressRoot && !classValueRoot)
                 {
                     continue;
@@ -188,39 +199,39 @@ public sealed partial class Tier1FieldWeavePass
                     woven.Field.FieldType,
                     boundaries,
                     allowWholeValueMutableCalls: true,
-                    allowReferenceValueConsumption: classValueRoot);
+                    allowReferenceValueConsumption: classValueRoot
+                );
                 if (analysis.Error is not null)
                 {
-                    if (classValueRoot && IsBenignAggregateValueReadFailure(
-                            method, woven.Field, analysis, boundaries))
+                    if (classValueRoot && IsBenignAggregateValueReadFailure(method, woven.Field, analysis, boundaries))
                     {
                         continue;
                     }
                     diagnostics.Add(
-                        $"  {woven.Field.FullName} (aggregate): {analysis.Error} in " +
-                        $"'{method.FullName}' at IL_{(analysis.ErrorAt ?? instruction).Offset:x4}");
+                        $"  {woven.Field.FullName} (aggregate): {analysis.Error} in "
+                            + $"'{method.FullName}' at IL_{(analysis.ErrorAt ?? instruction).Offset:x4}"
+                    );
                     continue;
                 }
                 if (analysis.WritePaths.Count == 0)
                 {
                     if (addressRoot)
                     {
-                        rewrites.Add(new AggregateMutationRewrite(
-                            method, instruction, woven, analysis, addressRoot));
+                        rewrites.Add(new AggregateMutationRewrite(method, instruction, woven, analysis, addressRoot));
                     }
                     continue;
                 }
-                rewrites.Add(new AggregateMutationRewrite(
-                    method, instruction, woven, analysis, addressRoot));
+                rewrites.Add(new AggregateMutationRewrite(method, instruction, woven, analysis, addressRoot));
             }
         }
 
         if (diagnostics.Count > 0)
         {
             throw new WeaverException(
-                "an aggregate ECS-backed field mutation cannot be woven safely. Aggregate mutations " +
-                "must be straight-line, bounded, non-escaping read/modify/write regions. Sites:\n" +
-                string.Join("\n", diagnostics));
+                "an aggregate ECS-backed field mutation cannot be woven safely. Aggregate mutations "
+                    + "must be straight-line, bounded, non-escaping read/modify/write regions. Sites:\n"
+                    + string.Join("\n", diagnostics)
+            );
         }
         return rewrites;
     }
@@ -241,16 +252,15 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method,
         FieldDefinition rootField,
         ManagedAddressAnalysis analysis,
-        HashSet<Instruction> boundaries)
+        HashSet<Instruction> boundaries
+    )
     {
         if (analysis.ErrorAt?.OpCode == OpCodes.Pop)
         {
             return true;
         }
 
-        VariableDefinition? local = analysis.ErrorAt is null
-            ? null
-            : StoreLocal(method, analysis.ErrorAt);
+        VariableDefinition? local = analysis.ErrorAt is null ? null : StoreLocal(method, analysis.ErrorAt);
         if (local is null)
         {
             return false;
@@ -262,7 +272,8 @@ public sealed partial class Tier1FieldWeavePass
             analysis.ErrorAt!,
             rootField,
             boundaries,
-            new HashSet<VariableDefinition>());
+            new HashSet<VariableDefinition>()
+        );
     }
 
     private static bool AggregateLocalUsesAreBenign(
@@ -271,16 +282,15 @@ public sealed partial class Tier1FieldWeavePass
         Instruction storedAt,
         FieldDefinition rootField,
         HashSet<Instruction> boundaries,
-        HashSet<VariableDefinition> activeLocals)
+        HashSet<VariableDefinition> activeLocals
+    )
     {
         if (!activeLocals.Add(local))
         {
             return false;
         }
 
-        for (Instruction? current = storedAt.Next;
-             current is not null;
-             current = current.Next)
+        for (Instruction? current = storedAt.Next; current is not null; current = current.Next)
         {
             if (ReferenceEquals(StoreLocal(method, current), local))
             {
@@ -305,40 +315,44 @@ public sealed partial class Tier1FieldWeavePass
                 rootField.FieldType,
                 boundaries,
                 allowWholeValueMutableCalls: true,
-                allowReferenceValueConsumption: true);
-            if (use.WritePaths.Count != 0 &&
-                !HasAggregateLocalWritebackAfter(method, local, use.Sink!, rootField))
+                allowReferenceValueConsumption: true
+            );
+            if (use.WritePaths.Count != 0 && !HasAggregateLocalWritebackAfter(method, local, use.Sink!, rootField))
             {
                 return false;
             }
             if (use.Error is not null)
             {
-                VariableDefinition? copiedLocal = use.ErrorAt is null
-                    ? null
-                    : StoreLocal(method, use.ErrorAt);
+                VariableDefinition? copiedLocal = use.ErrorAt is null ? null : StoreLocal(method, use.ErrorAt);
                 if (copiedLocal is not null)
                 {
-                    if (copiedLocal.VariableType is ByReferenceType ||
-                        !AggregateLocalUsesAreBenign(
+                    if (
+                        copiedLocal.VariableType is ByReferenceType
+                        || !AggregateLocalUsesAreBenign(
                             method,
                             copiedLocal,
                             use.ErrorAt!,
                             rootField,
                             boundaries,
-                            activeLocals))
+                            activeLocals
+                        )
+                    )
                     {
                         return false;
                     }
                     continue;
                 }
-                if (AggregateFailedLocalUseMayMutate(
+                if (
+                    AggregateFailedLocalUseMayMutate(
                         method,
                         current,
                         use.ErrorAt!,
                         use.Error,
                         local,
                         rootField,
-                        boundaries))
+                        boundaries
+                    )
+                )
                 {
                     return false;
                 }
@@ -348,21 +362,20 @@ public sealed partial class Tier1FieldWeavePass
         return true;
     }
 
-    private static bool IsAggregateLocalWritebackLoad(
-        Instruction load,
-        FieldDefinition rootField)
+    private static bool IsAggregateLocalWritebackLoad(Instruction load, FieldDefinition rootField)
     {
         Instruction? next = NextNonNop(load);
-        return next?.OpCode == OpCodes.Stfld &&
-               next.Operand is FieldReference reference &&
-               reference.Resolve() == rootField;
+        return next?.OpCode == OpCodes.Stfld
+            && next.Operand is FieldReference reference
+            && reference.Resolve() == rootField;
     }
 
     private static bool HasAggregateLocalWritebackAfter(
         MethodDefinition method,
         VariableDefinition local,
         Instruction after,
-        FieldDefinition rootField)
+        FieldDefinition rootField
+    )
     {
         for (Instruction? current = after.Next; current is not null; current = current.Next)
         {
@@ -370,8 +383,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 return false;
             }
-            if (LoadsLocalValue(method, current, local) &&
-                IsAggregateLocalWritebackLoad(current, rootField))
+            if (LoadsLocalValue(method, current, local) && IsAggregateLocalWritebackLoad(current, rootField))
             {
                 return true;
             }
@@ -386,14 +398,18 @@ public sealed partial class Tier1FieldWeavePass
         string error,
         VariableDefinition local,
         FieldDefinition rootField,
-        HashSet<Instruction> boundaries)
+        HashSet<Instruction> boundaries
+    )
     {
         if (errorAt.OpCode.Code is Code.Call or Code.Callvirt)
         {
             return true;
         }
-        if (error == "aggregate reference branches while another alias remains live" &&
-            errorAt.Operand is Instruction branchTarget && branchTarget.Previous is not null)
+        if (
+            error == "aggregate reference branches while another alias remains live"
+            && errorAt.Operand is Instruction branchTarget
+            && branchTarget.Previous is not null
+        )
         {
             var branchBoundaries = new HashSet<Instruction>(boundaries);
             branchBoundaries.Remove(branchTarget);
@@ -403,9 +419,10 @@ public sealed partial class Tier1FieldWeavePass
                 rootField.FieldType,
                 branchBoundaries,
                 allowWholeValueMutableCalls: true,
-                allowReferenceValueConsumption: true);
-            return branchUse.WritePaths.Count != 0 || branchUse.Error is not null &&
-                IsAggregateMutationSink(branchUse.ErrorAt!);
+                allowReferenceValueConsumption: true
+            );
+            return branchUse.WritePaths.Count != 0
+                || branchUse.Error is not null && IsAggregateMutationSink(branchUse.ErrorAt!);
         }
 
         if (IsAggregateMutationSink(errorAt))
@@ -413,8 +430,7 @@ public sealed partial class Tier1FieldWeavePass
             return true;
         }
 
-        bool crossesControlFlow = IsFlowBreak(errorAt.OpCode) ||
-            CollectBranchTargets(method).Contains(errorAt);
+        bool crossesControlFlow = IsFlowBreak(errorAt.OpCode) || CollectBranchTargets(method).Contains(errorAt);
         if (!crossesControlFlow)
         {
             return false;
@@ -422,8 +438,10 @@ public sealed partial class Tier1FieldWeavePass
 
         for (Instruction? current = errorAt.Next; current is not null; current = current.Next)
         {
-            if (ReferenceEquals(StoreLocal(method, current), local) ||
-                !ReferenceEquals(current, load) && LoadsLocalValue(method, current, local))
+            if (
+                ReferenceEquals(StoreLocal(method, current), local)
+                || !ReferenceEquals(current, load) && LoadsLocalValue(method, current, local)
+            )
             {
                 return false;
             }
@@ -437,21 +455,40 @@ public sealed partial class Tier1FieldWeavePass
 
     private static bool IsAggregateMutationSink(Instruction instruction)
     {
-        if (instruction.OpCode.Code is Code.Stfld or Code.Stobj or Code.Initobj or
-            Code.Stind_I or Code.Stind_I1 or Code.Stind_I2 or Code.Stind_I4 or Code.Stind_I8 or
-            Code.Stind_R4 or Code.Stind_R8 or Code.Stind_Ref or Code.Stelem_I or Code.Stelem_I1 or
-            Code.Stelem_I2 or Code.Stelem_I4 or Code.Stelem_I8 or Code.Stelem_R4 or Code.Stelem_R8 or
-            Code.Stelem_Ref or Code.Stelem_Any)
+        if (
+            instruction.OpCode.Code
+            is Code.Stfld
+                or Code.Stobj
+                or Code.Initobj
+                or Code.Stind_I
+                or Code.Stind_I1
+                or Code.Stind_I2
+                or Code.Stind_I4
+                or Code.Stind_I8
+                or Code.Stind_R4
+                or Code.Stind_R8
+                or Code.Stind_Ref
+                or Code.Stelem_I
+                or Code.Stelem_I1
+                or Code.Stelem_I2
+                or Code.Stelem_I4
+                or Code.Stelem_I8
+                or Code.Stelem_R4
+                or Code.Stelem_R8
+                or Code.Stelem_Ref
+                or Code.Stelem_Any
+        )
         {
             return true;
         }
-        if (instruction.OpCode.Code is not (Code.Call or Code.Callvirt) ||
-            instruction.Operand is not MethodReference called ||
-            IsKnownNonMutatingAggregateCall(called))
+        if (
+            instruction.OpCode.Code is not (Code.Call or Code.Callvirt)
+            || instruction.Operand is not MethodReference called
+            || IsKnownNonMutatingAggregateCall(called)
+        )
         {
             return false;
         }
         return called.HasThis && CanCarryAggregateMutation(called.DeclaringType);
     }
-
 }

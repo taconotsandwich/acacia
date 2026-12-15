@@ -21,13 +21,14 @@ public struct CameraState2D
     public Vector4 Background;
 
     /// <summary>A sensible identity state matching Camera2D defaults.</summary>
-    public static CameraState2D Default => new()
-    {
-        Position = Vector2.Zero,
-        Rotation = 0f,
-        Zoom = 1f,
-        Background = new Vector4(0f, 0f, 0f, 1f),
-    };
+    public static CameraState2D Default =>
+        new()
+        {
+            Position = Vector2.Zero,
+            Rotation = 0f,
+            Zoom = 1f,
+            Background = new Vector4(0f, 0f, 0f, 1f),
+        };
 
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc

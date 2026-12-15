@@ -10,15 +10,21 @@ public sealed class RestoredWindow : EditorWindow
     public const string Id = "acacia.tests.reload.window";
 
     public int Count;
-    [SerializeField] private string label = "default";
-    [NonSerialized] public int Transient;
-    [NonSerialized] public string SeenOnEnable = "";
+
+    [SerializeField]
+    private string label = "default";
+
+    [NonSerialized]
+    public int Transient;
+
+    [NonSerialized]
+    public string SeenOnEnable = "";
 
     public override void OnEnable() => SeenOnEnable = $"{Count}|{label}|{Transient}";
 
     [OnCodeInitializing]
     private static void Register() =>
-        EditorWindowRegistry.Register(
-            new EditorWindowDescriptor(Id, "Restored", "Tests", DockArea.Right),
-            () => new RestoredWindow());
+        EditorWindowRegistry.Register(new EditorWindowDescriptor(Id, "Restored", "Tests", DockArea.Right), () =>
+            new RestoredWindow()
+        );
 }

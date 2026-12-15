@@ -32,8 +32,7 @@ public static class Gizmos2D
     public static GizmoScope2D WithStyle(GizmoStyle style) =>
         new(Writer, Writer.PushStyle(style, trackToken: true), isStyle: true);
 
-    public static GizmoScope2D WithColor(Color color) =>
-        WithStyle(Writer.CurrentStyle.WithColor(color));
+    public static GizmoScope2D WithColor(Color color) => WithStyle(Writer.CurrentStyle.WithColor(color));
 
     public static GizmoScope2D WithLineWidth(float lineWidthPx) =>
         WithStyle(Writer.CurrentStyle.WithLineWidth(lineWidthPx));
@@ -44,11 +43,9 @@ public static class Gizmos2D
     public static GizmoScope2D WithLineStyle(GizmoLineStyle lineStyle) =>
         WithStyle(Writer.CurrentStyle.WithLineStyle(lineStyle));
 
-    public static GizmoScope2D WithJoin(GizmoLineJoin join) =>
-        WithStyle(Writer.CurrentStyle.WithJoin(join));
+    public static GizmoScope2D WithJoin(GizmoLineJoin join) => WithStyle(Writer.CurrentStyle.WithJoin(join));
 
-    public static GizmoScope2D WithCap(GizmoCap cap) =>
-        WithStyle(Writer.CurrentStyle.WithCap(cap));
+    public static GizmoScope2D WithCap(GizmoCap cap) => WithStyle(Writer.CurrentStyle.WithCap(cap));
 
     public static GizmoScope2D WithDashPeriod(float dashPeriodPx) =>
         WithStyle(Writer.CurrentStyle.WithDashPeriod(dashPeriodPx));
@@ -56,14 +53,11 @@ public static class Gizmos2D
     public static GizmoScope2D WithDuration(float durationSeconds) =>
         WithStyle(Writer.CurrentStyle.WithDuration(durationSeconds));
 
-    public static GizmoScope2D WithGroup(GizmoGroup group) =>
-        WithStyle(Writer.CurrentStyle.WithGroup(group));
+    public static GizmoScope2D WithGroup(GizmoGroup group) => WithStyle(Writer.CurrentStyle.WithGroup(group));
 
-    public static GizmoScope2D WithLayerMask(uint layerMask) =>
-        WithStyle(Writer.CurrentStyle.WithLayerMask(layerMask));
+    public static GizmoScope2D WithLayerMask(uint layerMask) => WithStyle(Writer.CurrentStyle.WithLayerMask(layerMask));
 
-    public static GizmoScope2D WithPose(NodePose2D pose) =>
-        WithMatrix(GizmoCommandWriter.Pose2DToMatrix(pose));
+    public static GizmoScope2D WithPose(NodePose2D pose) => WithMatrix(GizmoCommandWriter.Pose2DToMatrix(pose));
 
     public static GizmoScope2D WithMatrix(Matrix4x4 matrix) =>
         new(Writer, Writer.PushMatrix(matrix, trackToken: true), isStyle: false);
@@ -76,8 +70,7 @@ public static class Gizmos2D
 
     public static bool PopMatrix() => Writer.PopMatrix();
 
-    public static void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color) =>
-        Writer.WriteTriangle2D(a, b, c, color);
+    public static void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color) => Writer.WriteTriangle2D(a, b, c, color);
 
     public static void Line(Vector2 a, Vector2 b, Color color) => Writer.WriteLine2D(a, b, color);
 
@@ -93,12 +86,10 @@ public static class Gizmos2D
     public static void CircleFilled(Vector2 center, float radius, Color color) =>
         Writer.WriteCircle2D(center, radius, filled: true, color);
 
-    public static void Arc(
-        Vector2 center, float radius, float startAngleRadians, float sweepRadians, Color color) =>
+    public static void Arc(Vector2 center, float radius, float startAngleRadians, float sweepRadians, Color color) =>
         Writer.WriteArcOrSector2D(center, radius, startAngleRadians, sweepRadians, filled: false, color);
 
-    public static void Sector(
-        Vector2 center, float radius, float startAngleRadians, float sweepRadians, Color color) =>
+    public static void Sector(Vector2 center, float radius, float startAngleRadians, float sweepRadians, Color color) =>
         Writer.WriteArcOrSector2D(center, radius, startAngleRadians, sweepRadians, filled: true, color);
 
     public static void Annulus(
@@ -107,8 +98,8 @@ public static class Gizmos2D
         float outerRadius,
         float startAngleRadians,
         float sweepRadians,
-        Color color) =>
-        Writer.WriteAnnulus2D(center, innerRadius, outerRadius, startAngleRadians, sweepRadians, color);
+        Color color
+    ) => Writer.WriteAnnulus2D(center, innerRadius, outerRadius, startAngleRadians, sweepRadians, color);
 
     public static void Rect(Vector2 center, Vector2 size, Color color) =>
         Writer.WriteRect2D(center, size, 0f, filled: false, color);
@@ -124,8 +115,7 @@ public static class Gizmos2D
 
     public static void Aabb(Aabb2D bounds, Color color) => Writer.WriteAabb2D(bounds, color);
 
-    public static void Capsule(
-        Vector2 center, float radius, float halfHeight, float angleRadians, Color color) =>
+    public static void Capsule(Vector2 center, float radius, float halfHeight, float angleRadians, Color color) =>
         Writer.WriteCapsule2D(center, radius, halfHeight, angleRadians, color);
 
     public static void Polygon(ReadOnlySpan<Vector2> points, Color color) =>
@@ -137,8 +127,7 @@ public static class Gizmos2D
     public static void Arrow(Vector2 start, Vector2 end, float headSize, Color color) =>
         Writer.WriteArrow2D(start, end, headSize, color);
 
-    public static void Cross(Vector2 center, float size, Color color) =>
-        Writer.WriteCross2D(center, size, color);
+    public static void Cross(Vector2 center, float size, Color color) => Writer.WriteCross2D(center, size, color);
 
     public static void Marker(Vector2 position, float sizePx, GizmoMarkerShape shape, Color color) =>
         Writer.WriteMarker2D(position, sizePx, shape, color);
@@ -146,8 +135,7 @@ public static class Gizmos2D
     public static void Grid(Vector2 center, Vector2 cellSize, uint cellsX, uint cellsY, Color color) =>
         Writer.WriteGrid2D(center, cellSize, cellsX, cellsY, color);
 
-    public static void Bezier(
-        Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, uint segments, Color color) =>
+    public static void Bezier(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, uint segments, Color color) =>
         Writer.WriteBezier2D(p0, p1, p2, p3, segments, color);
 
     public static void Axes(NodePose2D pose, float size) => Writer.WriteAxes2D(pose, size);

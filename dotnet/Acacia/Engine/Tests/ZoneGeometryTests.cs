@@ -7,18 +7,20 @@ namespace Acacia.Engine.Tests;
 [Collection("ZoneNative")]
 public sealed class ZoneGeometryTests
 {
-    private static bool NativeGeometryAvailable() => NativeFfiFixture.IsAvailable(
-        "zones.geometry",
-        "acacia_test_world_install",
-        "acacia_test_world_uninstall",
-        "acacia_zone_geometry2d_prepare",
-        "acacia_zone_geometry2d_project",
-        "acacia_zone_geometry2d_bounds",
-        "acacia_zone_geometry2d_release",
-        "acacia_zone_geometry3d_prepare",
-        "acacia_zone_geometry3d_project",
-        "acacia_zone_geometry3d_bounds",
-        "acacia_zone_geometry3d_release");
+    private static bool NativeGeometryAvailable() =>
+        NativeFfiFixture.IsAvailable(
+            "zones.geometry",
+            "acacia_test_world_install",
+            "acacia_test_world_uninstall",
+            "acacia_zone_geometry2d_prepare",
+            "acacia_zone_geometry2d_project",
+            "acacia_zone_geometry2d_bounds",
+            "acacia_zone_geometry2d_release",
+            "acacia_zone_geometry3d_prepare",
+            "acacia_zone_geometry3d_project",
+            "acacia_zone_geometry3d_bounds",
+            "acacia_zone_geometry3d_release"
+        );
 
     [Fact]
     public void ZoneGeometry2D_PreparesProjectsAndDisposesAgainstNativeParry()
@@ -32,7 +34,8 @@ public sealed class ZoneGeometryTests
                 new ZoneShape2D.Global(),
                 new Vector2(float.NaN, float.PositiveInfinity),
                 float.NaN,
-                Vector2.Zero);
+                Vector2.Zero
+            );
             Assert.Null(global.Bounds);
             var globalProj = global.Project(new Vector2(4f, -5f));
             Assert.True(globalProj.Inside);
@@ -61,30 +64,29 @@ public sealed class ZoneGeometryTests
                 new ZoneShape2D.Capsule(1f, 0f),
                 Vector2.Zero,
                 0f,
-                new Vector2(2f, 5f));
+                new Vector2(2f, 5f)
+            );
             var capOut = capsule.Project(new Vector2(0f, 5f));
             Assert.False(capOut.Inside);
             Assert.InRange(MathF.Abs(capOut.Distance - 3f), 0f, 1e-4f);
 
             Assert.Equal(
                 ZoneErrorCode.InvalidTransform,
-                Assert.Throws<ZoneError>(() => ZoneGeometry2D.Prepare(
-                    new ZoneShape2D.Rect(Vector2.One),
-                    Vector2.Zero,
-                    0f,
-                    new Vector2(1f, 0f))).Code);
+                Assert
+                    .Throws<ZoneError>(() =>
+                        ZoneGeometry2D.Prepare(new ZoneShape2D.Rect(Vector2.One), Vector2.Zero, 0f, new Vector2(1f, 0f))
+                    )
+                    .Code
+            );
             Assert.Equal(
                 ZoneErrorCode.InvalidValue,
-                Assert.Throws<ZoneError>(() => poly.Project(new Vector2(float.NaN, 0f))).Code);
+                Assert.Throws<ZoneError>(() => poly.Project(new Vector2(float.NaN, 0f))).Code
+            );
 
             poly.Dispose();
             poly.Dispose(); // Idempotent dispose.
-            Assert.Equal(
-                ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneError>(() => poly.Project(Vector2.Zero)).Code);
-            Assert.Equal(
-                ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneError>(() => _ = poly.Bounds).Code);
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => poly.Project(Vector2.Zero)).Code);
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => _ = poly.Bounds).Code);
         });
     }
 
@@ -100,7 +102,8 @@ public sealed class ZoneGeometryTests
                 new ZoneShape3D.Global(),
                 new Vector3(float.NaN),
                 default,
-                Vector3.Zero);
+                Vector3.Zero
+            );
             Assert.Null(global.Bounds);
             Assert.True(global.Project(new Vector3(1f, 2f, 3f)).Inside);
 
@@ -108,7 +111,8 @@ public sealed class ZoneGeometryTests
                 new ZoneShape3D.Cylinder(1f, 2f),
                 Vector3.Zero,
                 Quaternion.Identity,
-                new Vector3(2f, 1.5f, -3f));
+                new Vector3(2f, 1.5f, -3f)
+            );
             var cylTop = cyl.Project(new Vector3(1f, 5f, 0f));
             Assert.False(cylTop.Inside);
             Assert.InRange(Vector3.Distance(cylTop.Point, new Vector3(1f, 3f, 0f)), 0f, 1e-4f);
@@ -125,22 +129,27 @@ public sealed class ZoneGeometryTests
                 hullShape,
                 Vector3.Zero,
                 new Quaternion(0f, 2f, 0f, 2f),
-                Vector3.One);
+                Vector3.One
+            );
             Assert.NotNull(hull.Bounds);
             Assert.False(hull.Project(new Vector3(10f, 0f, 0f)).Inside);
 
             Assert.Equal(
                 ZoneErrorCode.InvalidTransform,
-                Assert.Throws<ZoneError>(() => ZoneGeometry3D.Prepare(
-                    new ZoneShape3D.Sphere(1f),
-                    Vector3.Zero,
-                    new Quaternion(0f, 0f, 0f, 0f),
-                    Vector3.One)).Code);
+                Assert
+                    .Throws<ZoneError>(() =>
+                        ZoneGeometry3D.Prepare(
+                            new ZoneShape3D.Sphere(1f),
+                            Vector3.Zero,
+                            new Quaternion(0f, 0f, 0f, 0f),
+                            Vector3.One
+                        )
+                    )
+                    .Code
+            );
 
             hull.Dispose();
-            Assert.Equal(
-                ZoneErrorCode.StaleHandle,
-                Assert.Throws<ZoneError>(() => hull.Project(Vector3.Zero)).Code);
+            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => hull.Project(Vector3.Zero)).Code);
         });
     }
 }

@@ -18,7 +18,8 @@ public sealed class FieldHandle
         ComponentTypeRef component,
         PropertyPath path,
         string displayName,
-        JsonObject? arguments)
+        JsonObject? arguments
+    )
     {
         Node = nodes[0];
         Nodes = nodes;
@@ -84,7 +85,8 @@ public sealed class FieldHandle
             EditorApi.Arg("nodes", Nodes),
             EditorApi.Arg("componentType", Component),
             EditorApi.Arg("path", Path),
-            EditorApi.Arg("value", value));
+            EditorApi.Arg("value", value)
+        );
 
     /// <summary>
     /// Whether two values are equal, comparing the items and fields of

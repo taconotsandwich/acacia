@@ -91,9 +91,7 @@ public class BehaviorDebugTests
         runner.Tick(0.1f);
 
         // Filter out the initial entry record (FromState == null).
-        var transitions = recorder.Records
-            .Where(r => r.FromState is not null)
-            .ToList();
+        var transitions = recorder.Records.Where(r => r.FromState is not null).ToList();
 
         Assert.Equal(3, transitions.Count);
         Assert.Equal(("A", "B"), (transitions[0].FromState, transitions[0].ToState));
@@ -163,18 +161,13 @@ public class BehaviorDebugTests
         Assert.Contains("Root:Idle", snapshot.ActivePath);
     }
 
-    private static BehaviorGraphHistoryRecorder AttachHistoryRecorder(
-        ManagedBehaviorOracle runner,
-        int capacity = 64)
+    private static BehaviorGraphHistoryRecorder AttachHistoryRecorder(ManagedBehaviorOracle runner, int capacity = 64)
     {
         var recorder = new BehaviorGraphHistoryRecorder(capacity);
-        runner.OnStateChanged += (_, e) => recorder.Record(
-            new BehaviorStateChangeRecord(
-                e.Region,
-                e.FromState,
-                e.ToState,
-                e.TransitionPriority,
-                e.WasForced));
+        runner.OnStateChanged += (_, e) =>
+            recorder.Record(
+                new BehaviorStateChangeRecord(e.Region, e.FromState, e.ToState, e.TransitionPriority, e.WasForced)
+            );
         return recorder;
     }
 }

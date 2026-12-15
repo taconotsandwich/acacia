@@ -22,11 +22,14 @@ internal static class ParticleEventDispatcher3D
                 if (lifetime < 0f)
                     throw new InvalidOperationException("Particle death event lifetime must be non-negative.");
 
-                Events.Send(new ParticleDeathEvent3D(
-                    ParticleEventDispatcher.NodeOf(evt.SourceEntity),
-                    position,
-                    velocity,
-                    lifetime));
+                Events.Send(
+                    new ParticleDeathEvent3D(
+                        ParticleEventDispatcher.NodeOf(evt.SourceEntity),
+                        position,
+                        velocity,
+                        lifetime
+                    )
+                );
                 break;
             case EngineEventId.ParticleCollision3D:
                 Vector3 hitPosition = ParticleEventDispatcher.ToVector3(evt.F320, evt.F321, evt.F322);
@@ -34,11 +37,14 @@ internal static class ParticleEventDispatcher3D
                 RuntimeReferenceGuards.RequireFinite(hitPosition, nameof(ParticleCollisionEvent3D.Position));
                 RuntimeReferenceGuards.RequireFinite(normal, nameof(ParticleCollisionEvent3D.Normal));
 
-                Events.Send(new ParticleCollisionEvent3D(
-                    ParticleEventDispatcher.NodeOf(evt.SourceEntity),
-                    hitPosition,
-                    normal,
-                    ParticleEventDispatcher.NodeOf(evt.TargetEntity)));
+                Events.Send(
+                    new ParticleCollisionEvent3D(
+                        ParticleEventDispatcher.NodeOf(evt.SourceEntity),
+                        hitPosition,
+                        normal,
+                        ParticleEventDispatcher.NodeOf(evt.TargetEntity)
+                    )
+                );
                 break;
             case EngineEventId.ParticleFinished3D:
                 Events.Send(new ParticleSystemFinishedEvent3D(ParticleEventDispatcher.NodeOf(evt.SourceEntity)));

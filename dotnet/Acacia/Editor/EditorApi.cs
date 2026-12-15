@@ -85,7 +85,6 @@ internal static class EditorApi
 
     private static class EmptyArguments
     {
-        internal static readonly IReadOnlyDictionary<string, object?> Value =
-            new Dictionary<string, object?>();
+        internal static readonly IReadOnlyDictionary<string, object?> Value = new Dictionary<string, object?>();
     }
 }

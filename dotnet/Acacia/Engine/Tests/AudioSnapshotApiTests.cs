@@ -25,6 +25,8 @@ public class AudioSnapshotApiTests
         Assert.Throws<InvalidOperationException>(() => snapshot.Name);
         Assert.Throws<InvalidOperationException>(() => snapshot.FadeInSeconds);
         Assert.Throws<InvalidOperationException>(() => snapshot.FadeOutSeconds);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.ActivateSnapshot(snapshot, AudioFade.Linear(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.ActivateSnapshot(snapshot, AudioFade.Linear(float.NaN))
+        );
     }
 }

@@ -7,4 +7,5 @@ public sealed record AnimationFullBodyIKNodeDescriptor(
     AnimationNodeId Input,
     IReadOnlyList<AnimationFullBodyIKEffector> Effectors,
     IReadOnlyList<AnimationFullBodyIKBoneSetting> BoneSettings,
-    AnimationFullBodyIKSolverSettings Solver) : AnimationNodeDescriptor(Id, AnimationNodeKind.FullBodyIK);
+    AnimationFullBodyIKSolverSettings Solver
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.FullBodyIK);

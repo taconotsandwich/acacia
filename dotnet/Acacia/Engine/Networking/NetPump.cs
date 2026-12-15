@@ -37,7 +37,8 @@ internal static class NetPump
         NetSession[] snapshot;
         lock (_lock)
         {
-            if (_sessions.Count == 0) return;
+            if (_sessions.Count == 0)
+                return;
             snapshot = _sessions.ToArray();
         }
 
@@ -62,7 +63,8 @@ internal static class NetPump
         NetSession[] snapshot;
         lock (_lock)
         {
-            if (_sessions.Count == 0) return;
+            if (_sessions.Count == 0)
+                return;
             snapshot = _sessions.ToArray();
         }
 

@@ -19,7 +19,8 @@ namespace Acacia.SourceGenerator
             "Input map '{0}' in '{1}' has no FixedStep event: {2}",
             "Acacia.Input",
             DiagnosticSeverity.Info,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static void ReportFixedStepDiagnostics(SourceProductionContext context, InputActionMapInfo asset)
         {
@@ -28,7 +29,9 @@ namespace Acacia.SourceGenerator
                 string? reason = FixedStepBlocker(asset, SanitizeIdentifier(kvp.Key), kvp.Value);
                 if (reason != null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(NoFixedStepEvent, Location.None, kvp.Key, asset.Path, reason));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(NoFixedStepEvent, Location.None, kvp.Key, asset.Path, reason)
+                    );
                 }
             }
         }
@@ -39,7 +42,12 @@ namespace Acacia.SourceGenerator
             // The generated members an action's property or frame member would collide with.
             var reserved = new HashSet<string>(System.StringComparer.Ordinal)
             {
-                "Tick", "FixedStep", "_fixedStepInvoker", mapName.TrimStart('@') + "Frame", "WriteRpc", "ReadRpc",
+                "Tick",
+                "FixedStep",
+                "_fixedStepInvoker",
+                mapName.TrimStart('@') + "Frame",
+                "WriteRpc",
+                "ReadRpc",
             };
             var parameters = new HashSet<string>(System.StringComparer.Ordinal) { "tick" };
             foreach (InputActionInfo action in FrameOrder(actions))
@@ -73,7 +81,9 @@ namespace Acacia.SourceGenerator
                     return $"action '{action.Name}' has the undeclared value type '{action.ValueType}'";
                 }
 
-                InputValueFieldInfo? field = custom.Fields.FirstOrDefault(f => FieldTypeToManagedType(f.Type) == "InputValue");
+                InputValueFieldInfo? field = custom.Fields.FirstOrDefault(f =>
+                    FieldTypeToManagedType(f.Type) == "InputValue"
+                );
                 if (field != null)
                 {
                     return $"field '{field.Name}' of value type '{custom.Name}' has the type '{field.Type}', which a frame cannot hold";
@@ -99,7 +109,9 @@ namespace Acacia.SourceGenerator
         {
             string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
-            sb.AppendLine($"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>");
+            sb.AppendLine(
+                $"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>"
+            );
             sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
         }
 
@@ -109,17 +121,25 @@ namespace Acacia.SourceGenerator
             InputActionMapInfo asset,
             string mapName,
             List<InputActionInfo> actions,
-            bool hasPostcardCodec)
+            bool hasPostcardCodec
+        )
         {
             List<InputActionInfo> ordered = FrameOrder(actions);
             string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
-            sb.AppendLine($"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: the step's tick, then each action over the step.</summary>");
-            sb.AppendLine("        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]");
+            sb.AppendLine(
+                $"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: the step's tick, then each action over the step.</summary>"
+            );
+            sb.AppendLine(
+                "        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]"
+            );
             sb.AppendLine($"        public readonly struct {frame}");
             sb.AppendLine("        {");
             // Verbatim, so an action named like a keyword still makes a parameter.
-            string parameters = string.Join("", ordered.Select(a => ", " + FrameMemberType(a) + " @" + ToParameterName(a.Name)));
+            string parameters = string.Join(
+                "",
+                ordered.Select(a => ", " + FrameMemberType(a) + " @" + ToParameterName(a.Name))
+            );
             sb.AppendLine($"            public {frame}(uint tick{parameters})");
             sb.AppendLine("            {");
             sb.AppendLine("                Tick = tick;");
@@ -129,11 +149,15 @@ namespace Acacia.SourceGenerator
             }
             sb.AppendLine("            }");
             sb.AppendLine();
-            sb.AppendLine("            /// <summary>The fixed step's tick: Time.FixedTickCount as the 32-bit input sequence.</summary>");
+            sb.AppendLine(
+                "            /// <summary>The fixed step's tick: Time.FixedTickCount as the 32-bit input sequence.</summary>"
+            );
             sb.AppendLine("            public uint Tick { get; }");
             foreach (InputActionInfo action in ordered)
             {
-                sb.AppendLine($"            public {FrameMemberType(action)} {SanitizeIdentifier(action.Name)} {{ get; }}");
+                sb.AppendLine(
+                    $"            public {FrameMemberType(action)} {SanitizeIdentifier(action.Name)} {{ get; }}"
+                );
             }
             if (hasPostcardCodec)
                 EmitFrameCodec(sb, asset, frame, ordered);
@@ -147,7 +171,8 @@ namespace Acacia.SourceGenerator
             string mapDisplayName,
             ulong mapId,
             string mapKey,
-            List<InputActionInfo> actions)
+            List<InputActionInfo> actions
+        )
         {
             string frame = mapName.TrimStart('@') + "Frame";
             IEnumerable<string> reads = FrameOrder(actions)
@@ -161,10 +186,14 @@ namespace Acacia.SourceGenerator
                 });
             string arguments = string.Join("", reads.Select(r => ", " + r));
             sb.AppendLine();
-            sb.AppendLine("            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>");
+            sb.AppendLine(
+                "            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>"
+            );
             sb.AppendLine($"            public event {frame}Handler FixedStep");
             sb.AppendLine("            {");
-            sb.AppendLine($"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);");
+            sb.AppendLine(
+                $"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);"
+            );
             sb.AppendLine($"                remove => InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
             sb.AppendLine("            }");
             sb.AppendLine();

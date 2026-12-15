@@ -110,7 +110,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             catch (Exception error)
             {
                 EditorReports.Error(
-                    $"Acacia editor event handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} for {kind} failed: {error}");
+                    $"Acacia editor event handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} for {kind} failed: {error}"
+                );
             }
         }
     }
@@ -121,7 +122,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         if (closed)
         {
             throw new InvalidOperationException(
-                "The editor code that subscribed to EditorEvents has unloaded. Subscribe from an [OnCodeInitializing] hook.");
+                "The editor code that subscribed to EditorEvents has unloaded. Subscribe from an [OnCodeInitializing] hook."
+            );
         }
 
         subscriptions.Add((kind, handler));
@@ -133,7 +135,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
     {
         var (kind, handler) = Subscription(request);
         var index = subscriptions.FindLastIndex(subscription =>
-            subscription.Kind == kind && subscription.Handler.Equals(handler));
+            subscription.Kind == kind && subscription.Handler.Equals(handler)
+        );
         if (index >= 0)
         {
             subscriptions.RemoveAt(index);
@@ -164,8 +167,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         };
         if (handler.GetType() != expected)
         {
-            throw new ArgumentException(
-                $"A {kind} handler must be {expected.Name}, not {handler.GetType().Name}.");
+            throw new ArgumentException($"A {kind} handler must be {expected.Name}, not {handler.GetType().Name}.");
         }
 
         return (kind, handler);
@@ -180,10 +182,12 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         {
             "playModeChanged" => (
                 EditorEventKind.PlayModeChanged,
-                DataValueReader.ParseEnum<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty, "state")),
+                DataValueReader.ParseEnum<PlayModeState>(root.GetProperty("state").GetString() ?? string.Empty, "state")
+            ),
             "selectionChanged" => (
                 EditorEventKind.SelectionChanged,
-                new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),
+                new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))
+            ),
             "worldChanged" => (EditorEventKind.WorldChanged, root.GetProperty("path").GetString() ?? string.Empty),
             "hierarchyChanged" => (EditorEventKind.HierarchyChanged, null),
             "undoChanged" => (EditorEventKind.UndoChanged, null),
@@ -192,13 +196,20 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
             "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),
             "assetsChanged" => (EditorEventKind.AssetsChanged, AssetChangesJson.Changes(root.GetProperty("changes"))),
-            "consoleEntryReceived" => (EditorEventKind.ConsoleEntryReceived, Diagnostic<ConsoleLogEntry>(root.GetProperty("entry"))),
-            "profilerFrameReceived" => (EditorEventKind.ProfilerFrameReceived, Diagnostic<ProfilerFrame>(root.GetProperty("frame"))),
+            "consoleEntryReceived" => (
+                EditorEventKind.ConsoleEntryReceived,
+                Diagnostic<ConsoleLogEntry>(root.GetProperty("entry"))
+            ),
+            "profilerFrameReceived" => (
+                EditorEventKind.ProfilerFrameReceived,
+                Diagnostic<ProfilerFrame>(root.GetProperty("frame"))
+            ),
             _ => throw new ArgumentException($"Unknown editor event '{kind}'."),
         };
     }
 
-    private static T Diagnostic<T>(JsonElement value) where T : class =>
+    private static T Diagnostic<T>(JsonElement value)
+        where T : class =>
         value.Deserialize<T>(DiagnosticJson)
         ?? throw new ArgumentException($"An editor event requires a {typeof(T).Name} payload.");
 

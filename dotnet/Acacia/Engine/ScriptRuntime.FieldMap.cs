@@ -31,9 +31,7 @@ public static partial class ScriptRuntime
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static unsafe void SetHostFieldMapPath(nint path, int length)
     {
-        s_hostFieldMapPath = path == 0 || length <= 0
-            ? null
-            : Encoding.UTF8.GetString((byte*)path, length);
+        s_hostFieldMapPath = path == 0 || length <= 0 ? null : Encoding.UTF8.GetString((byte*)path, length);
     }
 
     internal static void AddFieldMapCandidatePath(string path)
@@ -60,15 +58,16 @@ public static partial class ScriptRuntime
             return;
 
         var status = NativeMethods.acacia_script_registration_commit();
-        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-        else Zones.ZoneDeclarations.Abort();
+        if (status == StatusCode.Ok)
+            Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else
+            Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
             throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Failed to commit script registration against installed ECS metadata",
-                    status));
+                NativeErrors.Describe("Failed to commit script registration against installed ECS metadata", status)
+            );
         }
         _fieldMapLoaded = true;
     }
@@ -106,12 +105,12 @@ public static partial class ScriptRuntime
         Zones.ZoneDeclarations.Abort();
         throw new FileNotFoundException(
             "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
-            string.Join(Path.PathSeparator, candidates));
+            string.Join(Path.PathSeparator, candidates)
+        );
 #endif
     }
 
-    public static bool LoadFieldMap(string path)
-        => LoadFieldMapStatus(path) == StatusCode.Ok;
+    public static bool LoadFieldMap(string path) => LoadFieldMapStatus(path) == StatusCode.Ok;
 
     private static void LoadFieldMapOrThrow(string path, string operation)
     {
@@ -123,15 +122,16 @@ public static partial class ScriptRuntime
     private static void CommitBrowserRegistrationOrThrow()
     {
         var status = NativeMethods.acacia_script_registration_commit();
-        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-        else Zones.ZoneDeclarations.Abort();
+        if (status == StatusCode.Ok)
+            Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else
+            Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
             throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Failed to commit browser ECS script registrations",
-                    status));
+                NativeErrors.Describe("Failed to commit browser ECS script registrations", status)
+            );
         }
     }
 
@@ -142,11 +142,11 @@ public static partial class ScriptRuntime
         {
             fixed (byte* ptr = bytes)
             {
-                var status = NativeMethods.acacia_script_field_map_load(
-                    (IntPtr)ptr,
-                    bytes.Length);
-                if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-                else Zones.ZoneDeclarations.Abort();
+                var status = NativeMethods.acacia_script_field_map_load((IntPtr)ptr, bytes.Length);
+                if (status == StatusCode.Ok)
+                    Zones.ZoneDeclarations.Complete(committedByHost: true);
+                else
+                    Zones.ZoneDeclarations.Abort();
                 _registrationBatchStarted = false;
                 return status;
             }

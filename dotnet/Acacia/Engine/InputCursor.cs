@@ -8,6 +8,7 @@ namespace Acacia.Engine;
 internal sealed class InputCursor
 {
     private ulong _reader;
+
     // Never empty, so the native side always gets non-null buffers.
     private FixedActionSample[] _samples = new FixedActionSample[1];
     private byte[] _payload = new byte[1];
@@ -36,9 +37,14 @@ internal sealed class InputCursor
             {
                 count = NativeMethods.acacia_input_fixed_reader_sample(
                     _reader,
-                    (IntPtr)samplesPtr, _samples.Length,
-                    (IntPtr)payloadPtr, _payload.Length,
-                    (IntPtr)(&tick), (IntPtr)(&overrun), (IntPtr)(&required));
+                    (IntPtr)samplesPtr,
+                    _samples.Length,
+                    (IntPtr)payloadPtr,
+                    _payload.Length,
+                    (IntPtr)(&tick),
+                    (IntPtr)(&overrun),
+                    (IntPtr)(&required)
+                );
             }
             if (count < 0)
                 return false;

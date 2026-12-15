@@ -24,6 +24,7 @@ internal sealed class NativeEditorHost : IEditorHost
     internal ManagedEditorDeclarationHost Declarations => editorDeclarations;
 
     internal ManagedEditorWindowHost Windows => editorWindows;
+
     /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
     internal ManagedEditorOverlayHost Overlays => editorOverlays;
 
@@ -31,18 +32,23 @@ internal sealed class NativeEditorHost : IEditorHost
 
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
-        if (!presentWindows && request.Api is
-            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN or
-            EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW or
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE or
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT or
-            EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE or
-            EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT or
-            EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT or
-            EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW)
+        if (
+            !presentWindows
+            && request.Api
+                is EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN
+                    or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW
+                    or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
+                    or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
+                    or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
+                    or EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT
+                    or EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT
+                    or EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW
+        )
         {
-            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
-                $"{request.Api} requires an editor shell capability unavailable in the authoring test host.");
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.MissingRoute,
+                $"{request.Api} requires an editor shell capability unavailable in the authoring test host."
+            );
         }
 
         if (events.TryDispatch(request, out var eventResponse))
@@ -89,10 +95,10 @@ internal sealed class NativeEditorHost : IEditorHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.HostFailure,
-                $"Native editor host dispatch failed: {ex.Message}");
+                $"Native editor host dispatch failed: {ex.Message}"
+            );
         }
 
         return NativeEditorHostWire.DeserializeResponse(responseJson, request.ExpectedResultType, entities);
     }
-
 }

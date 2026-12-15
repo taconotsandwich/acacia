@@ -14,7 +14,8 @@ internal static class HttpNativeWire
         ReadOnlySpan<byte> frame,
         ulong expectedGeneration,
         ulong expectedRequestId,
-        HttpServerOptions options)
+        HttpServerOptions options
+    )
     {
         var reader = new HttpNativeFrameReader(frame);
         if (!reader.ReadBytes(4).SequenceEqual(RequestMagic))
@@ -22,7 +23,8 @@ internal static class HttpNativeWire
         ushort version = reader.ReadUInt16();
         if (version != Version)
             throw new InvalidDataException(
-                $"Native HTTP request frame: unsupported version {version}; expected {Version}.");
+                $"Native HTTP request frame: unsupported version {version}; expected {Version}."
+            );
         byte execution = reader.ReadByte();
         if (execution > 1 || reader.ReadByte() != 0)
             throw new InvalidDataException("Invalid native HTTP request frame flags.");
@@ -40,9 +42,11 @@ internal static class HttpNativeWire
         int headerCount = reader.ReadLength();
         int parameterCount = reader.ReadLength();
         int bodyLength = reader.ReadLength();
-        if (headerCount > options.MaxRequestHeaders
+        if (
+            headerCount > options.MaxRequestHeaders
             || targetLength > options.MaxRequestTargetBytes
-            || bodyLength > options.MaxRequestBodyBytes)
+            || bodyLength > options.MaxRequestBodyBytes
+        )
         {
             throw new InvalidDataException("Native HTTP request exceeds configured managed limits.");
         }
@@ -84,7 +88,8 @@ internal static class HttpNativeWire
 
         var headers = new Dictionary<string, IReadOnlyList<string>>(
             mutableHeaders.Count,
-            StringComparer.OrdinalIgnoreCase);
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach ((string name, List<string> values) in mutableHeaders)
             headers.Add(name, Array.AsReadOnly(values.ToArray()));
         return new HttpBackendRequest(
@@ -95,11 +100,11 @@ internal static class HttpNativeWire
             new ReadOnlyDictionary<string, IReadOnlyList<string>>(headers),
             body,
             remote.Length == 0 ? null : remote,
-            remainingTimeoutMilliseconds);
+            remainingTimeoutMilliseconds
+        );
     }
 
-    internal static byte[] EncodeResponseHeaders(
-        IReadOnlyList<KeyValuePair<string, string>> headers)
+    internal static byte[] EncodeResponseHeaders(IReadOnlyList<KeyValuePair<string, string>> headers)
     {
         var encoded = new (byte[] Name, byte[] Value)[headers.Count];
         int length = 12;

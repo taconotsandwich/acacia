@@ -6,16 +6,22 @@ namespace Acacia.Engine.Tests;
 
 public class AtmosphereMediumTests
 {
-    private static bool Available() => NativeFfiFixture.IsAvailable("environment.medium", new[]
-    {
-        "acacia_environment_medium_earth", "acacia_environment_medium_transmittance_to_top",
-        "acacia_environment_mie_phase"
-    });
+    private static bool Available() =>
+        NativeFfiFixture.IsAvailable(
+            "environment.medium",
+            new[]
+            {
+                "acacia_environment_medium_earth",
+                "acacia_environment_medium_transmittance_to_top",
+                "acacia_environment_mie_phase",
+            }
+        );
 
     [Fact]
     public void NativeMediumQueriesEvaluateEarthWithoutAnEntity()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         var medium = AtmosphereMedium.Earth;
         Assert.Equal(100f, medium.Thickness());
         Assert.Equal(1f, medium.RayleighDensity(0f));
@@ -39,7 +45,8 @@ public class AtmosphereMediumTests
     [Fact]
     public void ManagedMediumFieldsReachNativeQueries()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         var medium = AtmosphereMedium.Earth;
         medium.RayleighScattering = Vector3.Zero;
         medium.MieScattering = Vector3.Zero;
@@ -52,7 +59,8 @@ public class AtmosphereMediumTests
     [Fact]
     public void ManagedPhaseQueriesKeepTheNearForwardPeak()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         Assert.True(AtmosphereMedium.MiePhase(1f, 0.9999f) > 1_000_000f);
         Assert.Equal(AtmosphereMedium.RayleighPhase(0.3f), AtmosphereMedium.MiePhase(0.3f, 0f), 6);
     }

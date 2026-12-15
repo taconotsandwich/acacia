@@ -86,14 +86,17 @@ public sealed class TimelinePropertyTrackUnloadTests : IDisposable
 
     private static byte[] CompileGameplayAssembly()
     {
-        var result = AnimationPropertyGeneratorTests.GenerateSource("""
+        var result = AnimationPropertyGeneratorTests.GenerateSource(
+            """
             using Acacia.Engine;
             using Acacia.Engine.Timeline;
             namespace Game;
             public class CollectibleLamp : AcaciaScript { public float Intensity { get; set; } }
             [AnimationProperty(typeof(CollectibleLamp), nameof(CollectibleLamp.Intensity))]
             public sealed partial class CollectibleLampTrack { }
-            """, out Compilation compiled);
+            """,
+            out Compilation compiled
+        );
         Assert.Empty(result.Diagnostics);
         using var image = new MemoryStream();
         var emitted = compiled.Emit(image);

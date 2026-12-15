@@ -9,23 +9,17 @@ namespace Acacia.Engine.Behavior;
 public abstract class BehaviorTask
 {
     /// <summary>Runs once when the activation starts, before its first <see cref="Tick"/>.</summary>
-    protected virtual void Enter(BehaviorTaskContext context)
-    {
-    }
+    protected virtual void Enter(BehaviorTaskContext context) { }
 
     /// <summary>Runs on each evaluation that reaches this node while the activation is live.</summary>
     /// <returns>The activation's status; any status other than <see cref="LayerStatus.Running"/> ends it.</returns>
     protected abstract LayerStatus Tick(BehaviorTaskContext context);
 
     /// <summary>Runs exactly once when the activation ends, however it ends.</summary>
-    protected virtual void Exit(BehaviorTaskContext context, ExitCause cause)
-    {
-    }
+    protected virtual void Exit(BehaviorTaskContext context, ExitCause cause) { }
 
     /// <summary>Receives an outcome posted for this activation, at the start of the evaluation that delivers it.</summary>
-    protected virtual void Feedback(BehaviorTaskContext context, uint kind, ulong value)
-    {
-    }
+    protected virtual void Feedback(BehaviorTaskContext context, uint kind, ulong value) { }
 
     // The hooks are protected, not protected internal, so an override reads the same in every
     // assembly, including those the engine grants internal access to.

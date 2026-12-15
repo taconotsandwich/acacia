@@ -11,13 +11,9 @@ public sealed class AggregateFieldReader
     private bool _finished;
 
     internal AggregateFieldReader(byte[] payload)
-        : this(payload, referenceResolver: null)
-    {
-    }
+        : this(payload, referenceResolver: null) { }
 
-    internal AggregateFieldReader(
-        byte[] payload,
-        AcaciaReferenceValueResolver? referenceResolver)
+    internal AggregateFieldReader(byte[] payload, AcaciaReferenceValueResolver? referenceResolver)
     {
         ArgumentNullException.ThrowIfNull(payload);
         if (payload.Length < sizeof(int))
@@ -26,7 +22,8 @@ public sealed class AggregateFieldReader
         if (bodyLength < 0 || bodyLength != payload.Length - sizeof(int))
         {
             throw new InvalidOperationException(
-                $"A dynamic aggregate element declared body length {bodyLength} but supplied {payload.Length - sizeof(int)} bytes.");
+                $"A dynamic aggregate element declared body length {bodyLength} but supplied {payload.Length - sizeof(int)} bytes."
+            );
         }
         _body = new System.IO.MemoryStream(payload, sizeof(int), bodyLength, writable: false);
         _reader = new System.IO.BinaryReader(_body);
@@ -57,10 +54,11 @@ public sealed class AggregateFieldReader
         return ScriptCollectionCodec<T>.CreateValue(tag).Decode(encoded);
     }
 
-    public AssetRef<TAsset> ReadAssetRef<TAsset>() where TAsset : Asset
-        => AssetRef<TAsset>.From(ReadGuid());
+    public AssetRef<TAsset> ReadAssetRef<TAsset>()
+        where TAsset : Asset => AssetRef<TAsset>.From(ReadGuid());
 
-    public TNode? ReadNode<TNode>() where TNode : Node
+    public TNode? ReadNode<TNode>()
+        where TNode : Node
     {
         Guid id = ReadGuid();
         if (id == Guid.Empty)
@@ -69,37 +67,39 @@ public sealed class AggregateFieldReader
         if (AcaciaScript.RequiresResolvedHashReferences && value == null)
         {
             throw new InvalidOperationException(
-                "An unresolved node identity cannot be decoded from an aggregate hash role.");
+                "An unresolved node identity cannot be decoded from an aggregate hash role."
+            );
         }
         return value;
     }
 
-    public TComponent? ReadComponent<TComponent>() where TComponent : Component
+    public TComponent? ReadComponent<TComponent>()
+        where TComponent : Component
     {
         Guid id = ReadGuid();
         if (id == Guid.Empty)
             return null;
-        TComponent? value = World.TryGetNode(new NodeId(id), out Node? node)
-            && node != null
-            && node.TryGet(out TComponent? component)
-            ? component
-            : null;
+        TComponent? value =
+            World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet(out TComponent? component)
+                ? component
+                : null;
         if (AcaciaScript.RequiresResolvedHashReferences && value == null)
         {
             throw new InvalidOperationException(
-                "An unresolved component identity cannot be decoded from an aggregate hash role.");
+                "An unresolved component identity cannot be decoded from an aggregate hash role."
+            );
         }
         return value;
     }
 
-    public T? ReadSerializedReference<T>(string aggregatePath) where T : class
+    public T? ReadSerializedReference<T>(string aggregatePath)
+        where T : class
     {
         RequireOpen();
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregatePath);
         if (_referenceResolver is null)
         {
-            throw new InvalidOperationException(
-                "A serialized RID aggregate leaf requires a reference-owner resolver.");
+            throw new InvalidOperationException("A serialized RID aggregate leaf requires a reference-owner resolver.");
         }
 
         Span<byte> bytes = stackalloc byte[sizeof(ulong)];
@@ -107,8 +107,7 @@ public sealed class AggregateFieldReader
         ulong referenceId = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
         {
-            throw new InvalidOperationException(
-                $"A serialized RID aggregate leaf contains invalid RID {referenceId}.");
+            throw new InvalidOperationException($"A serialized RID aggregate leaf contains invalid RID {referenceId}.");
         }
         object? resolved = _referenceResolver(aggregatePath, referenceId);
         if (resolved is null)
@@ -116,7 +115,8 @@ public sealed class AggregateFieldReader
         if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'.");
+            $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'."
+        );
     }
 
     public void Finish()
@@ -125,7 +125,8 @@ public sealed class AggregateFieldReader
         if (_body.Position != _body.Length)
         {
             throw new InvalidOperationException(
-                $"A dynamic aggregate decoder left {_body.Length - _body.Position} trailing body bytes.");
+                $"A dynamic aggregate decoder left {_body.Length - _body.Position} trailing body bytes."
+            );
         }
         _finished = true;
         _reader.Dispose();
@@ -154,7 +155,9 @@ public sealed class AggregateFieldReader
         {
             int read = _reader.Read(destination.Slice(offset));
             if (read == 0)
-                throw new InvalidOperationException("A dynamic aggregate element ended before all declared leaves were decoded.");
+                throw new InvalidOperationException(
+                    "A dynamic aggregate element ended before all declared leaves were decoded."
+                );
             offset += read;
         }
     }
@@ -178,11 +181,10 @@ public sealed class AggregateFieldReader
         {
             long bits = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(encoded);
             double value = BitConverter.Int64BitsToDouble(bits);
-            long canonical = value == 0d
-                ? 0
-                : double.IsNaN(value)
-                    ? unchecked((long)0x7ff8_0000_0000_0000UL)
-                    : bits;
+            long canonical =
+                value == 0d ? 0
+                : double.IsNaN(value) ? unchecked((long)0x7ff8_0000_0000_0000UL)
+                : bits;
             if (bits != canonical)
                 throw new InvalidOperationException("A dynamic aggregate double is not canonically encoded.");
             return;
@@ -199,13 +201,13 @@ public sealed class AggregateFieldReader
         for (int lane = 0; lane < laneCount; lane++)
         {
             int bits = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
-                encoded.Slice(lane * sizeof(float), sizeof(float)));
+                encoded.Slice(lane * sizeof(float), sizeof(float))
+            );
             float value = BitConverter.Int32BitsToSingle(bits);
-            int canonical = value == 0f
-                ? 0
-                : float.IsNaN(value)
-                    ? unchecked((int)0x7fc0_0000U)
-                    : bits;
+            int canonical =
+                value == 0f ? 0
+                : float.IsNaN(value) ? unchecked((int)0x7fc0_0000U)
+                : bits;
             if (bits != canonical)
                 throw new InvalidOperationException("A dynamic aggregate float lane is not canonically encoded.");
         }

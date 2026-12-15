@@ -89,7 +89,9 @@ public sealed class TimelineAudioClipTests : IDisposable
         var player = Playing(new[] { track }, 4f);
 
         Assert.Throws<ArgumentException>(() => player.Tick(0.1f));
-        Assert.Throws<ArgumentException>(() => new AudioTrackBinder().Evaluate(new EntityRef(), Clip("not-audio", 0f, 1f), 0f, 0f));
+        Assert.Throws<ArgumentException>(() =>
+            new AudioTrackBinder().Evaluate(new EntityRef(), Clip("not-audio", 0f, 1f), 0f, 0f)
+        );
     }
 
     [Fact]
@@ -492,16 +494,25 @@ public sealed class TimelineAudioClipTests : IDisposable
     private static TimelineTrack AudioTrack(string id) => Track(id, BuiltinTrackTypeId.Audio.AsHandle());
 
     private static TimelineAudioClip Sound(string id, float start, float duration) =>
-        new(new TimelineClipId(id), start, duration, AssetRef<AudioClipAsset>.From(AssetId.FromStableName($"audio:{id}")));
+        new(
+            new TimelineClipId(id),
+            start,
+            duration,
+            AssetRef<AudioClipAsset>.From(AssetId.FromStableName($"audio:{id}"))
+        );
 
     private static TimelinePlayer Playing(
         IEnumerable<TimelineTrack> tracks,
         float duration,
         WrapMode wrap = WrapMode.Once,
-        EntityRef? entity = null) =>
-        Playing(Asset(duration, tracks), wrap, entity);
+        EntityRef? entity = null
+    ) => Playing(Asset(duration, tracks), wrap, entity);
 
-    private static TimelinePlayer Playing(TimelineDefinition asset, WrapMode wrap = WrapMode.Once, EntityRef? entity = null)
+    private static TimelinePlayer Playing(
+        TimelineDefinition asset,
+        WrapMode wrap = WrapMode.Once,
+        EntityRef? entity = null
+    )
     {
         var player = TimelineTestPlayers.Create(wrap);
         player.SetTimeline(asset, RootBindings(entity ?? Target));
@@ -533,7 +544,9 @@ public sealed class TimelineAudioClipTests : IDisposable
         public List<float> Stops { get; } = new();
 
         public void Pause() => Pauses++;
+
         public void Resume() => Resumes++;
+
         public void Stop(float fadeSeconds) => Stops.Add(fadeSeconds);
     }
 }

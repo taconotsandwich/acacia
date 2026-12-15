@@ -82,7 +82,8 @@ internal sealed class ManagedEditorSettingsPageHost
             canvas,
             $"Acacia editor settings page '{entry.Path}'",
             $"Acacia editor settings page '{entry.Path}' presentation failed",
-            () => ReferenceEquals(shown, entry));
+            () => ReferenceEquals(shown, entry)
+        );
     }
 
     private void Enter(string path, List<string> failures)

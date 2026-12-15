@@ -9,7 +9,8 @@ internal sealed class ScriptReferenceCapturedMutation
         ulong requiredTableOwnerId,
         ulong externalTableOwnerId,
         ImmutableArray<ScriptReferenceCapturedPatch> patches,
-        ImmutableArray<ScriptReferenceCapturedMutationNode> nodes)
+        ImmutableArray<ScriptReferenceCapturedMutationNode> nodes
+    )
     {
         EntityBits = entityBits;
         RequiredTableOwnerId = requiredTableOwnerId;

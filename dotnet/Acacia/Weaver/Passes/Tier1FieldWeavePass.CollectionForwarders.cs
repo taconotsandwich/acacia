@@ -15,15 +15,15 @@ public sealed partial class Tier1FieldWeavePass
         MethodAttributes visibility = AccessorVisibility(field);
         GenericInstanceType shimType = MakeClosedType(module, api.AcaciaScriptListDef, woven.ElementType);
 
-        var cache = new FieldDefinition(
-            $"<{field.Name}>k__ListShimCache", FieldAttributes.Private, shimType);
+        var cache = new FieldDefinition($"<{field.Name}>k__ListShimCache", FieldAttributes.Private, shimType);
         woven.DeclaringType.Fields.Add(cache);
         woven.ShimCache = cache;
 
         var getter = new MethodDefinition(
             $"<{field.Name}>k__ListShim",
             visibility | MethodAttributes.HideBySig,
-            shimType);
+            shimType
+        );
         EmitListShimGetterBody(module, api, getter, woven, cache);
         woven.DeclaringType.Methods.Add(getter);
         woven.ShimGetter = getter;
@@ -31,7 +31,8 @@ public sealed partial class Tier1FieldWeavePass
         var setAll = new MethodDefinition(
             $"<{field.Name}>k__ListSetAll",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, field.FieldType));
         EmitListSetAllBody(module, api, setAll, woven);
         woven.DeclaringType.Methods.Add(setAll);
@@ -39,20 +40,27 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static void EmitListShimGetterBody(
-        ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenListField woven, FieldDefinition cache)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition getter,
+        WovenListField woven,
+        FieldDefinition cache
+    )
     {
         // A value/string shim binds through CreateListShim<T>(name, tag, isString); a
         // reference shim binds through the matching ref factory (which bakes the tag
         // and the resolve/extract marshaling), taking only (name):
         //   if (this.<cache> is null) this.<cache> = this.Create*ListShim<T>(name[, tag, isString]);
         //   return this.<cache>;
-        bool isRef = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
-            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
+        bool isRef =
+            woven.ElementKind
+            is ElementMarshalKind.AssetRef
+                or ElementMarshalKind.NodeRef
+                or ElementMarshalKind.ComponentRef
+                or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
-            ElementMarshalKind.Aggregate when
-                woven.AggregateCodec!.ContainsSerializedReferences =>
+            ElementMarshalKind.Aggregate when woven.AggregateCodec!.ContainsSerializedReferences =>
                 api.CreateReferenceAggregateListShim,
             ElementMarshalKind.Aggregate => api.CreateAggregateListShim,
             ElementMarshalKind.AssetRef => api.CreateAssetRefListShim,
@@ -68,19 +76,15 @@ public sealed partial class Tier1FieldWeavePass
         il.Append(Instruction.Create(OpCodes.Ldarg_0));
         il.Append(Instruction.Create(OpCodes.Ldfld, cache));
         il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
-        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // stfld target
-        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // factory receiver
+        il.Append(Instruction.Create(OpCodes.Ldarg_0)); // stfld target
+        il.Append(Instruction.Create(OpCodes.Ldarg_0)); // factory receiver
         il.Append(Instruction.Create(OpCodes.Ldc_I4, checked((int)woven.FieldId)));
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
         if (woven.ElementKind == ElementMarshalKind.Aggregate)
         {
             if (woven.AggregateCodec!.ContainsSerializedReferences)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    il,
-                    woven.AggregateCodec,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
             }
             else
             {
@@ -89,13 +93,15 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     woven.AggregateCodec.Encode,
                     woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
+                    new ArrayType(module.TypeSystem.Byte)
+                );
                 EmitAggregateCodecDelegate(
                     module,
                     il,
                     woven.AggregateCodec.Decode,
                     new ArrayType(module.TypeSystem.Byte),
-                    woven.ElementType);
+                    woven.ElementType
+                );
             }
         }
         else if (!isRef)
@@ -112,7 +118,11 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static void EmitListSetAllBody(
-        ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenListField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition setAll,
+        WovenListField woven
+    )
     {
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
@@ -124,14 +134,8 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Ldarg_1);
                 if (woven.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        woven.AggregateCodec,
-                        woven.ElementType);
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteWholeReferenceAggregateList,
-                        woven.ElementType));
+                    EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeReferenceAggregateList, woven.ElementType));
                 }
                 else
                 {
@@ -140,9 +144,9 @@ public sealed partial class Tier1FieldWeavePass
                         il,
                         woven.AggregateCodec.Encode,
                         woven.ElementType,
-                        new ArrayType(module.TypeSystem.Byte));
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteWholeAggregateList, woven.ElementType));
+                        new ArrayType(module.TypeSystem.Byte)
+                    );
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeAggregateList, woven.ElementType));
                 }
                 break;
             case ElementMarshalKind.String:
@@ -163,9 +167,7 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.SerializedReference:
                 il.Emit(OpCodes.Ldarg_1);
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteWholeSerializedReferenceList,
-                    woven.ElementType));
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeSerializedReferenceList, woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -181,8 +183,7 @@ public sealed partial class Tier1FieldWeavePass
     // Dictionary / set shim-getter + set-all synthesis
     // ------------------------------------------------------------------
 
-    private static void CreateDictionaryForwarders(
-        ModuleDefinition module, WeaveApi api, WovenDictionaryField woven)
+    private static void CreateDictionaryForwarders(ModuleDefinition module, WeaveApi api, WovenDictionaryField woven)
     {
         if (woven.KeyAggregateCodec is not null)
         {
@@ -195,17 +196,21 @@ public sealed partial class Tier1FieldWeavePass
         FieldDefinition field = woven.Field;
         MethodAttributes visibility = AccessorVisibility(field);
         GenericInstanceType shimType = MakeClosedType(
-            module, api.AcaciaScriptDictionaryDef, woven.KeyType, woven.ValueType);
+            module,
+            api.AcaciaScriptDictionaryDef,
+            woven.KeyType,
+            woven.ValueType
+        );
 
-        var cache = new FieldDefinition(
-            $"<{field.Name}>k__DictionaryShimCache", FieldAttributes.Private, shimType);
+        var cache = new FieldDefinition($"<{field.Name}>k__DictionaryShimCache", FieldAttributes.Private, shimType);
         woven.DeclaringType.Fields.Add(cache);
         woven.ShimCache = cache;
 
         var getter = new MethodDefinition(
             $"<{field.Name}>k__DictionaryShim",
             visibility | MethodAttributes.HideBySig,
-            shimType);
+            shimType
+        );
         EmitDictionaryShimGetterBody(module, api, getter, woven, cache);
         woven.DeclaringType.Methods.Add(getter);
         woven.ShimGetter = getter;
@@ -213,7 +218,8 @@ public sealed partial class Tier1FieldWeavePass
         var setAll = new MethodDefinition(
             $"<{field.Name}>k__DictionarySetAll",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, field.FieldType));
         EmitDictionarySetAllBody(module, api, setAll, woven);
         woven.DeclaringType.Methods.Add(setAll);
@@ -225,24 +231,25 @@ public sealed partial class Tier1FieldWeavePass
         WeaveApi api,
         MethodDefinition getter,
         WovenDictionaryField woven,
-        FieldDefinition cache)
+        FieldDefinition cache
+    )
     {
-        bool isAggregate = woven.KeyKind == ElementMarshalKind.Aggregate ||
-                           woven.ValueKind == ElementMarshalKind.Aggregate;
-        bool isSerializedReference =
-            woven.ValueKind == ElementMarshalKind.SerializedReference;
-        bool isReferenceAggregate =
-            woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
-        bool isReference = woven.ValueKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
-            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
+        bool isAggregate =
+            woven.KeyKind == ElementMarshalKind.Aggregate || woven.ValueKind == ElementMarshalKind.Aggregate;
+        bool isSerializedReference = woven.ValueKind == ElementMarshalKind.SerializedReference;
+        bool isReferenceAggregate = woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
+        bool isReference =
+            woven.ValueKind
+            is ElementMarshalKind.AssetRef
+                or ElementMarshalKind.NodeRef
+                or ElementMarshalKind.ComponentRef
+                or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ValueKind switch
         {
             ElementMarshalKind.AssetRef => api.CreateAssetRefDictionaryShim,
             ElementMarshalKind.NodeRef => api.CreateNodeRefDictionaryShim,
             ElementMarshalKind.ComponentRef => api.CreateComponentRefDictionaryShim,
-            ElementMarshalKind.SerializedReference =>
-                api.CreateSerializedReferenceDictionaryValueShim,
+            ElementMarshalKind.SerializedReference => api.CreateSerializedReferenceDictionaryValueShim,
             _ => api.CreateDictionaryShim,
         };
         if (isAggregate && !isSerializedReference)
@@ -265,26 +272,18 @@ public sealed partial class Tier1FieldWeavePass
         il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.KeyTag));
         if (isSerializedReference)
         {
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
         }
         else if (isReferenceAggregate)
         {
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
-            EmitReferenceAggregateCodecDelegates(
-                module,
-                il,
-                woven.ValueAggregateCodec!,
-                woven.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitReferenceAggregateCodecDelegates(module, il, woven.ValueAggregateCodec!, woven.ValueType);
         }
         else if (isAggregate)
         {
             il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.ValueTag));
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.ValueAggregateCodec, woven.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.ValueAggregateCodec, woven.ValueType);
         }
         else if (!isReference)
         {
@@ -298,24 +297,28 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static void EmitDictionarySetAllBody(
-        ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenDictionaryField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition setAll,
+        WovenDictionaryField woven
+    )
     {
-        bool isAggregate = woven.KeyKind == ElementMarshalKind.Aggregate ||
-                           woven.ValueKind == ElementMarshalKind.Aggregate;
-        bool isSerializedReference =
-            woven.ValueKind == ElementMarshalKind.SerializedReference;
-        bool isReferenceAggregate =
-            woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
-        bool isReference = woven.ValueKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
-            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
+        bool isAggregate =
+            woven.KeyKind == ElementMarshalKind.Aggregate || woven.ValueKind == ElementMarshalKind.Aggregate;
+        bool isSerializedReference = woven.ValueKind == ElementMarshalKind.SerializedReference;
+        bool isReferenceAggregate = woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
+        bool isReference =
+            woven.ValueKind
+            is ElementMarshalKind.AssetRef
+                or ElementMarshalKind.NodeRef
+                or ElementMarshalKind.ComponentRef
+                or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ValueKind switch
         {
             ElementMarshalKind.AssetRef => api.WriteWholeDictionaryAssetRefs,
             ElementMarshalKind.NodeRef => api.WriteWholeDictionaryNodeRefs,
             ElementMarshalKind.ComponentRef => api.WriteWholeDictionaryComponentRefs,
-            ElementMarshalKind.SerializedReference =>
-                api.WriteWholeSerializedReferenceDictionary,
+            ElementMarshalKind.SerializedReference => api.WriteWholeSerializedReferenceDictionary,
             _ => api.WriteWholeDictionaryValue,
         };
         if (isAggregate && !isSerializedReference)
@@ -332,29 +335,21 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
         if (isSerializedReference)
         {
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
             il.Emit(OpCodes.Ldarg_1);
         }
         else if (isReferenceAggregate)
         {
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
             il.Emit(OpCodes.Ldarg_1);
-            EmitReferenceAggregateCodecDelegates(
-                module,
-                il,
-                woven.ValueAggregateCodec!,
-                woven.ValueType);
+            EmitReferenceAggregateCodecDelegates(module, il, woven.ValueAggregateCodec!, woven.ValueType);
         }
         else if (isAggregate)
         {
             il.Emit(OpCodes.Ldc_I4, (int)woven.ValueTag);
             il.Emit(OpCodes.Ldarg_1);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.KeyAggregateCodec, woven.KeyType);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, woven.ValueAggregateCodec, woven.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.ValueAggregateCodec, woven.ValueType);
         }
         else
         {
@@ -368,8 +363,7 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ret);
     }
 
-    private static void CreateSetForwarders(
-        ModuleDefinition module, WeaveApi api, WovenSetField woven)
+    private static void CreateSetForwarders(ModuleDefinition module, WeaveApi api, WovenSetField woven)
     {
         if (woven.AggregateCodec is not null)
         {
@@ -377,18 +371,17 @@ public sealed partial class Tier1FieldWeavePass
         }
         FieldDefinition field = woven.Field;
         MethodAttributes visibility = AccessorVisibility(field);
-        GenericInstanceType shimType = MakeClosedType(
-            module, api.AcaciaScriptHashSetDef, woven.ElementType);
+        GenericInstanceType shimType = MakeClosedType(module, api.AcaciaScriptHashSetDef, woven.ElementType);
 
-        var cache = new FieldDefinition(
-            $"<{field.Name}>k__HashSetShimCache", FieldAttributes.Private, shimType);
+        var cache = new FieldDefinition($"<{field.Name}>k__HashSetShimCache", FieldAttributes.Private, shimType);
         woven.DeclaringType.Fields.Add(cache);
         woven.ShimCache = cache;
 
         var getter = new MethodDefinition(
             $"<{field.Name}>k__HashSetShim",
             visibility | MethodAttributes.HideBySig,
-            shimType);
+            shimType
+        );
         EmitSetShimGetterBody(module, api, getter, woven, cache);
         woven.DeclaringType.Methods.Add(getter);
         woven.ShimGetter = getter;
@@ -396,7 +389,8 @@ public sealed partial class Tier1FieldWeavePass
         var setAll = new MethodDefinition(
             $"<{field.Name}>k__HashSetSetAll",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, field.FieldType));
         EmitSetSetAllBody(module, api, setAll, woven);
         woven.DeclaringType.Methods.Add(setAll);
@@ -405,15 +399,21 @@ public sealed partial class Tier1FieldWeavePass
 
     private static void EmitSetShimGetterBody(
         ModuleDefinition module,
-        WeaveApi api, MethodDefinition getter, WovenSetField woven, FieldDefinition cache)
+        WeaveApi api,
+        MethodDefinition getter,
+        WovenSetField woven,
+        FieldDefinition cache
+    )
     {
-        bool isReference = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
-            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
+        bool isReference =
+            woven.ElementKind
+            is ElementMarshalKind.AssetRef
+                or ElementMarshalKind.NodeRef
+                or ElementMarshalKind.ComponentRef
+                or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
-            ElementMarshalKind.Aggregate when
-                woven.AggregateCodec!.ContainsSerializedReferences =>
+            ElementMarshalKind.Aggregate when woven.AggregateCodec!.ContainsSerializedReferences =>
                 api.CreateReferenceAggregateHashSetShim,
             ElementMarshalKind.Aggregate => api.CreateAggregateHashSetShim,
             ElementMarshalKind.AssetRef => api.CreateAssetRefHashSetShim,
@@ -437,11 +437,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             if (woven.AggregateCodec!.ContainsSerializedReferences)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    il,
-                    woven.AggregateCodec,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
             }
             else
             {
@@ -450,13 +446,15 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     woven.AggregateCodec.Encode,
                     woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
+                    new ArrayType(module.TypeSystem.Byte)
+                );
                 EmitAggregateCodecDelegate(
                     module,
                     il,
                     woven.AggregateCodec.Decode,
                     new ArrayType(module.TypeSystem.Byte),
-                    woven.ElementType);
+                    woven.ElementType
+                );
             }
         }
         else if (!isReference)
@@ -471,15 +469,21 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static void EmitSetSetAllBody(
-        ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenSetField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition setAll,
+        WovenSetField woven
+    )
     {
-        bool isReference = woven.ElementKind is
-            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or
-            ElementMarshalKind.ComponentRef or ElementMarshalKind.SerializedReference;
+        bool isReference =
+            woven.ElementKind
+            is ElementMarshalKind.AssetRef
+                or ElementMarshalKind.NodeRef
+                or ElementMarshalKind.ComponentRef
+                or ElementMarshalKind.SerializedReference;
         MethodReference open = woven.ElementKind switch
         {
-            ElementMarshalKind.Aggregate when
-                woven.AggregateCodec!.ContainsSerializedReferences =>
+            ElementMarshalKind.Aggregate when woven.AggregateCodec!.ContainsSerializedReferences =>
                 api.WriteWholeReferenceAggregateHashSet,
             ElementMarshalKind.Aggregate => api.WriteWholeAggregateHashSet,
             ElementMarshalKind.AssetRef => api.WriteWholeHashSetAssetRefs,
@@ -498,11 +502,7 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Ldarg_1);
             if (woven.AggregateCodec!.ContainsSerializedReferences)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    il,
-                    woven.AggregateCodec,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
             }
             else
             {
@@ -511,7 +511,8 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     woven.AggregateCodec.Encode,
                     woven.ElementType,
-                    new ArrayType(module.TypeSystem.Byte));
+                    new ArrayType(module.TypeSystem.Byte)
+                );
             }
         }
         else
@@ -534,7 +535,10 @@ public sealed partial class Tier1FieldWeavePass
     /// declaring type when the reference is written.
     /// </summary>
     private static MethodReference MakeMemberRef(
-        ModuleDefinition module, MethodDefinition memberDefinition, params TypeReference[] typeArguments)
+        ModuleDefinition module,
+        MethodDefinition memberDefinition,
+        params TypeReference[] typeArguments
+    )
     {
         MethodReference imported = module.ImportReference(memberDefinition);
         var closed = new GenericInstanceType(imported.DeclaringType);
@@ -564,7 +568,10 @@ public sealed partial class Tier1FieldWeavePass
 
     /// <summary>A closed <c>GenericInstanceType</c> of a generic type at one element type.</summary>
     private static GenericInstanceType MakeClosedType(
-        ModuleDefinition module, TypeDefinition typeDefinition, params TypeReference[] typeArguments)
+        ModuleDefinition module,
+        TypeDefinition typeDefinition,
+        params TypeReference[] typeArguments
+    )
     {
         var closed = new GenericInstanceType(module.ImportReference(typeDefinition));
         foreach (TypeReference typeArgument in typeArguments)

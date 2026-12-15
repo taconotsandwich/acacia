@@ -9,7 +9,8 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
         IReadOnlyList<HttpBackendRoute> routes,
         HttpBackendDispatcher dispatcher,
         HttpWorldPump worldPump,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         _ = options;
         _ = routes;
@@ -17,7 +18,8 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
         _ = worldPump;
         _ = cancellationToken;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package.");
+            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package."
+        );
     }
 
     public ValueTask StopAsync(CancellationToken cancellationToken)
@@ -34,7 +36,8 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
     {
         _ = ready;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package.");
+            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package."
+        );
     }
 
     public HttpServerStats GetStats() => HttpServerStats.Empty;

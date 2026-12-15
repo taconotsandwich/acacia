@@ -15,6 +15,5 @@ public sealed class InspectorGuiTurretEditor : ComponentEditor<InspectorGuiTurre
         gui.AddDefaultFields();
     }
 
-    protected override void OnAdded(InspectorTarget<InspectorGuiTurret> target) =>
-        target.Set(s => s.Range, built);
+    protected override void OnAdded(InspectorTarget<InspectorGuiTurret> target) => target.Set(s => s.Range, built);
 }

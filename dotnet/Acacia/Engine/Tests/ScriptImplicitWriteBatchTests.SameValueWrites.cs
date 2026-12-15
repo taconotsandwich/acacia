@@ -1,8 +1,9 @@
 using Xunit;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptImplicitWriteBatchTests {
 
+public sealed partial class ScriptImplicitWriteBatchTests
+{
     [Fact]
     public void SameValueDynamicWriteSendsNoPatchAndAllocatesNoBatch()
     {
@@ -51,10 +52,8 @@ public sealed partial class ScriptImplicitWriteBatchTests {
         Assert.Empty(exchange.Operations);
         Assert.Equal(
             new byte[] { 0x10, 0, 0, 0, 0, 0, 0, 0 },
-            owner.ReadFixedBytes(
-                FixedReferenceField,
-                0,
-                sizeof(ulong)).ToArray());
+            owner.ReadFixedBytes(FixedReferenceField, 0, sizeof(ulong)).ToArray()
+        );
     }
 
     [Fact]
@@ -114,7 +113,8 @@ public sealed partial class ScriptImplicitWriteBatchTests {
         Assert.Equal(["FETCH:2", "FETCH:1", "PATCH:1"], exchange.Operations);
         ScriptOwnerCache refreshed = ScriptOwnerCache.For(
             ImplicitBatchExchange.Owner,
-            new ScriptPacketTransport(exchange));
+            new ScriptPacketTransport(exchange)
+        );
         Assert.Equal([value], refreshed.DynamicField(FieldA).Bytes);
     }
 

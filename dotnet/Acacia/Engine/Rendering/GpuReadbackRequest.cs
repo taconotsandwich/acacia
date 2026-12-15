@@ -18,7 +18,11 @@ public sealed class GpuReadbackRequest : IDisposable
         if (handle == 0)
             throw new ArgumentException("Readback handle must be non-zero.", nameof(handle));
         if (byteLength < 0)
-            throw new ArgumentOutOfRangeException(nameof(byteLength), byteLength, "Readback byte length must be non-negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(byteLength),
+                byteLength,
+                "Readback byte length must be non-negative."
+            );
         _handle = handle;
         _ownsHandle = ownsHandle;
         _byteLength = byteLength;
@@ -29,7 +33,8 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_released) return false;
+            if (_released)
+                return false;
             return PollStatus() == 1; // ReadbackStatus::Done
         }
     }
@@ -39,7 +44,8 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_released) return false;
+            if (_released)
+                return false;
             return PollStatus() == 2; // ReadbackStatus::Error
         }
     }
@@ -47,7 +53,8 @@ public sealed class GpuReadbackRequest : IDisposable
     /// <summary>
     /// Get the readback data as a new array. Caller specifies expected element count.
     /// </summary>
-    public T[] GetData<T>(int count) where T : unmanaged
+    public T[] GetData<T>(int count)
+        where T : unmanaged
     {
         if (_released)
             throw new ObjectDisposedException(nameof(GpuReadbackRequest));
@@ -65,7 +72,8 @@ public sealed class GpuReadbackRequest : IDisposable
     /// <summary>
     /// Get the readback data into a caller-provided span.
     /// </summary>
-    public void GetData<T>(Span<T> dest) where T : unmanaged
+    public void GetData<T>(Span<T> dest)
+        where T : unmanaged
     {
         if (_released)
             throw new ObjectDisposedException(nameof(GpuReadbackRequest));
@@ -79,7 +87,8 @@ public sealed class GpuReadbackRequest : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, _byteLength),
-                    "failed to read GPU readback data");
+                    "failed to read GPU readback data"
+                );
             }
         }
     }
@@ -110,9 +119,7 @@ public sealed class GpuReadbackRequest : IDisposable
     private unsafe byte PollStatus()
     {
         byte status;
-        ThrowIfFailed(
-            NativeMethods.acacia_readback_poll(_handle, (nint)(&status)),
-            "failed to poll GPU readback");
+        ThrowIfFailed(NativeMethods.acacia_readback_poll(_handle, (nint)(&status)), "failed to poll GPU readback");
         return status;
     }
 
@@ -122,7 +129,8 @@ public sealed class GpuReadbackRequest : IDisposable
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    private void ValidateSpanShape<T>(int elementCount, string paramName) where T : unmanaged
+    private void ValidateSpanShape<T>(int elementCount, string paramName)
+        where T : unmanaged
     {
         int byteLength;
         try
@@ -135,6 +143,9 @@ public sealed class GpuReadbackRequest : IDisposable
         }
 
         if (byteLength != _byteLength)
-            throw new ArgumentException($"Readback destination must be exactly {_byteLength} bytes, got {byteLength}.", paramName);
+            throw new ArgumentException(
+                $"Readback destination must be exactly {_byteLength} bytes, got {byteLength}.",
+                paramName
+            );
     }
 }

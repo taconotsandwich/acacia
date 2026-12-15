@@ -5,7 +5,8 @@ namespace Acacia.Engine;
 /// <summary>Vertical (local-Y axis) capsule collider component for 2D physics.</summary>
 public sealed partial class CapsuleCollider2D : Collider2D
 {
-    internal CapsuleCollider2D(EntityRef entity) : base(entity) { }
+    internal CapsuleCollider2D(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Half the length of the capsule's straight section along the local-Y axis.</summary>
     [Range(0f, 1000f)]
@@ -18,7 +19,8 @@ public sealed partial class CapsuleCollider2D : Collider2D
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CapsuleCollider2D");
+                    "Failed to read CapsuleCollider2D"
+                );
                 return PhysicsGuards.RequireNonNegative(data.HalfHeight, nameof(HalfHeight));
             }
         }
@@ -30,11 +32,13 @@ public sealed partial class CapsuleCollider2D : Collider2D
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CapsuleCollider2D");
+                    "Failed to read CapsuleCollider2D"
+                );
                 data.HalfHeight = value;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write CapsuleCollider2D");
+                    "Failed to write CapsuleCollider2D"
+                );
             }
         }
     }
@@ -50,7 +54,8 @@ public sealed partial class CapsuleCollider2D : Collider2D
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CapsuleCollider2D");
+                    "Failed to read CapsuleCollider2D"
+                );
                 return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
         }
@@ -62,11 +67,13 @@ public sealed partial class CapsuleCollider2D : Collider2D
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CapsuleCollider2D");
+                    "Failed to read CapsuleCollider2D"
+                );
                 data.Radius = value;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_capsule_collider2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write CapsuleCollider2D");
+                    "Failed to write CapsuleCollider2D"
+                );
             }
         }
     }

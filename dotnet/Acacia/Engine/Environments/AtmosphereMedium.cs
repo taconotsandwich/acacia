@@ -6,7 +6,10 @@ public sealed class AtmosphereMedium
 {
     private FfiAtmosphereMedium _data;
 
-    internal AtmosphereMedium(FfiAtmosphereMedium data) { _data = data; }
+    internal AtmosphereMedium(FfiAtmosphereMedium data)
+    {
+        _data = data;
+    }
 
     public unsafe AtmosphereMedium()
     {
@@ -17,9 +20,17 @@ public sealed class AtmosphereMedium
 
     public static AtmosphereMedium Earth => new();
 
-    public float BottomRadius { get => _data.BottomRadius; set => _data.BottomRadius = value; }
+    public float BottomRadius
+    {
+        get => _data.BottomRadius;
+        set => _data.BottomRadius = value;
+    }
 
-    public float TopRadius { get => _data.TopRadius; set => _data.TopRadius = value; }
+    public float TopRadius
+    {
+        get => _data.TopRadius;
+        set => _data.TopRadius = value;
+    }
 
     public Vector3 RayleighScattering
     {
@@ -27,7 +38,11 @@ public sealed class AtmosphereMedium
         set => _data.RayleighScattering = ToFfi(value);
     }
 
-    public float RayleighScaleHeight { get => _data.RayleighScaleHeight; set => _data.RayleighScaleHeight = value; }
+    public float RayleighScaleHeight
+    {
+        get => _data.RayleighScaleHeight;
+        set => _data.RayleighScaleHeight = value;
+    }
 
     public Vector3 MieScattering
     {
@@ -41,9 +56,17 @@ public sealed class AtmosphereMedium
         set => _data.MieAbsorption = ToFfi(value);
     }
 
-    public float MieScaleHeight { get => _data.MieScaleHeight; set => _data.MieScaleHeight = value; }
+    public float MieScaleHeight
+    {
+        get => _data.MieScaleHeight;
+        set => _data.MieScaleHeight = value;
+    }
 
-    public float MieAnisotropy { get => _data.MieAnisotropy; set => _data.MieAnisotropy = value; }
+    public float MieAnisotropy
+    {
+        get => _data.MieAnisotropy;
+        set => _data.MieAnisotropy = value;
+    }
 
     public Vector3 OzoneAbsorption
     {
@@ -51,9 +74,17 @@ public sealed class AtmosphereMedium
         set => _data.OzoneAbsorption = ToFfi(value);
     }
 
-    public float OzonePeakAltitude { get => _data.OzonePeakAltitude; set => _data.OzonePeakAltitude = value; }
+    public float OzonePeakAltitude
+    {
+        get => _data.OzonePeakAltitude;
+        set => _data.OzonePeakAltitude = value;
+    }
 
-    public float OzoneWidth { get => _data.OzoneWidth; set => _data.OzoneWidth = value; }
+    public float OzoneWidth
+    {
+        get => _data.OzoneWidth;
+        set => _data.OzoneWidth = value;
+    }
 
     public Vector3 GroundAlbedo
     {
@@ -98,7 +129,11 @@ public sealed class AtmosphereMedium
         var data = _data;
         FfiMediumSample result;
         Check(NativeMethods.acacia_environment_medium_sample((nint)(&data), altitude, (nint)(&result)));
-        return new MediumSample(ToVector(result.RayleighScattering), ToVector(result.MieScattering), ToVector(result.Extinction));
+        return new MediumSample(
+            ToVector(result.RayleighScattering),
+            ToVector(result.MieScattering),
+            ToVector(result.Extinction)
+        );
     }
 
     public unsafe bool RayHitsGround(float r, float mu)
@@ -150,10 +185,19 @@ public sealed class AtmosphereMedium
     }
 
     public static float RayleighPhase(float cosine) => NativeMethods.acacia_environment_rayleigh_phase(cosine);
-    public static float MiePhase(float cosine, float asymmetry) => NativeMethods.acacia_environment_mie_phase(cosine, asymmetry);
+
+    public static float MiePhase(float cosine, float asymmetry) =>
+        NativeMethods.acacia_environment_mie_phase(cosine, asymmetry);
 
     private static Vector3 ToVector(Vec3 value) => new(value.X, value.Y, value.Z);
-    private static Vec3 ToFfi(Vector3 value) => new() { X = value.X, Y = value.Y, Z = value.Z };
+
+    private static Vec3 ToFfi(Vector3 value) =>
+        new()
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
 
     internal static void Check(StatusCode status)
     {

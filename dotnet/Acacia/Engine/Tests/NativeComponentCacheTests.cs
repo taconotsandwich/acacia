@@ -12,22 +12,16 @@ public class NativeComponentCacheTests
         var entity = new Entity { Bits = 0x0000000100000001UL };
         int created = 0;
 
-        var first = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () =>
-            {
-                created++;
-                return new Rigidbody3D(new EntityRef(entity));
-            });
-        var second = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () =>
-            {
-                created++;
-                return new Rigidbody3D(new EntityRef(entity));
-            });
+        var first = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+        {
+            created++;
+            return new Rigidbody3D(new EntityRef(entity));
+        });
+        var second = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+        {
+            created++;
+            return new Rigidbody3D(new EntityRef(entity));
+        });
 
         Assert.Same(first, second);
         Assert.Equal(1, created);
@@ -40,14 +34,12 @@ public class NativeComponentCacheTests
         var firstGeneration = new Entity { Bits = 0x0000000100000001UL };
         var secondGeneration = new Entity { Bits = 0x0000000200000001UL };
 
-        var first = NativeComponentCache.GetOrCreate(
-            firstGeneration,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(firstGeneration)));
-        var second = NativeComponentCache.GetOrCreate(
-            secondGeneration,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(secondGeneration)));
+        var first = NativeComponentCache.GetOrCreate(firstGeneration, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(firstGeneration))
+        );
+        var second = NativeComponentCache.GetOrCreate(secondGeneration, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(secondGeneration))
+        );
 
         Assert.NotSame(first, second);
     }
@@ -58,14 +50,12 @@ public class NativeComponentCacheTests
         NativeComponentCache.ClearForTests();
         var entity = new Entity { Bits = 0x0000000100000001UL };
 
-        var rigidbody = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
-        var camera = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Camera3D,
-            () => new Camera3D(new EntityRef(entity)));
+        var rigidbody = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
+        var camera = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Camera3D, () =>
+            new Camera3D(new EntityRef(entity))
+        );
 
         Assert.NotSame(rigidbody, camera);
     }
@@ -114,14 +104,16 @@ public class NativeComponentCacheTests
         NativeComponentCache.ClearForTests();
         var entity = new Entity { Bits = 0x0000000100000001UL };
 
-        var source3D = Assert.IsType<AudioSource3D>(NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.AudioSource3D,
-            () => new AudioSource3D(new EntityRef(entity))));
-        var source2D = Assert.IsType<AudioSource2D>(NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.AudioSource2D,
-            () => new AudioSource2D(new EntityRef(entity))));
+        var source3D = Assert.IsType<AudioSource3D>(
+            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.AudioSource3D, () =>
+                new AudioSource3D(new EntityRef(entity))
+            )
+        );
+        var source2D = Assert.IsType<AudioSource2D>(
+            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.AudioSource2D, () =>
+                new AudioSource2D(new EntityRef(entity))
+            )
+        );
 
         Assert.NotSame(source3D, source2D);
         Assert.Same(Transform3D.For(entity), source3D.Transform3D);
@@ -158,15 +150,13 @@ public class NativeComponentCacheTests
         NativeComponentCache.ClearForTests();
         var entity = new Entity { Bits = 0x0000000100000001UL };
 
-        var first = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
+        var first = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
         NativeComponentCache.Remove(entity, ManagedComponentKind.Rigidbody3D);
-        var second = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
+        var second = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
 
         Assert.NotSame(first, second);
     }
@@ -177,25 +167,21 @@ public class NativeComponentCacheTests
         NativeComponentCache.ClearForTests();
         var entity = new Entity { Bits = 0x0000000100000001UL };
 
-        var rigidbody = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
-        var camera = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Camera3D,
-            () => new Camera3D(new EntityRef(entity)));
+        var rigidbody = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
+        var camera = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Camera3D, () =>
+            new Camera3D(new EntityRef(entity))
+        );
 
         NativeComponentCache.RemoveEntity(entity);
 
-        var nextRigidbody = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
-        var nextCamera = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Camera3D,
-            () => new Camera3D(new EntityRef(entity)));
+        var nextRigidbody = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
+        var nextCamera = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Camera3D, () =>
+            new Camera3D(new EntityRef(entity))
+        );
 
         Assert.NotSame(rigidbody, nextRigidbody);
         Assert.NotSame(camera, nextCamera);
@@ -208,31 +194,26 @@ public class NativeComponentCacheTests
         var destroyed = new Entity { Bits = 0x0000000100000001UL };
         var survivor = new Entity { Bits = 0x0000000100000002UL };
 
-        var destroyedRigidbody = NativeComponentCache.GetOrCreate(
-            destroyed,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(destroyed)));
-        NativeComponentCache.GetOrCreate(
-            destroyed,
-            ManagedComponentKind.Camera3D,
-            () => new Camera3D(new EntityRef(destroyed)));
-        var survivorRigidbody = NativeComponentCache.GetOrCreate(
-            survivor,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(survivor)));
+        var destroyedRigidbody = NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(destroyed))
+        );
+        NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Camera3D, () =>
+            new Camera3D(new EntityRef(destroyed))
+        );
+        var survivorRigidbody = NativeComponentCache.GetOrCreate(survivor, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(survivor))
+        );
 
         Assert.Equal((2, 5), NativeComponentCache.CountsForTests());
         ScriptBridge.InvokeEntityDestroyed(destroyed.Bits);
         Assert.Equal((1, 2), NativeComponentCache.CountsForTests());
 
-        var nextDestroyedRigidbody = NativeComponentCache.GetOrCreate(
-            destroyed,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(destroyed)));
-        var nextSurvivorRigidbody = NativeComponentCache.GetOrCreate(
-            survivor,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(survivor)));
+        var nextDestroyedRigidbody = NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(destroyed))
+        );
+        var nextSurvivorRigidbody = NativeComponentCache.GetOrCreate(survivor, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(survivor))
+        );
         Assert.NotSame(destroyedRigidbody, nextDestroyedRigidbody);
         Assert.Same(survivorRigidbody, nextSurvivorRigidbody);
     }

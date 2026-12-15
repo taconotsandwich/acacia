@@ -6,16 +6,22 @@ public abstract class AggregateCollectionScript : AcaciaScript
 {
     [NonSerialized]
     private AggregateValue[] Values = [];
+
     [NonSerialized]
     private List<AggregateValue> Items = [];
+
     [NonSerialized]
     private Dictionary<AggregateKey, int> ByKey = [];
+
     [NonSerialized]
     private Dictionary<int, AggregateValue> ByValue = [];
+
     [NonSerialized]
     private Dictionary<AggregateKey, Node> NodesByKey = [];
+
     [NonSerialized]
     private Dictionary<int, Node> NodesById = [];
+
     [NonSerialized]
     private HashSet<AggregateKey> Keys = [];
 

@@ -3,19 +3,18 @@ namespace Acacia.Engine.Timeline;
 /// <summary>Binder for <see cref="TimelineNestedTimelineClip"/>.</summary>
 public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
+        TimelineTrackCheckpoint.Stateless;
+
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-    public void Evaluate(
-        TimelineEvaluationContext context,
-        TimelineClip clip,
-        float localTime,
-        float normalizedTime)
+    public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineNestedTimelineClip nested)
             throw new ArgumentException(
                 "NestedTimelineTrackBinder requires a TimelineNestedTimelineClip.",
-                nameof(clip));
+                nameof(clip)
+            );
         RequireTimeControl(context.Bindings, nested.TimelineBindingId).SetTime(localTime);
     }
 
@@ -24,7 +23,8 @@ public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITi
         if (clip is not TimelineNestedTimelineClip nested)
             throw new ArgumentException(
                 "NestedTimelineTrackBinder requires a TimelineNestedTimelineClip.",
-                nameof(clip));
+                nameof(clip)
+            );
         RequireTimeControl(context.Bindings, nested.TimelineBindingId).Play();
     }
 
@@ -33,13 +33,12 @@ public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITi
         if (clip is not TimelineNestedTimelineClip nested)
             throw new ArgumentException(
                 "NestedTimelineTrackBinder requires a TimelineNestedTimelineClip.",
-                nameof(clip));
+                nameof(clip)
+            );
         RequireTimeControl(context.Bindings, nested.TimelineBindingId).Stop();
     }
 
-    private static ITimelineTimeControl RequireTimeControl(
-        TimelineBindingSet bindings,
-        TimelineBindingId bindingId)
+    private static ITimelineTimeControl RequireTimeControl(TimelineBindingSet bindings, TimelineBindingId bindingId)
     {
         if (bindings.TryGetTimeControl(bindingId, out var timeControl))
             return timeControl;

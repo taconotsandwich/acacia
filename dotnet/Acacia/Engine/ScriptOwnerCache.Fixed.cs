@@ -55,10 +55,15 @@ internal sealed partial class ScriptOwnerCache
     /// </summary>
     internal void AdoptFixedBlob(ScriptFixedBlob blob)
     {
-        if (_fixedBlobs is not null && blob.Generation != 0 &&
-            (blob.Page != _fixedBlob.Page ||
-             blob.WordOffset != _fixedBlob.WordOffset ||
-             blob.Generation >= _fixedBlob.Generation))
+        if (
+            _fixedBlobs is not null
+            && blob.Generation != 0
+            && (
+                blob.Page != _fixedBlob.Page
+                || blob.WordOffset != _fixedBlob.WordOffset
+                || blob.Generation >= _fixedBlob.Generation
+            )
+        )
         {
             _fixedBlob = blob;
         }
@@ -72,7 +77,8 @@ internal sealed partial class ScriptOwnerCache
         if (width != Unsafe.SizeOf<T>())
         {
             throw new InvalidOperationException(
-                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}.");
+                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}."
+            );
         }
         if (_fixedBlobs is null)
         {
@@ -81,9 +87,7 @@ internal sealed partial class ScriptOwnerCache
             return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(bytes[offset..]));
         }
         RequireActive();
-        Span<byte> buffer = width <= 256
-            ? stackalloc byte[width]
-            : FixedReadScratch(width).AsSpan(0, width);
+        Span<byte> buffer = width <= 256 ? stackalloc byte[width] : FixedReadScratch(width).AsSpan(0, width);
         ReadLiveFixedBlobRange(fieldId, offset, buffer);
         return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(buffer));
     }
@@ -122,7 +126,8 @@ internal sealed partial class ScriptOwnerCache
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         if (width != Unsafe.SizeOf<T>())
             throw new InvalidOperationException(
-                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}.");
+                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}."
+            );
         Span<byte> encoded = stackalloc byte[width];
         Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(encoded), value);
         WriteFixedBytes(fieldId, offset, encoded);
@@ -148,14 +153,16 @@ internal sealed partial class ScriptOwnerCache
         byte[] encoded = value.ToArray();
         if (t_implicitWriteDepth > 0)
         {
-            ImplicitBatchForWrite().Stage(
-                cache,
-                fieldId,
-                isFixed: true,
-                fixedOffset: offset,
-                expectedOwnerRevision: cache.OwnerRevision,
-                expectedFieldRevision: cache.FixedRevision,
-                value: encoded);
+            ImplicitBatchForWrite()
+                .Stage(
+                    cache,
+                    fieldId,
+                    isFixed: true,
+                    fixedOffset: offset,
+                    expectedOwnerRevision: cache.OwnerRevision,
+                    expectedFieldRevision: cache.FixedRevision,
+                    value: encoded
+                );
             cache._pendingFixedBytes ??= fixedBytes.ToArray();
             encoded.CopyTo(cache._pendingFixedBytes, offset);
             cache.InvalidateResolvedFixedReferences();
@@ -169,7 +176,8 @@ internal sealed partial class ScriptOwnerCache
         {
             cache.CommitPatches(
                 [new ScriptFieldPatch(fieldId, cache.FixedRevision, ScriptMutationPatchFlags.None, encoded)],
-                fixedFieldIds: [fieldId]);
+                fixedFieldIds: [fieldId]
+            );
         }
         catch
         {
@@ -238,11 +246,10 @@ internal sealed partial class ScriptOwnerCache
         if (status != StatusCode.Ok)
         {
             throw new ScriptPacketException(
-                status == StatusCode.InvalidHandle
-                    ? ScriptPacketStatus.IdentityMismatch
-                    : ScriptPacketStatus.NotFound,
+                status == StatusCode.InvalidHandle ? ScriptPacketStatus.IdentityMismatch : ScriptPacketStatus.NotFound,
                 fatal: false,
-                $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} has no live fixed-field blob: {status}.");
+                $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} has no live fixed-field blob: {status}."
+            );
         }
         _fixedBlob = blob;
         return blob;
@@ -278,7 +285,8 @@ internal sealed partial class ScriptOwnerCache
             throw new ScriptPacketException(
                 ScriptPacketStatus.NotFound,
                 fatal: false,
-                $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob during read.");
+                $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob during read."
+            );
         }
     }
 
@@ -287,9 +295,10 @@ internal sealed partial class ScriptOwnerCache
         IScriptFixedBlobHost host = _fixedBlobs!;
         ScriptFixedBlob blob = EnsureLiveFixedBlob();
         ValidateFixedRange(checked((int)blob.Length), offset, value.Length, fieldId);
-        Span<byte> previous = value.Length <= 256
-            ? stackalloc byte[value.Length]
-            : FixedReadScratch(value.Length).AsSpan(0, value.Length);
+        Span<byte> previous =
+            value.Length <= 256
+                ? stackalloc byte[value.Length]
+                : FixedReadScratch(value.Length).AsSpan(0, value.Length);
         if (!previous.IsEmpty && !host.TryRead(blob, offset, previous))
         {
             blob = LookupLiveFixedBlob();
@@ -299,7 +308,8 @@ internal sealed partial class ScriptOwnerCache
                 throw new ScriptPacketException(
                     ScriptPacketStatus.NotFound,
                     fatal: false,
-                    $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob before write.");
+                    $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob before write."
+                );
             }
         }
         if (previous.SequenceEqual(value))
@@ -314,7 +324,8 @@ internal sealed partial class ScriptOwnerCache
                 throw new ScriptPacketException(
                     ScriptPacketStatus.NotFound,
                     fatal: false,
-                    $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob during write.");
+                    $"Script owner {Owner.EntityBits:X}/{Owner.TypeId:X} lost its live fixed-field blob during write."
+                );
             }
         }
     }
@@ -399,11 +410,7 @@ internal sealed partial class ScriptOwnerCache
         }
     }
 
-    private readonly record struct FixedBlobWrite(
-        uint FieldId,
-        int Offset,
-        int Length,
-        int ShadowStart);
+    private readonly record struct FixedBlobWrite(uint FieldId, int Offset, int Length, int ShadowStart);
 
     private sealed class FixedBlobWriteLog
     {
@@ -426,8 +433,7 @@ internal sealed partial class ScriptOwnerCache
             return start;
         }
 
-        internal ReadOnlySpan<byte> Shadow(FixedBlobWrite write)
-            => _shadow.AsSpan(write.ShadowStart, write.Length);
+        internal ReadOnlySpan<byte> Shadow(FixedBlobWrite write) => _shadow.AsSpan(write.ShadowStart, write.Length);
 
         internal void Reset()
         {

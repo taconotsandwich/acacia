@@ -10,10 +10,7 @@ namespace Acacia.SourceGenerator
         public string DefaultValueJson { get; }
         public string? DescriptorDefaultValueJson { get; }
 
-        public FieldDefaultInfo(
-            bool hasInitializer,
-            string defaultValueJson,
-            string? descriptorDefaultValueJson)
+        public FieldDefaultInfo(bool hasInitializer, string defaultValueJson, string? descriptorDefaultValueJson)
         {
             HasInitializer = hasInitializer;
             DefaultValueJson = defaultValueJson;

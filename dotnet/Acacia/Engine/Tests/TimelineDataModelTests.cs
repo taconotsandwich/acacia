@@ -131,12 +131,9 @@ public class TimelineDataModelTests
         var asset = Asset(
             duration: 10f,
             tracks: new[] { t },
-            markers: new[]
-            {
-                Marker("End", 8f),
-                Marker("Start", 2f),
-            },
-            groups: new[] { Group("CameraGroup", "Camera", new[] { new TimelineTrackId("Pos") }) });
+            markers: new[] { Marker("End", 8f), Marker("Start", 2f) },
+            groups: new[] { Group("CameraGroup", "Camera", new[] { new TimelineTrackId("Pos") }) }
+        );
 
         Assert.Equal(TimelineDefinition.SchemaId, asset.Schema);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
@@ -153,9 +150,7 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineAsset_NegativeOrNonFiniteDuration_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Asset(-1f));
-        Assert.Throws<ArgumentException>(() =>
-            Asset(float.PositiveInfinity));
+        Assert.Throws<ArgumentException>(() => Asset(-1f));
+        Assert.Throws<ArgumentException>(() => Asset(float.PositiveInfinity));
     }
 }

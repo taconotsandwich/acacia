@@ -26,17 +26,23 @@ public sealed class TimelineClipRestoreTests : IDisposable
     public TimelineClipRestoreTests()
     {
         TimelineRegistry.Reset();
-        TimelineRegistry.Register(BuiltinTrackTypeId.Activation.AsHandle(), () => new ActivationBinder(
-            entity => _enabled[entity],
-            (entity, enabled) => _enabled[entity] = enabled));
-        TimelineRegistry.Register(BuiltinTrackTypeId.Control.AsHandle(), () => new ControlTrackBinder(
-            entity => _enabled[entity],
-            (entity, enabled) => _enabled[entity] = enabled,
-            _ => Spawn(),
-            node => _prefabLog.Add($"destroy {_spawned.IndexOf(node) + 1}")));
-        TimelineRegistry.Register(BuiltinTrackTypeId.AnimationOverride.AsHandle(), () => new AnimationOverrideBinder(
-            (_, parameter) => _parameters[parameter],
-            (_, parameter, value) => _parameters[parameter] = value));
+        TimelineRegistry.Register(BuiltinTrackTypeId.Activation.AsHandle(), () =>
+            new ActivationBinder(entity => _enabled[entity], (entity, enabled) => _enabled[entity] = enabled)
+        );
+        TimelineRegistry.Register(BuiltinTrackTypeId.Control.AsHandle(), () =>
+            new ControlTrackBinder(
+                entity => _enabled[entity],
+                (entity, enabled) => _enabled[entity] = enabled,
+                _ => Spawn(),
+                node => _prefabLog.Add($"destroy {_spawned.IndexOf(node) + 1}")
+            )
+        );
+        TimelineRegistry.Register(BuiltinTrackTypeId.AnimationOverride.AsHandle(), () =>
+            new AnimationOverrideBinder(
+                (_, parameter) => _parameters[parameter],
+                (_, parameter, value) => _parameters[parameter] = value
+            )
+        );
     }
 
     public void Dispose() => TimelineRegistry.ResetForPlayExit();
@@ -104,9 +110,12 @@ public sealed class TimelineClipRestoreTests : IDisposable
     public void OverlappingEnableEntityClips_RestoreTheTargetOnceAtTheLastExit(bool enabledBefore)
     {
         _enabled[Target] = enabledBefore;
-        var player = Play(ControlTrack(
-            new TimelineControlClip(new TimelineClipId("A"), 1f, 2f, TargetId, TimelineControlMode.EnableEntity),
-            new TimelineControlClip(new TimelineClipId("B"), 2f, 2f, TargetId, TimelineControlMode.EnableEntity)));
+        var player = Play(
+            ControlTrack(
+                new TimelineControlClip(new TimelineClipId("A"), 1f, 2f, TargetId, TimelineControlMode.EnableEntity),
+                new TimelineControlClip(new TimelineClipId("B"), 2f, 2f, TargetId, TimelineControlMode.EnableEntity)
+            )
+        );
 
         Assert.Equal(new[] { true, true, true, enabledBefore }, EnabledAt(player, 1.5f, 2.5f, 3.5f, 4.5f));
     }
@@ -114,8 +123,11 @@ public sealed class TimelineClipRestoreTests : IDisposable
     [Fact]
     public void SpawnedPrefab_IsDestroyedWhenTheHeadSeeksOutAndWhenThePlayerStops()
     {
-        var player = Play(ControlTrack(
-            new TimelineControlClip(new TimelineClipId("A"), 1f, 2f, PrefabId, TimelineControlMode.SpawnPrefab)));
+        var player = Play(
+            ControlTrack(
+                new TimelineControlClip(new TimelineClipId("A"), 1f, 2f, PrefabId, TimelineControlMode.SpawnPrefab)
+            )
+        );
 
         player.Tick(1.5f);
         player.Seek(0.5f);
@@ -182,7 +194,8 @@ public sealed class TimelineClipRestoreTests : IDisposable
                 RootBindingSlot,
                 new TimelineBindingSlot(TargetId, TimelineBindingKind.Entity, Required: true),
                 new TimelineBindingSlot(PrefabId, TimelineBindingKind.Asset, Required: true),
-            });
+            }
+        );
         var bindings = RootBindings(Target)
             .BindEntity(TargetId, Target)
             .BindAsset(PrefabId, AssetRef<NodeAsset>.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"));

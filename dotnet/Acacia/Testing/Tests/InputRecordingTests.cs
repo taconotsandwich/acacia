@@ -18,9 +18,14 @@ public sealed class InputRecordingTests
         Assert.Equal(0.02f, recording.FixedDelta);
         Assert.Equal(recording.ToJson(), InputRecording.FromJson(recording.ToJson()).ToJson());
         Assert.Throws<ArgumentException>(() => InputRecording.FromJson(Portable.Replace("\"frame\":2", "\"frame\":3")));
-        Assert.Throws<ArgumentException>(() => InputRecording.FromJson(Portable.Replace("\"release_all\"", "\"observe\"")));
+        Assert.Throws<ArgumentException>(() =>
+            InputRecording.FromJson(Portable.Replace("\"release_all\"", "\"observe\""))
+        );
         var context = Context(() => 1, () => (1f / 60, 0.03f));
-        Assert.Throws<InvalidOperationException>(() => { _ = context.Input.Replay(recording); });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = context.Input.Replay(recording);
+        });
         Assert.Empty(context.DrainCommands());
     }
 
@@ -40,7 +45,10 @@ public sealed class InputRecordingTests
         _ = context.DrainCommands().ToArray();
         Task replay = context.Input.Replay(InputRecording.FromJson(recording.ToJson()));
         Assert.Equal("press", Assert.Single(context.DrainCommands()).GetProperty("op").GetString());
-        Assert.Throws<InvalidOperationException>(() => { _ = context.Input.Replay(recording); });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = context.Input.Replay(recording);
+        });
         Assert.Throws<InvalidOperationException>(() => context.Input.BeginRecord());
         frame++;
         loop.Tick();
@@ -63,11 +71,20 @@ public sealed class InputRecordingTests
         context.CaptureEvents();
         fixedDelta = 0.02f;
         Assert.Throws<InvalidOperationException>(() => context.Input.EndRecord());
-        var execution = new TestExecution(TestExecutionTests.Definition(() => new TestInvocation(test =>
-        {
-            test.Input.BeginRecord();
-            return Task.CompletedTask;
-        }, [], [])), context);
+        var execution = new TestExecution(
+            TestExecutionTests.Definition(() =>
+                new TestInvocation(
+                    test =>
+                    {
+                        test.Input.BeginRecord();
+                        return Task.CompletedTask;
+                    },
+                    [],
+                    []
+                )
+            ),
+            context
+        );
         execution.Start();
         Assert.Equal("failed", execution.Status);
         Assert.Contains("unfinished input", Assert.Single(execution.Failures).Message);
@@ -77,12 +94,27 @@ public sealed class InputRecordingTests
     public void BodyFailureStopsPartialRecordingWithoutHidingTheAssertion()
     {
         var context = Context(() => 1);
-        var execution = new TestExecution(TestExecutionTests.Definition(() => new TestInvocation(test =>
-        {
-            test.Input.BeginRecord();
-            Expect.Equal(1, 2, "recording body assertion");
-            return Task.CompletedTask;
-        }, [], [test => { test.Input.ReleaseAll(); return Task.CompletedTask; }])), context);
+        var execution = new TestExecution(
+            TestExecutionTests.Definition(() =>
+                new TestInvocation(
+                    test =>
+                    {
+                        test.Input.BeginRecord();
+                        Expect.Equal(1, 2, "recording body assertion");
+                        return Task.CompletedTask;
+                    },
+                    [],
+                    [
+                        test =>
+                        {
+                            test.Input.ReleaseAll();
+                            return Task.CompletedTask;
+                        },
+                    ]
+                )
+            ),
+            context
+        );
         execution.Start();
         Assert.Equal("failed", execution.Status);
         Assert.Equal("assertion", Assert.Single(execution.Failures).Kind);
@@ -95,19 +127,40 @@ public sealed class InputRecordingTests
         using var loop = new TestEventProbeTests.EngineLoop();
         ulong frame = 1;
         var context = Context(() => frame);
-        var execution = new TestExecution(TestExecutionTests.Definition(() => new TestInvocation(
-            test => test.Input.Replay(InputRecording.FromJson(Portable)), [],
-            [async test => { test.Input.ReleaseAll(); await test.Wait.Frames(4); }])), context);
+        var execution = new TestExecution(
+            TestExecutionTests.Definition(() =>
+                new TestInvocation(
+                    test => test.Input.Replay(InputRecording.FromJson(Portable)),
+                    [],
+                    [
+                        async test =>
+                        {
+                            test.Input.ReleaseAll();
+                            await test.Wait.Frames(4);
+                        },
+                    ]
+                )
+            ),
+            context
+        );
         execution.Start();
         Assert.Equal("press", Assert.Single(context.DrainCommands()).GetProperty("op").GetString());
         execution.Cancel();
         Assert.Equal("release_all", Assert.Single(context.DrainCommands()).GetProperty("op").GetString());
-        for (int index = 0; index < 4; index++) { frame++; loop.Tick(); }
+        for (int index = 0; index < 4; index++)
+        {
+            frame++;
+            loop.Tick();
+        }
         Assert.Equal("canceled", execution.Status);
         Assert.Empty(execution.Failures);
         Assert.Empty(context.DrainCommands());
     }
 
     private static TestContext Context(Func<ulong> frame, Func<(float, float)>? clock = null) =>
-        new(_ => throw new InvalidOperationException(), () => (frame(), frame()), runtimeClock: clock ?? (() => (1f / 60, 0.02f)));
+        new(
+            _ => throw new InvalidOperationException(),
+            () => (frame(), frame()),
+            runtimeClock: clock ?? (() => (1f / 60, 0.02f))
+        );
 }

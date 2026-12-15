@@ -48,11 +48,14 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference writeDynamicSet,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
-        foreach (IGrouping<FieldDefinition, (ReferenceObjectWeavePlan Plan, ReferenceScratchFieldPlan Field)>
-                 group in plans.SelectMany(plan => plan.Fields.Select(field => (plan, field)))
-                     .GroupBy(item => item.field.Woven.Field))
+        foreach (
+            IGrouping<FieldDefinition, (ReferenceObjectWeavePlan Plan, ReferenceScratchFieldPlan Field)> group in plans
+                .SelectMany(plan => plan.Fields.Select(field => (plan, field)))
+                .GroupBy(item => item.field.Woven.Field)
+        )
         {
             CreateReferenceScratchPropertyVariants(
                 module,
@@ -63,12 +66,18 @@ public sealed partial class Tier1FieldWeavePass
                 readFixedBoxed,
                 writeFixedBoxed,
                 readReference,
-                writeReference);
+                writeReference
+            );
         }
 
-        foreach (IGrouping<FieldDefinition, (ReferenceObjectWeavePlan Plan, ReferenceDynamicStringFieldPlan Field)>
-                 group in plans.SelectMany(plan => plan.DynamicStrings.Select(field => (plan, field)))
-                     .GroupBy(item => item.field.Woven.Field))
+        foreach (
+            IGrouping<
+                FieldDefinition,
+                (ReferenceObjectWeavePlan Plan, ReferenceDynamicStringFieldPlan Field)
+            > group in plans
+                .SelectMany(plan => plan.DynamicStrings.Select(field => (plan, field)))
+                .GroupBy(item => item.field.Woven.Field)
+        )
         {
             (ReferenceObjectWeavePlan Plan, ReferenceDynamicStringFieldPlan Field) first = group.First();
             CreateReferenceDynamicStringProperty(
@@ -77,7 +86,8 @@ public sealed partial class Tier1FieldWeavePass
                 first.Field,
                 isDetached,
                 readDynamicString,
-                writeDynamicString);
+                writeDynamicString
+            );
             foreach ((ReferenceObjectWeavePlan _, ReferenceDynamicStringFieldPlan duplicate) in group.Skip(1))
             {
                 duplicate.Woven.Getter = first.Field.Woven.Getter;
@@ -120,9 +130,7 @@ public sealed partial class Tier1FieldWeavePass
             var newDictionaries = new List<ReferenceDictionaryFieldPlan>();
             foreach (ReferenceDictionaryFieldPlan field in plan.Dictionaries)
             {
-                if (dictionaries.TryGetValue(
-                        field.Woven.Field,
-                        out ReferenceDictionaryFieldPlan? canonical))
+                if (dictionaries.TryGetValue(field.Woven.Field, out ReferenceDictionaryFieldPlan? canonical))
                 {
                     CopyReferenceDictionaryPlan(canonical, field);
                 }
@@ -143,8 +151,8 @@ public sealed partial class Tier1FieldWeavePass
                     newSets.Add(field);
                 }
             }
-            List<WovenAggregateField> newAggregates = plan.Aggregates
-                .Where(aggregate => aggregates.Add(aggregate.Field))
+            List<WovenAggregateField> newAggregates = plan
+                .Aggregates.Where(aggregate => aggregates.Add(aggregate.Field))
                 .ToList();
             var physical = new ReferenceObjectWeavePlan(
                 plan.Type,
@@ -156,7 +164,8 @@ public sealed partial class Tier1FieldWeavePass
                 newLists,
                 newDictionaries,
                 newSets,
-                Array.Empty<WovenAggregateField>())
+                Array.Empty<WovenAggregateField>()
+            )
             {
                 AttachmentField = plan.AttachmentField,
             };
@@ -185,7 +194,8 @@ public sealed partial class Tier1FieldWeavePass
                 runtime,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
             foreach (WovenAggregateField aggregate in newAggregates)
             {
                 var aggregatePhysical = new ReferenceObjectWeavePlan(
@@ -198,7 +208,8 @@ public sealed partial class Tier1FieldWeavePass
                     Array.Empty<ReferenceListFieldPlan>(),
                     Array.Empty<ReferenceDictionaryFieldPlan>(),
                     Array.Empty<ReferenceSetFieldPlan>(),
-                    new[] { aggregate })
+                    new[] { aggregate }
+                )
                 {
                     AttachmentField = plan.AttachmentField,
                 };
@@ -220,14 +231,13 @@ public sealed partial class Tier1FieldWeavePass
                     writeDynamicSet,
                     valueWriterType,
                     valueWriterWriteCollectionValue,
-                    valueWriterWriteReferenceAggregateCollectionValue);
+                    valueWriterWriteReferenceAggregateCollectionValue
+                );
             }
         }
     }
 
-    private static void CopyReferenceArrayPlan(
-        ReferenceArrayFieldPlan source,
-        ReferenceArrayFieldPlan destination)
+    private static void CopyReferenceArrayPlan(ReferenceArrayFieldPlan source, ReferenceArrayFieldPlan destination)
     {
         destination.Woven.Getter = source.Woven.Getter;
         destination.Woven.Setter = source.Woven.Setter;
@@ -237,9 +247,7 @@ public sealed partial class Tier1FieldWeavePass
         destination.ValueEncoder = source.ValueEncoder;
     }
 
-    private static void CopyReferenceListPlan(
-        ReferenceListFieldPlan source,
-        ReferenceListFieldPlan destination)
+    private static void CopyReferenceListPlan(ReferenceListFieldPlan source, ReferenceListFieldPlan destination)
     {
         destination.Woven.ShimCache = source.Woven.ShimCache;
         destination.Woven.ShimGetter = source.Woven.ShimGetter;
@@ -249,7 +257,8 @@ public sealed partial class Tier1FieldWeavePass
 
     private static void CopyReferenceDictionaryPlan(
         ReferenceDictionaryFieldPlan source,
-        ReferenceDictionaryFieldPlan destination)
+        ReferenceDictionaryFieldPlan destination
+    )
     {
         destination.Woven.ShimCache = source.Woven.ShimCache;
         destination.Woven.ShimGetter = source.Woven.ShimGetter;
@@ -258,9 +267,7 @@ public sealed partial class Tier1FieldWeavePass
         destination.ValueEncoder = source.ValueEncoder;
     }
 
-    private static void CopyReferenceSetPlan(
-        ReferenceSetFieldPlan source,
-        ReferenceSetFieldPlan destination)
+    private static void CopyReferenceSetPlan(ReferenceSetFieldPlan source, ReferenceSetFieldPlan destination)
     {
         destination.Woven.ShimCache = source.Woven.ShimCache;
         destination.Woven.ShimGetter = source.Woven.ShimGetter;
@@ -269,19 +276,22 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static List<ReferenceAttachmentGroup> BuildReferenceAttachmentGroups(
-        IReadOnlyList<ReferenceObjectWeavePlan> plans)
+        IReadOnlyList<ReferenceObjectWeavePlan> plans
+    )
     {
         var byOwner = new Dictionary<TypeDefinition, ReferenceAttachmentGroup>();
-        foreach (ReferenceObjectWeavePlan plan in plans.OrderBy(
-                     candidate => candidate.Manifest.FullName,
-                     StringComparer.Ordinal))
+        foreach (
+            ReferenceObjectWeavePlan plan in plans.OrderBy(
+                candidate => candidate.Manifest.FullName,
+                StringComparer.Ordinal
+            )
+        )
         {
             TypeDefinition owner = plan.Type;
             while (owner.BaseType is not null)
             {
                 TypeDefinition? candidate = SafeResolve(owner.BaseType);
-                if (candidate is null || candidate.Module != owner.Module ||
-                    candidate.FullName == "System.Object")
+                if (candidate is null || candidate.Module != owner.Module || candidate.FullName == "System.Object")
                 {
                     break;
                 }
@@ -294,26 +304,28 @@ public sealed partial class Tier1FieldWeavePass
             }
             group.Plans.Add(plan);
         }
-        return byOwner.Values.OrderBy(
-            group => group.Owner.FullName,
-            StringComparer.Ordinal).ToList();
+        return byOwner.Values.OrderBy(group => group.Owner.FullName, StringComparer.Ordinal).ToList();
     }
 
     private static MethodDefinition CreateReferenceClearHelper(
         ModuleDefinition module,
         ReferenceObjectWeavePlan plan,
-        MethodReference clearCollectionScratch)
+        MethodReference clearCollectionScratch
+    )
     {
         var method = new MethodDefinition(
             $"<Clear_{plan.Manifest.TypeId:X16}>k__AcaciaReferenceScratch",
             MethodAttributes.Assembly | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         ILProcessor il = method.Body.GetILProcessor();
-        foreach (FieldDefinition field in plan.Fields
-                     .Select(item => item.Woven.Field)
-                     .Concat(plan.CollectionScratchFields())
-                     .Concat(plan.CollectionCacheFields())
-                     .Distinct())
+        foreach (
+            FieldDefinition field in plan
+                .Fields.Select(item => item.Woven.Field)
+                .Concat(plan.CollectionScratchFields())
+                .Concat(plan.CollectionCacheFields())
+                .Distinct()
+        )
         {
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldflda, field);
@@ -333,26 +345,27 @@ public sealed partial class Tier1FieldWeavePass
         string name,
         TypeReference? parameterType,
         MethodAttributes attributes,
-        Func<ReferenceObjectWeavePlan, MethodDefinition> selectTarget)
+        Func<ReferenceObjectWeavePlan, MethodDefinition> selectTarget
+    )
     {
         var method = new MethodDefinition(name, attributes, module.TypeSystem.Void);
         if (parameterType is not null)
         {
-            method.Parameters.Add(new ParameterDefinition(
-                "writer",
-                ParameterAttributes.None,
-                parameterType));
+            method.Parameters.Add(new ParameterDefinition("writer", ParameterAttributes.None, parameterType));
         }
         MethodReference getType = module.ImportReference(
-            typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!);
+            typeof(object).GetMethod(nameof(object.GetType), Type.EmptyTypes)!
+        );
         MethodReference getTypeFromHandle = module.ImportReference(
-            typeof(Type).GetMethod(
-                nameof(Type.GetTypeFromHandle),
-                new[] { typeof(RuntimeTypeHandle) })!);
+            typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!
+        );
         ILProcessor il = method.Body.GetILProcessor();
-        foreach (ReferenceObjectWeavePlan plan in group.Plans.OrderBy(
-                     candidate => candidate.Manifest.FullName,
-                     StringComparer.Ordinal))
+        foreach (
+            ReferenceObjectWeavePlan plan in group.Plans.OrderBy(
+                candidate => candidate.Manifest.FullName,
+                StringComparer.Ordinal
+            )
+        )
         {
             Instruction next = il.Create(OpCodes.Nop);
             il.Emit(OpCodes.Ldarg_0);
@@ -367,16 +380,18 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Castclass, plan.ClosedType);
             if (parameterType is not null)
                 il.Emit(OpCodes.Ldarg_1);
-            il.Emit(
-                OpCodes.Call,
-                CloseReferencePlanMethod(module, target, plan.ClosedType));
+            il.Emit(OpCodes.Call, CloseReferencePlanMethod(module, target, plan.ClosedType));
             il.Emit(OpCodes.Ret);
             il.Append(next);
         }
-        il.Emit(OpCodes.Ldstr,
-            $"runtime type is not one of the closed reference layouts woven for '{group.Owner.FullName}'.");
-        il.Emit(OpCodes.Newobj, module.ImportReference(
-            typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!));
+        il.Emit(
+            OpCodes.Ldstr,
+            $"runtime type is not one of the closed reference layouts woven for '{group.Owner.FullName}'."
+        );
+        il.Emit(
+            OpCodes.Newobj,
+            module.ImportReference(typeof(InvalidOperationException).GetConstructor(new[] { typeof(string) })!)
+        );
         il.Emit(OpCodes.Throw);
         group.Owner.Methods.Add(method);
         return method;
@@ -385,7 +400,8 @@ public sealed partial class Tier1FieldWeavePass
     private static MethodReference CloseReferencePlanMethod(
         ModuleDefinition module,
         MethodDefinition method,
-        TypeReference closedDeclaringType)
+        TypeReference closedDeclaringType
+    )
     {
         if (!method.DeclaringType.HasGenericParameters)
             return method;
@@ -395,7 +411,8 @@ public sealed partial class Tier1FieldWeavePass
         var closed = new MethodReference(
             method.Name,
             module.ImportReference(InflateTypeReference(method.ReturnType, context)),
-            module.ImportReference(closedDeclaringType))
+            module.ImportReference(closedDeclaringType)
+        )
         {
             HasThis = method.HasThis,
             ExplicitThis = method.ExplicitThis,
@@ -403,10 +420,13 @@ public sealed partial class Tier1FieldWeavePass
         };
         foreach (ParameterDefinition parameter in method.Parameters)
         {
-            closed.Parameters.Add(new ParameterDefinition(
-                parameter.Name,
-                parameter.Attributes,
-                module.ImportReference(InflateTypeReference(parameter.ParameterType, context))));
+            closed.Parameters.Add(
+                new ParameterDefinition(
+                    parameter.Name,
+                    parameter.Attributes,
+                    module.ImportReference(InflateTypeReference(parameter.ParameterType, context))
+                )
+            );
         }
         return closed;
     }
@@ -422,5 +442,4 @@ public sealed partial class Tier1FieldWeavePass
         internal List<ReferenceObjectWeavePlan> Plans { get; } = new();
         internal FieldDefinition AttachmentField { get; set; } = null!;
     }
-
 }

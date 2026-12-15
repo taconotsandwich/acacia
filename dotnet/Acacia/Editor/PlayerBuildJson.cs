@@ -25,7 +25,8 @@ internal static class PlayerBuildJson
             OutputPath: build.GetProperty("outputPath").GetString() ?? string.Empty,
             StartupNodeAsset: build.GetProperty("startupNodeAsset").GetString() ?? string.Empty,
             Development: !release,
-            Aot: aot.ValueKind == JsonValueKind.Null ? null : aot.GetBoolean());
+            Aot: aot.ValueKind == JsonValueKind.Null ? null : aot.GetBoolean()
+        );
     }
 
     public static BuildReport Report(JsonElement report)
@@ -44,22 +45,24 @@ internal static class PlayerBuildJson
             OutputPath: profile.OutputPath,
             TimeSpan.FromMilliseconds(report.GetProperty("durationMs").GetInt64()),
             Array.Empty<string>(),
-            report.GetProperty("errors").EnumerateArray().Select(error => error.GetString() ?? string.Empty).ToArray());
+            report.GetProperty("errors").EnumerateArray().Select(error => error.GetString() ?? string.Empty).ToArray()
+        );
     }
 
-    private static BuildTarget Target(string token) => token switch
-    {
-        "windows" => BuildTarget.Windows,
-        "macos" => BuildTarget.MacOS,
-        "linux" => BuildTarget.Linux,
-        "steamos" => BuildTarget.SteamOS,
-        "fedora" => BuildTarget.Fedora,
-        "ubuntu" => BuildTarget.Ubuntu,
-        "web" => BuildTarget.Web,
-        "ios" => BuildTarget.Ios,
-        "ios-sim" => BuildTarget.IosSimulator,
-        "android" => BuildTarget.Android,
-        "bare" => BuildTarget.Bare,
-        _ => throw new ArgumentException($"Unknown build target '{token}'."),
-    };
+    private static BuildTarget Target(string token) =>
+        token switch
+        {
+            "windows" => BuildTarget.Windows,
+            "macos" => BuildTarget.MacOS,
+            "linux" => BuildTarget.Linux,
+            "steamos" => BuildTarget.SteamOS,
+            "fedora" => BuildTarget.Fedora,
+            "ubuntu" => BuildTarget.Ubuntu,
+            "web" => BuildTarget.Web,
+            "ios" => BuildTarget.Ios,
+            "ios-sim" => BuildTarget.IosSimulator,
+            "android" => BuildTarget.Android,
+            "bare" => BuildTarget.Bare,
+            _ => throw new ArgumentException($"Unknown build target '{token}'."),
+        };
 }

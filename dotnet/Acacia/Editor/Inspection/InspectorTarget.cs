@@ -27,8 +27,7 @@ public sealed class InspectorTarget<T>
     internal bool ReadOnly { get; set; }
 
     /// <summary>The path of <paramref name="field"/>, as a hook's <c>changed</c> names it.</summary>
-    public PropertyPath Path<TValue>(Expression<Func<T, TValue>> field) =>
-        new(FieldPath.Of(field).Text);
+    public PropertyPath Path<TValue>(Expression<Func<T, TValue>> field) => new(FieldPath.Of(field).Text);
 
     public TValue Get<TValue>(Expression<Func<T, TValue>> field)
     {
@@ -45,8 +44,9 @@ public sealed class InspectorTarget<T>
         if (ReadOnly)
         {
             throw new InvalidOperationException(
-                "Validate and GetFrameBounds may not set fields; Validate may return " +
-                "ValidationResult.Refuse with a fix that sets them.");
+                "Validate and GetFrameBounds may not set fields; Validate may return "
+                    + "ValidationResult.Refuse with a fix that sets them."
+            );
         }
 
         var path = FieldPath.Of(field);

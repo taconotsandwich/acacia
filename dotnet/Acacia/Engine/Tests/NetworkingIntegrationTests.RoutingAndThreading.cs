@@ -26,7 +26,6 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class NetworkingIntegrationTests
 {
-
     [Fact]
     public void StateMachine_GeneratedRpcRequiresLiveScriptAttachment()
     {
@@ -41,10 +40,10 @@ public sealed partial class NetworkingIntegrationTests
         using NetSession session = NetSession.Create();
         var ping = new Ping { Seq = 1 };
 
+        Assert.Throws<InvalidOperationException>(() => session.Send(in ping, SendTarget.AllExceptOwner));
         Assert.Throws<InvalidOperationException>(() =>
-            session.Send(in ping, SendTarget.AllExceptOwner));
-        Assert.Throws<InvalidOperationException>(() =>
-            session.Send(in ping, SendTarget.AllExceptOwner, ChannelKind.ReliableOrdered));
+            session.Send(in ping, SendTarget.AllExceptOwner, ChannelKind.ReliableOrdered)
+        );
     }
 
     [Fact]
@@ -104,7 +103,8 @@ public sealed partial class NetworkingIntegrationTests
         bytes.CopyTo(withTrailingByte, 0);
 
         Assert.Throws<InvalidOperationException>(() =>
-            global::Acacia.Engine.Generated.Ack_Net.Decode(withTrailingByte));
+            global::Acacia.Engine.Generated.Ack_Net.Decode(withTrailingByte)
+        );
 
         Assert.False(NetTypeRegistry.TryDecode<Ack>(withTrailingByte, out _));
     }
@@ -139,15 +139,21 @@ public sealed partial class NetworkingIntegrationTests
         using NetSession session = NetSession.Create();
         using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
             new[] { new byte[] { 1 } },
-            new byte[] { 2 });
+            new byte[] { 2 }
+        );
 
-        Assert.Throws<InvalidOperationException>(() => session.StartServer(
-            NetworkServerOptions.Quic(7443, identity, NewAuthenticator(), "127.0.0.1")));
-        Assert.Throws<InvalidOperationException>(() => session.StartClient(
-            NetworkClientOptions.Quic(
-                NetworkEndpoint.Quic("127.0.0.1", 7443),
-                QuicClientTrust.WebPki("localhost"),
-                NewCredentials())));
+        Assert.Throws<InvalidOperationException>(() =>
+            session.StartServer(NetworkServerOptions.Quic(7443, identity, NewAuthenticator(), "127.0.0.1"))
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            session.StartClient(
+                NetworkClientOptions.Quic(
+                    NetworkEndpoint.Quic("127.0.0.1", 7443),
+                    QuicClientTrust.WebPki("localhost"),
+                    NewCredentials()
+                )
+            )
+        );
 
         Assert.False(session.IsServer);
         Assert.False(session.IsClient);
@@ -161,21 +167,20 @@ public sealed partial class NetworkingIntegrationTests
             return;
 
         ushort port = PickFreePort();
-        using QuicLocalDevelopmentIdentity developmentIdentity =
-            QuicLocalDevelopmentIdentity.Generate();
+        using QuicLocalDevelopmentIdentity developmentIdentity = QuicLocalDevelopmentIdentity.Generate();
         using NetSession host = NetSession.CreateStandalone();
         var received = new List<uint>();
-        using IDisposable subscription = host.OnMessage<Ping>((from, ping) =>
-        {
-            Assert.Equal(ClientId.None, from);
-            received.Add(ping.Seq);
-        });
+        using IDisposable subscription = host.OnMessage<Ping>(
+            (from, ping) =>
+            {
+                Assert.Equal(ClientId.None, from);
+                received.Add(ping.Seq);
+            }
+        );
 
-        host.StartHost(NetworkServerOptions.Quic(
-            port,
-            developmentIdentity.ServerIdentity,
-            NewAuthenticator(),
-            "127.0.0.1"));
+        host.StartHost(
+            NetworkServerOptions.Quic(port, developmentIdentity.ServerIdentity, NewAuthenticator(), "127.0.0.1")
+        );
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
 
@@ -204,18 +209,16 @@ public sealed partial class NetworkingIntegrationTests
 
         for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
         {
-            Assert.Equal((uint)NetError.None, host.SendRaw(
-                ClientId.None,
-                PingTypeId,
-                ChannelKind.ReliableOrdered,
-                payload));
+            Assert.Equal(
+                (uint)NetError.None,
+                host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
+            );
         }
 
-        Assert.Equal((uint)NetError.Backpressure, host.SendRaw(
-            ClientId.None,
-            PingTypeId,
-            ChannelKind.ReliableOrdered,
-            payload));
+        Assert.Equal(
+            (uint)NetError.Backpressure,
+            host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -248,8 +251,9 @@ public sealed partial class NetworkingIntegrationTests
         _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
 
         Assert.Equal(ChannelKind.Unreliable, NetTypeRegistry.GetChannel<UnreliableNotice>());
-        var entry = global::Acacia.Engine.Generated.NetworkRegistration.Messages
-            .Single(item => item.TypeFullName == "Acacia.Engine.Tests.UnreliableNotice");
+        var entry = global::Acacia.Engine.Generated.NetworkRegistration.Messages.Single(item =>
+            item.TypeFullName == "Acacia.Engine.Tests.UnreliableNotice"
+        );
         Assert.Equal((byte)ChannelKind.Unreliable, entry.DefaultChannel);
     }
 
@@ -327,9 +331,7 @@ public sealed partial class NetworkingIntegrationTests
         using NetSession session = NetSession.CreateDefault();
         var client = new ClientId(1);
 
-        Assert.Equal(
-            (uint)NetError.NotConnected,
-            session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4]));
+        Assert.Equal((uint)NetError.NotConnected, session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4]));
         Assert.False(session.TryGetAuthenticatedIdentity(client, out JoinTicketIdentity? identity));
         Assert.Null(identity);
     }

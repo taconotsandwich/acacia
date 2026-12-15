@@ -16,8 +16,10 @@ public sealed class AudioVoiceMonitor : IDisposable
     {
         ThrowIfDisposed();
         FfiAudioVoiceStatus value;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_monitor_read(_handle, (IntPtr)(&value)),
-            "Audio voice monitor read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_monitor_read(_handle, (IntPtr)(&value)),
+            "Audio voice monitor read failed"
+        );
         return AudioVoiceStatus.FromNative(value);
     }
 
@@ -35,10 +37,11 @@ public sealed class AudioVoiceMonitor : IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_monitor_release(_handle),
-                "Audio voice monitor release failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_monitor_release(_handle),
+                "Audio voice monitor release failed"
+            );
     }
 
-    private void ThrowIfDisposed() =>
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 }

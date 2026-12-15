@@ -19,7 +19,9 @@ public class AnimationRetargetApiTests
         var descriptor = graph.Build();
         Assert.Equal(source, Assert.IsType<AnimationClipNodeDescriptor>(Assert.Single(descriptor.Nodes)).Clip);
 
-        using var reader = new BinaryReader(new MemoryStream(new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes()));
+        using var reader = new BinaryReader(
+            new MemoryStream(new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes())
+        );
         Assert.Equal("ACAG", System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4)));
         _ = reader.ReadUInt16();
         Assert.Equal(0, reader.ReadUInt16());
@@ -51,8 +53,14 @@ public class AnimationRetargetApiTests
         graph.BlendSpace1D(x).Entry(0f, source).Build();
         graph.Output(graph.BlendSpace2D(x, y).Entry(System.Numerics.Vector2.Zero, source).Build());
         var descriptor = graph.Build();
-        Assert.Equal(source, Assert.Single(Assert.IsType<AnimationBlendSpace1DNodeDescriptor>(descriptor.Nodes[0]).Entries).Clip);
-        Assert.Equal(source, Assert.Single(Assert.IsType<AnimationBlendSpace2DNodeDescriptor>(descriptor.Nodes[1]).Entries).Clip);
+        Assert.Equal(
+            source,
+            Assert.Single(Assert.IsType<AnimationBlendSpace1DNodeDescriptor>(descriptor.Nodes[0]).Entries).Clip
+        );
+        Assert.Equal(
+            source,
+            Assert.Single(Assert.IsType<AnimationBlendSpace2DNodeDescriptor>(descriptor.Nodes[1]).Entries).Clip
+        );
         var invalid = new AnimationClipSource(clip, AssetRef<RetargetMapAsset>.Empty);
         Assert.Throws<ArgumentException>(() => graph.Clip(invalid));
         Assert.Throws<ArgumentException>(() => graph.BlendSpace1D(x).Entry(0f, invalid));

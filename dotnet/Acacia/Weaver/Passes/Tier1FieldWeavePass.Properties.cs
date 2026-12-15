@@ -20,7 +20,8 @@ public sealed partial class Tier1FieldWeavePass
             var cacheField = new FieldDefinition(
                 $"<{field.Name}>k__ScriptStringFieldCache",
                 FieldAttributes.Private,
-                api.ScriptStringFieldCache);
+                api.ScriptStringFieldCache
+            );
             woven.DeclaringType.Fields.Add(cacheField);
             woven.CacheField = cacheField;
         }
@@ -28,14 +29,16 @@ public sealed partial class Tier1FieldWeavePass
         var getter = new MethodDefinition(
             "get_" + field.Name,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            fieldType);
+            fieldType
+        );
         EmitGetterBody(module, api, getter, woven);
         woven.DeclaringType.Methods.Add(getter);
 
         var setter = new MethodDefinition(
             "set_" + field.Name,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, fieldType));
         EmitSetterBody(module, api, setter, woven);
         woven.DeclaringType.Methods.Add(setter);
@@ -270,7 +273,8 @@ public sealed partial class Tier1FieldWeavePass
         var getter = new MethodDefinition(
             $"<{field.Name}>k__ArrayGet",
             visibility | MethodAttributes.HideBySig,
-            elementType);
+            elementType
+        );
         getter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
         EmitArrayGetterBody(module, api, getter, woven);
         woven.DeclaringType.Methods.Add(getter);
@@ -279,7 +283,8 @@ public sealed partial class Tier1FieldWeavePass
         var setter = new MethodDefinition(
             $"<{field.Name}>k__ArraySet",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
         setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, elementType));
         EmitArraySetterBody(module, api, setter, woven);
@@ -289,7 +294,8 @@ public sealed partial class Tier1FieldWeavePass
         var length = new MethodDefinition(
             $"<{field.Name}>k__ArrayLen",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Int32);
+            module.TypeSystem.Int32
+        );
         EmitArrayLengthBody(module, api, length, woven);
         woven.DeclaringType.Methods.Add(length);
         woven.Length = length;
@@ -297,14 +303,20 @@ public sealed partial class Tier1FieldWeavePass
         var setAll = new MethodDefinition(
             $"<{field.Name}>k__ArraySetAll",
             visibility | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, arrayType));
         EmitArraySetAllBody(module, api, setAll, woven);
         woven.DeclaringType.Methods.Add(setAll);
         woven.SetAll = setAll;
     }
 
-    private static void EmitArrayGetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenArrayField woven)
+    private static void EmitArrayGetterBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition getter,
+        WovenArrayField woven
+    )
     {
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
@@ -316,14 +328,8 @@ public sealed partial class Tier1FieldWeavePass
             case ElementMarshalKind.Aggregate:
                 if (woven.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        woven.AggregateCodec,
-                        woven.ElementType);
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.ReadReferenceAggregateArrayElement,
-                        woven.ElementType));
+                    EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.ReadReferenceAggregateArrayElement, woven.ElementType));
                 }
                 else
                 {
@@ -332,9 +338,9 @@ public sealed partial class Tier1FieldWeavePass
                         il,
                         woven.AggregateCodec.Decode,
                         new ArrayType(module.TypeSystem.Byte),
-                        woven.ElementType);
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.ReadAggregateArrayElement, woven.ElementType));
+                        woven.ElementType
+                    );
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.ReadAggregateArrayElement, woven.ElementType));
                 }
                 break;
             case ElementMarshalKind.String:
@@ -350,9 +356,7 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Call, GenericMethodOver(api.ReadArrayElementComponent, woven.RefTypeArg));
                 break;
             case ElementMarshalKind.SerializedReference:
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.ReadSerializedReferenceArrayElement,
-                    woven.ElementType));
+                il.Emit(OpCodes.Call, GenericMethodOver(api.ReadSerializedReferenceArrayElement, woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -363,7 +367,12 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ret);
     }
 
-    private static void EmitArraySetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition setter, WovenArrayField woven)
+    private static void EmitArraySetterBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition setter,
+        WovenArrayField woven
+    )
     {
         ILProcessor il = setter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
@@ -376,14 +385,11 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Ldarg_2);
                 if (woven.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        woven.AggregateCodec,
-                        woven.ElementType);
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteReferenceAggregateArrayElement,
-                        woven.ElementType));
+                    EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+                    il.Emit(
+                        OpCodes.Call,
+                        GenericMethodOver(api.WriteReferenceAggregateArrayElement, woven.ElementType)
+                    );
                 }
                 else
                 {
@@ -392,9 +398,9 @@ public sealed partial class Tier1FieldWeavePass
                         il,
                         woven.AggregateCodec.Encode,
                         woven.ElementType,
-                        new ArrayType(module.TypeSystem.Byte));
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteAggregateArrayElement, woven.ElementType));
+                        new ArrayType(module.TypeSystem.Byte)
+                    );
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.WriteAggregateArrayElement, woven.ElementType));
                 }
                 break;
             case ElementMarshalKind.String:
@@ -415,9 +421,7 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.SerializedReference:
                 il.Emit(OpCodes.Ldarg_2);
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteSerializedReferenceArrayElement,
-                    woven.ElementType));
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteSerializedReferenceArrayElement, woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -429,7 +433,12 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ret);
     }
 
-    private static void EmitArrayLengthBody(ModuleDefinition module, WeaveApi api, MethodDefinition length, WovenArrayField woven)
+    private static void EmitArrayLengthBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition length,
+        WovenArrayField woven
+    )
     {
         ILProcessor il = length.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
@@ -437,14 +446,8 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         if (woven.AggregateCodec?.ContainsSerializedReferences == true)
         {
-            EmitReferenceAggregateCodecDelegates(
-                module,
-                il,
-                woven.AggregateCodec,
-                woven.ElementType);
-            il.Emit(OpCodes.Call, GenericMethodOver(
-                api.ReadReferenceAggregateArrayLength,
-                woven.ElementType));
+            EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+            il.Emit(OpCodes.Call, GenericMethodOver(api.ReadReferenceAggregateArrayLength, woven.ElementType));
         }
         else
         {
@@ -453,7 +456,12 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ret);
     }
 
-    private static void EmitArraySetAllBody(ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenArrayField woven)
+    private static void EmitArraySetAllBody(
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition setAll,
+        WovenArrayField woven
+    )
     {
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
@@ -465,14 +473,8 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Ldarg_1);
                 if (woven.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        woven.AggregateCodec,
-                        woven.ElementType);
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteWholeReferenceAggregateArray,
-                        woven.ElementType));
+                    EmitReferenceAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeReferenceAggregateArray, woven.ElementType));
                 }
                 else
                 {
@@ -481,9 +483,9 @@ public sealed partial class Tier1FieldWeavePass
                         il,
                         woven.AggregateCodec.Encode,
                         woven.ElementType,
-                        new ArrayType(module.TypeSystem.Byte));
-                    il.Emit(OpCodes.Call, GenericMethodOver(
-                        api.WriteWholeAggregateArray, woven.ElementType));
+                        new ArrayType(module.TypeSystem.Byte)
+                    );
+                    il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeAggregateArray, woven.ElementType));
                 }
                 break;
             case ElementMarshalKind.String:
@@ -504,9 +506,7 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.SerializedReference:
                 il.Emit(OpCodes.Ldarg_1);
-                il.Emit(OpCodes.Call, GenericMethodOver(
-                    api.WriteWholeSerializedReferenceArray,
-                    woven.ElementType));
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeSerializedReferenceArray, woven.ElementType));
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
@@ -522,8 +522,11 @@ public sealed partial class Tier1FieldWeavePass
     /// Instantiate an open generic array helper (<c>ReadArrayElementValue&lt;T&gt;</c>
     /// and friends) at the field's element type.
     /// </summary>
-    private static MethodReference GenericArrayHelper(ModuleDefinition module, MethodReference open, WovenArrayField woven)
-        => GenericMethodOver(open, woven.ElementType);
+    private static MethodReference GenericArrayHelper(
+        ModuleDefinition module,
+        MethodReference open,
+        WovenArrayField woven
+    ) => GenericMethodOver(open, woven.ElementType);
 
     /// <summary>Instantiate an open generic method at a single explicit type argument.</summary>
     private static MethodReference GenericMethodOver(MethodReference open, params TypeReference[] typeArguments)

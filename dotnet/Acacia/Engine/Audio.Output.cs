@@ -7,16 +7,22 @@ public static unsafe partial class Audio
         get
         {
             int value = NativeMethods.acacia_audio_get_output_fallback_backend();
-            if (value == 255) return null;
+            if (value == 255)
+                return null;
             if (value < 0 || value > byte.MaxValue || !EnumGuards.IsDefined((AudioBackend)value))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio fallback backend read failed"));
             return (AudioBackend)value;
         }
         set
         {
-            if (value is { } backend) EnumGuards.ThrowIfUndefined(backend, nameof(value));
-            AudioInterop.Check(NativeMethods.acacia_audio_set_output_fallback_backend(value is { } selected ? (byte)selected : (byte)255),
-                "Audio fallback backend change failed");
+            if (value is { } backend)
+                EnumGuards.ThrowIfUndefined(backend, nameof(value));
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_set_output_fallback_backend(
+                    value is { } selected ? (byte)selected : (byte)255
+                ),
+                "Audio fallback backend change failed"
+            );
         }
     }
 
@@ -45,16 +51,24 @@ public static unsafe partial class Audio
     }
 
     /// <summary>Request activation after an interruption requiring application consent. Completion raises OnSessionStateChanged. Preserves Paused; refused while the OS interruption is active.</summary>
-    public static void ResumeSession() => AudioInterop.Check(NativeMethods.acacia_audio_resume_session(), "Audio session resume failed");
+    public static void ResumeSession() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_resume_session(), "Audio session resume failed");
 
-    public static IDisposable OnSessionStateChanged(Action<AudioSessionChange> callback) => AudioEventDispatcher.OnSessionStateChanged(callback);
+    public static IDisposable OnSessionStateChanged(Action<AudioSessionChange> callback) =>
+        AudioEventDispatcher.OnSessionStateChanged(callback);
 
-    public static IDisposable OnOutputDeviceChanged(Action callback) => AudioEventDispatcher.OnOutputDeviceChanged(callback);
-    public static IDisposable OnOutputDeviceFailed(Action callback) => AudioEventDispatcher.OnOutputDeviceFailed(callback);
+    public static IDisposable OnOutputDeviceChanged(Action callback) =>
+        AudioEventDispatcher.OnOutputDeviceChanged(callback);
+
+    public static IDisposable OnOutputDeviceFailed(Action callback) =>
+        AudioEventDispatcher.OnOutputDeviceFailed(callback);
 
     /// <summary>Whether this runtime supports explicit output-device selection. This reports API support, not permission or availability of a particular device. Browsers require a realtime context supporting AudioContext.setSinkId.</summary>
-    public static bool OutputDeviceSelectionSupported => AudioInterop.ReadBool(
-        NativeMethods.acacia_audio_output_device_selection_supported(), "Audio output selection capability read failed");
+    public static bool OutputDeviceSelectionSupported =>
+        AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_output_device_selection_supported(),
+            "Audio output selection capability read failed"
+        );
 
     /// <summary>The fixed mixer format used by DSP samples and PCM taps, including offline rendering; null before a renderer is installed.</summary>
     public static AudioPcmFormat? MixFormat
@@ -95,7 +109,14 @@ public static unsafe partial class Audio
                 return null;
             string deviceId = ReadOutputText(NativeMethods.acacia_audio_get_output_device_id);
             string deviceName = ReadOutputText(NativeMethods.acacia_audio_get_output_device_name);
-            return new AudioOutputFormat(deviceId, AudioBackends.Decode(value.Backend), deviceName, value.SampleRate, value.Channels, AudioStreamBuffering.FromNative(value.Buffering));
+            return new AudioOutputFormat(
+                deviceId,
+                AudioBackends.Decode(value.Backend),
+                deviceName,
+                value.SampleRate,
+                value.Channels,
+                AudioStreamBuffering.FromNative(value.Buffering)
+            );
         }
     }
 
@@ -122,16 +143,28 @@ public static unsafe partial class Audio
         byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
         if (deviceId is null)
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device(IntPtr.Zero, 0, selection), "Audio output device switch failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_switch_output_device(IntPtr.Zero, 0, selection),
+                "Audio output device switch failed"
+            );
             return;
         }
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(deviceId, nameof(deviceId));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device((IntPtr)data, bytes.Length, selection), "Audio output device switch failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_switch_output_device((IntPtr)data, bytes.Length, selection),
+                "Audio output device switch failed"
+            );
     }
 
     /// <summary>Opens a named output fed from a bus, post-fader. A failure leaves the main output running. A device without the mix rate is refused.</summary>
-    public static void OpenSecondaryOutput(string name, string bus, string? deviceId = null, AudioBackend? backend = null, float volumeDb = 0f)
+    public static void OpenSecondaryOutput(
+        string name,
+        string bus,
+        string? deviceId = null,
+        AudioBackend? backend = null,
+        float volumeDb = 0f
+    )
     {
         if (backend.HasValue)
             EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
@@ -139,8 +172,24 @@ public static unsafe partial class Audio
         byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         byte[] busBytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
         byte[] deviceBytes = deviceId is null ? [] : RuntimeReferenceGuards.GetUtf8Bytes(deviceId, nameof(deviceId));
-        fixed (byte* nameData = nameBytes, busData = busBytes, deviceData = deviceBytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_open_secondary((IntPtr)nameData, nameBytes.Length, (IntPtr)busData, busBytes.Length, (IntPtr)deviceData, deviceBytes.Length, selection, volumeDb), "Audio secondary output open failed");
+        fixed (
+            byte* nameData = nameBytes,
+                busData = busBytes,
+                deviceData = deviceBytes
+        )
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_open_secondary(
+                    (IntPtr)nameData,
+                    nameBytes.Length,
+                    (IntPtr)busData,
+                    busBytes.Length,
+                    (IntPtr)deviceData,
+                    deviceBytes.Length,
+                    selection,
+                    volumeDb
+                ),
+                "Audio secondary output open failed"
+            );
     }
 
     /// <summary>Stops and forgets a secondary output. Throws when no secondary output has this name.</summary>
@@ -148,7 +197,10 @@ public static unsafe partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_close_secondary((IntPtr)data, bytes.Length), "Audio secondary output close failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_close_secondary((IntPtr)data, bytes.Length),
+                "Audio secondary output close failed"
+            );
     }
 
     /// <summary>Moves a secondary output's volume over a short ramp. The bus and the main output are not affected.</summary>
@@ -156,15 +208,36 @@ public static unsafe partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_set_secondary_volume((IntPtr)data, bytes.Length, volumeDb), "Audio secondary output volume failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_set_secondary_volume((IntPtr)data, bytes.Length, volumeDb),
+                "Audio secondary output volume failed"
+            );
     }
 
     /// <summary>Moves a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win.</summary>
-    public static void StartHapticBus(string bus, uint device, float lowGain = 1f, float highGain = 1f, float attackMs = 10f, float releaseMs = 100f)
+    public static void StartHapticBus(
+        string bus,
+        uint device,
+        float lowGain = 1f,
+        float highGain = 1f,
+        float attackMs = 10f,
+        float releaseMs = 100f
+    )
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_start_haptic((IntPtr)data, bytes.Length, device, lowGain, highGain, attackMs, releaseMs), "Audio haptic bus start failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_start_haptic(
+                    (IntPtr)data,
+                    bytes.Length,
+                    device,
+                    lowGain,
+                    highGain,
+                    attackMs,
+                    releaseMs
+                ),
+                "Audio haptic bus start failed"
+            );
     }
 
     /// <summary>Stops driving from a bus. The next drive stops the device. Throws when no row drives from this bus.</summary>
@@ -172,7 +245,10 @@ public static unsafe partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_stop_haptic((IntPtr)data, bytes.Length), "Audio haptic bus stop failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_stop_haptic((IntPtr)data, bytes.Length),
+                "Audio haptic bus stop failed"
+            );
     }
 
     /// <summary>Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/> fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
@@ -180,7 +256,15 @@ public static unsafe partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_output_set_objects((IntPtr)data, bytes.Length, maxObjects, hrtfFallback ? (byte)1 : (byte)0), "Audio objects configuration failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_set_objects(
+                    (IntPtr)data,
+                    bytes.Length,
+                    maxObjects,
+                    hrtfFallback ? (byte)1 : (byte)0
+                ),
+                "Audio objects configuration failed"
+            );
     }
 
     /// <summary>Stops ranking audio objects. The next update returns every folded voice to the default spatializer.</summary>
@@ -192,8 +276,12 @@ public static unsafe partial class Audio
     {
         get
         {
-            uint objects, folded;
-            AudioInterop.Check(NativeMethods.acacia_audio_output_object_counts((IntPtr)(&objects), (IntPtr)(&folded)), "Audio object counts read failed");
+            uint objects,
+                folded;
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_output_object_counts((IntPtr)(&objects), (IntPtr)(&folded)),
+                "Audio object counts read failed"
+            );
             return (objects, folded);
         }
     }

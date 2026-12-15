@@ -8,33 +8,35 @@ public static class VideoEvents
     internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
         VideoEventKind kind = MapEventKind(evt.EventId);
-        VideoPlaybackError? error = kind == VideoEventKind.Error
-            ? DecodeError(in evt, payload)
-            : null;
-        Events.Send(new VideoEvent(
-            kind,
-            new EntityRef(new Entity { Bits = evt.SourceEntity }),
-            new VideoSurface(evt.SourceId),
-            evt.Flags != 0,
-            evt.U320,
-            error));
+        VideoPlaybackError? error = kind == VideoEventKind.Error ? DecodeError(in evt, payload) : null;
+        Events.Send(
+            new VideoEvent(
+                kind,
+                new EntityRef(new Entity { Bits = evt.SourceEntity }),
+                new VideoSurface(evt.SourceId),
+                evt.Flags != 0,
+                evt.U320,
+                error
+            )
+        );
     }
 
-    private static VideoEventKind MapEventKind(ushort eventId) => eventId switch
-    {
-        EngineEventId.VideoSourceLoading => VideoEventKind.SourceLoading,
-        EngineEventId.VideoSourceReplaced => VideoEventKind.SourceReplaced,
-        EngineEventId.VideoReady => VideoEventKind.Ready,
-        EngineEventId.VideoStarted => VideoEventKind.Started,
-        EngineEventId.VideoPaused => VideoEventKind.Paused,
-        EngineEventId.VideoStopped => VideoEventKind.Stopped,
-        EngineEventId.VideoSeekCompleted => VideoEventKind.SeekCompleted,
-        EngineEventId.VideoEnded => VideoEventKind.Ended,
-        EngineEventId.VideoLooped => VideoEventKind.Looped,
-        EngineEventId.VideoStalled => VideoEventKind.Stalled,
-        EngineEventId.VideoError => VideoEventKind.Error,
-        _ => throw new InvalidOperationException($"Unknown video engine event id 0x{eventId:X4}."),
-    };
+    private static VideoEventKind MapEventKind(ushort eventId) =>
+        eventId switch
+        {
+            EngineEventId.VideoSourceLoading => VideoEventKind.SourceLoading,
+            EngineEventId.VideoSourceReplaced => VideoEventKind.SourceReplaced,
+            EngineEventId.VideoReady => VideoEventKind.Ready,
+            EngineEventId.VideoStarted => VideoEventKind.Started,
+            EngineEventId.VideoPaused => VideoEventKind.Paused,
+            EngineEventId.VideoStopped => VideoEventKind.Stopped,
+            EngineEventId.VideoSeekCompleted => VideoEventKind.SeekCompleted,
+            EngineEventId.VideoEnded => VideoEventKind.Ended,
+            EngineEventId.VideoLooped => VideoEventKind.Looped,
+            EngineEventId.VideoStalled => VideoEventKind.Stalled,
+            EngineEventId.VideoError => VideoEventKind.Error,
+            _ => throw new InvalidOperationException($"Unknown video engine event id 0x{eventId:X4}."),
+        };
 
     private static VideoPlaybackError? DecodeError(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {

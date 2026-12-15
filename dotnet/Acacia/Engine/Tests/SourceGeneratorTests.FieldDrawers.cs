@@ -25,9 +25,15 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(
-            new[] { "fieldDrawer script://GameAssembly/Game.RangeSliderAttribute Game.RangeSliderDrawer Game.RangeSliderDrawer" },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "fieldDrawer script://GameAssembly/Game.RangeSliderAttribute Game.RangeSliderDrawer Game.RangeSliderDrawer",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -54,7 +60,8 @@ public partial class SourceGeneratorTests
         Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA701");
         Assert.Contains(
             "'Game.OtherSliderDrawer' and 'Game.RangeSliderDrawer' both draw 'Game.RangeSliderAttribute'",
-            error.GetMessage());
+            error.GetMessage()
+        );
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 
@@ -94,10 +101,11 @@ public partial class SourceGeneratorTests
                 "Field drawer 'Game.SharedDrawer' draws 'Game.SharedAttribute', which is abstract and so on no field.",
                 "Field drawer 'Game.UnnamedDrawer' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].",
             },
-            fixture.Errors
-                .Where(diagnostic => diagnostic.Id == "ACACIA701")
+            fixture
+                .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
                 .Select(diagnostic => diagnostic.GetMessage())
-                .Order(StringComparer.Ordinal));
+                .Order(StringComparer.Ordinal)
+        );
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 }

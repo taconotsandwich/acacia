@@ -24,7 +24,8 @@ public static class EditorUndo
     public static OperationScope BeginOperationScope(string label) =>
         new(
             EditorApi.Invoke<ulong>(EditorRoutes.UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label)),
-            label);
+            label
+        );
 
     /// <summary>
     /// End <paramref name="scope"/>, which must be the innermost open scope.
@@ -39,12 +40,9 @@ public static class EditorUndo
     public static void Record(EditorOperation operation) =>
         EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_RECORD, EditorApi.Arg("operation", operation));
 
-    public static void Undo() =>
-        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_UNDO);
+    public static void Undo() => EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_UNDO);
 
-    public static void Redo() =>
-        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_REDO);
+    public static void Redo() => EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_REDO);
 
-    public static void Clear() =>
-        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_CLEAR);
+    public static void Clear() => EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_CLEAR);
 }

@@ -10,15 +10,15 @@ public static class LeakingSubscriber
     [OnCodeInitializing]
     private static void Subscribe()
     {
-        if (AppDomain.CurrentDomain.GetData(EditorCodeUnloadWatchTests.Gate) is int thread
+        if (
+            AppDomain.CurrentDomain.GetData(EditorCodeUnloadWatchTests.Gate) is int thread
             && thread == Environment.CurrentManagedThreadId
-            && AppDomain.CurrentDomain.GetData(EditorCodeUnloadWatchTests.Gate + ".handlers") is List<Action> handlers)
+            && AppDomain.CurrentDomain.GetData(EditorCodeUnloadWatchTests.Gate + ".handlers") is List<Action> handlers
+        )
         {
             handlers.Add(Heard);
         }
     }
 
-    private static void Heard()
-    {
-    }
+    private static void Heard() { }
 }

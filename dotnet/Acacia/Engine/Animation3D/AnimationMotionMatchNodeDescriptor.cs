@@ -13,4 +13,5 @@ public sealed record AnimationMotionMatchNodeDescriptor(
     bool AsyncQueries,
     AnimationParameterId? DesiredVelocity,
     AnimationParameterId? DesiredFacing,
-    float SteeringHalfLife) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);
+    float SteeringHalfLife
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.MotionMatch);

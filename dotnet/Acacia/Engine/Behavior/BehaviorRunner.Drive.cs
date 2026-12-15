@@ -19,8 +19,7 @@ public sealed partial class BehaviorRunner
     {
         if (_driving)
         {
-            throw new InvalidOperationException(
-                "A behavior runner is already dispatching a native continuation.");
+            throw new InvalidOperationException("A behavior runner is already dispatching a native continuation.");
         }
 
         _driving = true;
@@ -74,18 +73,19 @@ public sealed partial class BehaviorRunner
                     _activations.Feedback(
                         TaskContext(next.Execution, deltaTime: 0f),
                         next.OutcomeKind,
-                        next.OutcomeValue);
+                        next.OutcomeValue
+                    );
                     OnFeedback?.Invoke(
                         this,
-                        new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue));
+                        new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue)
+                    );
                     next = ContinueEventNative();
                     break;
                 case YieldComplete:
                     _status = ReadStatus(next.Status, "completion");
                     return;
                 default:
-                    throw new InvalidOperationException(
-                        $"Native behavior reported unknown yield kind {next.Kind}.");
+                    throw new InvalidOperationException($"Native behavior reported unknown yield kind {next.Kind}.");
             }
         }
     }
@@ -107,9 +107,7 @@ public sealed partial class BehaviorRunner
         throw new AggregateException("Behavior exit callbacks failed.", failures);
     }
 
-    private BehaviorGraphBinding ResolveYieldBinding(
-        ulong graphRevision,
-        BehaviorGraphBinding? candidate)
+    private BehaviorGraphBinding ResolveYieldBinding(ulong graphRevision, BehaviorGraphBinding? candidate)
     {
         if (graphRevision == _active.Revision)
         {
@@ -124,14 +122,13 @@ public sealed partial class BehaviorRunner
         }
 
         throw new InvalidOperationException(
-            $"Native behavior yielded graph revision {graphRevision}, but managed mappings only " +
-            $"cover active revision {_active.Revision}" +
-            (candidate is null ? "." : $" and candidate revision {candidate.Revision}."));
+            $"Native behavior yielded graph revision {graphRevision}, but managed mappings only "
+                + $"cover active revision {_active.Revision}"
+                + (candidate is null ? "." : $" and candidate revision {candidate.Revision}.")
+        );
     }
 
-    private FfiBehaviorYield DispatchLeaf(
-        BehaviorGraphBinding binding,
-        FfiBehaviorYield request)
+    private FfiBehaviorYield DispatchLeaf(BehaviorGraphBinding binding, FfiBehaviorYield request)
     {
         BehaviorLeafBinding leaf = binding.GetLeaf(request.LeafIndex, request.LeafKind);
         _ = ReadBool(request.JustEntered, "leaf just-entered flag");
@@ -143,15 +140,15 @@ public sealed partial class BehaviorRunner
             LeafKind.Action when exitAction => ResumeExitAction(leaf),
             LeafKind.Action => ResumeAction(leaf),
             _ => throw new InvalidOperationException(
-                $"Managed leaf ordinal {request.LeafIndex} has unknown kind {leaf.Requirement.Kind}."),
+                $"Managed leaf ordinal {request.LeafIndex} has unknown kind {leaf.Requirement.Kind}."
+            ),
         };
     }
 
     private static bool InvokeCondition(BehaviorLeafBinding leaf)
     {
         Func<bool> condition = leaf.Condition
-            ?? throw new InvalidOperationException(
-                $"Condition leaf '{leaf.Requirement.Name}' has no bound delegate.");
+            ?? throw new InvalidOperationException($"Condition leaf '{leaf.Requirement.Name}' has no bound delegate.");
         return condition();
     }
 
@@ -173,9 +170,7 @@ public sealed partial class BehaviorRunner
     }
 
     private static Func<LayerStatus> RequireTask(BehaviorLeafBinding leaf) =>
-        leaf.Task
-            ?? throw new InvalidOperationException(
-                $"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
+        leaf.Task ?? throw new InvalidOperationException($"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
 
     private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
         new(_owner.EntityRef, execution, deltaTime, _blackboard);
@@ -184,7 +179,8 @@ public sealed partial class BehaviorRunner
         _activations.ExitAll(
             cause,
             execution => TaskContext(execution, deltaTime: 0f),
-            failure => (_exitFailures ??= new List<Exception>()).Add(failure));
+            failure => (_exitFailures ??= new List<Exception>()).Add(failure)
+        );
 
     private FfiBehaviorYield ResumeAction(BehaviorLeafBinding leaf)
     {
@@ -209,33 +205,29 @@ public sealed partial class BehaviorRunner
 
     private static Action RequireAction(BehaviorLeafBinding leaf) =>
         leaf.Action
-            ?? throw new InvalidOperationException(
-                $"Action leaf '{leaf.Requirement.Name}' has no bound delegate.");
+        ?? throw new InvalidOperationException($"Action leaf '{leaf.Requirement.Name}' has no bound delegate.");
 
-    private void DispatchStateChanged(
-        BehaviorGraphBinding binding,
-        FfiBehaviorYield change)
+    private void DispatchStateChanged(BehaviorGraphBinding binding, FfiBehaviorYield change)
     {
         RegionDescriptor region = binding.GetRegion(change.RegionIndex);
-        string? from = change.FromState == -1
-            ? null
-            : BehaviorGraphBinding.GetState(region, change.FromState, "source");
+        string? from =
+            change.FromState == -1 ? null : BehaviorGraphBinding.GetState(region, change.FromState, "source");
         if (change.ToState > int.MaxValue)
         {
             throw new InvalidOperationException(
-                $"Native behavior destination state index {change.ToState} is too large.");
+                $"Native behavior destination state index {change.ToState} is too large."
+            );
         }
 
         string to = BehaviorGraphBinding.GetState(region, (int)change.ToState, "destination");
         bool forced = ReadBool(change.Forced, "forced-state flag");
         OnStateChanged?.Invoke(
             this,
-            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced, change.Execution));
+            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced, change.Execution)
+        );
     }
 
-    private void DispatchTaskExited(
-        BehaviorGraphBinding binding,
-        FfiBehaviorYield exit)
+    private void DispatchTaskExited(BehaviorGraphBinding binding, FfiBehaviorYield exit)
     {
         BehaviorLeafBinding leaf = binding.GetLeaf(exit.LeafIndex, exit.LeafKind);
         var args = new TaskExitEventArgs(
@@ -243,7 +235,8 @@ public sealed partial class BehaviorRunner
             exit.Execution,
             ReadStatus(exit.Status, "task exit"),
             ReadExitCause(exit.Cause),
-            binding.Revision);
+            binding.Revision
+        );
         try
         {
             _activations.Exit(TaskContext(exit.Execution, deltaTime: 0f), args.Cause);
@@ -267,8 +260,7 @@ public sealed partial class BehaviorRunner
     {
         if (value.Reserved0 != 0)
         {
-            throw new InvalidOperationException(
-                "Native behavior yield contained non-zero reserved bytes.");
+            throw new InvalidOperationException("Native behavior yield contained non-zero reserved bytes.");
         }
     }
 }

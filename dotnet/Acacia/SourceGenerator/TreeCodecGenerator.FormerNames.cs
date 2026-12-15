@@ -14,11 +14,18 @@ namespace Acacia.SourceGenerator
         /// references; on an enum member, another member. A read leaves such a name out, so the
         /// trees it names would not load.
         /// </summary>
-        private static IEnumerable<Diagnostic> FormerNameDiagnostics(Compilation compilation, IEnumerable<ObjectModel> objects)
+        private static IEnumerable<Diagnostic> FormerNameDiagnostics(
+            Compilation compilation,
+            IEnumerable<ObjectModel> objects
+        )
         {
             var diagnostics = new List<Diagnostic>();
             var reported = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ObjectModel model in objects.Where(model => model.Owned).OrderBy(model => model.Canonical, StringComparer.Ordinal))
+            foreach (
+                ObjectModel model in objects
+                    .Where(model => model.Owned)
+                    .OrderBy(model => model.Canonical, StringComparer.Ordinal)
+            )
             {
                 Location fallback = SourceLocation(model.Symbol);
                 CheckClaims(
@@ -28,10 +35,12 @@ namespace Acacia.SourceGenerator
                     {
                         if (reported.Add(field.ToDisplayString() + "\u001f" + name))
                             diagnostics.Add(FormerNameInUse(field, fallback, name));
-                    });
+                    }
+                );
             }
 
-            List<INamedTypeSymbol> types = BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(compilation)
+            List<INamedTypeSymbol> types = BehaviourRegistrationGenerator
+                .TreeReferenceModel.CompilationTypes(compilation)
                 .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                 .ToList();
             var claimed = new HashSet<string>(StringComparer.Ordinal);
@@ -42,9 +51,14 @@ namespace Acacia.SourceGenerator
             });
             foreach (INamedTypeSymbol type in types)
             {
-                foreach (string name in GeneratorTypes.FormerNames(type.OriginalDefinition).Distinct(StringComparer.Ordinal))
+                foreach (
+                    string name in GeneratorTypes.FormerNames(type.OriginalDefinition).Distinct(StringComparer.Ordinal)
+                )
                 {
-                    if (!claimed.Contains(type.ToDisplayString() + "\u001f" + name) && IsReferencedTypeName(compilation, name))
+                    if (
+                        !claimed.Contains(type.ToDisplayString() + "\u001f" + name)
+                        && IsReferencedTypeName(compilation, name)
+                    )
                         diagnostics.Add(FormerNameInUse(type, Location.None, name));
                 }
             }
@@ -53,7 +67,8 @@ namespace Acacia.SourceGenerator
                 CheckClaims(
                     type.GetMembers().OfType<IFieldSymbol>().Where(member => member.IsConst).ToList(),
                     member => member.Name,
-                    (member, name) => diagnostics.Add(FormerNameInUse(member, Location.None, name)));
+                    (member, name) => diagnostics.Add(FormerNameInUse(member, Location.None, name))
+                );
             }
             return diagnostics;
         }
@@ -70,7 +85,11 @@ namespace Acacia.SourceGenerator
             foreach (T declaration in declarations)
             {
                 string own = nameOf(declaration);
-                foreach (string name in GeneratorTypes.FormerNames(declaration.OriginalDefinition).Distinct(StringComparer.Ordinal))
+                foreach (
+                    string name in GeneratorTypes
+                        .FormerNames(declaration.OriginalDefinition)
+                        .Distinct(StringComparer.Ordinal)
+                )
                 {
                     if (name != own && !taken.Add(name))
                         conflict(declaration, name);
@@ -105,7 +124,12 @@ namespace Acacia.SourceGenerator
                 IFieldSymbol { ContainingType: { TypeKind: TypeKind.Enum } } => "enum member",
                 _ => "field",
             };
-            return Diagnostic.Create(SerializationDiagnostics.FormerNameInUseRule, location == Location.None ? fallback : location, name, kind);
+            return Diagnostic.Create(
+                SerializationDiagnostics.FormerNameInUseRule,
+                location == Location.None ? fallback : location,
+                name,
+                kind
+            );
         }
 
         /// <summary>The full name of <paramref name="type"/> without type arguments, as an old full name gives one.</summary>

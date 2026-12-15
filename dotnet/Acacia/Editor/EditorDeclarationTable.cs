@@ -40,9 +40,13 @@ public sealed class EditorDeclarationTable
     private readonly List<Agentic.AgenticToolEntry> agenticTools = new();
     internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => agenticTools;
 
-    public void AgenticTool<TArguments, TResult>(string name, string description,
-        Agentic.AgenticToolKind kind, Func<TArguments, CancellationToken, ValueTask<TResult>> invoke, bool returnsVoid = false) =>
-        agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
+    public void AgenticTool<TArguments, TResult>(
+        string name,
+        string description,
+        Agentic.AgenticToolKind kind,
+        Func<TArguments, CancellationToken, ValueTask<TResult>> invoke,
+        bool returnsVoid = false
+    ) => agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
 
     private readonly bool engine;
     private readonly IReadOnlySet<string>? enginePackages;
@@ -60,8 +64,7 @@ public sealed class EditorDeclarationTable
     /// A table read without a package set admits every declaration.
     /// </summary>
     public bool Admits(string requirement) =>
-        enginePackages is null
-        || requirement.Split(',').All(clause => clause.Split('|').Any(enginePackages.Contains));
+        enginePackages is null || requirement.Split(',').All(clause => clause.Split('|').Any(enginePackages.Contains));
 
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
@@ -108,27 +111,33 @@ public sealed class EditorDeclarationTable
 
     /// <summary>An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.</summary>
     public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
-        assetActions.Add(new AssetActionDescriptor(
-            commandId,
-            menuPath,
-            displayName,
-            Array.Empty<string>(),
-            "document",
-            order,
-            commandId));
+        assetActions.Add(
+            new AssetActionDescriptor(
+                commandId,
+                menuPath,
+                displayName,
+                Array.Empty<string>(),
+                "document",
+                order,
+                commandId
+            )
+        );
 
     /// <summary>An <c>[MenuItem("Create/...")]</c>: a create-menu entry that runs <paramref name="commandId"/>.</summary>
     public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
-        nodeCreations.Add(new NodeCreationDescriptor(
-            commandId,
-            menuPath,
-            displayName,
-            NodeDimension.General,
-            Array.Empty<ComponentTypeRef>(),
-            "document",
-            order,
-            NodeCreationPlacement.None,
-            commandId));
+        nodeCreations.Add(
+            new NodeCreationDescriptor(
+                commandId,
+                menuPath,
+                displayName,
+                NodeDimension.General,
+                Array.Empty<ComponentTypeRef>(),
+                "document",
+                order,
+                NodeCreationPlacement.None,
+                commandId
+            )
+        );
 
     /// <summary>
     /// An <see cref="EditorWindow"/> subclass. A reload keeps its public and
@@ -139,25 +148,28 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window<TWindow>(Func<TWindow>? create, EditorWindowDescriptor? descriptor = null)
         where TWindow : EditorWindow =>
-        windows.Add(new EditorWindowEntry(
-            typeof(TWindow),
-            create,
-            static window => TreeSerializer.Write((TWindow)window),
-            static (window, payload) =>
-            {
-                var target = (TWindow)window;
-                byte[] before = TreeSerializer.Write(target);
-                try
+        windows.Add(
+            new EditorWindowEntry(
+                typeof(TWindow),
+                create,
+                static window => TreeSerializer.Write((TWindow)window),
+                static (window, payload) =>
                 {
-                    TreeSerializer.ReadInto(ref target, payload, TreeLoadMode.Strict);
-                }
-                catch
-                {
-                    TreeSerializer.ReadInto(ref target, before, TreeLoadMode.Strict);
-                    throw;
-                }
-            },
-            descriptor));
+                    var target = (TWindow)window;
+                    byte[] before = TreeSerializer.Write(target);
+                    try
+                    {
+                        TreeSerializer.ReadInto(ref target, payload, TreeLoadMode.Strict);
+                    }
+                    catch
+                    {
+                        TreeSerializer.ReadInto(ref target, before, TreeLoadMode.Strict);
+                        throw;
+                    }
+                },
+                descriptor
+            )
+        );
 
     /// <summary>A window type with a generated, possibly inherited, OnUpdate override.</summary>
     public void WindowUpdates(string typeName) => windowUpdates.Add(typeName);
@@ -171,7 +183,8 @@ public sealed class EditorDeclarationTable
         string typeName,
         string methodName,
         GizmoType type,
-        Action<GizmoTarget<T>, GizmoType> draw)
+        Action<GizmoTarget<T>, GizmoType> draw
+    )
         where T : AcaciaScript =>
         gizmos.Add(new GizmoDrawerEntry(component, typeName, methodName, type, GizmoDrawers.Bind(draw)));
 
@@ -182,14 +195,16 @@ public sealed class EditorDeclarationTable
         var method = type.GetMethod(
             methodName,
             BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
-            new[] { typeof(GizmoTarget<T>), typeof(GizmoType) })
-            ?? throw new MissingMethodException(type.FullName, methodName);
+            new[] { typeof(GizmoTarget<T>), typeof(GizmoType) }
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
         return method.CreateDelegate<Action<GizmoTarget<T>, GizmoType>>();
     }
 
     public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
         where TOverlay : EditorOverlay =>
-        overlays.Add(() => EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create));
+        overlays.Add(() =>
+            EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create)
+        );
 
     public void SettingsPage<TPage>(string path, SettingsScope scope, string[] keywords, Func<TPage> create)
         where TPage : SettingsPage =>
@@ -236,8 +251,8 @@ public sealed class EditorDeclarationTable
         type.GetMethod(
             methodName,
             BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
-            Type.EmptyTypes)
-        ?? throw new MissingMethodException(type.FullName, methodName);
+            Type.EmptyTypes
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
 
     /// <summary>
     /// The table <paramref name="assembly"/>'s generator emitted, or null when
@@ -255,7 +270,8 @@ public sealed class EditorDeclarationTable
         if (Activator.CreateInstance(attribute.Source) is not EditorDeclarationSource source)
         {
             throw new InvalidOperationException(
-                $"Editor declaration source '{attribute.Source.FullName}' does not derive from EditorDeclarationSource.");
+                $"Editor declaration source '{attribute.Source.FullName}' does not derive from EditorDeclarationSource."
+            );
         }
 
         var table = new EditorDeclarationTable(assembly == typeof(EditorDeclarationTable).Assembly, enginePackages);
@@ -272,8 +288,14 @@ public sealed class EditorDeclarationTable
     {
         foreach (var window in windows.Where(entry => entry.Descriptor is not null))
         {
-            EditorWindowRegistry.Register(window.WindowType, window.Descriptor!, window.Create
-                ?? throw new InvalidOperationException($"Declared window '{window.WindowType.FullName}' has no factory."));
+            EditorWindowRegistry.Register(
+                window.WindowType,
+                window.Descriptor!,
+                window.Create
+                    ?? throw new InvalidOperationException(
+                        $"Declared window '{window.WindowType.FullName}' has no factory."
+                    )
+            );
         }
 
         foreach (var command in commands)

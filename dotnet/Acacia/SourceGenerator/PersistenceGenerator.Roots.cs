@@ -45,7 +45,8 @@ namespace Acacia.SourceGenerator
                         type.Locations.FirstOrDefault() ?? Location.None,
                         type.ToDisplayString(),
                         storage,
-                        reason);
+                        reason
+                    );
                 }
                 TreeCodecGenerator.Problem? problem = Declared(type) ? Objects()[type].Problem : null;
                 return problem == null ? null : SerializationDiagnostics.For(problem, type, storage);
@@ -66,7 +67,10 @@ namespace Acacia.SourceGenerator
             }
 
             private bool Declared(INamedTypeSymbol type) =>
-                SymbolEqualityComparer.Default.Equals(type.OriginalDefinition.ContainingAssembly, _compilation.Assembly);
+                SymbolEqualityComparer.Default.Equals(
+                    type.OriginalDefinition.ContainingAssembly,
+                    _compilation.Assembly
+                );
 
             private Dictionary<ISymbol, TreeCodecGenerator.ObjectModel> Objects()
             {
@@ -76,10 +80,11 @@ namespace Acacia.SourceGenerator
                 builder.AddRoots();
                 builder.Complete();
                 builder.Resolve();
-                _objects = builder.Objects.ToDictionary<TreeCodecGenerator.ObjectModel, ISymbol, TreeCodecGenerator.ObjectModel>(
-                    static model => model.Symbol,
-                    static model => model,
-                    SymbolEqualityComparer.Default);
+                _objects = builder.Objects.ToDictionary<
+                    TreeCodecGenerator.ObjectModel,
+                    ISymbol,
+                    TreeCodecGenerator.ObjectModel
+                >(static model => model.Symbol, static model => model, SymbolEqualityComparer.Default);
                 return _objects;
             }
         }

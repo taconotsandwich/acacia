@@ -16,7 +16,8 @@ internal static class GameplayRegistrationOwner
             if (owner is not null && !ReferenceEquals(owner, candidate))
             {
                 throw new InvalidOperationException(
-                    "Generated callbacks from different collectible gameplay contexts cannot share one registration.");
+                    "Generated callbacks from different collectible gameplay contexts cannot share one registration."
+                );
             }
             owner = candidate;
         }

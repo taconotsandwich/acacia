@@ -9,4 +9,5 @@ public sealed record AnimationFullBodyIKEffector(
     float PositionAlpha = 1f,
     float RotationAlpha = 1f,
     float Strength = 1f,
-    ushort ChainDepth = 4);
+    ushort ChainDepth = 4
+);

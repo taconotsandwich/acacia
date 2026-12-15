@@ -9,7 +9,8 @@ public sealed class BehaviorBindingProblem
         BehaviorBindingProblemKind kind,
         LeafRequirement leaf,
         string? field,
-        string message)
+        string message
+    )
     {
         Kind = kind;
         Leaf = leaf;

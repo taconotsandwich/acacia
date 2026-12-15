@@ -9,8 +9,13 @@ public static partial class Network
         {
             FfiNetworkTime snapshot = default;
             NetStatus.ThrowIfError(NativeMethods.acacia_net_time(peer.Raw, (IntPtr)(&snapshot)), "acacia_net_time");
-            time = new NetworkTime(snapshot.ServerTick, snapshot.ServerElapsed,
-                snapshot.FixedDeltaTime, snapshot.RoundTripTime, snapshot.SampleAge);
+            time = new NetworkTime(
+                snapshot.ServerTick,
+                snapshot.ServerElapsed,
+                snapshot.FixedDeltaTime,
+                snapshot.RoundTripTime,
+                snapshot.SampleAge
+            );
             return snapshot.Valid != 0;
         }
     }

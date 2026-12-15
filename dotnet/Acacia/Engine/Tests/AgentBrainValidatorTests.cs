@@ -15,8 +15,7 @@ public class AgentBrainValidatorTests
         var brain = BrainTestHarness.CreateBrain<PatrolBrain>();
         var graph = EnemyBrain.BuildGraph();
 
-        var ex = Assert.Throws<BehaviorContractException>(
-            () => BrainTestHarness.BindAndValidate(brain, graph));
+        var ex = Assert.Throws<BehaviorContractException>(() => BrainTestHarness.BindAndValidate(brain, graph));
         Assert.Equal(typeof(PatrolBrain), ex.BrainType);
         Assert.Contains(new LeafRequirement("SeesTarget", LeafKind.Condition), ex.MissingLeaves);
         Assert.Contains(new LeafRequirement("Attack", LeafKind.Task), ex.MissingLeaves);
@@ -26,8 +25,9 @@ public class AgentBrainValidatorTests
     [Fact]
     public void Brain_WithMissingLeaves_RejectsManagedDriverConstruction()
     {
-        Assert.Throws<BehaviorContractException>(
-            () => BrainTestHarness.Drive<PatrolBrain>(EnemyBrain.BuildGraph(), out _));
+        Assert.Throws<BehaviorContractException>(() =>
+            BrainTestHarness.Drive<PatrolBrain>(EnemyBrain.BuildGraph(), out _)
+        );
     }
 
     [Fact]
@@ -70,8 +70,7 @@ public class AgentBrainValidatorTests
         var brain = BrainTestHarness.CreateBrain<WrongKindBrain>();
         var graph = WrongKindBrain.BuildGraphRequiringTask();
 
-        var ex = Assert.Throws<BehaviorContractException>(
-            () => BrainTestHarness.BindAndValidate(brain, graph));
+        var ex = Assert.Throws<BehaviorContractException>(() => BrainTestHarness.BindAndValidate(brain, graph));
         Assert.Contains(new LeafRequirement("Work", LeafKind.Task), ex.MissingLeaves);
         Assert.Contains("Task 'Work'", ex.Message);
     }

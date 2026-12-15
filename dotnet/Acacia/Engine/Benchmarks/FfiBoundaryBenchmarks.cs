@@ -12,9 +12,25 @@ public class FfiBoundaryBenchmarks
     private string _profileCategory = null!;
     private FfiTransform3D _transform = new()
     {
-        Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
-        Rotation = new Quat { X = 0f, Y = 0f, Z = 0f, W = 1f },
-        Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+        Position = new Vec3
+        {
+            X = 1f,
+            Y = 2f,
+            Z = 3f,
+        },
+        Rotation = new Quat
+        {
+            X = 0f,
+            Y = 0f,
+            Z = 0f,
+            W = 1f,
+        },
+        Scale = new Vec3
+        {
+            X = 1f,
+            Y = 1f,
+            Z = 1f,
+        },
     };
 
     [GlobalSetup]
@@ -24,10 +40,7 @@ public class FfiBoundaryBenchmarks
         ulong sampleSeed = sample.WorkloadSeed("sample-core");
         _disabledResult = (sampleSeed & 1UL) != 0;
         _profileCategory = sample.WorkloadTag("sample-core");
-        _entity = new Entity
-        {
-            Bits = 0x0000000100001000UL + (sampleSeed & 0x0fffUL),
-        };
+        _entity = new Entity { Bits = 0x0000000100001000UL + (sampleSeed & 0x0fffUL) };
         _transform.Position.X = 1f + (sampleSeed & 0xffUL) / 256f;
         FfiCallProfiler.SetEnabled(false);
         FfiCallProfiler.Reset();
@@ -40,11 +53,7 @@ public class FfiBoundaryBenchmarks
         if (!FfiCallProfiler.Enabled)
             return _disabledResult;
 
-        FfiCallProfiler.Record(
-            _profileCategory,
-            FfiCallMode.SnapshotRead,
-            "guard",
-            FfiCallProfiler.GetTimestamp());
+        FfiCallProfiler.Record(_profileCategory, FfiCallMode.SnapshotRead, "guard", FfiCallProfiler.GetTimestamp());
         return true;
     }
 

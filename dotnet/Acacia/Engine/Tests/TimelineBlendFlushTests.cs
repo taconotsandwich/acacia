@@ -70,7 +70,8 @@ public sealed class TimelineBlendFlushTests : IDisposable
 
         public void Apply(EntityRef entity, float value)
         {
-            if (Throws) throw failure;
+            if (Throws)
+                throw failure;
         }
     }
 }

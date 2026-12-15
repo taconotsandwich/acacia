@@ -56,7 +56,12 @@ internal static partial class NativeTestFixtures
     /// <summary>Load a pose clip that plays once, tagged over its whole length. Returns zero on failure.</summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_animation_load_pose_clip(float seconds, nint tag_ptr, int tag_len, nint out_id);
+    internal static partial byte acacia_test_animation_load_pose_clip(
+        float seconds,
+        nint tag_ptr,
+        int tag_len,
+        nint out_id
+    );
 
     /// <summary>Load a one-section montage of a clip for a slot. Returns zero on failure.</summary>
     [LibraryImport("acacia_ffi")]
@@ -66,7 +71,8 @@ internal static partial class NativeTestFixtures
         nint slot_ptr,
         int slot_len,
         float seconds,
-        nint out_id);
+        nint out_id
+    );
 
     /// <summary>Load a graph from a managed graph asset's runtime bytes. Returns zero on failure.</summary>
     [LibraryImport("acacia_ffi")]
@@ -83,5 +89,9 @@ internal static partial class NativeTestFixtures
     /// <summary>Catalog an asset of the named type whose content is nowhere, so loading it fails.</summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_animation_catalog_unloadable(nint type_name, int type_name_len, nint out_id);
+    internal static partial byte acacia_test_animation_catalog_unloadable(
+        nint type_name,
+        int type_name_len,
+        nint out_id
+    );
 }

@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -20,11 +18,14 @@ public static class Bt
 
     /// <summary>Creates a Parallel composite ticking all children each tick.</summary>
     public static BtNode Parallel(ParallelPolicy policy, params BtNode[] children) =>
-        new(BtNodeKind.Parallel, RequireChildren(children, nameof(Parallel)), parallelPolicy: RequireParallelPolicy(policy));
+        new(
+            BtNodeKind.Parallel,
+            RequireChildren(children, nameof(Parallel)),
+            parallelPolicy: RequireParallelPolicy(policy)
+        );
 
     /// <summary>Creates an Invert decorator (swaps Success/Failure; Running passes through).</summary>
-    public static BtNode Invert(BtNode child) =>
-        new(BtNodeKind.Invert, new[] { RequireChild(child, nameof(Invert)) });
+    public static BtNode Invert(BtNode child) => new(BtNodeKind.Invert, new[] { RequireChild(child, nameof(Invert)) });
 
     /// <summary>Creates a Repeat decorator (-1 repeats forever).</summary>
     public static BtNode Repeat(BtNode child, int count = -1) =>
@@ -32,11 +33,19 @@ public static class Bt
 
     /// <summary>Creates a Cooldown decorator (Failure until <paramref name="seconds"/> elapse since last completion).</summary>
     public static BtNode Cooldown(float seconds, BtNode child) =>
-        new(BtNodeKind.Cooldown, new[] { RequireChild(child, nameof(Cooldown)) }, seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds)));
+        new(
+            BtNodeKind.Cooldown,
+            new[] { RequireChild(child, nameof(Cooldown)) },
+            seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds))
+        );
 
     /// <summary>Creates a Timeout decorator (Failure if the child exceeds <paramref name="seconds"/>).</summary>
     public static BtNode Timeout(float seconds, BtNode child) =>
-        new(BtNodeKind.Timeout, new[] { RequireChild(child, nameof(Timeout)) }, seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds)));
+        new(
+            BtNodeKind.Timeout,
+            new[] { RequireChild(child, nameof(Timeout)) },
+            seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds))
+        );
 
     /// <summary>Creates a Guard decorator (re-checks <paramref name="conditionName"/> each tick).</summary>
     public static BtNode Guard(string conditionName, BtNode child, AbortPolicy abort = AbortPolicy.None) =>
@@ -44,10 +53,12 @@ public static class Bt
             BtNodeKind.Guard,
             new[] { RequireChild(child, nameof(Guard)) },
             leafName: RequireName(conditionName, nameof(conditionName)),
-            abortPolicy: RequireAbortPolicy(abort));
+            abortPolicy: RequireAbortPolicy(abort)
+        );
 
     /// <summary>Creates a Wait leaf (Success after <paramref name="seconds"/>).</summary>
-    public static BtNode Wait(float seconds) => new(BtNodeKind.Wait, seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds)));
+    public static BtNode Wait(float seconds) =>
+        new(BtNodeKind.Wait, seconds: BehaviorGuards.RequireDuration(seconds, nameof(seconds)));
 
     /// <summary>Creates a Task leaf referencing a named task delegate.</summary>
     public static BtNode Task(string taskName) =>
@@ -60,7 +71,8 @@ public static class Bt
         new(
             BtNodeKind.Task,
             leafName: RequireName(taskType, nameof(taskType)),
-            taskConfig: config ?? throw new ArgumentNullException(nameof(config)));
+            taskConfig: config ?? throw new ArgumentNullException(nameof(config))
+        );
 
     /// <summary>Creates a Condition leaf referencing a named condition (true→Success, false→Failure).</summary>
     public static BtNode Condition(string conditionName) =>
@@ -113,7 +125,11 @@ public static class Bt
     private static int RequireRepeatCount(int value)
     {
         if (value < -1 || value == 0)
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Repeat count must be -1 or greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Repeat count must be -1 or greater than zero."
+            );
         return value;
     }
 }

@@ -7,10 +7,14 @@ public readonly record struct AudioSidechain
     public float AttackSeconds { get; init; }
     public float ReleaseSeconds { get; init; }
 
-    public static AudioSidechain Default => new()
-    {
-        ThresholdDb = -24f, Ratio = 4f, AttackSeconds = 0.01f, ReleaseSeconds = 0.1f,
-    };
+    public static AudioSidechain Default =>
+        new()
+        {
+            ThresholdDb = -24f,
+            Ratio = 4f,
+            AttackSeconds = 0.01f,
+            ReleaseSeconds = 0.1f,
+        };
 
     internal FfiAudioSidechain ToNative()
     {
@@ -23,8 +27,10 @@ public readonly record struct AudioSidechain
         RuntimeReferenceGuards.RequireFinite(ReleaseSeconds * 1000f, nameof(ReleaseSeconds));
         return new FfiAudioSidechain
         {
-            ThresholdDb = ThresholdDb, Ratio = Ratio,
-            AttackSeconds = AttackSeconds, ReleaseSeconds = ReleaseSeconds,
+            ThresholdDb = ThresholdDb,
+            Ratio = Ratio,
+            AttackSeconds = AttackSeconds,
+            ReleaseSeconds = ReleaseSeconds,
         };
     }
 }

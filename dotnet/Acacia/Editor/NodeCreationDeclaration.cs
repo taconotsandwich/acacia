@@ -17,4 +17,5 @@ internal sealed record NodeCreationDeclaration(
     string IconId,
     int Order,
     string Placement,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId
+);

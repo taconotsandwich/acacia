@@ -1,6 +1,5 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Provides data for the <see cref="BehaviorRunner.OnTaskExit"/> event.</summary>
@@ -16,12 +15,7 @@ public sealed class TaskExitEventArgs : EventArgs
     /// <param name="status">The status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.</param>
     /// <param name="cause">Why the activation ended.</param>
     /// <param name="graphRevision">The revision of the graph the task belonged to.</param>
-    public TaskExitEventArgs(
-        string task,
-        ulong execution,
-        LayerStatus status,
-        ExitCause cause,
-        ulong graphRevision)
+    public TaskExitEventArgs(string task, ulong execution, LayerStatus status, ExitCause cause, ulong graphRevision)
     {
         BehaviorGuards.RequireName(task, nameof(task));
         BehaviorGuards.RequireLayerStatus(status, nameof(status));

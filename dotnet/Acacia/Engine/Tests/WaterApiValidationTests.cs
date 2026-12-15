@@ -1,5 +1,4 @@
 using System.Numerics;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -57,8 +56,11 @@ public class WaterApiValidationTests
         Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[1], new bool[2]));
         Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[2], new bool[1]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Water.SampleMany(new[] { new Vector3(0f, float.NaN, 0f) }, new WaterSample[1], new bool[1]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Water.TrySample(new Vector3(float.PositiveInfinity, 0f, 0f), out _));
+            Water.SampleMany(new[] { new Vector3(0f, float.NaN, 0f) }, new WaterSample[1], new bool[1])
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Water.TrySample(new Vector3(float.PositiveInfinity, 0f, 0f), out _)
+        );
     }
 
     [Fact]
@@ -67,6 +69,5 @@ public class WaterApiValidationTests
         Assert.Equal(0, Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
     }
 
-    private static EntityRef TestEntity(ulong bits) =>
-        new(new Entity { Bits = bits });
+    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
 }

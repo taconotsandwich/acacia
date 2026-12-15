@@ -18,14 +18,18 @@ public sealed class MeshAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>Number of mesh vertices.</summary>
-    public int VertexCount => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_mesh_asset_vertex_count(Handle),
-        "MeshAsset is not loaded.");
+    public int VertexCount =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_mesh_asset_vertex_count(Handle),
+            "MeshAsset is not loaded."
+        );
 
     /// <summary>Number of mesh indices.</summary>
-    public int IndexCount => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_mesh_asset_index_count(Handle),
-        "MeshAsset is not loaded.");
+    public int IndexCount =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_mesh_asset_index_count(Handle),
+            "MeshAsset is not loaded."
+        );
 
     /// <summary>Axis-aligned mesh bounds.</summary>
     public unsafe Aabb3D Bounds

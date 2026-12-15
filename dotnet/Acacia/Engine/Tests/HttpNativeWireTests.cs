@@ -18,7 +18,8 @@ public sealed class HttpNativeWireTests
             frame,
             expectedGeneration: 9,
             expectedRequestId: 17,
-            new HttpServerOptions());
+            new HttpServerOptions()
+        );
 
         Assert.Equal("POST", request.Method);
         Assert.Equal(HttpBackendExecution.Service, request.Execution);
@@ -28,11 +29,9 @@ public sealed class HttpNativeWireTests
         Assert.Equal(2750UL, request.RemainingTimeoutMilliseconds);
         Assert.Equal(new[] { "one", "two" }, request.Headers["x-test"]);
         Assert.Equal("payload", Encoding.UTF8.GetString(request.Body.Span));
-        Assert.Throws<InvalidDataException>(() => HttpNativeWire.DecodeRequest(
-            frame,
-            expectedGeneration: 10,
-            expectedRequestId: 17,
-            new HttpServerOptions()));
+        Assert.Throws<InvalidDataException>(() =>
+            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 10, expectedRequestId: 17, new HttpServerOptions())
+        );
     }
 
     [Fact]
@@ -42,42 +41,38 @@ public sealed class HttpNativeWireTests
         const ushort unsupported = HttpNativeWire.Version + 1;
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), unsupported);
 
-        var error = Assert.Throws<InvalidDataException>(() => HttpNativeWire.DecodeRequest(
-            frame,
-            expectedGeneration: 9,
-            expectedRequestId: 17,
-            new HttpServerOptions()));
+        var error = Assert.Throws<InvalidDataException>(() =>
+            HttpNativeWire.DecodeRequest(frame, expectedGeneration: 9, expectedRequestId: 17, new HttpServerOptions())
+        );
         Assert.Equal(
             $"Native HTTP request frame: unsupported version {unsupported}; expected {HttpNativeWire.Version}.",
-            error.Message);
+            error.Message
+        );
     }
 
     [Fact]
     public void ResponseHeaderFrame_HasLockedLittleEndianLayout()
     {
-        byte[] frame = HttpNativeWire.EncodeResponseHeaders(
-        [
+        byte[] frame = HttpNativeWire.EncodeResponseHeaders([
             new KeyValuePair<string, string>("x-test", "one"),
             new KeyValuePair<string, string>("x-test", "two"),
         ]);
 
-        Assert.Equal(
-            "41485253",
-            Convert.ToHexString(frame.AsSpan(0, 4)));
+        Assert.Equal("41485253", Convert.ToHexString(frame.AsSpan(0, 4)));
         Assert.Equal(
             "0000020000000600000003000000782D746573746F6E65" + "0600000003000000782D7465737474776F",
-            Convert.ToHexString(frame.AsSpan(6)));
+            Convert.ToHexString(frame.AsSpan(6))
+        );
     }
 
     [Fact]
     public void CompletionByteEstimate_MatchesTheOwnedSnapshot()
     {
-        IReadOnlyDictionary<string, IReadOnlyList<string>> headers =
-            new Dictionary<string, IReadOnlyList<string>>
-            {
-                ["x-test"] = new[] { "one", "two" },
-                ["content-type"] = new[] { "application/json" },
-            };
+        IReadOnlyDictionary<string, IReadOnlyList<string>> headers = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["x-test"] = new[] { "one", "two" },
+            ["content-type"] = new[] { "application/json" },
+        };
         var response = new HttpBackendResponse(200, "payload"u8.ToArray(), headers);
         NativeHttpCompletion completion = NativeHttpCompletion.Create(1, 2, response);
 
@@ -96,7 +91,9 @@ public sealed class HttpNativeWireTests
             new HttpBackendResponse(
                 200,
                 new byte[error.EstimatedBytes + 1],
-                new Dictionary<string, IReadOnlyList<string>>()));
+                new Dictionary<string, IReadOnlyList<string>>()
+            )
+        );
         bool queuedSecondError = backend.QueueErrorCompletionForTests(2, 503);
 
         Assert.False(queuedSecondError);
@@ -125,22 +122,22 @@ public sealed class HttpNativeWireTests
             .GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Where(method =>
                 method.Name.StartsWith("acacia_http_", StringComparison.Ordinal)
-                && method.GetCustomAttribute<LibraryImportAttribute>() is not null)
+                && method.GetCustomAttribute<LibraryImportAttribute>() is not null
+            )
             .ToArray();
 
         Assert.NotEmpty(imports);
         foreach (MethodInfo import in imports)
         {
-            UnmanagedCallConvAttribute? convention =
-                import.GetCustomAttribute<UnmanagedCallConvAttribute>();
+            UnmanagedCallConvAttribute? convention = import.GetCustomAttribute<UnmanagedCallConvAttribute>();
             Assert.NotNull(convention);
             Assert.Contains(typeof(CallConvCdecl), convention.CallConvs!);
         }
 
         MethodInfo callback = typeof(NativeHttpServerBackend).GetMethod(
             "PumpFromNative",
-            BindingFlags.Static | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("Native HTTP pump callback was not found.");
+            BindingFlags.Static | BindingFlags.NonPublic
+        ) ?? throw new InvalidOperationException("Native HTTP pump callback was not found.");
         UnmanagedCallersOnlyAttribute? callbackConvention =
             callback.GetCustomAttribute<UnmanagedCallersOnlyAttribute>();
         Assert.NotNull(callbackConvention);
@@ -152,10 +149,10 @@ public sealed class HttpNativeWireTests
     {
         var cancellations = new NativeHttpRequestCancellations();
         using var lifetime = new CancellationTokenSource();
-        using NativeHttpRequestCancellations.Lease lease =
-            cancellations.Register(7, 11, lifetime.Token);
-        using CancellationTokenRegistration callback = lease.Token.Register(
-            static () => throw new InvalidOperationException("user cancellation failed"));
+        using NativeHttpRequestCancellations.Lease lease = cancellations.Register(7, 11, lifetime.Token);
+        using CancellationTokenRegistration callback = lease.Token.Register(static () =>
+            throw new InvalidOperationException("user cancellation failed")
+        );
 
         Assert.Equal(1, cancellations.Count);
         Assert.False(cancellations.Cancel(7, 12));
@@ -172,18 +169,14 @@ public sealed class HttpNativeWireTests
     {
         var cancellations = new NativeHttpRequestCancellations();
         using var lifetime = new CancellationTokenSource();
-        using NativeHttpRequestCancellations.Lease lease =
-            cancellations.Register(3, 5, lifetime.Token);
-        var callbackEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseCallback = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        using CancellationTokenRegistration callback = lease.Token.Register(
-            () =>
-            {
-                callbackEntered.TrySetResult();
-                releaseCallback.Task.GetAwaiter().GetResult();
-            });
+        using NativeHttpRequestCancellations.Lease lease = cancellations.Register(3, 5, lifetime.Token);
+        var callbackEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenRegistration callback = lease.Token.Register(() =>
+        {
+            callbackEntered.TrySetResult();
+            releaseCallback.Task.GetAwaiter().GetResult();
+        });
 
         Task<bool> cancel = Task.Run(() => cancellations.Cancel(3, 5));
         try
@@ -204,11 +197,11 @@ public sealed class HttpNativeWireTests
     {
         var cancellations = new NativeHttpRequestCancellations();
         using var lifetime = new CancellationTokenSource();
-        using NativeHttpRequestCancellations.Lease lease =
-            cancellations.Register(13, 21, lifetime.Token);
+        using NativeHttpRequestCancellations.Lease lease = cancellations.Register(13, 21, lifetime.Token);
         int callbackCount = 0;
-        using CancellationTokenRegistration callback = lease.Token.Register(
-            () => Interlocked.Increment(ref callbackCount));
+        using CancellationTokenRegistration callback = lease.Token.Register(() =>
+            Interlocked.Increment(ref callbackCount)
+        );
 
         Assert.True(cancellations.AbandonAll());
 
@@ -227,28 +220,34 @@ public sealed class HttpNativeWireTests
         using var releasePump = new ManualResetEventSlim();
         using var stopWaiting = new ManualResetEventSlim();
 
-        Task pump = Task.Run(() =>
-        {
-            Assert.True(gate.TryEnter());
-            try
+        Task pump = Task.Run(
+            () =>
             {
-                pumpEntered.Set();
-                releasePump.Wait(TimeSpan.FromSeconds(2));
-            }
-            finally
-            {
-                gate.Exit();
-            }
-        }, TestContext.Current.CancellationToken);
+                Assert.True(gate.TryEnter());
+                try
+                {
+                    pumpEntered.Set();
+                    releasePump.Wait(TimeSpan.FromSeconds(2));
+                }
+                finally
+                {
+                    gate.Exit();
+                }
+            },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(pumpEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.False(gate.TryEnter());
 
-        Task stop = Task.Run(() =>
-        {
-            stopWaiting.Set();
-            Assert.True(gate.Enter(TimeSpan.FromSeconds(2), CancellationToken.None));
-            gate.Exit();
-        }, TestContext.Current.CancellationToken);
+        Task stop = Task.Run(
+            () =>
+            {
+                stopWaiting.Set();
+                Assert.True(gate.Enter(TimeSpan.FromSeconds(2), CancellationToken.None));
+                gate.Exit();
+            },
+            TestContext.Current.CancellationToken
+        );
         Assert.True(stopWaiting.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.False(stop.IsCompleted);
 
@@ -333,10 +332,7 @@ public sealed class HttpNativeWireTests
         return stream.ToArray();
     }
 
-    private static void WritePair(
-        BinaryWriter writer,
-        ReadOnlySpan<byte> name,
-        ReadOnlySpan<byte> value)
+    private static void WritePair(BinaryWriter writer, ReadOnlySpan<byte> name, ReadOnlySpan<byte> value)
     {
         writer.Write((uint)name.Length);
         writer.Write((uint)value.Length);

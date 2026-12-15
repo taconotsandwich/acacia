@@ -11,7 +11,8 @@ namespace Acacia.Engine;
 public readonly record struct PhysicsQueryFilter2D(
     PhysicsLayerMask? Layers = null,
     QueryTriggerMode2D TriggerMode = QueryTriggerMode2D.UseGlobal,
-    Node? Ignore = null)
+    Node? Ignore = null
+)
 {
     internal uint LayerMaskValue => Layers?.Value ?? uint.MaxValue;
 }

@@ -25,13 +25,36 @@ namespace Acacia.SourceGenerator
         public IReadOnlyList<ReplicatedFieldViolation> ReplicationViolations { get; }
         public ScriptPresentationInfo Presentation { get; }
         public IReadOnlyList<ClassAttributeViolation> ClassAttributeViolations { get; }
+
         /// <summary>The methods a timeline method-call clip may fire, by name.</summary>
         public IReadOnlyList<string> ScriptMethods { get; }
 
         /// <summary>The old full names <c>[FormerlyNamed]</c> gives the script, which scenes may still store.</summary>
         public IReadOnlyList<string> FormerNames { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null, IReadOnlyList<string>? scriptMethods = null, IReadOnlyList<string>? formerNames = null)
+        public BehaviourInfo(
+            string fullyQualifiedName,
+            string codeQualifiedName,
+            string accessibilityKeyword,
+            ulong typeId,
+            ushort callbackMask,
+            int executionOrder,
+            string dimension,
+            List<FixedNativeFieldInfo> fixedNativeFields,
+            List<SerializableFieldInfo> dynamicFields,
+            List<SerializableFieldInfo> serializableFields,
+            List<AggregateFieldInfo> aggregateFields,
+            bool isPartial,
+            Location? location = null,
+            List<RequiredComponentInfo>? requiredComponents = null,
+            IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null,
+            IReadOnlyList<ReferenceViolation>? referenceViolations = null,
+            IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null,
+            ScriptPresentationInfo? presentation = null,
+            IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null,
+            IReadOnlyList<string>? scriptMethods = null,
+            IReadOnlyList<string>? formerNames = null
+        )
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;

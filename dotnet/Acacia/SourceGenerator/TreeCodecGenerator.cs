@@ -18,8 +18,11 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValueProvider<ImmutableArray<ITypeSymbol?>> storedValues = context.SyntaxProvider
-                .CreateSyntaxProvider(static (node, _) => IsTryGetCall(node), static (ctx, cancellation) => StoredValueType(ctx, cancellation))
+            IncrementalValueProvider<ImmutableArray<ITypeSymbol?>> storedValues = context
+                .SyntaxProvider.CreateSyntaxProvider(
+                    static (node, _) => IsTryGetCall(node),
+                    static (ctx, cancellation) => StoredValueType(ctx, cancellation)
+                )
                 .Where(static type => type != null)
                 .Collect();
             context.RegisterSourceOutput(context.CompilationProvider.Combine(storedValues), static (spc, input) =>
@@ -40,7 +43,11 @@ namespace Acacia.SourceGenerator
         /// <paramref name="storedValues"/> are the types the compilation's
         /// <c>StoredFields.TryGet</c> calls read.
         /// </summary>
-        internal static string? Generate(Compilation compilation, IEnumerable<ITypeSymbol> storedValues, List<Diagnostic> diagnostics)
+        internal static string? Generate(
+            Compilation compilation,
+            IEnumerable<ITypeSymbol> storedValues,
+            List<Diagnostic> diagnostics
+        )
         {
             if (compilation.GetTypeByMetadataName("Acacia.Engine.Serialization.TreeSerializer") == null)
                 return null;

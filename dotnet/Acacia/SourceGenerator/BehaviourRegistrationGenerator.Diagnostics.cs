@@ -13,13 +13,14 @@ namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private static ConstructorFieldWriteViolation? GetConstructorFieldWriteViolation(
-            GeneratorSyntaxContext ctx)
+        private static ConstructorFieldWriteViolation? GetConstructorFieldWriteViolation(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
-            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
-                IsUnsupportedScriptShape(symbol))
+            if (
+                ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol
+                || !GeneratorTypes.InheritsFrom(symbol, BehaviourName)
+                || IsUnsupportedScriptShape(symbol)
+            )
             {
                 return null;
             }
@@ -27,10 +28,12 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer = ctx.SemanticModel.Compilation.Assembly;
             var serializedFields = new HashSet<IFieldSymbol>(
                 OwnerSerializedFields(symbol, consumer),
-                SymbolEqualityComparer.Default);
+                SymbolEqualityComparer.Default
+            );
             var sites = new List<ConstructorFieldWriteSite>();
-            foreach (ConstructorDeclarationSyntax constructor in
-                classDecl.Members.OfType<ConstructorDeclarationSyntax>())
+            foreach (
+                ConstructorDeclarationSyntax constructor in classDecl.Members.OfType<ConstructorDeclarationSyntax>()
+            )
             {
                 IOperation? root = ctx.SemanticModel.GetOperation(constructor);
                 if (root == null)
@@ -39,16 +42,16 @@ namespace Acacia.SourceGenerator
                 foreach (IOperation operation in EnumerateOperations(root))
                 {
                     IFieldSymbol? field = GetWrittenField(operation);
-                    string? writtenName = field != null && serializedFields.Contains(field) &&
-                        IsWovenSerializedScriptField(consumer, field)
-                        ? field.Name
-                        : GetWrittenWovenInheritedField(operation)?.Name;
+                    string? writtenName =
+                        field != null
+                        && serializedFields.Contains(field)
+                        && IsWovenSerializedScriptField(consumer, field)
+                            ? field.Name
+                            : GetWrittenWovenInheritedField(operation)?.Name;
                     if (writtenName == null)
                         continue;
 
-                    sites.Add(new ConstructorFieldWriteSite(
-                        writtenName,
-                        operation.Syntax.GetLocation()));
+                    sites.Add(new ConstructorFieldWriteSite(writtenName, operation.Syntax.GetLocation()));
                 }
             }
 
@@ -57,16 +60,20 @@ namespace Acacia.SourceGenerator
 
             return new ConstructorFieldWriteViolation(
                 symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                sites);
+                sites
+            );
         }
 
         private static NativeCollectionInitializerViolation? GetNativeCollectionInitializerViolation(
-            GeneratorSyntaxContext ctx)
+            GeneratorSyntaxContext ctx
+        )
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
-            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
-                IsUnsupportedScriptShape(symbol))
+            if (
+                ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol
+                || !GeneratorTypes.InheritsFrom(symbol, BehaviourName)
+                || IsUnsupportedScriptShape(symbol)
+            )
             {
                 return null;
             }
@@ -85,11 +92,14 @@ namespace Acacia.SourceGenerator
                     field.Name,
                     codeTypeName,
                     fullTypeName,
-                    field.Type);
-                if (info == null ||
-                    (info.Category != "dictionary" && info.Category != "hashSet") ||
-                    !IsNativeBackedDynamicField(info) ||
-                    GetCollectionAggregateRoles(field.Type).Count > 0)
+                    field.Type
+                );
+                if (
+                    info == null
+                    || (info.Category != "dictionary" && info.Category != "hashSet")
+                    || !IsNativeBackedDynamicField(info)
+                    || GetCollectionAggregateRoles(field.Type).Count > 0
+                )
                 {
                     continue;
                 }
@@ -100,22 +110,24 @@ namespace Acacia.SourceGenerator
                     VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
                     if (declarator == null)
                     {
-                        declarator = syntax.DescendantNodesAndSelf()
+                        declarator = syntax
+                            .DescendantNodesAndSelf()
                             .OfType<VariableDeclaratorSyntax>()
                             .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
                     }
                     if (declarator?.Initializer == null)
                         continue;
 
-                    SemanticModel semanticModel = ctx.SemanticModel.Compilation
-                        .GetSemanticModel(declarator.SyntaxTree);
+                    SemanticModel semanticModel = ctx.SemanticModel.Compilation.GetSemanticModel(declarator.SyntaxTree);
                     IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
-                    if (operation == null ||
-                        !TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out _))
+                    if (
+                        operation == null
+                        || !TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out _)
+                    )
                     {
-                        sites.Add(new NativeCollectionInitializerSite(
-                            field.Name,
-                            declarator.Initializer.GetLocation()));
+                        sites.Add(
+                            new NativeCollectionInitializerSite(field.Name, declarator.Initializer.GetLocation())
+                        );
                     }
                 }
             }
@@ -124,7 +136,8 @@ namespace Acacia.SourceGenerator
                 ? null
                 : new NativeCollectionInitializerViolation(
                     symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                    sites);
+                    sites
+                );
         }
 
         private static IEnumerable<IOperation> EnumerateOperations(IOperation root)
@@ -134,8 +147,7 @@ namespace Acacia.SourceGenerator
             while (pending.Count > 0)
             {
                 IOperation operation = pending.Pop();
-                if (operation is IAnonymousFunctionOperation ||
-                    operation is ILocalFunctionOperation)
+                if (operation is IAnonymousFunctionOperation || operation is ILocalFunctionOperation)
                 {
                     continue;
                 }
@@ -160,9 +172,11 @@ namespace Acacia.SourceGenerator
 
         private static IFieldSymbol? GetWrittenField(IOperation operation)
         {
-            if (GetWriteTarget(operation) is not IFieldReferenceOperation fieldReference ||
-                fieldReference.Instance == null ||
-                UnwrapDefaultOperation(fieldReference.Instance) is not IInstanceReferenceOperation)
+            if (
+                GetWriteTarget(operation) is not IFieldReferenceOperation fieldReference
+                || fieldReference.Instance == null
+                || UnwrapDefaultOperation(fieldReference.Instance) is not IInstanceReferenceOperation
+            )
             {
                 return null;
             }
@@ -184,18 +198,13 @@ namespace Acacia.SourceGenerator
                 field.Name,
                 codeTypeName,
                 fullTypeName,
-                field.Type);
+                field.Type
+            );
             if (info != null && IsNativeBackedDynamicField(info))
                 return true;
-            return field.Type is INamedTypeSymbol aggregateType &&
-                IsSerializableAggregateType(field.Type) &&
-                TryAnalyzeAggregateType(
-                    consumer,
-                    aggregateType,
-                    collectionRole: false,
-                    field.Name,
-                    out _,
-                    out _);
+            return field.Type is INamedTypeSymbol aggregateType
+                && IsSerializableAggregateType(field.Type)
+                && TryAnalyzeAggregateType(consumer, aggregateType, collectionRole: false, field.Name, out _, out _);
         }
 
         private static bool IsUnsupportedScriptShape(INamedTypeSymbol symbol)
@@ -208,8 +217,10 @@ namespace Acacia.SourceGenerator
             ushort mask = 0;
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (GeneratorTypes.IsExactEngineType(iface, iface.Name) &&
-                    LifecycleCallbackContract.TryGetCallbackBit(iface.Name, out ushort bit))
+                if (
+                    GeneratorTypes.IsExactEngineType(iface, iface.Name)
+                    && LifecycleCallbackContract.TryGetCallbackBit(iface.Name, out ushort bit)
+                )
                 {
                     mask |= bit;
                 }
@@ -249,8 +260,10 @@ namespace Acacia.SourceGenerator
             var violations = new List<InterfaceViolationEntry>();
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
-                if (GeneratorTypes.IsExactEngineType(iface, iface.Name) &&
-                    LifecycleCallbackContract.RequiredBaseForInterface(iface.Name) is string requiredBase)
+                if (
+                    GeneratorTypes.IsExactEngineType(iface, iface.Name)
+                    && LifecycleCallbackContract.RequiredBaseForInterface(iface.Name) is string requiredBase
+                )
                 {
                     if (!GeneratorTypes.InheritsFrom(symbol, requiredBase))
                     {
@@ -264,10 +277,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            return new InterfaceViolation(
-                symbol.Name,
-                violations,
-                classDecl.Identifier.GetLocation());
+            return new InterfaceViolation(symbol.Name, violations, classDecl.Identifier.GetLocation());
         }
 
         // A `partial class` declared across multiple files reaches the syntax
@@ -289,8 +299,7 @@ namespace Acacia.SourceGenerator
             return behaviours;
         }
 
-        private static List<ReferenceTypeInfo> DedupReferenceTypes(
-            IReadOnlyList<BehaviourInfo> behaviours)
+        private static List<ReferenceTypeInfo> DedupReferenceTypes(IReadOnlyList<BehaviourInfo> behaviours)
         {
             var referenceTypes = new List<ReferenceTypeInfo>();
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -303,13 +312,13 @@ namespace Acacia.SourceGenerator
                     referenceTypes.Add(item);
                 }
             }
-            referenceTypes.Sort((left, right) =>
-                StringComparer.Ordinal.Compare(left.FullyQualifiedName, right.FullyQualifiedName));
+            referenceTypes.Sort(
+                (left, right) => StringComparer.Ordinal.Compare(left.FullyQualifiedName, right.FullyQualifiedName)
+            );
             return referenceTypes;
         }
 
-        private static string BuildReferenceFactoryRegistration(
-            IReadOnlyList<ReferenceTypeInfo> referenceTypes)
+        private static string BuildReferenceFactoryRegistration(IReadOnlyList<ReferenceTypeInfo> referenceTypes)
         {
             var sb = new StringBuilder();
             sb.AppendLine("// <auto-generated/>");
@@ -317,13 +326,14 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");
-            sb.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+            sb.AppendLine(
+                "    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]"
+            );
             sb.AppendLine("    internal static class GeneratedReferenceFactoryRegistration");
             sb.AppendLine("    {");
             foreach (ReferenceTypeInfo referenceType in referenceTypes)
             {
-                sb.AppendLine(
-                    $"        private static ulong Type_{referenceType.TypeId:X16} => 0UL;");
+                sb.AppendLine($"        private static ulong Type_{referenceType.TypeId:X16} => 0UL;");
             }
             if (referenceTypes.Count != 0)
                 sb.AppendLine();
@@ -331,11 +341,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (ReferenceTypeInfo referenceType in referenceTypes)
             {
-                string created = referenceType.ForeignAssembly == null
-                    ? referenceType.CodeQualifiedName
-                    : ForeignStorageCodeName(referenceType);
+                string created =
+                    referenceType.ForeignAssembly == null
+                        ? referenceType.CodeQualifiedName
+                        : ForeignStorageCodeName(referenceType);
                 sb.AppendLine(
-                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());");
+                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());"
+                );
                 if (referenceType.ForeignAssembly != null)
                     AppendForeignReferenceRegistration(sb, referenceType);
             }
@@ -363,7 +375,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    /// the entry assembly's GeneratedRuntimeBootstrap; not intended for");
             sb.AppendLine("    /// direct use by game code.");
             sb.AppendLine("    /// </summary>");
-            sb.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+            sb.AppendLine(
+                "    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]"
+            );
             sb.AppendLine($"    public static class {GeneratedTypeNaming.ModuleFacadeTypeName}");
             sb.AppendLine("    {");
             sb.AppendLine("        public static void RegisterScriptsForNativeHost()");
@@ -381,8 +395,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            global::Acacia.Engine.GeneratedReferenceFactoryRegistration.RegisterAll();");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine("        public static void RegisterInputLayouts() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterLayouts();");
-            sb.AppendLine("        public static void RegisterInputProviders() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterAll();");
+            sb.AppendLine(
+                "        public static void RegisterInputLayouts() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterLayouts();"
+            );
+            sb.AppendLine(
+                "        public static void RegisterInputProviders() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterAll();"
+            );
             sb.AppendLine("        public static void RegisterData()");
             sb.AppendLine("        {");
             sb.AppendLine("            global::Acacia.Engine.DataRegistration.RegisterAll();");
@@ -396,6 +414,5 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("}");
             return sb.ToString();
         }
-
     }
 }

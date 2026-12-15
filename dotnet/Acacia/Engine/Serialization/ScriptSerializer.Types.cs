@@ -2,16 +2,11 @@ namespace Acacia.Engine.Serialization;
 
 public static partial class ScriptSerializer
 {
-    private readonly record struct InstanceKey(
-        string CanonicalTypeName,
-        ulong EntityBits);
+    private readonly record struct InstanceKey(string CanonicalTypeName, ulong EntityBits);
 
     private sealed class SnapshotRecord
     {
-        internal SnapshotRecord(
-            InstanceKey key,
-            GeneratedBinding binding,
-            Dictionary<string, object> fields)
+        internal SnapshotRecord(InstanceKey key, GeneratedBinding binding, Dictionary<string, object> fields)
         {
             Key = key;
             Binding = binding;
@@ -25,10 +20,7 @@ public static partial class ScriptSerializer
 
     private sealed class TrackedTarget
     {
-        internal TrackedTarget(
-            AcaciaScript instance,
-            GeneratedBinding binding,
-            InstanceKey key)
+        internal TrackedTarget(AcaciaScript instance, GeneratedBinding binding, InstanceKey key)
         {
             Instance = instance;
             Binding = binding;
@@ -47,7 +39,8 @@ public static partial class ScriptSerializer
             string[] ownedTypeNames,
             Func<AcaciaScript, Dictionary<string, object>> write,
             Action<AcaciaScript, Dictionary<string, object>, TreeLoadMode> read,
-            Func<AcaciaScript, string?> typeName)
+            Func<AcaciaScript, string?> typeName
+        )
         {
             ModuleName = moduleName;
             OwnedTypeNames = ownedTypeNames;
@@ -66,20 +59,19 @@ public static partial class ScriptSerializer
             IReadOnlyList<string> ownedTypeNames,
             Func<AcaciaScript, Dictionary<string, object>> write,
             Action<AcaciaScript, Dictionary<string, object>, TreeLoadMode> read,
-            Func<AcaciaScript, string?> typeName)
+            Func<AcaciaScript, string?> typeName
+        )
         {
-            return OwnedTypeNames.SequenceEqual(ownedTypeNames, StringComparer.Ordinal) &&
-                Write == write &&
-                Read == read &&
-                TypeName == typeName;
+            return OwnedTypeNames.SequenceEqual(ownedTypeNames, StringComparer.Ordinal)
+                && Write == write
+                && Read == read
+                && TypeName == typeName;
         }
     }
 
     private sealed class TypeOwnership
     {
-        internal TypeOwnership(
-            GeneratedBinding binding,
-            string canonicalTypeName)
+        internal TypeOwnership(GeneratedBinding binding, string canonicalTypeName)
         {
             Binding = binding;
             CanonicalTypeName = canonicalTypeName;

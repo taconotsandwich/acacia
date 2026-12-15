@@ -26,12 +26,8 @@ internal abstract class InputHandler
     internal abstract Delegate Delegate { get; }
 
     /// <summary>Called instead of running the handler while its owner is disabled.</summary>
-    internal virtual void OnSkipped()
-    {
-    }
+    internal virtual void OnSkipped() { }
 
     /// <summary>Called once when the handler leaves the table.</summary>
-    internal virtual void OnRemoved()
-    {
-    }
+    internal virtual void OnRemoved() { }
 }

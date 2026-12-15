@@ -16,4 +16,5 @@ public sealed record PropertySchema(
     string? Tooltip,
     double? Min,
     double? Max,
-    IReadOnlyList<PropertyOption> Options);
+    IReadOnlyList<PropertyOption> Options
+);

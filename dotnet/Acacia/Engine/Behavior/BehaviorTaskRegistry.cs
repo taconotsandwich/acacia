@@ -10,8 +10,9 @@ namespace Acacia.Engine.Behavior;
 public static class BehaviorTaskRegistry
 {
     private static readonly object Gate = new();
-    private static readonly Dictionary<string, (BehaviorTaskType Type, AssemblyLoadContext? Owner)> Types =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (BehaviorTaskType Type, AssemblyLoadContext? Owner)> Types = new(
+        StringComparer.Ordinal
+    );
 
     /// <summary>Registers a declared task type. Called by the generated module initializer.</summary>
     /// <exception cref="InvalidOperationException">A different task type already holds the identifier.</exception>
@@ -29,8 +30,9 @@ public static class BehaviorTaskRegistry
             else if (existing.Type.TaskType != type.TaskType)
             {
                 throw new InvalidOperationException(
-                    $"Task type identifier '{type.Id}' is claimed by both " +
-                    $"'{existing.Type.TaskType.FullName}' and '{type.TaskType.FullName}'.");
+                    $"Task type identifier '{type.Id}' is claimed by both "
+                        + $"'{existing.Type.TaskType.FullName}' and '{type.TaskType.FullName}'."
+                );
             }
         }
     }
@@ -54,7 +56,12 @@ public static class BehaviorTaskRegistry
     {
         lock (Gate)
         {
-            foreach (string id in Types.Where(entry => ReferenceEquals(entry.Value.Owner, context)).Select(entry => entry.Key).ToArray())
+            foreach (
+                string id in Types
+                    .Where(entry => ReferenceEquals(entry.Value.Owner, context))
+                    .Select(entry => entry.Key)
+                    .ToArray()
+            )
             {
                 Types.Remove(id);
             }

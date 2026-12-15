@@ -19,7 +19,8 @@ public static partial class EditorPluginBootstrap
         ComponentEditorRegistry inspectors,
         IReadOnlyList<Type> buildProcessors,
         IReadOnlyList<Type> assetPostprocessors,
-        IReadOnlyList<Agentic.AgenticDeclaration> agenticTools) =>
+        IReadOnlyList<Agentic.AgenticDeclaration> agenticTools
+    ) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -37,10 +38,13 @@ public static partial class EditorPluginBootstrap
             hooks.Select(ToDto).ToArray(),
             gizmos.Select(ToDto).ToArray(),
             settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
-            pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
+            pluginAssemblies
+                .Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray(), agenticTools);
+                .ToArray(),
+            agenticTools
+        );
 
     private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>
         new(
@@ -49,7 +53,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Category,
             descriptor.DefaultDockArea.ToString(),
             descriptor.Instances.ToString(),
-            descriptor.Opens ?? []);
+            descriptor.Opens ?? []
+        );
 
     private static CommandDeclaration ToDto(CommandDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Category, descriptor.Description);
@@ -70,7 +75,8 @@ public static partial class EditorPluginBootstrap
             descriptor.IconId,
             descriptor.Order,
             PlacementKey(descriptor.Placement),
-            descriptor.CommandId);
+            descriptor.CommandId
+        );
 
     private static EditorToolDeclaration ToDto(EditorToolDescriptor descriptor) =>
         new(
@@ -80,7 +86,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Icon,
             descriptor.Order,
             descriptor.ComponentTarget,
-            descriptor.Engine);
+            descriptor.Engine
+        );
 
     private static AssetActionDeclaration ToDto(AssetActionDescriptor descriptor) =>
         new(
@@ -90,7 +97,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Extensions,
             descriptor.IconId,
             descriptor.Order,
-            descriptor.CommandId);
+            descriptor.CommandId
+        );
 
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.DataTypes ?? [], descriptor.Order);
@@ -101,8 +109,7 @@ public static partial class EditorPluginBootstrap
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
 
-    private static ManagedTypeDeclaration ToTypeDto(Type type) =>
-        new(type.FullName ?? type.Name);
+    private static ManagedTypeDeclaration ToTypeDto(Type type) => new(type.FullName ?? type.Name);
 
     private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
         new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);
@@ -113,29 +120,29 @@ public static partial class EditorPluginBootstrap
             drawer.TypeName,
             drawer.MethodName,
             drawer.Type.HasFlag(GizmoType.Selected),
-            drawer.Type.HasFlag(GizmoType.NotSelected));
+            drawer.Type.HasFlag(GizmoType.NotSelected)
+        );
 
     private static SettingsPageDeclaration ToDto(SettingsPageDescriptor descriptor) =>
-        new(
-            descriptor.Path,
-            JsonNamingPolicy.CamelCase.ConvertName(descriptor.Scope.ToString()),
-            descriptor.Keywords);
+        new(descriptor.Path, JsonNamingPolicy.CamelCase.ConvertName(descriptor.Scope.ToString()), descriptor.Keywords);
 
-    private static string DimensionKey(NodeDimension dimension) => dimension switch
-    {
-        NodeDimension.General => "general",
-        NodeDimension.D2 => "2d",
-        NodeDimension.D3 => "3d",
-        _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "unknown node dimension"),
-    };
+    private static string DimensionKey(NodeDimension dimension) =>
+        dimension switch
+        {
+            NodeDimension.General => "general",
+            NodeDimension.D2 => "2d",
+            NodeDimension.D3 => "3d",
+            _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "unknown node dimension"),
+        };
 
-    private static string PlacementKey(NodeCreationPlacement placement) => placement switch
-    {
-        NodeCreationPlacement.None => "none",
-        NodeCreationPlacement.Transform2D => "transform2d",
-        NodeCreationPlacement.Transform3D => "transform3d",
-        _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "unknown placement"),
-    };
+    private static string PlacementKey(NodeCreationPlacement placement) =>
+        placement switch
+        {
+            NodeCreationPlacement.None => "none",
+            NodeCreationPlacement.Transform2D => "transform2d",
+            NodeCreationPlacement.Transform3D => "transform3d",
+            _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "unknown placement"),
+        };
 
     private static IReadOnlyList<string> TargetDimensionsKey(EditorTargetDimensions dimensions)
     {

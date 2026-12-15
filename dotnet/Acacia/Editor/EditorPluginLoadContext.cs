@@ -14,8 +14,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
     {
         var paths = pluginPaths.Select(ValidatePath).ToArray();
         resolvers = paths.Select(path => new AssemblyDependencyResolver(path)).ToArray();
-        directories = paths.Select(path => Path.GetDirectoryName(path)!)
-            .Distinct(StringComparer.Ordinal).ToArray();
+        directories = paths.Select(path => Path.GetDirectoryName(path)!).Distinct(StringComparer.Ordinal).ToArray();
     }
 
     internal Assembly LoadPlugin(string path) => LoadPlugin(path, image: null);
@@ -32,7 +31,8 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
         }
 
         var loaded = Assemblies.FirstOrDefault(assembly =>
-            AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name));
+            AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name)
+        );
         if (loaded is not null)
         {
             return loaded;
@@ -45,8 +45,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
         // this build, instead of reading mutable output paths on first use.
         foreach (var reference in plugin.GetReferencedAssemblies())
         {
-            if (SharedContract(reference) is null
-                && DependencyPath(reference) is { } dependency)
+            if (SharedContract(reference) is null && DependencyPath(reference) is { } dependency)
             {
                 LoadPlugin(dependency);
             }

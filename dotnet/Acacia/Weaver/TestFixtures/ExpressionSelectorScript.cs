@@ -14,9 +14,7 @@ public abstract class ExpressionSelectorScript : AcaciaScript
 
     public int[]? Points;
 
-    public static Expression<Func<ExpressionSelectorScript, int>> CountSelector() =>
-        script => script.Count;
+    public static Expression<Func<ExpressionSelectorScript, int>> CountSelector() => script => script.Count;
 
-    public static Expression<Func<ExpressionSelectorScript, int>> PointSelector() =>
-        script => script.Points![0];
+    public static Expression<Func<ExpressionSelectorScript, int>> PointSelector() => script => script.Points![0];
 }

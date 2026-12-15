@@ -11,7 +11,8 @@ public sealed partial class AudioListener2D : Component2D
         NativeMethods.acacia_audio_listener2d_get_volume,
         NativeMethods.acacia_audio_listener2d_set_volume,
         NativeMethods.acacia_audio_listener2d_get_zone_layers,
-        NativeMethods.acacia_audio_listener2d_set_zone_layers);
+        NativeMethods.acacia_audio_listener2d_set_zone_layers
+    );
 
     private AudioListenerCore? _core;
 

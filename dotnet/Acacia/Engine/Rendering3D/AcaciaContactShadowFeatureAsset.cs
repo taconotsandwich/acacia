@@ -7,20 +7,44 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRendererFeature3DAss
 {
     [SerializeField, Group("Contact Shadows"), InspectorName("Length"), InspectorOrder(10)]
     internal float length = 0.5f;
+
     [SerializeField, InspectorName("Max Distance"), InspectorOrder(11)]
     internal float max_distance = 50.0f;
+
     [SerializeField, InspectorName("Steps"), InspectorOrder(12)]
     internal int steps = 16;
+
     [SerializeField, InspectorName("Thickness"), InspectorOrder(13)]
     internal float thickness = 0.1f;
+
     [SerializeField, InspectorName("Half Resolution"), InspectorOrder(14), EndGroup]
     internal bool half_resolution = true;
 
-    public float Length { get => length; set => length = value; }
-    public float MaxDistance { get => max_distance; set => max_distance = value; }
-    public int Steps { get => steps; set => steps = value; }
-    public float Thickness { get => thickness; set => thickness = value; }
-    public bool HalfResolution { get => half_resolution; set => half_resolution = value; }
+    public float Length
+    {
+        get => length;
+        set => length = value;
+    }
+    public float MaxDistance
+    {
+        get => max_distance;
+        set => max_distance = value;
+    }
+    public int Steps
+    {
+        get => steps;
+        set => steps = value;
+    }
+    public float Thickness
+    {
+        get => thickness;
+        set => thickness = value;
+    }
+    public bool HalfResolution
+    {
+        get => half_resolution;
+        set => half_resolution = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadows;
     public override string DisplayName => "Contact Shadows";

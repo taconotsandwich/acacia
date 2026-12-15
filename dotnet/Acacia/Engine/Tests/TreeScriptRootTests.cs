@@ -11,10 +11,7 @@ public class TreeScriptRootTests
     [Fact]
     public void Script_WritesTheFieldsTheReloadStores()
     {
-        var script = new TreeScriptRoot
-        {
-            Icon = new TreeScriptAsset { Id = AssetId.Parse(ScriptAssetId) },
-        };
+        var script = new TreeScriptRoot { Icon = new TreeScriptAsset { Id = AssetId.Parse(ScriptAssetId) } };
 
         Dictionary<string, object> table = TreeSerializer.WriteTable(script);
 
@@ -36,7 +33,8 @@ public class TreeScriptRootTests
         TreeSerializer.ReadInto(
             ref target,
             new Dictionary<string, object> { ["Icon"] = string.Empty, ["Removed"] = 3L },
-            TreeLoadMode.Lenient);
+            TreeLoadMode.Lenient
+        );
 
         Assert.Same(script, target);
         Assert.Null(script.Icon);
@@ -63,7 +61,8 @@ public class TreeScriptRootTests
         TreeSerializer.ReadInto(
             ref script,
             new Dictionary<string, object> { ["_backup"] = ScriptAssetId },
-            TreeLoadMode.Lenient);
+            TreeLoadMode.Lenient
+        );
 
         Assert.Null(script.Backup);
     }
@@ -74,10 +73,7 @@ public class TreeScriptRootTests
         var icon = new TreeScriptAsset();
         var script = new TreeScriptRoot { Icon = icon };
 
-        TreeSerializer.ReadInto(
-            ref script,
-            new Dictionary<string, object> { ["Icon"] = 7L },
-            TreeLoadMode.Lenient);
+        TreeSerializer.ReadInto(ref script, new Dictionary<string, object> { ["Icon"] = 7L }, TreeLoadMode.Lenient);
 
         Assert.Same(icon, script.Icon);
     }

@@ -134,7 +134,11 @@ namespace Acacia.SourceGenerator
                 new Shape(ShapeKind.Leaf, code, "!" + code) { Problem = problem };
 
             public static Shape ForObject(ObjectModel model) =>
-                new Shape(ShapeKind.Object, model.Code, "o:" + model.Code) { Object = model, IsStruct = !model.IsClass };
+                new Shape(ShapeKind.Object, model.Code, "o:" + model.Code)
+                {
+                    Object = model,
+                    IsStruct = !model.IsClass,
+                };
 
             public static Shape Reference(string code, string contract, IReadOnlyList<ObjectModel> implementers) =>
                 new Shape(ShapeKind.Reference, code, "r:" + code) { Contract = contract, Implementers = implementers };
@@ -142,7 +146,13 @@ namespace Acacia.SourceGenerator
             public static Shape Collection(ShapeKind kind, string code, Shape element) =>
                 new Shape(kind, code, KindPrefix(kind) + code + "|" + element.Key) { Element = element };
 
-            public static Shape Dictionary(string code, KeyKind keys, string keyCode, string[] keyFormerMembers, Shape value) =>
+            public static Shape Dictionary(
+                string code,
+                KeyKind keys,
+                string keyCode,
+                string[] keyFormerMembers,
+                Shape value
+            ) =>
                 new Shape(ShapeKind.Dictionary, code, "d:" + code + "|" + value.Key)
                 {
                     Element = value,
@@ -155,10 +165,14 @@ namespace Acacia.SourceGenerator
             {
                 switch (kind)
                 {
-                    case ShapeKind.Array: return "a:";
-                    case ShapeKind.List: return "l:";
-                    case ShapeKind.Set: return "s:";
-                    default: return "n:";
+                    case ShapeKind.Array:
+                        return "a:";
+                    case ShapeKind.List:
+                        return "l:";
+                    case ShapeKind.Set:
+                        return "s:";
+                    default:
+                        return "n:";
                 }
             }
         }
@@ -166,7 +180,14 @@ namespace Acacia.SourceGenerator
         /// <summary>A class or struct with a codec of its own: its fields in key order.</summary>
         internal sealed class ObjectModel
         {
-            public ObjectModel(INamedTypeSymbol symbol, string code, string canonical, bool isClass, bool owned, bool dataAsset)
+            public ObjectModel(
+                INamedTypeSymbol symbol,
+                string code,
+                string canonical,
+                bool isClass,
+                bool owned,
+                bool dataAsset
+            )
             {
                 Symbol = symbol;
                 Code = code;
@@ -198,7 +219,8 @@ namespace Acacia.SourceGenerator
 
             private static bool IsIgnoreUnknownKeys(INamedTypeSymbol type) =>
                 GeneratorTypes.HasAttribute(type, attribute =>
-                    GeneratorTypes.IsEngineType(attribute, "Acacia.Engine.Serialization", "IgnoreUnknownKeysAttribute"));
+                    GeneratorTypes.IsEngineType(attribute, "Acacia.Engine.Serialization", "IgnoreUnknownKeysAttribute")
+                );
 
             /// <summary>Implements <c>ISerializationCallbacks</c>, so its codec calls the hooks.</summary>
             public bool Callbacks =>

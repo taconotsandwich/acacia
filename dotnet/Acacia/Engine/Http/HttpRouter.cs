@@ -9,7 +9,8 @@ internal sealed class HttpRouter
 
     internal HttpRouter(
         IReadOnlyList<HttpRouteDefinition> definitions,
-        Func<HttpContext, WorldHttpHandler, ValueTask<HttpResult>> enqueueWorld)
+        Func<HttpContext, WorldHttpHandler, ValueTask<HttpResult>> enqueueWorld
+    )
     {
         foreach (HttpRouteDefinition definition in definitions)
         {
@@ -32,7 +33,8 @@ internal sealed class HttpRouter
         string method,
         string path,
         out HttpRouteEndpoint? endpoint,
-        out IReadOnlyDictionary<string, string> routeValues)
+        out IReadOnlyDictionary<string, string> routeValues
+    )
     {
         endpoint = null;
         routeValues = HttpRouteMatch.EmptyValues;
@@ -40,9 +42,10 @@ internal sealed class HttpRouter
             return false;
 
         string normalizedPath = HttpRoutePattern.NormalizeRequestPath(path);
-        string[] segments = normalizedPath == "/"
-            ? Array.Empty<string>()
-            : normalizedPath[1..].Split('/').Select(HttpRoutePattern.DecodeSegment).ToArray();
+        string[] segments =
+            normalizedPath == "/"
+                ? Array.Empty<string>()
+                : normalizedPath[1..].Split('/').Select(HttpRoutePattern.DecodeSegment).ToArray();
         var captures = new List<string>();
         if (!TryMatch(root, segments, 0, captures, out endpoint) || endpoint is null)
             return false;
@@ -64,9 +67,10 @@ internal sealed class HttpRouter
         foreach ((string method, HttpRouteNode root) in _methods)
         {
             string normalizedPath = HttpRoutePattern.NormalizeRequestPath(path);
-            string[] segments = normalizedPath == "/"
-                ? Array.Empty<string>()
-                : normalizedPath[1..].Split('/').Select(HttpRoutePattern.DecodeSegment).ToArray();
+            string[] segments =
+                normalizedPath == "/"
+                    ? Array.Empty<string>()
+                    : normalizedPath[1..].Split('/').Select(HttpRoutePattern.DecodeSegment).ToArray();
             if (TryMatch(root, segments, 0, new List<string>(), out _))
                 methods.Add(method);
         }
@@ -117,8 +121,9 @@ internal sealed class HttpRouter
         if (node.Endpoint is not null)
         {
             throw new InvalidOperationException(
-                $"HTTP route {endpoint.Definition.Method} {endpoint.Definition.Pattern.Template} " +
-                "conflicts with an existing route pattern.");
+                $"HTTP route {endpoint.Definition.Method} {endpoint.Definition.Pattern.Template} "
+                    + "conflicts with an existing route pattern."
+            );
         }
         node.Endpoint = endpoint;
     }
@@ -128,7 +133,8 @@ internal sealed class HttpRouter
         IReadOnlyList<string> segments,
         int index,
         List<string> captures,
-        out HttpRouteEndpoint? endpoint)
+        out HttpRouteEndpoint? endpoint
+    )
     {
         if (index == segments.Count)
         {
@@ -148,8 +154,10 @@ internal sealed class HttpRouter
         }
 
         string segment = segments[index];
-        if (node.Literals.TryGetValue(segment, out HttpRouteNode? literal)
-            && TryMatch(literal, segments, index + 1, captures, out endpoint))
+        if (
+            node.Literals.TryGetValue(segment, out HttpRouteNode? literal)
+            && TryMatch(literal, segments, index + 1, captures, out endpoint)
+        )
         {
             return true;
         }

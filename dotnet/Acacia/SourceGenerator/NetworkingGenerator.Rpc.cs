@@ -29,21 +29,33 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.OptionValue:
                     return "option<" + RpcWireType(type.Element!, enclosing) + ">";
                 case NetFieldKind.Struct:
-                    {
-                        // A struct inside itself names the enclosing one it repeats,
-                        // counted outward from 0, so the signature stays finite.
-                        NetStructCodec codec = type.Struct!;
-                        int index = enclosing.FindIndex(open => open.Name == codec.Name);
-                        if (index >= 0)
-                            return "back<" + (enclosing.Count - 1 - index).ToString(System.Globalization.CultureInfo.InvariantCulture) + ">";
-                        enclosing.Add(codec);
-                        string fields = string.Join(",", codec.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing)));
-                        enclosing.RemoveAt(enclosing.Count - 1);
-                        return "struct<" + fields + ">";
-                    }
+                {
+                    // A struct inside itself names the enclosing one it repeats,
+                    // counted outward from 0, so the signature stays finite.
+                    NetStructCodec codec = type.Struct!;
+                    int index = enclosing.FindIndex(open => open.Name == codec.Name);
+                    if (index >= 0)
+                        return "back<"
+                            + (enclosing.Count - 1 - index).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            + ">";
+                    enclosing.Add(codec);
+                    string fields = string.Join(
+                        ",",
+                        codec.Fields.Select(field => field.Name + ":" + RpcWireType(field.Type, enclosing))
+                    );
+                    enclosing.RemoveAt(enclosing.Count - 1);
+                    return "struct<" + fields + ">";
+                }
                 case NetFieldKind.Enum:
                     return (type.Enum!.IsFlags ? "flags<" : "enum<")
-                        + string.Join(",", type.Enum.Members.Select(member => member.Value + "=" + member.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                        + string.Join(
+                            ",",
+                            type.Enum.Members.Select(member =>
+                                member.Value
+                                + "="
+                                + member.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            )
+                        )
                         + ">";
                 case NetFieldKind.InputFrame:
                     return "frame<" + type.LayoutHash.ToString("x16") + ">";
@@ -60,15 +72,21 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        internal static void RegisterRpcMethods()");
             sb.AppendLine("        {");
             foreach (NetworkScriptInfo script in scripts.Where(s => s.NetworkTypeId.HasValue && s.InheritsAcaciaScript))
-                sb.AppendLine($"            global::Acacia.Engine.ScriptRuntime.RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);");
+                sb.AppendLine(
+                    $"            global::Acacia.Engine.ScriptRuntime.RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);"
+                );
             foreach (NetworkScriptInfo script in scripts.Where(s => s.RpcMethods.Count != 0))
             {
-                sb.AppendLine($"            global::Acacia.Engine.ScriptRuntime.RegisterRpcMethods<{script.CodeQualifiedName}>(");
+                sb.AppendLine(
+                    $"            global::Acacia.Engine.ScriptRuntime.RegisterRpcMethods<{script.CodeQualifiedName}>("
+                );
                 sb.AppendLine("                new global::Acacia.Engine.Networking.ScriptRpcMethod[] {");
                 foreach (RpcMethodInfo method in script.RpcMethods)
                 {
                     bool server = method.Direction == RpcDirection.ServerRpc;
-                    sb.AppendLine($"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, {(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}, {(method.Predict ? "true" : "false")}),");
+                    sb.AppendLine(
+                        $"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, {(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}, {(method.Predict ? "true" : "false")}),"
+                    );
                 }
                 sb.AppendLine("                });");
             }
@@ -83,9 +101,13 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("namespace " + script.Namespace + " {");
                 sb.AppendLine($"partial class @{script.ClassName} : global::Acacia.Engine.IGeneratedScriptMethods");
                 sb.AppendLine("{");
-                sb.AppendLine("    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)");
+                sb.AppendLine(
+                    "    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)"
+                );
                 sb.AppendLine("    {");
-                sb.AppendLine("        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking.RpcContext.Read(ref arguments);");
+                sb.AppendLine(
+                    "        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking.RpcContext.Read(ref arguments);"
+                );
                 sb.AppendLine("        var __reader = new global::Acacia.Engine.Networking.PostcardReader(arguments);");
                 sb.AppendLine("        switch (methodId)");
                 sb.AppendLine("        {");
@@ -98,16 +120,23 @@ namespace Acacia.SourceGenerator
                         RpcParameterInfo parameter = method.Parameters[index];
                         string local = "__arg" + index;
                         sb.AppendLine($"                {parameter.CodeType} {local} = default!;");
-                        sb.AppendLine("                " + EmitDecodeStatement("__reader", local, parameter.Classification!));
+                        sb.AppendLine(
+                            "                " + EmitDecodeStatement("__reader", local, parameter.Classification!)
+                        );
                     }
-                    sb.AppendLine("                if (__reader.Remaining != 0) throw new global::System.InvalidOperationException(\"RPC payload has trailing bytes.\");");
+                    sb.AppendLine(
+                        "                if (__reader.Remaining != 0) throw new global::System.InvalidOperationException(\"RPC payload has trailing bytes.\");"
+                    );
                     var args = method.Parameters.Select((_, index) => "__arg" + index).ToList();
-                    if (method.HasContext) args.Insert(0, "__context");
+                    if (method.HasContext)
+                        args.Insert(0, "__context");
                     sb.AppendLine($"                this.@{method.MethodName}({string.Join(", ", args)});");
                     sb.AppendLine("                return;");
                     sb.AppendLine("            }");
                 }
-                sb.AppendLine("            default: throw new global::System.InvalidOperationException(\"Unknown script RPC method.\");");
+                sb.AppendLine(
+                    "            default: throw new global::System.InvalidOperationException(\"Unknown script RPC method.\");"
+                );
                 sb.AppendLine("        }");
                 sb.AppendLine("    }");
 
@@ -121,14 +150,27 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("    {");
                     sb.AppendLine("        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);");
                     foreach (RpcParameterInfo parameter in method.Parameters)
-                        sb.AppendLine("        " + EmitEncodeStatement("__writer", "@" + parameter.Name, parameter.Classification!, parameter.Name));
-                    string target = server ? "null" : method.RpcTargetExpression == null
-                        ? "global::Acacia.Engine.RpcTarget.All" : "global::" + method.RpcTargetExpression;
-                    sb.AppendLine($"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());");
+                        sb.AppendLine(
+                            "        "
+                                + EmitEncodeStatement(
+                                    "__writer",
+                                    "@" + parameter.Name,
+                                    parameter.Classification!,
+                                    parameter.Name
+                                )
+                        );
+                    string target =
+                        server ? "null"
+                        : method.RpcTargetExpression == null ? "global::Acacia.Engine.RpcTarget.All"
+                        : "global::" + method.RpcTargetExpression;
+                    sb.AppendLine(
+                        $"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());"
+                    );
                     sb.AppendLine("    }");
                 }
                 sb.AppendLine("}");
-                if (script.Namespace.Length != 0) sb.AppendLine("}");
+                if (script.Namespace.Length != 0)
+                    sb.AppendLine("}");
             }
         }
     }

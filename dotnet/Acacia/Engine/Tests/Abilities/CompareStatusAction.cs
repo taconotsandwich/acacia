@@ -4,5 +4,7 @@ namespace Acacia.Engine.Tests.Abilities;
 public sealed class CompareStatusAction : AbilityAction
 {
     public ComparisonOperator op;
-    [Reference] public AbilityAction? actionToExecute;
+
+    [Reference]
+    public AbilityAction? actionToExecute;
 }

@@ -4,6 +4,7 @@ public sealed class AudioMemory : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
+
     private AudioMemory(ulong handle) => _handle = handle;
 
     public static unsafe AudioMemory Create()
@@ -16,7 +17,10 @@ public sealed class AudioMemory : IDisposable
     public static unsafe AudioMemory FromRuntime()
     {
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_memory_from_runtime((IntPtr)(&handle)), "Audio runtime memory is unavailable");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_memory_from_runtime((IntPtr)(&handle)),
+            "Audio runtime memory is unavailable"
+        );
         return new(handle);
     }
 
@@ -31,7 +35,10 @@ public sealed class AudioMemory : IDisposable
         get
         {
             FfiAudioSampleMemory value;
-            AudioInterop.Check(NativeMethods.acacia_audio_sample_memory(RequireHandle(), (IntPtr)(&value)), "Audio sample memory read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sample_memory(RequireHandle(), (IntPtr)(&value)),
+                "Audio sample memory read failed"
+            );
             return AudioSampleMemory.FromNative(value);
         }
     }
@@ -41,14 +48,20 @@ public sealed class AudioMemory : IDisposable
     {
         int nativeCategory = Category(category);
         FfiAudioMemoryUsage value;
-        AudioInterop.Check(NativeMethods.acacia_audio_memory_usage(RequireHandle(), nativeCategory, (IntPtr)(&value)), "Audio memory read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_memory_usage(RequireHandle(), nativeCategory, (IntPtr)(&value)),
+            "Audio memory read failed"
+        );
         return AudioMemoryUsage.FromNative(value);
     }
 
     /// <summary>Defaults to ulong.MaxValue. Lowering below retained storage
     /// fails without changing the limit or evicting banks.</summary>
     public void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
-        AudioInterop.Check(NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), bytes), "Audio memory limit change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), bytes),
+            "Audio memory limit change failed"
+        );
 
     public void Dispose()
     {
@@ -58,7 +71,8 @@ public sealed class AudioMemory : IDisposable
 
     private static int Category(AudioMemoryCategory? category)
     {
-        if (category is not { } value) return -1;
+        if (category is not { } value)
+            return -1;
         EnumGuards.ThrowIfUndefined(value, nameof(category));
         return (int)value;
     }

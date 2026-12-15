@@ -7,24 +7,28 @@ public static class ProjectSettings
     /// <typeparam name="T">A settings data type decorated with <see cref="ProjectSettingsAttribute"/>.</typeparam>
     /// <returns>The cached or default settings instance.</returns>
     /// <exception cref="InvalidOperationException">Thrown if <typeparamref name="T"/> lacks a <see cref="ProjectSettingsAttribute"/>.</exception>
-    public static T Get<T>() where T : AcaciaDataAsset, new()
+    public static T Get<T>()
+        where T : AcaciaDataAsset, new()
     {
         if (!ProjectSettingsSlot<T>.TryGetAssetId(out var assetId))
             throw new InvalidOperationException("The requested data type is not a registered ProjectSettings type.");
 
         var cached = DataBridge.GetCached(assetId);
-        if (cached is T typed) return typed;
+        if (cached is T typed)
+            return typed;
 
         return new T { Id = assetId };
     }
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public static void RegisterGenerated<T>(string name) where T : AcaciaDataAsset, new()
+    public static void RegisterGenerated<T>(string name)
+        where T : AcaciaDataAsset, new()
     {
         ProjectSettingsSlot<T>.Register(AssetId.FromStableName($"settings://{name}"));
     }
 
-    private static class ProjectSettingsSlot<T> where T : AcaciaDataAsset, new()
+    private static class ProjectSettingsSlot<T>
+        where T : AcaciaDataAsset, new()
     {
         private static bool s_registered;
         private static AssetId s_assetId;

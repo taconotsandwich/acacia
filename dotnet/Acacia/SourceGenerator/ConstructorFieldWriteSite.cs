@@ -17,13 +17,15 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(ConstructorFieldWriteSite? other)
         {
-            if (other is null) return false;
-            return FieldName == other.FieldName &&
-                Location.SourceSpan.Equals(other.Location.SourceSpan) &&
-                string.Equals(
+            if (other is null)
+                return false;
+            return FieldName == other.FieldName
+                && Location.SourceSpan.Equals(other.Location.SourceSpan)
+                && string.Equals(
                     Location.SourceTree?.FilePath,
                     other.Location.SourceTree?.FilePath,
-                    StringComparison.Ordinal);
+                    StringComparison.Ordinal
+                );
         }
 
         public override bool Equals(object? obj) => Equals(obj as ConstructorFieldWriteSite);

@@ -9,9 +9,7 @@ internal static class LifecycleManagedStateKeys
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string ScriptBaseFullName = ManagedTypeNames.AcaciaScript;
 
-    internal static bool TryCollect(
-        TypeDefinition script,
-        out IReadOnlyList<ulong> typeIds)
+    internal static bool TryCollect(TypeDefinition script, out IReadOnlyList<ulong> typeIds)
     {
         var ids = new List<ulong>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -59,15 +57,15 @@ internal static class LifecycleManagedStateKeys
     private static bool IsScriptBase(TypeReference type) =>
         type.FullName == ScriptBaseFullName && ScopeName(type) == EngineAssemblyName;
 
-    private static bool IsEngineType(TypeDefinition type) =>
-        type.Module.Assembly.Name.Name == EngineAssemblyName;
+    private static bool IsEngineType(TypeDefinition type) => type.Module.Assembly.Name.Name == EngineAssemblyName;
 
-    private static string? ScopeName(TypeReference type) => type.Scope switch
-    {
-        AssemblyNameReference assembly => assembly.Name,
-        ModuleDefinition module => module.Assembly.Name.Name,
-        _ => type.Scope?.Name,
-    };
+    private static string? ScopeName(TypeReference type) =>
+        type.Scope switch
+        {
+            AssemblyNameReference assembly => assembly.Name,
+            ModuleDefinition module => module.Assembly.Name.Name,
+            _ => type.Scope?.Name,
+        };
 
     private static TypeDefinition? TryResolve(TypeReference type)
     {

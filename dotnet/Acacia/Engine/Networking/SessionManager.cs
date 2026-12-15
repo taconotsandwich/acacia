@@ -22,7 +22,8 @@ internal static class SessionManager
     {
         get
         {
-            if (_default != null) return _default;
+            if (_default != null)
+                return _default;
             lock (_lock)
             {
                 _default ??= NetSession.CreateDefault();
@@ -62,9 +63,7 @@ internal static class SessionManager
         }
 
         bool succeeded = true;
-        foreach (NetSession session in retained
-            .Concat(NetPump.TakeAllForPlayExit())
-            .Distinct())
+        foreach (NetSession session in retained.Concat(NetPump.TakeAllForPlayExit()).Distinct())
         {
             if (!session.AbandonForPlayExit())
             {
@@ -81,8 +80,7 @@ internal static class SessionManager
         NetSession[] sessions;
         lock (_lock)
         {
-            IEnumerable<NetSession> tracked = FailedAdministrativeSessions
-                .Concat(NetPump.SnapshotForPlayExit());
+            IEnumerable<NetSession> tracked = FailedAdministrativeSessions.Concat(NetPump.SnapshotForPlayExit());
             if (_default is not null)
                 tracked = tracked.Append(_default);
             sessions = tracked.Distinct().ToArray();
@@ -108,9 +106,7 @@ internal static class SessionManager
         {
             lock (_lock)
             {
-                return _default is null
-                    && FailedAdministrativeSessions.Count == 0
-                    && NetPump.IsEmpty;
+                return _default is null && FailedAdministrativeSessions.Count == 0 && NetPump.IsEmpty;
             }
         }
     }

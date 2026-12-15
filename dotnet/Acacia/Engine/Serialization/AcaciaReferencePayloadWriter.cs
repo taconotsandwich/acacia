@@ -16,9 +16,7 @@ public sealed class AcaciaReferencePayloadWriter
     private ulong _concreteTypeId;
     private bool _finished;
 
-    internal AcaciaReferencePayloadWriter(
-        ScriptReferenceGraphCapture graph,
-        int localReferenceId)
+    internal AcaciaReferencePayloadWriter(ScriptReferenceGraphCapture graph, int localReferenceId)
     {
         _graph = graph;
         _localReferenceId = localReferenceId;
@@ -30,15 +28,22 @@ public sealed class AcaciaReferencePayloadWriter
         ulong concreteTypeId,
         int fixedBlobSize,
         uint[] dynamicFieldIds,
-        string[] dynamicFieldNames)
+        string[] dynamicFieldNames
+    )
     {
         ThrowIfFinished();
         if (_fixedBlob is not null)
             throw new InvalidOperationException("A reference payload can only be begun once.");
         if (concreteTypeId == 0)
-            throw new ArgumentOutOfRangeException(nameof(concreteTypeId), "A reference payload needs a non-zero concrete type ID.");
+            throw new ArgumentOutOfRangeException(
+                nameof(concreteTypeId),
+                "A reference payload needs a non-zero concrete type ID."
+            );
         if (fixedBlobSize < 0)
-            throw new ArgumentOutOfRangeException(nameof(fixedBlobSize), "A reference fixed blob size cannot be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(fixedBlobSize),
+                "A reference fixed blob size cannot be negative."
+            );
         ArgumentNullException.ThrowIfNull(dynamicFieldIds);
         ArgumentNullException.ThrowIfNull(dynamicFieldNames);
         if (dynamicFieldIds.Length != dynamicFieldNames.Length)
@@ -51,21 +56,26 @@ public sealed class AcaciaReferencePayloadWriter
         for (int index = 0; index < dynamicFieldNames.Length; index++)
         {
             uint fieldId = dynamicFieldIds[index];
-            string name = dynamicFieldNames[index] ??
-                throw new ArgumentException("A dynamic field name cannot be null.", nameof(dynamicFieldNames));
+            string name = dynamicFieldNames[index]
+                ?? throw new ArgumentException("A dynamic field name cannot be null.", nameof(dynamicFieldNames));
             if (fieldId == 0 || fieldId <= previousId)
             {
                 throw new ArgumentException(
                     "Dynamic field IDs must be nonzero, unique, and ascending.",
-                    nameof(dynamicFieldIds));
+                    nameof(dynamicFieldIds)
+                );
             }
             if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException("A dynamic field name cannot be empty or whitespace.", nameof(dynamicFieldNames));
+                throw new ArgumentException(
+                    "A dynamic field name cannot be empty or whitespace.",
+                    nameof(dynamicFieldNames)
+                );
             if (previous is not null && string.CompareOrdinal(previous, name) >= 0)
             {
                 throw new ArgumentException(
                     "Dynamic field names must be unique and strictly ordinal-sorted.",
-                    nameof(dynamicFieldNames));
+                    nameof(dynamicFieldNames)
+                );
             }
             ids[index] = fieldId;
             names[index] = name;
@@ -81,10 +91,7 @@ public sealed class AcaciaReferencePayloadWriter
         _dynamicFields = new Dictionary<uint, byte[]>(names.Length);
     }
 
-    public void WriteFixedValue<T>(
-        int offset,
-        T value,
-        byte serializedTypeTag)
+    public void WriteFixedValue<T>(int offset, T value, byte serializedTypeTag)
         where T : unmanaged
     {
         byte[] bytes = ScriptReferenceWireEncoding.EncodeUnmanaged(value, serializedTypeTag);
@@ -92,62 +99,81 @@ public sealed class AcaciaReferencePayloadWriter
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public void WriteFixedValueBoxed(
-        int offset,
-        object? value,
-        byte serializedTypeTag,
-        Type managedType)
+    public void WriteFixedValueBoxed(int offset, object? value, byte serializedTypeTag, Type managedType)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(managedType);
-        object normalized = managedType.IsEnum
-            ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType))
-            : value;
+        object normalized = managedType.IsEnum ? Convert.ChangeType(value, Enum.GetUnderlyingType(managedType)) : value;
         byte[] bytes = serializedTypeTag switch
         {
-            ScriptReferenceWireEncoding.FixedTagF32 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((float)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagI32 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((int)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagBool =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((bool)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagF64 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((double)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagI64 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((long)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagI16 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((short)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagU32 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((uint)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagU64 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((ulong)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagVector2 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged(
-                    (System.Numerics.Vector2)normalized,
-                    serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagVector3 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged(
-                    (System.Numerics.Vector3)normalized,
-                    serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagVector4 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged(
-                    (System.Numerics.Vector4)normalized,
-                    serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagQuaternion =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged(
-                    (System.Numerics.Quaternion)normalized,
-                    serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagU8 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((byte)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagI8 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((sbyte)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagU16 =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((ushort)normalized, serializedTypeTag),
-            ScriptReferenceWireEncoding.FixedTagChar =>
-                ScriptReferenceWireEncoding.EncodeUnmanaged((char)normalized, serializedTypeTag),
+            ScriptReferenceWireEncoding.FixedTagF32 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (float)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagI32 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (int)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagBool => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (bool)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagF64 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (double)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagI64 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (long)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagI16 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (short)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagU32 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (uint)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagU64 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (ulong)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagVector2 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (System.Numerics.Vector2)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagVector3 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (System.Numerics.Vector3)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagVector4 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (System.Numerics.Vector4)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagQuaternion => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (System.Numerics.Quaternion)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagU8 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (byte)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagI8 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (sbyte)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagU16 => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (ushort)normalized,
+                serializedTypeTag
+            ),
+            ScriptReferenceWireEncoding.FixedTagChar => ScriptReferenceWireEncoding.EncodeUnmanaged(
+                (char)normalized,
+                serializedTypeTag
+            ),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(serializedTypeTag),
-                $"Serialized type tag {serializedTypeTag} cannot be captured through boxed fixed storage."),
+                $"Serialized type tag {serializedTypeTag} cannot be captured through boxed fixed storage."
+            ),
         };
         WriteFixedBytes(offset, bytes);
     }
@@ -162,10 +188,7 @@ public sealed class AcaciaReferencePayloadWriter
 
     public ulong EncodeReferenceId(object? value) => _graph.EncodeReference(value);
 
-    public void WriteDynamicFieldBytes(
-        uint fieldId,
-        string fieldName,
-        ReadOnlySpan<byte> value)
+    public void WriteDynamicFieldBytes(uint fieldId, string fieldName, ReadOnlySpan<byte> value)
     {
         ThrowIfFinished();
         RequireBegun();
@@ -174,7 +197,8 @@ public sealed class AcaciaReferencePayloadWriter
         if (index < 0 || !string.Equals(_dynamicFieldNames![index], fieldName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"Dynamic field '{fieldName}' is not declared by the current reference payload.");
+                $"Dynamic field '{fieldName}' is not declared by the current reference payload."
+            );
         }
         if (!_dynamicFields!.TryAdd(fieldId, value.ToArray()))
             throw new InvalidOperationException($"Dynamic field '{fieldName}' was written more than once.");
@@ -194,11 +218,7 @@ public sealed class AcaciaReferencePayloadWriter
         WriteDynamicFieldBytes(fieldId, fieldName, writer.Finish());
     }
 
-    public void WriteDynamicValue<T>(
-        uint fieldId,
-        string fieldName,
-        T value,
-        AcaciaReferenceValueEncoder<T> encoder)
+    public void WriteDynamicValue<T>(uint fieldId, string fieldName, T value, AcaciaReferenceValueEncoder<T> encoder)
     {
         ArgumentNullException.ThrowIfNull(encoder);
         var writer = new AcaciaReferenceValueWriter(_graph);
@@ -210,21 +230,22 @@ public sealed class AcaciaReferencePayloadWriter
         uint fieldId,
         string fieldName,
         T[]? values,
-        AcaciaReferenceValueEncoder<T> encoder) =>
-        WriteDynamicSequence(fieldId, fieldName, values, encoder);
+        AcaciaReferenceValueEncoder<T> encoder
+    ) => WriteDynamicSequence(fieldId, fieldName, values, encoder);
 
     public void WriteDynamicList<T>(
         uint fieldId,
         string fieldName,
         List<T>? values,
-        AcaciaReferenceValueEncoder<T> encoder) =>
-        WriteDynamicSequence(fieldId, fieldName, values, encoder);
+        AcaciaReferenceValueEncoder<T> encoder
+    ) => WriteDynamicSequence(fieldId, fieldName, values, encoder);
 
     public void WriteDynamicSet<T>(
         uint fieldId,
         string fieldName,
         HashSet<T>? values,
-        AcaciaReferenceValueEncoder<T> encoder)
+        AcaciaReferenceValueEncoder<T> encoder
+    )
     {
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
@@ -246,7 +267,8 @@ public sealed class AcaciaReferencePayloadWriter
         string fieldName,
         Dictionary<TKey, TValue>? values,
         AcaciaReferenceValueEncoder<TKey> keyEncoder,
-        AcaciaReferenceValueEncoder<TValue> valueEncoder)
+        AcaciaReferenceValueEncoder<TValue> valueEncoder
+    )
         where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(keyEncoder);
@@ -260,14 +282,14 @@ public sealed class AcaciaReferencePayloadWriter
         var keyedValues = new List<(byte[] Key, TValue Value)>(values.Count);
         foreach ((TKey key, TValue value) in values)
             keyedValues.Add((EncodeValue(key, keyEncoder), value));
-        keyedValues.Sort(static (left, right) =>
-            ScriptReferenceWireEncoding.ByteArrayComparer.Instance.Compare(left.Key, right.Key));
+        keyedValues.Sort(
+            static (left, right) => ScriptReferenceWireEncoding.ByteArrayComparer.Instance.Compare(left.Key, right.Key)
+        );
         for (int index = 1; index < keyedValues.Count; index++)
         {
             if (keyedValues[index - 1].Key.AsSpan().SequenceEqual(keyedValues[index].Key))
             {
-                throw new InvalidOperationException(
-                    "A dynamic dictionary contains duplicate serialized keys.");
+                throw new InvalidOperationException("A dynamic dictionary contains duplicate serialized keys.");
             }
         }
 
@@ -301,10 +323,11 @@ public sealed class AcaciaReferencePayloadWriter
         {
             string missing = string.Join(
                 ", ",
-                _dynamicFieldNames.Where((_, index) =>
-                    !_dynamicFields.ContainsKey(_dynamicFieldIds![index])));
+                _dynamicFieldNames.Where((_, index) => !_dynamicFields.ContainsKey(_dynamicFieldIds![index]))
+            );
             throw new InvalidOperationException(
-                $"Reference payload capture did not write every declared dynamic field. Missing: {missing}.");
+                $"Reference payload capture did not write every declared dynamic field. Missing: {missing}."
+            );
         }
 
         var dynamicFields = new ScriptReferenceCapturedDynamicField[_dynamicFieldNames.Length];
@@ -312,22 +335,17 @@ public sealed class AcaciaReferencePayloadWriter
         {
             uint fieldId = _dynamicFieldIds![index];
             string name = _dynamicFieldNames[index];
-            dynamicFields[index] = new ScriptReferenceCapturedDynamicField(
-                fieldId,
-                name,
-                _dynamicFields[fieldId]);
+            dynamicFields[index] = new ScriptReferenceCapturedDynamicField(fieldId, name, _dynamicFields[fieldId]);
         }
-        return new ScriptReferenceCapturedPayload(
-            _concreteTypeId,
-            _fixedBlob!,
-            dynamicFields);
+        return new ScriptReferenceCapturedPayload(_concreteTypeId, _fixedBlob!, dynamicFields);
     }
 
     private void WriteDynamicSequence<T>(
         uint fieldId,
         string fieldName,
         IReadOnlyCollection<T>? values,
-        AcaciaReferenceValueEncoder<T> encoder)
+        AcaciaReferenceValueEncoder<T> encoder
+    )
     {
         ArgumentNullException.ThrowIfNull(encoder);
         if (values is null)
@@ -371,8 +389,7 @@ public sealed class AcaciaReferencePayloadWriter
         {
             if (values[index - 1].AsSpan().SequenceEqual(values[index]))
             {
-                throw new InvalidOperationException(
-                    $"A dynamic collection contains duplicate serialized {label}s.");
+                throw new InvalidOperationException($"A dynamic collection contains duplicate serialized {label}s.");
             }
         }
     }
@@ -386,12 +403,15 @@ public sealed class AcaciaReferencePayloadWriter
         {
             throw new ArgumentOutOfRangeException(
                 nameof(offset),
-                $"Fixed payload range [{offset}, {checked((long)offset + value.Length)}) exceeds blob size {fixedBlob.Length}.");
+                $"Fixed payload range [{offset}, {checked((long)offset + value.Length)}) exceeds blob size {fixedBlob.Length}."
+            );
         }
         for (int index = offset; index < offset + value.Length; index++)
         {
             if (_fixedWrites![index])
-                throw new InvalidOperationException("Reference payload fixed fields overlap or were written more than once.");
+                throw new InvalidOperationException(
+                    "Reference payload fixed fields overlap or were written more than once."
+                );
         }
         value.CopyTo(fixedBlob.AsSpan(offset));
         Array.Fill(_fixedWrites!, true, offset, value.Length);

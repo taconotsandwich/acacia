@@ -28,12 +28,13 @@ public readonly record struct AudioGeometryOcclusion
         };
     }
 
-    internal static AudioGeometryOcclusion FromNative(FfiAudioGeometryOcclusionOptions value) => new()
-    {
-        Dimension = (AudioGeometryDimension)value.Dimension,
-        LayerMask = value.LayerMask,
-        IncludeTriggers = value.IncludeTriggers != 0,
-        Blocked = new AudioOcclusion { Occlusion = value.Occlusion, Obstruction = value.Obstruction },
-        QueryIntervalSeconds = value.QueryIntervalSeconds,
-    };
+    internal static AudioGeometryOcclusion FromNative(FfiAudioGeometryOcclusionOptions value) =>
+        new()
+        {
+            Dimension = (AudioGeometryDimension)value.Dimension,
+            LayerMask = value.LayerMask,
+            IncludeTriggers = value.IncludeTriggers != 0,
+            Blocked = new AudioOcclusion { Occlusion = value.Occlusion, Obstruction = value.Obstruction },
+            QueryIntervalSeconds = value.QueryIntervalSeconds,
+        };
 }

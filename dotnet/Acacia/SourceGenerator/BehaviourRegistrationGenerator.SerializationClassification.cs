@@ -15,7 +15,8 @@ namespace Acacia.SourceGenerator
             ITypeSymbol typeSymbol,
             int depth = 0,
             ReferenceContractInfo? referenceContract = null,
-            ReferenceModelBuilder? referenceBuilder = null)
+            ReferenceModelBuilder? referenceBuilder = null
+        )
         {
             if (TryGetAssetRefType(typeSymbol, out string? assetTypeName, out string? assetTypeDisplayName))
             {
@@ -24,7 +25,8 @@ namespace Acacia.SourceGenerator
                     codeTypeName,
                     "assetRef",
                     assetTypeName: assetTypeName,
-                    assetTypeDisplayName: assetTypeDisplayName);
+                    assetTypeDisplayName: assetTypeDisplayName
+                );
             }
 
             // Primitives, string, math and engine value types
@@ -39,9 +41,13 @@ namespace Acacia.SourceGenerator
                 var underlying = enumType.EnumUnderlyingType;
                 string? underlyingName = underlying?.ClrName();
                 List<EnumMemberInfo> enumVariants = GetEnumVariantsForSymbol(enumType);
-                return new SerializableFieldInfo(fieldName, codeTypeName, "enum",
+                return new SerializableFieldInfo(
+                    fieldName,
+                    codeTypeName,
+                    "enum",
                     enumUnderlyingType: underlyingName,
-                    enumVariants: enumVariants);
+                    enumVariants: enumVariants
+                );
             }
 
             // Array (1D only). Element types may be scalars/strings, [Serializable]
@@ -54,9 +60,8 @@ namespace Acacia.SourceGenerator
             {
                 string elemCode = arrayType.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elemFull = arrayType.ElementType.ClrName();
-                string? refCat = referenceContract != null
-                    ? "reference"
-                    : ClassifyRefElementCategory(arrayType.ElementType);
+                string? refCat =
+                    referenceContract != null ? "reference" : ClassifyRefElementCategory(arrayType.ElementType);
                 if (refCat != null || IsSerializableElementType(elemFull, arrayType.ElementType))
                 {
                     string? elemCat = refCat ?? ClassifyElementType(elemFull, arrayType.ElementType);
@@ -65,20 +70,27 @@ namespace Acacia.SourceGenerator
                             ? DescriptorKeyForComponentType(elemComponent)
                             : null;
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(arrayType.ElementType);
-                    List<SerializableFieldInfo>? elemSub = refCat != null
-                        ? null
-                        : DiscoverElementSubFieldsIfSerializable(
-                            consumer,
-                            arrayType.ElementType,
-                            depth,
-                            referenceBuilder);
-                    return new SerializableFieldInfo(fieldName, codeTypeName, "array",
-                        elementTypeName: elemCode, elementCategory: elemCat,
+                    List<SerializableFieldInfo>? elemSub =
+                        refCat != null
+                            ? null
+                            : DiscoverElementSubFieldsIfSerializable(
+                                consumer,
+                                arrayType.ElementType,
+                                depth,
+                                referenceBuilder
+                            );
+                    return new SerializableFieldInfo(
+                        fieldName,
+                        codeTypeName,
+                        "array",
+                        elementTypeName: elemCode,
+                        elementCategory: elemCat,
                         elementComponentTypeDescriptorKey: elemComponentTypeDescriptorKey,
                         elementEnumUnderlyingType: elemEnumUnderlying,
                         elementEnumVariants: GetEnumVariantsForSymbol(arrayType.ElementType),
                         elementSubFields: elemSub,
-                        referenceContract: referenceContract);
+                        referenceContract: referenceContract
+                    );
                 }
             }
 
@@ -88,9 +100,7 @@ namespace Acacia.SourceGenerator
                 var elemType = listElement!;
                 string elemCode = elemType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elemFull = elemType.ClrName();
-                string? refCat = referenceContract != null
-                    ? "reference"
-                    : ClassifyRefElementCategory(elemType);
+                string? refCat = referenceContract != null ? "reference" : ClassifyRefElementCategory(elemType);
                 if (refCat != null || IsSerializableElementType(elemFull, elemType))
                 {
                     string? elemCat = refCat ?? ClassifyElementType(elemFull, elemType);
@@ -99,20 +109,22 @@ namespace Acacia.SourceGenerator
                             ? DescriptorKeyForComponentType(elemComponent)
                             : null;
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(elemType);
-                    List<SerializableFieldInfo>? elemSub = refCat != null
-                        ? null
-                        : DiscoverElementSubFieldsIfSerializable(
-                            consumer,
-                            elemType,
-                            depth,
-                            referenceBuilder);
-                    return new SerializableFieldInfo(fieldName, codeTypeName, "list",
-                        elementTypeName: elemCode, elementCategory: elemCat,
+                    List<SerializableFieldInfo>? elemSub =
+                        refCat != null
+                            ? null
+                            : DiscoverElementSubFieldsIfSerializable(consumer, elemType, depth, referenceBuilder);
+                    return new SerializableFieldInfo(
+                        fieldName,
+                        codeTypeName,
+                        "list",
+                        elementTypeName: elemCode,
+                        elementCategory: elemCat,
                         elementComponentTypeDescriptorKey: elemComponentTypeDescriptorKey,
                         elementEnumUnderlyingType: elemEnumUnderlying,
                         elementEnumVariants: GetEnumVariantsForSymbol(elemType),
                         elementSubFields: elemSub,
-                        referenceContract: referenceContract);
+                        referenceContract: referenceContract
+                    );
                 }
             }
 
@@ -124,13 +136,14 @@ namespace Acacia.SourceGenerator
                 ITypeSymbol elementType = setElement!;
                 string elementCode = elementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elementFull = elementType.ClrName();
-                string? referenceCategory = referenceContract != null
-                    ? "reference"
-                    : ClassifyRefElementCategory(elementType);
+                string? referenceCategory =
+                    referenceContract != null ? "reference" : ClassifyRefElementCategory(elementType);
                 string? elementCategory = referenceCategory ?? ClassifyElementType(elementFull, elementType);
-                if (IsSupportedDynamicScalarCategory(elementCategory) ||
-                    IsRefElementCategory(elementCategory) ||
-                    IsSerializableStructType(elementType))
+                if (
+                    IsSupportedDynamicScalarCategory(elementCategory)
+                    || IsRefElementCategory(elementCategory)
+                    || IsSerializableStructType(elementType)
+                )
                 {
                     string? componentTypeDescriptorKey =
                         elementCategory == "componentRef" && elementType is INamedTypeSymbol hashSetComponentType
@@ -148,14 +161,22 @@ namespace Acacia.SourceGenerator
                             consumer,
                             elementType,
                             depth,
-                            referenceBuilder),
+                            referenceBuilder
+                        ),
                         elementComponentTypeDescriptorKey: componentTypeDescriptorKey,
-                        referenceContract: referenceContract);
+                        referenceContract: referenceContract
+                    );
                 }
             }
 
             // Dictionary<K,V>
-            if (GeneratorTypes.IsDictionaryType(typeSymbol, out ITypeSymbol? dictionaryKey, out ITypeSymbol? dictionaryValue))
+            if (
+                GeneratorTypes.IsDictionaryType(
+                    typeSymbol,
+                    out ITypeSymbol? dictionaryKey,
+                    out ITypeSymbol? dictionaryValue
+                )
+            )
             {
                 var keyType = dictionaryKey!;
                 var valType = dictionaryValue!;
@@ -164,20 +185,24 @@ namespace Acacia.SourceGenerator
                 string keyFull = keyType.ClrName();
                 string valFull = valType.ClrName();
                 string? keyCat = ClassifyElementType(keyFull, keyType);
-                string? valueReferenceCategory = referenceContract != null
-                    ? "reference"
-                    : ClassifyRefElementCategory(valType);
+                string? valueReferenceCategory =
+                    referenceContract != null ? "reference" : ClassifyRefElementCategory(valType);
                 string? valCat = valueReferenceCategory ?? ClassifyElementType(valFull, valType);
-                if ((IsSupportedDynamicScalarCategory(keyCat) || IsSerializableStructType(keyType)) &&
-                    (IsSupportedDynamicScalarCategory(valCat) || IsRefElementCategory(valCat) ||
-                        IsSerializableStructType(valType)))
+                if (
+                    (IsSupportedDynamicScalarCategory(keyCat) || IsSerializableStructType(keyType))
+                    && (
+                        IsSupportedDynamicScalarCategory(valCat)
+                        || IsRefElementCategory(valCat)
+                        || IsSerializableStructType(valType)
+                    )
+                )
                 {
-                    List<SerializableFieldInfo>? keySubFields =
-                        DiscoverElementSubFieldsIfSerializable(
-                            consumer,
-                            keyType,
-                            depth,
-                            referenceBuilder);
+                    List<SerializableFieldInfo>? keySubFields = DiscoverElementSubFieldsIfSerializable(
+                        consumer,
+                        keyType,
+                        depth,
+                        referenceBuilder
+                    );
                     if (ContainsReferenceContract(keySubFields))
                         return null;
                     string? keyEnumUnderlying = GetEnumUnderlyingTypeForSymbol(keyType);
@@ -186,9 +211,14 @@ namespace Acacia.SourceGenerator
                         valCat == "componentRef" && valType is INamedTypeSymbol valueComponentType
                             ? DescriptorKeyForComponentType(valueComponentType)
                             : null;
-                    return new SerializableFieldInfo(fieldName, codeTypeName, "dictionary",
-                        keyTypeName: keyCode, keyCategory: keyCat,
-                        valueTypeName: valCode, valueCategory: valCat,
+                    return new SerializableFieldInfo(
+                        fieldName,
+                        codeTypeName,
+                        "dictionary",
+                        keyTypeName: keyCode,
+                        keyCategory: keyCat,
+                        valueTypeName: valCode,
+                        valueCategory: valCat,
                         keyEnumUnderlyingType: keyEnumUnderlying,
                         valueEnumUnderlyingType: valEnumUnderlying,
                         keyEnumVariants: GetEnumVariantsForSymbol(keyType),
@@ -196,13 +226,10 @@ namespace Acacia.SourceGenerator
                         keySubFields: keySubFields,
                         valueSubFields: referenceContract != null
                             ? null
-                            : DiscoverElementSubFieldsIfSerializable(
-                                consumer,
-                                valType,
-                                depth,
-                                referenceBuilder),
+                            : DiscoverElementSubFieldsIfSerializable(consumer, valType, depth, referenceBuilder),
                         valueComponentTypeDescriptorKey: valueComponentTypeDescriptorKey,
-                        referenceContract: referenceContract);
+                        referenceContract: referenceContract
+                    );
                 }
             }
 
@@ -212,7 +239,8 @@ namespace Acacia.SourceGenerator
                     fieldName,
                     codeTypeName,
                     "reference",
-                    referenceContract: referenceContract);
+                    referenceContract: referenceContract
+                );
             }
 
             // World reference: a live Node. Serialized as the node's NodeId Guid and
@@ -230,7 +258,8 @@ namespace Acacia.SourceGenerator
                     fieldName,
                     codeTypeName,
                     "componentRef",
-                    componentTypeDescriptorKey: DescriptorKeyForComponentType(componentType));
+                    componentTypeDescriptorKey: DescriptorKeyForComponentType(componentType)
+                );
             }
 
             // AcaciaDataAsset subclass. Kept as a distinct category so the existing data-asset
@@ -248,21 +277,18 @@ namespace Acacia.SourceGenerator
             }
 
             // [Serializable] class/struct
-            if (depth < 16 &&
-                (typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                GeneratorTypes.HasSerializableAttribute(typeSymbol))
+            if (
+                depth < 16
+                && (typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct)
+                && GeneratorTypes.HasSerializableAttribute(typeSymbol)
+            )
             {
                 List<SerializableFieldInfo>? subFields = null;
                 if (typeSymbol is INamedTypeSymbol serNamedType)
                 {
-                    subFields = DiscoverSerializableSubFields(
-                        consumer,
-                        serNamedType,
-                        depth + 1,
-                        referenceBuilder);
+                    subFields = DiscoverSerializableSubFields(consumer, serNamedType, depth + 1, referenceBuilder);
                 }
-                return new SerializableFieldInfo(fieldName, codeTypeName, "serializable",
-                    subFields: subFields);
+                return new SerializableFieldInfo(fieldName, codeTypeName, "serializable", subFields: subFields);
             }
 
             // Not serializable
@@ -273,23 +299,29 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer,
             ITypeSymbol typeSymbol,
             int depth,
-            ReferenceModelBuilder? referenceBuilder = null)
+            ReferenceModelBuilder? referenceBuilder = null
+        )
         {
-            if (depth >= 16) return null;
-            if (typeSymbol is not INamedTypeSymbol namedType) return null;
-            if (typeSymbol.TypeKind != TypeKind.Struct) return null;
-            string? cat = ClassifyElementType(
-                typeSymbol.ClrName(),
-                typeSymbol);
-            if (cat != "serializable") return null;
-            if (!TryAnalyzeAggregateType(
-                consumer,
-                namedType,
-                collectionRole: true,
-                namedType.Name,
-                out _,
-                out _,
-                referenceBuilder))
+            if (depth >= 16)
+                return null;
+            if (typeSymbol is not INamedTypeSymbol namedType)
+                return null;
+            if (typeSymbol.TypeKind != TypeKind.Struct)
+                return null;
+            string? cat = ClassifyElementType(typeSymbol.ClrName(), typeSymbol);
+            if (cat != "serializable")
+                return null;
+            if (
+                !TryAnalyzeAggregateType(
+                    consumer,
+                    namedType,
+                    collectionRole: true,
+                    namedType.Name,
+                    out _,
+                    out _,
+                    referenceBuilder
+                )
+            )
             {
                 return null;
             }
@@ -300,15 +332,15 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer,
             INamedTypeSymbol typeSymbol,
             int depth,
-            ReferenceModelBuilder? referenceBuilder = null)
+            ReferenceModelBuilder? referenceBuilder = null
+        )
         {
             var result = new List<SerializableFieldInfo>();
             foreach (IFieldSymbol field in GeneratorFields.Collect(typeSymbol, consumer))
             {
                 string nestedCodeType = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string nestedFullType = field.Type.ClrName();
-                ReferenceContractInfo? referenceContract =
-                    referenceBuilder?.AnalyzeField(field);
+                ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
                     continue;
                 SerializableFieldInfo? nestedInfo = ClassifySerializableField(
@@ -319,7 +351,8 @@ namespace Acacia.SourceGenerator
                     field.Type,
                     depth,
                     referenceContract: referenceContract,
-                    referenceBuilder: referenceBuilder);
+                    referenceBuilder: referenceBuilder
+                );
                 if (nestedInfo != null)
                 {
                     nestedInfo.SetFormerNames(GeneratorTypes.FormerNames(field));
@@ -337,8 +370,10 @@ namespace Acacia.SourceGenerator
                 return "enum";
             if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaDataAsset"))
                 return "data";
-            if ((typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                GeneratorTypes.HasSerializableAttribute(typeSymbol))
+            if (
+                (typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct)
+                && GeneratorTypes.HasSerializableAttribute(typeSymbol)
+            )
                 return "serializable";
             return null;
         }
@@ -371,7 +406,8 @@ namespace Acacia.SourceGenerator
 
             return ComponentDescriptorKeys.DescriptorKeyForComponent(
                 componentType.Name,
-                componentType.ContainingAssembly?.Name == "Acacia.Engine");
+                componentType.ContainingAssembly?.Name == "Acacia.Engine"
+            );
         }
 
         /// <summary>
@@ -411,8 +447,10 @@ namespace Acacia.SourceGenerator
 
             foreach (IFieldSymbol member in enumType.GetMembers().OfType<IFieldSymbol>())
             {
-                if (member.HasConstantValue &&
-                    TrySerializeDescriptorConstant(member.ConstantValue, enumType, out string valueJson))
+                if (
+                    member.HasConstantValue
+                    && TrySerializeDescriptorConstant(member.ConstantValue, enumType, out string valueJson)
+                )
                 {
                     members.Add(new EnumMemberInfo(member.Name, valueJson));
                 }
@@ -422,11 +460,17 @@ namespace Acacia.SourceGenerator
 
         private static bool IsSerializableElementType(string fullTypeName, ITypeSymbol typeSymbol)
         {
-            if (SerializableFieldCategories.ContainsKey(fullTypeName)) return true;
-            if (typeSymbol.TypeKind == TypeKind.Enum) return true;
-            if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaDataAsset")) return true;
-            if ((typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct) &&
-                GeneratorTypes.HasSerializableAttribute(typeSymbol)) return true;
+            if (SerializableFieldCategories.ContainsKey(fullTypeName))
+                return true;
+            if (typeSymbol.TypeKind == TypeKind.Enum)
+                return true;
+            if (typeSymbol is INamedTypeSymbol nt && GeneratorTypes.InheritsFrom(nt, "AcaciaDataAsset"))
+                return true;
+            if (
+                (typeSymbol.TypeKind == TypeKind.Class || typeSymbol.TypeKind == TypeKind.Struct)
+                && GeneratorTypes.HasSerializableAttribute(typeSymbol)
+            )
+                return true;
             return false;
         }
 
@@ -440,8 +484,7 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static bool IsNodeType(ITypeSymbol typeSymbol)
         {
-            return typeSymbol is INamedTypeSymbol named &&
-                GeneratorTypes.IsExactEngineType(named, "Node");
+            return typeSymbol is INamedTypeSymbol named && GeneratorTypes.IsExactEngineType(named, "Node");
         }
 
         private static bool IsFixedNativeField(IFieldSymbol field)
@@ -452,8 +495,7 @@ namespace Acacia.SourceGenerator
             // Node/component world references occupy a fixed 16-byte UUID slot.
             if (IsNodeType(field.Type))
                 return true;
-            if (field.Type is INamedTypeSymbol componentType &&
-                GeneratorTypes.InheritsFrom(componentType, "Component"))
+            if (field.Type is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
                 return true;
 
             if (field.Type.TypeKind == TypeKind.Enum)
@@ -462,6 +504,5 @@ namespace Acacia.SourceGenerator
             string fullTypeName = field.Type.ClrName();
             return SupportedFixedNativeTypes.ContainsKey(fullTypeName);
         }
-
     }
 }

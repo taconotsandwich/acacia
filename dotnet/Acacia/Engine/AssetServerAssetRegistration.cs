@@ -1,6 +1,7 @@
 namespace Acacia.Engine;
 
-internal sealed class AssetServerAssetRegistration<T> where T : Asset
+internal sealed class AssetServerAssetRegistration<T>
+    where T : Asset
 {
     internal AssetServerAssetRegistration(string catalogTypeName, Func<AssetId, ulong, T> factory)
     {

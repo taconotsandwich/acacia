@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Mode for a general control clip.</summary>

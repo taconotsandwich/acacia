@@ -32,9 +32,11 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(PointerStartupTool))]
     public static unsafe int PointerStartupTool(int phase, int button, int modifiers, float* values)
     {
-        if (values is null
+        if (
+            values is null
             || !EnumGuards.IsDefined((ToolPointerPhase)phase)
-            || !EnumGuards.IsDefined((ToolPointerButton)button))
+            || !EnumGuards.IsDefined((ToolPointerButton)button)
+        )
         {
             return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
         }
@@ -46,11 +48,25 @@ public static partial class EditorPluginBootstrap
             new Vector2(values[0], values[1]),
             new Ray(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),
             new Matrix4x4(
-                values[8], values[9], values[10], values[11],
-                values[12], values[13], values[14], values[15],
-                values[16], values[17], values[18], values[19],
-                values[20], values[21], values[22], values[23]),
-            new Vector2(values[24], values[25]));
+                values[8],
+                values[9],
+                values[10],
+                values[11],
+                values[12],
+                values[13],
+                values[14],
+                values[15],
+                values[16],
+                values[17],
+                values[18],
+                values[19],
+                values[20],
+                values[21],
+                values[22],
+                values[23]
+            ),
+            new Vector2(values[24], values[25])
+        );
         return InvokeStartupTool(null, 0, (tools, _) => (int)tools.Pointer(e));
     }
 

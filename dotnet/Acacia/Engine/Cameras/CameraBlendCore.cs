@@ -22,7 +22,8 @@ internal sealed class CameraBlendCore<TState>
         TState initial,
         CameraStateGuard<TState> requireState,
         CameraStateEquals<TState> statesEqual,
-        CameraStateLerp<TState> lerp)
+        CameraStateLerp<TState> lerp
+    )
     {
         _from = initial;
         _target = initial;

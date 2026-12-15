@@ -17,4 +17,5 @@ public sealed record WeaveResult(
     WeaveOutcome Outcome,
     int Version,
     IReadOnlyList<string> AppliedPasses,
-    IReadOnlyList<string> Diagnostics);
+    IReadOnlyList<string> Diagnostics
+);

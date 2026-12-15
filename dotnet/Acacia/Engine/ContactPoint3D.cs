@@ -8,10 +8,13 @@ public readonly struct ContactPoint3D
 {
     /// <summary>The world-space position of the contact.</summary>
     public Vector3 Position { get; }
+
     /// <summary>The contact normal pointing from the reporting entity toward the other.</summary>
     public Vector3 Normal { get; }
+
     /// <summary>The penetration depth at this contact point.</summary>
     public float Penetration { get; }
+
     /// <summary>The impulse magnitude applied at this contact point.</summary>
     public float NormalImpulse { get; }
 

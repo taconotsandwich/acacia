@@ -40,7 +40,9 @@ public sealed class EditorActionReadCallersTests
             }
             if (!references.Any(reference => IsUnread(reference.Target)))
             {
-                offenders.Add($"{name} takes UIPresentation.ReadActions as a delegate but never hands it to EditorActionReads.Unread.");
+                offenders.Add(
+                    $"{name} takes UIPresentation.ReadActions as a delegate but never hands it to EditorActionReads.Unread."
+                );
                 continue;
             }
             handedOver++;
@@ -52,7 +54,8 @@ public sealed class EditorActionReadCallersTests
             offenders.Count == 0,
             "Read a canvas's actions through EditorActionReads.Unread, which checks the batch's error:"
                 + Environment.NewLine
-                + string.Join(Environment.NewLine, offenders));
+                + string.Join(Environment.NewLine, offenders)
+        );
     }
 
     private static bool IsReadActions(MethodBase? method) =>
@@ -63,8 +66,12 @@ public sealed class EditorActionReadCallersTests
 
     private static IEnumerable<MethodBase> CompiledMethods(Assembly assembly)
     {
-        const BindingFlags declared = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static
-            | BindingFlags.Public | BindingFlags.NonPublic;
+        const BindingFlags declared =
+            BindingFlags.DeclaredOnly
+            | BindingFlags.Instance
+            | BindingFlags.Static
+            | BindingFlags.Public
+            | BindingFlags.NonPublic;
         foreach (Type type in assembly.GetTypes())
         {
             foreach (MethodInfo method in type.GetMethods(declared))
@@ -100,13 +107,14 @@ public sealed class EditorActionReadCallersTests
         }
     }
 
-    private static int OperandSize(OperandType operand, byte[] il, int offset) => operand switch
-    {
-        OperandType.InlineNone => 0,
-        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-        OperandType.InlineVar => 2,
-        OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, offset),
-        _ => 4,
-    };
+    private static int OperandSize(OperandType operand, byte[] il, int offset) =>
+        operand switch
+        {
+            OperandType.InlineNone => 0,
+            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+            OperandType.InlineVar => 2,
+            OperandType.InlineI8 or OperandType.InlineR => 8,
+            OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, offset),
+            _ => 4,
+        };
 }

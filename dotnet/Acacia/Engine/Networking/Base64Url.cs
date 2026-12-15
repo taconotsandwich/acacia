@@ -6,10 +6,7 @@ namespace Acacia.Engine.Networking;
 internal static class Base64Url
 {
     public static string Encode(ReadOnlySpan<byte> bytes) =>
-        Convert.ToBase64String(bytes)
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static byte[] Decode(string text, int maxBytes)
     {
@@ -17,10 +14,14 @@ internal static class Base64Url
             throw new FormatException("Base64url value is empty or exceeds the configured limit.");
         foreach (char value in text)
         {
-            if (!(value is >= 'A' and <= 'Z'
-                  || value is >= 'a' and <= 'z'
-                  || value is >= '0' and <= '9'
-                  || value is '-' or '_'))
+            if (
+                !(
+                    value is >= 'A' and <= 'Z'
+                    || value is >= 'a' and <= 'z'
+                    || value is >= '0' and <= '9'
+                    || value is '-' or '_'
+                )
+            )
             {
                 throw new FormatException("Base64url value is not canonical.");
             }

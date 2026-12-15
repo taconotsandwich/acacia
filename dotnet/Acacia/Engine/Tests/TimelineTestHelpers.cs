@@ -17,21 +17,23 @@ internal static class TimelineTestHelpers
         IEnumerable<TimelineTrack>? tracks = null,
         IEnumerable<TimelineMarker>? markers = null,
         IEnumerable<TrackGroup>? groups = null,
-        IEnumerable<TimelineBindingSlot>? bindings = null) =>
+        IEnumerable<TimelineBindingSlot>? bindings = null
+    ) =>
         new(
             TimelineDefinition.SchemaId,
             duration,
             bindings ?? new[] { RootBindingSlot },
             tracks ?? Array.Empty<TimelineTrack>(),
             markers,
-            groups);
+            groups
+        );
 
     internal static TimelineTrack Track(
         string id,
         TrackTypeId typeId,
         string? name = null,
-        TimelineBindingId? bindingId = null) =>
-        new(new TimelineTrackId(id), name ?? id, typeId, bindingId ?? RootBindingId);
+        TimelineBindingId? bindingId = null
+    ) => new(new TimelineTrackId(id), name ?? id, typeId, bindingId ?? RootBindingId);
 
     internal static TimelineClip Clip(string id, float startTime, float duration) =>
         new(new TimelineClipId(id), startTime, duration);
@@ -43,14 +45,10 @@ internal static class TimelineTestHelpers
         string id,
         float startTime,
         string componentTypeName,
-        string methodName) =>
-        new(new TimelineClipId(id), startTime, componentTypeName, methodName);
+        string methodName
+    ) => new(new TimelineClipId(id), startTime, componentTypeName, methodName);
 
-    internal static TimelineCurveClip<T> CurveClip<T>(
-        string id,
-        float startTime,
-        float duration,
-        Curve<T> curve) =>
+    internal static TimelineCurveClip<T> CurveClip<T>(string id, float startTime, float duration, Curve<T> curve) =>
         new(new TimelineClipId(id), startTime, duration, curve);
 
     internal static TimelineAnimationOverrideClip AnimationOverrideClip(
@@ -58,14 +56,15 @@ internal static class TimelineTestHelpers
         float startTime,
         float duration,
         Curve<float> curve,
-        string parameterName) =>
-        new(new TimelineClipId(id), startTime, duration, curve, parameterName);
+        string parameterName
+    ) => new(new TimelineClipId(id), startTime, duration, curve, parameterName);
 
     internal static TimelineMarker Marker(
         string id,
         float time,
         string payload = "",
-        TimelineBindingId? bindingId = null) =>
+        TimelineBindingId? bindingId = null
+    ) =>
         new(
             new TimelineMarkerId(id),
             BuiltinMarkerTypeId.Signal.AsHandle(),
@@ -73,7 +72,8 @@ internal static class TimelineTestHelpers
             bindingId,
             string.IsNullOrEmpty(payload)
                 ? null
-                : new Dictionary<string, string>(StringComparer.Ordinal) { ["value"] = payload });
+                : new Dictionary<string, string>(StringComparer.Ordinal) { ["value"] = payload }
+        );
 
     internal static TrackGroup Group(string id, string name, IEnumerable<TimelineTrackId> trackIds) =>
         new(new TimelineGroupId(id), name, trackIds);

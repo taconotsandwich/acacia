@@ -46,10 +46,7 @@ internal sealed class BehaviorTaskActivations
     }
 
     /// <summary>Ends what no native exit will report, latest activation first.</summary>
-    internal void ExitAll(
-        ExitCause cause,
-        Func<ulong, BehaviorTaskContext> context,
-        Action<Exception> holdFailure)
+    internal void ExitAll(ExitCause cause, Func<ulong, BehaviorTaskContext> context, Action<Exception> holdFailure)
     {
         while (_active.Count > 0)
         {

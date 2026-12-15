@@ -6,10 +6,7 @@ namespace Acacia.Engine.Http;
 public static partial class AcaciaHttp
 {
     private static readonly object s_configurationGate = new();
-    private static readonly HttpClientState s_initialState = new(
-        new HttpClient(),
-        new AcaciaHttpOptions(),
-        null);
+    private static readonly HttpClientState s_initialState = new(new HttpClient(), new AcaciaHttpOptions(), null);
     private static HttpClientState s_hostState = s_initialState;
     private static HttpClientState s_state = s_initialState;
     private static readonly object s_playOperationGate = new();
@@ -27,9 +24,7 @@ public static partial class AcaciaHttp
         get
         {
             lock (s_playOperationGate)
-                return !s_playGenerationActive
-                    && s_activeOperations == 0
-                    && s_activePublications == 0;
+                return !s_playGenerationActive && s_activeOperations == 0 && s_activePublications == 0;
         }
     }
 
@@ -37,12 +32,11 @@ public static partial class AcaciaHttp
     {
         lock (s_playOperationGate)
         {
-            if (s_playGenerationActive
-                || s_activeOperations != 0
-                || s_activePublications != 0)
+            if (s_playGenerationActive || s_activeOperations != 0 || s_activePublications != 0)
             {
                 throw new InvalidOperationException(
-                    "Outbound HTTP operations must be idle before managed play begins.");
+                    "Outbound HTTP operations must be idle before managed play begins."
+                );
             }
             s_playLifetime?.Dispose();
             s_playLifetime = new CancellationTokenSource();
@@ -175,19 +169,16 @@ public static partial class AcaciaHttp
 
     public static Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TrackOutboundOperation(operation => SendBoundedWorkerAsync(
-            request,
-            Volatile.Read(ref s_state),
-            cancellationToken,
-            operation.GenerationToken));
+        return TrackOutboundOperation(operation =>
+            SendBoundedWorkerAsync(request, Volatile.Read(ref s_state), cancellationToken, operation.GenerationToken)
+        );
     }
 
-    public static ValueTask<T?> SendAsync<T>(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken = default)
+    public static ValueTask<T?> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken = default)
     {
         return SendJsonAsync<T>(request, cancellationToken);
     }
@@ -195,35 +186,30 @@ public static partial class AcaciaHttp
     public static ValueTask<T?> SendAsync<T>(
         HttpRequestMessage request,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(responseType);
         return SendJsonAsync(request, responseType, cancellationToken);
     }
 
-    public static ValueTask<T?> GetAsync<T>(
-        string requestUri,
-        CancellationToken cancellationToken = default)
+    public static ValueTask<T?> GetAsync<T>(string requestUri, CancellationToken cancellationToken = default)
     {
         return GetAsync<T>(CreateUri(requestUri), cancellationToken);
     }
 
     public static Task<HttpResponseMessage> GetAsync(
         string requestUri,
-        CancellationToken cancellationToken = default) =>
-        GetAsync(CreateUri(requestUri), cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => GetAsync(CreateUri(requestUri), cancellationToken);
 
-    public static Task<HttpResponseMessage> GetAsync(
-        Uri requestUri,
-        CancellationToken cancellationToken = default)
+    public static Task<HttpResponseMessage> GetAsync(Uri requestUri, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         return SendOwnedRequestAsync(HttpMethod.Get, requestUri, cancellationToken);
     }
 
-    public static ValueTask<T?> GetAsync<T>(
-        Uri requestUri,
-        CancellationToken cancellationToken = default)
+    public static ValueTask<T?> GetAsync<T>(Uri requestUri, CancellationToken cancellationToken = default)
     {
         return SendWithoutBodyAsync<T>(HttpMethod.Get, requestUri, cancellationToken);
     }
@@ -231,7 +217,8 @@ public static partial class AcaciaHttp
     public static ValueTask<T?> GetAsync<T>(
         string requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return GetAsync(CreateUri(requestUri), responseType, cancellationToken);
     }
@@ -239,35 +226,30 @@ public static partial class AcaciaHttp
     public static ValueTask<T?> GetAsync<T>(
         Uri requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(responseType);
         return SendWithoutBodyAsync(HttpMethod.Get, requestUri, responseType, cancellationToken);
     }
 
-    public static ValueTask<T?> DeleteAsync<T>(
-        string requestUri,
-        CancellationToken cancellationToken = default)
+    public static ValueTask<T?> DeleteAsync<T>(string requestUri, CancellationToken cancellationToken = default)
     {
         return DeleteAsync<T>(CreateUri(requestUri), cancellationToken);
     }
 
     public static Task<HttpResponseMessage> DeleteAsync(
         string requestUri,
-        CancellationToken cancellationToken = default) =>
-        DeleteAsync(CreateUri(requestUri), cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => DeleteAsync(CreateUri(requestUri), cancellationToken);
 
-    public static Task<HttpResponseMessage> DeleteAsync(
-        Uri requestUri,
-        CancellationToken cancellationToken = default)
+    public static Task<HttpResponseMessage> DeleteAsync(Uri requestUri, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         return SendOwnedRequestAsync(HttpMethod.Delete, requestUri, cancellationToken);
     }
 
-    public static ValueTask<T?> DeleteAsync<T>(
-        Uri requestUri,
-        CancellationToken cancellationToken = default)
+    public static ValueTask<T?> DeleteAsync<T>(Uri requestUri, CancellationToken cancellationToken = default)
     {
         return SendWithoutBodyAsync<T>(HttpMethod.Delete, requestUri, cancellationToken);
     }
@@ -275,7 +257,8 @@ public static partial class AcaciaHttp
     public static ValueTask<T?> DeleteAsync<T>(
         Uri requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(responseType);
         return SendWithoutBodyAsync(HttpMethod.Delete, requestUri, responseType, cancellationToken);
@@ -284,7 +267,8 @@ public static partial class AcaciaHttp
     public static ValueTask<T?> DeleteAsync<T>(
         string requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return DeleteAsync(CreateUri(requestUri), responseType, cancellationToken);
     }
@@ -292,7 +276,8 @@ public static partial class AcaciaHttp
     public static Task<HttpResponseMessage> PostAsync<TRequest>(
         string requestUri,
         TRequest body,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return PostAsync(CreateUri(requestUri), body, cancellationToken);
     }
@@ -300,7 +285,8 @@ public static partial class AcaciaHttp
     public static Task<HttpResponseMessage> PostAsync<TRequest>(
         Uri requestUri,
         TRequest body,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return SendBodyAsync(HttpMethod.Post, requestUri, body, cancellationToken);
     }
@@ -309,7 +295,8 @@ public static partial class AcaciaHttp
         string requestUri,
         TRequest body,
         JsonTypeInfo<TRequest> requestType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return PostAsync(CreateUri(requestUri), body, requestType, cancellationToken);
     }
@@ -318,7 +305,8 @@ public static partial class AcaciaHttp
         Uri requestUri,
         TRequest body,
         JsonTypeInfo<TRequest> requestType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(requestType);
         return SendBodyAsync(HttpMethod.Post, requestUri, body, requestType, cancellationToken);
@@ -327,7 +315,8 @@ public static partial class AcaciaHttp
     public static ValueTask<TResponse?> PostAsync<TRequest, TResponse>(
         string requestUri,
         TRequest body,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return PostAsync<TRequest, TResponse>(CreateUri(requestUri), body, cancellationToken);
     }

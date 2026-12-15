@@ -18,6 +18,7 @@ namespace Acacia.SourceGenerator
         public string Name { get; }
         public string ActionType { get; }
         public string ValueType { get; }
+
         /// <summary>The action's `id` key, or null for "&lt;map key&gt;/&lt;name&gt;".</summary>
         public string? Key { get; }
 

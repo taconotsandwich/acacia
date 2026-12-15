@@ -3,11 +3,11 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
-    IDictionary<TKey, TValue>,
-    IReadOnlyDictionary<TKey, TValue>,
-    IDictionary,
-    IScriptCollectionView
+public sealed partial class AcaciaScriptDictionary<TKey, TValue>
+    : IDictionary<TKey, TValue>,
+        IReadOnlyDictionary<TKey, TValue>,
+        IDictionary,
+        IScriptCollectionView
     where TKey : notnull
 {
     private readonly IScriptCollectionStorageBackend _storage;
@@ -24,17 +24,17 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
         uint fieldId,
         string name,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, keyCodec, valueCodec)
-    {
-    }
+        ScriptCollectionCodec<TValue> valueCodec
+    )
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, keyCodec, valueCodec) { }
 
     internal AcaciaScriptDictionary(
         IScriptCollectionStorageBackend storage,
         uint fieldId,
         string name,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
     {
         ArgumentNullException.ThrowIfNull(storage);
         if (fieldId == 0)
@@ -54,8 +54,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
 
     public int Count => _storage.GetDictionaryCount(_fieldId, _name, _keyCodec, _valueCodec);
 
-    bool IScriptCollectionView.IsFieldNull =>
-        _storage.IsDictionaryNull(_fieldId, _name, _keyCodec, _valueCodec);
+    bool IScriptCollectionView.IsFieldNull => _storage.IsDictionaryNull(_fieldId, _name, _keyCodec, _valueCodec);
 
     public bool IsReadOnly => false;
 
@@ -88,14 +87,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
         set
         {
             ValidateKey(key);
-            _storage.UpsertDictionary(
-                _fieldId,
-                _name,
-                _keyCodec,
-                _valueCodec,
-                key,
-                value,
-                addOnly: false);
+            _storage.UpsertDictionary(_fieldId, _name, _keyCodec, _valueCodec, key, value, addOnly: false);
         }
     }
 
@@ -131,7 +123,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
             _valueCodec,
             key,
             value,
-            addOnly: true);
+            addOnly: true
+        );
         return result == DictionaryWriteResult.Inserted;
     }
 
@@ -140,13 +133,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
     public bool ContainsKey(TKey key)
     {
         ValidateKey(key);
-        return _storage.TryGetDictionaryValue(
-            _fieldId,
-            _name,
-            _keyCodec,
-            _valueCodec,
-            key,
-            out _);
+        return _storage.TryGetDictionaryValue(_fieldId, _name, _keyCodec, _valueCodec, key, out _);
     }
 
     public bool ContainsValue(TValue value) => _values.Contains(value);
@@ -154,13 +141,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
     public bool TryGetValue(TKey key, out TValue value)
     {
         ValidateKey(key);
-        return _storage.TryGetDictionaryValue(
-            _fieldId,
-            _name,
-            _keyCodec,
-            _valueCodec,
-            key,
-            out value);
+        return _storage.TryGetDictionaryValue(_fieldId, _name, _keyCodec, _valueCodec, key, out value);
     }
 
     public bool Remove(TKey key)
@@ -191,12 +172,10 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
 
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
 
-    public bool Contains(KeyValuePair<TKey, TValue> item)
-        => TryGetValue(item.Key, out TValue? value) &&
-           EqualityComparer<TValue>.Default.Equals(value, item.Value);
+    public bool Contains(KeyValuePair<TKey, TValue> item) =>
+        TryGetValue(item.Key, out TValue? value) && EqualityComparer<TValue>.Default.Equals(value, item.Value);
 
-    public bool Remove(KeyValuePair<TKey, TValue> item)
-        => Contains(item) && Remove(item.Key);
+    public bool Remove(KeyValuePair<TKey, TValue> item) => Contains(item) && Remove(item.Key);
 
     public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
     {
@@ -238,8 +217,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
 
     public Enumerator GetEnumerator() => new(this);
 
-    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator()
-        => new Enumerator(this);
+    IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() =>
+        new Enumerator(this);
 
     IEnumerator IEnumerable.GetEnumerator() => new Enumerator(this);
 
@@ -255,13 +234,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
 
     internal ulong FieldVersion => _storage.GetHashCollectionVersion(_fieldId, _name);
 
-    internal KeyValuePair<TKey, TValue> GetEntry(int index)
-        => _storage.GetDictionaryEntry(
-            _fieldId,
-            _name,
-            _keyCodec,
-            _valueCodec,
-            index);
+    internal KeyValuePair<TKey, TValue> GetEntry(int index) =>
+        _storage.GetDictionaryEntry(_fieldId, _name, _keyCodec, _valueCodec, index);
 
     private void ValidateKey(TKey key)
     {
@@ -286,7 +260,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
             return typed;
         throw new ArgumentException(
             $"Key is of type {key.GetType().FullName}; expected {typeof(TKey).FullName}.",
-            nameof(key));
+            nameof(key)
+        );
     }
 
     private static T CastValue<T>(object? value, string parameterName)
@@ -297,6 +272,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
             return default!;
         throw new ArgumentException(
             $"Value is of type {value?.GetType().FullName ?? "null"}; expected {typeof(T).FullName}.",
-            parameterName);
+            parameterName
+        );
     }
 }

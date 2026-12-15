@@ -28,7 +28,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         Type? secondaryType,
         object? scratch,
         object primaryCodec,
-        object? secondaryCodec)
+        object? secondaryCodec
+    )
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
@@ -44,7 +45,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
 
         ReferenceAttachment attachment = source.AcaciaReferenceAttachment;
         if (attachment.IsCollected)
-            throw new InvalidOperationException($"Collected RID {attachment.ReferenceId} cannot own a serialized collection view.");
+            throw new InvalidOperationException(
+                $"Collected RID {attachment.ReferenceId} cannot own a serialized collection view."
+            );
         if (attachment.IsAttached)
         {
             _scratchCleared = true;
@@ -61,8 +64,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         uint fieldId,
         string fieldName,
         List<T>? scratch,
-        ScriptCollectionCodec<T> codec)
-        => new(
+        ScriptCollectionCodec<T> codec
+    ) =>
+        new(
             source,
             fieldId,
             fieldName,
@@ -71,7 +75,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
             secondaryType: null,
             scratch,
             codec,
-            secondaryCodec: null);
+            secondaryCodec: null
+        );
 
     internal static ScriptReferenceDualModeCollectionStorageBackend CreateDictionary<TKey, TValue>(
         IAcaciaReferenceObject source,
@@ -79,9 +84,10 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         string fieldName,
         Dictionary<TKey, TValue>? scratch,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => new(
+        ScriptCollectionCodec<TValue> valueCodec
+    )
+        where TKey : notnull =>
+        new(
             source,
             fieldId,
             fieldName,
@@ -90,15 +96,17 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
             typeof(TValue),
             NormalizeDictionary(scratch, keyCodec),
             keyCodec,
-            valueCodec);
+            valueCodec
+        );
 
     internal static ScriptReferenceDualModeCollectionStorageBackend CreateHashSet<T>(
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,
         HashSet<T>? scratch,
-        ScriptCollectionCodec<T> codec)
-        => new(
+        ScriptCollectionCodec<T> codec
+    ) =>
+        new(
             source,
             fieldId,
             fieldName,
@@ -107,7 +115,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
             secondaryType: null,
             NormalizeHashSet(scratch, codec),
             codec,
-            secondaryCodec: null);
+            secondaryCodec: null
+        );
 
     public void RequireThread()
     {
@@ -166,12 +175,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
             : RequireListScratch<T>()[index];
     }
 
-    public void SetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void SetListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
@@ -184,12 +188,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         BumpVersion();
     }
 
-    public void InsertListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void InsertListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
@@ -206,11 +205,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         BumpVersion();
     }
 
-    public void RemoveListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
+    public void RemoveListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
@@ -223,11 +218,7 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         BumpVersion();
     }
 
-    public void ReplaceList<T>(
-        uint fieldId,
-        string fieldName,
-        T[] values,
-        ScriptCollectionCodec<T> codec)
+    public void ReplaceList<T>(uint fieldId, string fieldName, T[] values, ScriptCollectionCodec<T> codec)
     {
         RequireFieldIdentity(fieldId, fieldName);
         RequireList<T>(fieldName);
@@ -259,7 +250,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -273,7 +265,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -289,7 +282,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
-        out TValue value)
+        out TValue value
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -306,21 +300,15 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
         TValue value,
-        bool addOnly)
+        bool addOnly
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
         RequireDictionary<TKey, TValue>(fieldName);
         if (State() == ReferenceAttachmentState.Attached)
         {
-            return _attached.UpsertDictionary(
-                fieldId,
-                fieldName,
-                keyCodec,
-                valueCodec,
-                key,
-                value,
-                addOnly);
+            return _attached.UpsertDictionary(fieldId, fieldName, keyCodec, valueCodec, key, value, addOnly);
         }
         Dictionary<TKey, TValue> dictionary = RequireDictionaryScratch<TKey, TValue>();
         bool existed = dictionary.ContainsKey(key);
@@ -336,7 +324,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        TKey key)
+        TKey key
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -354,7 +343,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend : 
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        int index)
+        int index
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);

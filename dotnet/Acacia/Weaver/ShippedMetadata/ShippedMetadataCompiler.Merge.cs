@@ -15,8 +15,7 @@ public static partial class ShippedMetadataCompiler
         return Merge(assemblyPaths.Select(Extract));
     }
 
-    public static ShippedMetadataArtifacts Merge(
-        IEnumerable<ShippedAssemblyMetadata> assemblies)
+    public static ShippedMetadataArtifacts Merge(IEnumerable<ShippedAssemblyMetadata> assemblies)
     {
         ArgumentNullException.ThrowIfNull(assemblies);
         ShippedAssemblyMetadata[] candidates = assemblies.ToArray();
@@ -41,35 +40,42 @@ public static partial class ShippedMetadataCompiler
         ValidateMergedTypes(scriptTypes, referenceTypes);
         CanonicalReferenceContract[] contracts = MergeContracts(orderedAssemblies);
         ValidateReferenceUnion(referenceTypes, contracts);
-        IReadOnlyDictionary<string, CanonicalReferenceContract> contractsByDeclaredType =
-            contracts.ToDictionary(contract => contract.DeclaredType, StringComparer.Ordinal);
+        IReadOnlyDictionary<string, CanonicalReferenceContract> contractsByDeclaredType = contracts.ToDictionary(
+            contract => contract.DeclaredType,
+            StringComparer.Ordinal
+        );
         scriptTypes = scriptTypes
-            .Select(type => ShippedMetadataCanonicalizer.RecomputeNetworkSchemaId(
-                type,
-                contractsByDeclaredType))
+            .Select(type => ShippedMetadataCanonicalizer.RecomputeNetworkSchemaId(type, contractsByDeclaredType))
             .ToArray();
 
         byte[] fieldMap = WriteFieldMap(scriptTypes, referenceTypes, contracts);
         string scriptFields = WriteScriptFields(scriptTypes);
-        (string behaviorManifest, string dataManifest, string descriptorManifest) =
-            MergeJsonManifests(orderedAssemblies);
-        string behaviorTaskManifest = MergeBehaviorTaskManifests(orderedAssemblies.Select(
-            assembly => (assembly.AssemblyIdentity, assembly.BehaviorTaskManifestJson)));
-        string zoneSchemaManifest = MergeZoneSchemaManifests(orderedAssemblies.Select(
-            assembly => (assembly.AssemblyIdentity, assembly.ZoneSchemaManifestJson)));
+        (string behaviorManifest, string dataManifest, string descriptorManifest) = MergeJsonManifests(
+            orderedAssemblies
+        );
+        string behaviorTaskManifest = MergeBehaviorTaskManifests(
+            orderedAssemblies.Select(assembly => (assembly.AssemblyIdentity, assembly.BehaviorTaskManifestJson))
+        );
+        string zoneSchemaManifest = MergeZoneSchemaManifests(
+            orderedAssemblies.Select(assembly => (assembly.AssemblyIdentity, assembly.ZoneSchemaManifestJson))
+        );
         ShippedMetadataTypeFingerprint[] fingerprints = scriptTypes
             .Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
                 type.NetworkSchemaId,
-                false))
-            .Concat(referenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
-                type.FullName,
-                type.TypeId,
-                type.LayoutFingerprint,
-                type.NetworkSchemaId,
-                true)))
+                false
+            ))
+            .Concat(
+                referenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
+                    type.FullName,
+                    type.TypeId,
+                    type.LayoutFingerprint,
+                    type.NetworkSchemaId,
+                    true
+                ))
+            )
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
         return new ShippedMetadataArtifacts(
@@ -80,7 +86,8 @@ public static partial class ShippedMetadataCompiler
             descriptorManifest,
             behaviorTaskManifest,
             zoneSchemaManifest,
-            fingerprints);
+            fingerprints
+        );
     }
 
     /// <summary>
@@ -88,36 +95,43 @@ public static partial class ShippedMetadataCompiler
     /// of a type from another assembly lists it, so equal descriptions are one type, and
     /// differing ones are an error.
     /// </summary>
-    private static CanonicalTypeMetadata DeduplicateReferenceType(
-        IGrouping<string, CanonicalTypeMetadata> copies)
+    private static CanonicalTypeMetadata DeduplicateReferenceType(IGrouping<string, CanonicalTypeMetadata> copies)
     {
         CanonicalTypeMetadata first = copies.First();
-        if (copies.Any(copy => copy.TypeId != first.TypeId ||
-                copy.LayoutFingerprint != first.LayoutFingerprint ||
-                copy.NetworkSchemaId != first.NetworkSchemaId ||
-                !string.Equals(copy.WovenFieldTable, first.WovenFieldTable, StringComparison.Ordinal) ||
-                !copy.LayoutSignature.AsSpan().SequenceEqual(first.LayoutSignature)))
+        if (
+            copies.Any(copy =>
+                copy.TypeId != first.TypeId
+                || copy.LayoutFingerprint != first.LayoutFingerprint
+                || copy.NetworkSchemaId != first.NetworkSchemaId
+                || !string.Equals(copy.WovenFieldTable, first.WovenFieldTable, StringComparison.Ordinal)
+                || !copy.LayoutSignature.AsSpan().SequenceEqual(first.LayoutSignature)
+            )
+        )
         {
             throw new WeaverException(
-                $"shipped metadata merge repeats reference type '{first.FullName}' with " +
-                "differing layouts.");
+                $"shipped metadata merge repeats reference type '{first.FullName}' with " + "differing layouts."
+            );
         }
         return first;
     }
 
     private static ShippedAssemblyMetadata DeduplicateAssemblyIdentity(
         string assemblyIdentity,
-        IReadOnlyList<ShippedAssemblyMetadata> copies)
+        IReadOnlyList<ShippedAssemblyMetadata> copies
+    )
     {
-        ShippedAssemblyMetadata first = copies
-            .OrderBy(copy => copy.SourcePath, StringComparer.Ordinal)
-            .First();
-        if (copies.Any(copy => copy.ModuleVersionId != first.ModuleVersionId ||
-                !copy.ContentHash.AsSpan().SequenceEqual(first.ContentHash)))
+        ShippedAssemblyMetadata first = copies.OrderBy(copy => copy.SourcePath, StringComparer.Ordinal).First();
+        if (
+            copies.Any(copy =>
+                copy.ModuleVersionId != first.ModuleVersionId
+                || !copy.ContentHash.AsSpan().SequenceEqual(first.ContentHash)
+            )
+        )
         {
             throw new WeaverException(
-                $"shipped metadata assembly identity '{assemblyIdentity}' resolves to conflicting " +
-                "module versions or content.");
+                $"shipped metadata assembly identity '{assemblyIdentity}' resolves to conflicting "
+                    + "module versions or content."
+            );
         }
         return first;
     }
@@ -125,18 +139,21 @@ public static partial class ShippedMetadataCompiler
     public static void Write(
         ShippedMetadataArtifacts artifacts,
         string rustOutputDirectory,
-        string binaryOutputDirectory)
+        string binaryOutputDirectory
+    )
     {
         ArgumentNullException.ThrowIfNull(artifacts);
         WriteArtifactsTransaction(
             artifacts,
             Path.GetFullPath(rustOutputDirectory),
-            Path.GetFullPath(binaryOutputDirectory));
+            Path.GetFullPath(binaryOutputDirectory)
+        );
     }
 
     private static void ValidateMergedTypes(
         IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
-        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes
+    )
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var ids = new Dictionary<ulong, string>();
@@ -151,8 +168,9 @@ public static partial class ShippedMetadataCompiler
                 if (!existing.AsSpan().SequenceEqual(type.LayoutSignature))
                 {
                     throw new WeaverException(
-                        $"distinct shipped layouts collide at fingerprint " +
-                        $"0x{type.LayoutFingerprint:X16} ('{type.FullName}').");
+                        $"distinct shipped layouts collide at fingerprint "
+                            + $"0x{type.LayoutFingerprint:X16} ('{type.FullName}')."
+                    );
                 }
             }
             else
@@ -162,52 +180,51 @@ public static partial class ShippedMetadataCompiler
         }
     }
 
-    private static void RegisterMergedTypeId(
-        Dictionary<ulong, string> ids,
-        ulong id,
-        string owner)
+    private static void RegisterMergedTypeId(Dictionary<ulong, string> ids, ulong id, string owner)
     {
         if (ids.TryGetValue(id, out string? existing))
         {
-            throw new WeaverException(
-                $"shipped metadata type ID 0x{id:X16} is shared by '{existing}' and '{owner}'.");
+            throw new WeaverException($"shipped metadata type ID 0x{id:X16} is shared by '{existing}' and '{owner}'.");
         }
         ids.Add(id, owner);
     }
 
-    private static CanonicalReferenceContract[] MergeContracts(
-        IReadOnlyList<ShippedAssemblyMetadata> assemblies)
+    private static CanonicalReferenceContract[] MergeContracts(IReadOnlyList<ShippedAssemblyMetadata> assemblies)
     {
-        var merged = new Dictionary<
-            string,
-            Dictionary<string, CanonicalReferenceImplementer>>(StringComparer.Ordinal);
+        var merged = new Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>>(StringComparer.Ordinal);
         var implementerIds = new Dictionary<ulong, string>();
-        foreach (CanonicalReferenceContract contract in assemblies
-                     .SelectMany(assembly => assembly.Canonical.ReferenceContracts))
+        foreach (
+            CanonicalReferenceContract contract in assemblies.SelectMany(assembly =>
+                assembly.Canonical.ReferenceContracts
+            )
+        )
         {
             if (!merged.TryGetValue(contract.DeclaredType, out var implementers))
             {
-                implementers = new Dictionary<string, CanonicalReferenceImplementer>(
-                    StringComparer.Ordinal);
+                implementers = new Dictionary<string, CanonicalReferenceImplementer>(StringComparer.Ordinal);
                 merged.Add(contract.DeclaredType, implementers);
             }
             foreach (CanonicalReferenceImplementer implementer in contract.Implementers)
             {
-                if (implementers.TryGetValue(
-                        implementer.FullName,
-                        out CanonicalReferenceImplementer? existing) &&
-                    existing.TypeId != implementer.TypeId)
+                if (
+                    implementers.TryGetValue(implementer.FullName, out CanonicalReferenceImplementer? existing)
+                    && existing.TypeId != implementer.TypeId
+                )
                 {
                     throw new WeaverException(
-                        $"reference contract '{contract.DeclaredType}' disagrees on " +
-                        $"implementer '{implementer.FullName}'.");
+                        $"reference contract '{contract.DeclaredType}' disagrees on "
+                            + $"implementer '{implementer.FullName}'."
+                    );
                 }
-                if (implementerIds.TryGetValue(implementer.TypeId, out string? existingName) &&
-                    !string.Equals(existingName, implementer.FullName, StringComparison.Ordinal))
+                if (
+                    implementerIds.TryGetValue(implementer.TypeId, out string? existingName)
+                    && !string.Equals(existingName, implementer.FullName, StringComparison.Ordinal)
+                )
                 {
                     throw new WeaverException(
-                        $"reference implementers '{existingName}' and '{implementer.FullName}' " +
-                        $"share type ID 0x{implementer.TypeId:X16}.");
+                        $"reference implementers '{existingName}' and '{implementer.FullName}' "
+                            + $"share type ID 0x{implementer.TypeId:X16}."
+                    );
                 }
                 implementerIds[implementer.TypeId] = implementer.FullName;
                 implementers[implementer.FullName] = implementer;
@@ -217,46 +234,54 @@ public static partial class ShippedMetadataCompiler
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => new CanonicalReferenceContract(
                 pair.Key,
-                pair.Value.Values
-                    .OrderBy(implementer => implementer.FullName, StringComparer.Ordinal)
-                    .ToArray()))
+                pair.Value.Values.OrderBy(implementer => implementer.FullName, StringComparer.Ordinal).ToArray()
+            ))
             .ToArray();
     }
 
     private static void ValidateReferenceUnion(
         IReadOnlyList<CanonicalTypeMetadata> referenceTypes,
-        IReadOnlyList<CanonicalReferenceContract> contracts)
+        IReadOnlyList<CanonicalReferenceContract> contracts
+    )
     {
         Dictionary<string, ulong> types = referenceTypes.ToDictionary(
             type => type.FullName,
             type => type.TypeId,
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
         Dictionary<string, ulong> implementers = contracts
             .SelectMany(contract => contract.Implementers)
             .GroupBy(implementer => implementer.FullName, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
                 group => group.Select(implementer => implementer.TypeId).Distinct().Single(),
-                StringComparer.Ordinal);
-        if (types.Count != implementers.Count ||
-            types.Any(pair => !implementers.TryGetValue(pair.Key, out ulong id) || id != pair.Value))
+                StringComparer.Ordinal
+            );
+        if (
+            types.Count != implementers.Count
+            || types.Any(pair => !implementers.TryGetValue(pair.Key, out ulong id) || id != pair.Value)
+        )
         {
             string missingMetadata = string.Join(
                 ", ",
-                implementers.Keys.Except(types.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+                implementers.Keys.Except(types.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            );
             string unusedMetadata = string.Join(
                 ", ",
-                types.Keys.Except(implementers.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal));
+                types.Keys.Except(implementers.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            );
             throw new WeaverException(
-                "merged reference type metadata does not equal the reference-contract implementer " +
-                $"union (missing metadata: [{missingMetadata}], unused metadata: [{unusedMetadata}]).");
+                "merged reference type metadata does not equal the reference-contract implementer "
+                    + $"union (missing metadata: [{missingMetadata}], unused metadata: [{unusedMetadata}])."
+            );
         }
     }
 
     private static byte[] WriteFieldMap(
         IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
         IReadOnlyList<CanonicalTypeMetadata> referenceTypes,
-        IReadOnlyList<CanonicalReferenceContract> contracts)
+        IReadOnlyList<CanonicalReferenceContract> contracts
+    )
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
@@ -295,7 +320,8 @@ public static partial class ShippedMetadataCompiler
     private static void WriteType(
         BinaryWriter writer,
         CanonicalTypeMetadata type,
-        IReadOnlyDictionary<string, ushort> contractIds)
+        IReadOnlyDictionary<string, ushort> contractIds
+    )
     {
         writer.Write(type.TypeId);
         writer.Write(type.LayoutFingerprint);
@@ -303,8 +329,8 @@ public static partial class ShippedMetadataCompiler
         writer.Write(checked((uint)type.Layout.Size));
         writer.Write(checked((uint)type.Layout.Alignment));
 
-        CanonicalFieldLayout[] fixedFields = type.Layout.Fields
-            .OrderBy(field => field.Offset)
+        CanonicalFieldLayout[] fixedFields = type
+            .Layout.Fields.OrderBy(field => field.Offset)
             .ThenBy(field => field.Field.Name, StringComparer.Ordinal)
             .ThenBy(field => field.Field.TypeTag)
             .ToArray();
@@ -320,8 +346,8 @@ public static partial class ShippedMetadataCompiler
             WriteFormerNames(writer, field.FormerNames, $"{type.FullName}.{field.Name}");
         }
 
-        CanonicalDynamicField[] dynamicFields = type.DynamicFields
-            .OrderBy(field => field.Name, StringComparer.Ordinal)
+        CanonicalDynamicField[] dynamicFields = type
+            .DynamicFields.OrderBy(field => field.Name, StringComparer.Ordinal)
             .ToArray();
         WriteCount(writer, dynamicFields.Length, $"{type.FullName} dynamic fields");
         foreach (CanonicalDynamicField field in dynamicFields)
@@ -357,7 +383,8 @@ public static partial class ShippedMetadataCompiler
     private static void WriteAggregateLayout(
         BinaryWriter writer,
         IReadOnlyList<CanonicalAggregateLeaf> layout,
-        IReadOnlyDictionary<string, ushort> contractIds)
+        IReadOnlyDictionary<string, ushort> contractIds
+    )
     {
         WriteCount(writer, layout.Count, "aggregate layout leaves");
         foreach (CanonicalAggregateLeaf leaf in layout)
@@ -372,14 +399,16 @@ public static partial class ShippedMetadataCompiler
     private static void WriteContractId(
         BinaryWriter writer,
         CanonicalReferenceContract? contract,
-        IReadOnlyDictionary<string, ushort> contractIds)
+        IReadOnlyDictionary<string, ushort> contractIds
+    )
     {
         writer.Write(contract is null ? ushort.MaxValue : contractIds[contract.DeclaredType]);
     }
 
     private static byte[] SerializeDefaults(
         IReadOnlyList<CanonicalFieldLayout> fixedFields,
-        IReadOnlyList<CanonicalDynamicField> dynamicFields)
+        IReadOnlyList<CanonicalDynamicField> dynamicFields
+    )
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -410,20 +439,17 @@ public static partial class ShippedMetadataCompiler
             return builder.ToString();
         }
 
-        CanonicalTypeMetadata[] emittedTypes = scriptTypes
-            .Where(type => type.Layout.Fields.Count != 0)
-            .ToArray();
+        CanonicalTypeMetadata[] emittedTypes = scriptTypes.Where(type => type.Layout.Fields.Count != 0).ToArray();
         Dictionary<string, int> identifierCounts = emittedTypes
-            .GroupBy(
-                type => RustTypeIdentifier(SimpleName(type.FullName)),
-                StringComparer.Ordinal)
+            .GroupBy(type => RustTypeIdentifier(SimpleName(type.FullName)), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         foreach (CanonicalTypeMetadata type in emittedTypes)
         {
             string baseIdentifier = RustTypeIdentifier(SimpleName(type.FullName));
-            string structName = identifierCounts[baseIdentifier] == 1
-                ? baseIdentifier + "Fields"
-                : baseIdentifier + "_" + type.TypeId.ToString("x16") + "Fields";
+            string structName =
+                identifierCounts[baseIdentifier] == 1
+                    ? baseIdentifier + "Fields"
+                    : baseIdentifier + "_" + type.TypeId.ToString("x16") + "Fields";
             builder.AppendLine();
             builder.AppendLine("#[repr(C)]");
             builder.AppendLine("#[derive(Clone, Copy)]");
@@ -437,13 +463,13 @@ public static partial class ShippedMetadataCompiler
             builder.AppendLine("}");
             builder.AppendLine();
             builder.AppendLine("const _: () = {");
-            builder.AppendLine(
-                $"    assert!(std::mem::size_of::<{structName}>() == {type.Layout.Size});");
+            builder.AppendLine($"    assert!(std::mem::size_of::<{structName}>() == {type.Layout.Size});");
             for (int index = 0; index < type.Layout.Fields.Count; index++)
             {
                 CanonicalFieldLayout field = type.Layout.Fields[index];
                 builder.AppendLine(
-                    $"    assert!(std::mem::offset_of!({structName}, {fieldNames[index]}) == {field.Offset});");
+                    $"    assert!(std::mem::offset_of!({structName}, {fieldNames[index]}) == {field.Offset});"
+                );
             }
             builder.AppendLine("};");
         }
@@ -520,14 +546,61 @@ public static partial class ShippedMetadataCompiler
         return (dot >= 0 ? fullName[(dot + 1)..] : fullName).Replace('+', '_');
     }
 
-    private static bool IsRustKeyword(string value) => value is
-        "as" or "async" or "await" or "break" or "const" or "continue" or "crate" or
-        "dyn" or "else" or "enum" or "extern" or "false" or "fn" or "for" or "if" or
-        "impl" or "in" or "let" or "loop" or "match" or "mod" or "move" or "mut" or
-        "pub" or "ref" or "return" or "self" or "Self" or "static" or "struct" or "super" or
-        "trait" or "true" or "try" or "type" or "union" or "unsafe" or "use" or
-        "where" or "while" or "yield" or "abstract" or "become" or "box" or "do" or
-        "final" or "gen" or "macro" or "override" or "priv" or "typeof" or "unsized" or "virtual";
+    private static bool IsRustKeyword(string value) =>
+        value
+            is "as"
+                or "async"
+                or "await"
+                or "break"
+                or "const"
+                or "continue"
+                or "crate"
+                or "dyn"
+                or "else"
+                or "enum"
+                or "extern"
+                or "false"
+                or "fn"
+                or "for"
+                or "if"
+                or "impl"
+                or "in"
+                or "let"
+                or "loop"
+                or "match"
+                or "mod"
+                or "move"
+                or "mut"
+                or "pub"
+                or "ref"
+                or "return"
+                or "self"
+                or "Self"
+                or "static"
+                or "struct"
+                or "super"
+                or "trait"
+                or "true"
+                or "try"
+                or "type"
+                or "union"
+                or "unsafe"
+                or "use"
+                or "where"
+                or "while"
+                or "yield"
+                or "abstract"
+                or "become"
+                or "box"
+                or "do"
+                or "final"
+                or "gen"
+                or "macro"
+                or "override"
+                or "priv"
+                or "typeof"
+                or "unsized"
+                or "virtual";
 
     private static void WriteCount(BinaryWriter writer, int count, string context)
     {
@@ -551,5 +624,4 @@ public static partial class ShippedMetadataCompiler
         writer.Write(checked((ushort)bytes.Length));
         writer.Write(bytes);
     }
-
 }

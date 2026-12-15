@@ -19,7 +19,5 @@ public static class DeclaredMenuItems
     private static void Run() => Runs++;
 
     [OnCodeInitializing]
-    private static void Initialize()
-    {
-    }
+    private static void Initialize() { }
 }

@@ -8,6 +8,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     private static readonly AssetId Id = AssetId.FromStableName("settings://audio_mixer");
 
     public AudioMixerSettingsAssetTests() => DataBridge.ClearCache();
+
     public void Dispose() => DataBridge.ClearCache();
 
     [Fact]
@@ -24,14 +25,16 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [Fact]
     public void RetiredBusesLoadWithTheSettings()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
 
             [[retired_buses]]
             id = 2
             name = "Ambience"
             replacement = "SFX"
-            """);
+            """
+        );
 
         AudioRetiredBusConfig retired = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().retired_buses);
         Assert.Equal(2u, retired.id);
@@ -42,7 +45,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [Fact]
     public void BinarySettingsLoadAuthoredFormatsBackendsAndVoiceLimits()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             sample_rate = 44100
             buffer_size = 256
@@ -62,7 +66,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             [mix_layout]
             kind = "speakers"
             speakers = ["front_right", "front_left"]
-            """);
+            """
+        );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
         Assert.Equal(Id, settings.Id);
         Assert.Equal(44100, settings.sample_rate);
@@ -79,22 +84,33 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Equal(AudioBackend.CoreAudio, settings.output_backend);
         Assert.Equal(AudioBackend.Phase, settings.output_fallback_backend);
         Assert.Equal(AudioOutputMode.Manual, settings.output_mode);
-        Assert.Equal(new[] { AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft },
-            settings.mix_layout!.Speakers.ToArray());
+        Assert.Equal(
+            new[] { AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft },
+            settings.mix_layout!.Speakers.ToArray()
+        );
     }
 
     [Fact]
     public void FailedReloadKeepsTheCachedSettingsAndTheFailedValue()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             output_backend = "alsa"
-            """);
+            """
+        );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
-        var error = Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, TestDataPayload.Encode("""
-            type = "AudioMixerSettingsAsset"
-            output_backend = "missing"
-            """)));
+        var error = Assert.Throws<TreeValueException>(() =>
+            DataBridge.ReloadCachedDataAsset(
+                Id,
+                TestDataPayload.Encode(
+                    """
+                    type = "AudioMixerSettingsAsset"
+                    output_backend = "missing"
+                    """
+                )
+            )
+        );
         Assert.Equal("output_backend", error.Path);
         Assert.Same(settings, ProjectSettings.Get<AudioMixerSettingsAsset>());
         Assert.Equal(AudioBackend.Alsa, settings.output_backend);
@@ -113,13 +129,14 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Null(DataBridge.GetCached(Id));
     }
 
-    private static void Load(string text) => Assert.Equal(0,
-        DataBridge.CacheDataAsset(Id, TestDataPayload.Encode(text)));
+    private static void Load(string text) =>
+        Assert.Equal(0, DataBridge.CacheDataAsset(Id, TestDataPayload.Encode(text)));
 
     [Fact]
     public void MixerGraphRetainsRoutingSidechainsAndExistingEffectPresets()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [master]
             volume_db = -3.0
@@ -156,7 +173,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             [[vcas]]
             name = "Backing"
             volume_db = -1.5
-            """);
+            """
+        );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
         Assert.Equal(-3f, settings.master.volume_db);
         var gain = Assert.Single(settings.master.effects);
@@ -173,11 +191,15 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Equal(-24f, music.sidechain.threshold_db);
         Assert.Equal(10f, music.sidechain.attack_ms);
         Assert.Equal(100f, music.sidechain.release_ms);
-        Assert.Equal(new AudioEffectParameter((int)AudioReverbParam.DecaySeconds, 3.5f),
-            Assert.Single(music.effects[0].Parameters!));
+        Assert.Equal(
+            new AudioEffectParameter((int)AudioReverbParam.DecaySeconds, 3.5f),
+            Assert.Single(music.effects[0].Parameters!)
+        );
         Assert.Equal("project://assets/hall.wav", music.effects[1].ImpulseResponse);
-        Assert.Equal(new AudioEffectParameter((int)AudioConvolutionReverbParam.Mix, 0.25f),
-            Assert.Single(music.effects[1].Parameters!));
+        Assert.Equal(
+            new AudioEffectParameter((int)AudioConvolutionReverbParam.Mix, 0.25f),
+            Assert.Single(music.effects[1].Parameters!)
+        );
         Assert.Null(settings.buses[1].id);
         Assert.Null(settings.buses[1].parent);
         Assert.Null(settings.buses[1].sidechain);
@@ -194,11 +216,13 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [Fact]
     public void ExplicitEmptyBusGraphAndBlankDeviceMatchNativeDefaults()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             buses = []
             output_device = "   "
-            """);
+            """
+        );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
         Assert.Empty(settings.buses);
         Assert.Null(settings.output_device);
@@ -207,7 +231,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [Fact]
     public void MultibandConfigurationMapsBandsToTheRuntimeParameters()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "MultibandDynamics"
@@ -221,24 +246,30 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             lower_ratio = 0.5
             [[master.effects.bands]]
             gain_db = -4.0
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
         Assert.Equal(AudioEffectKind.MultibandDynamics, effect.Kind);
         Assert.Equal(AudioBusId.Master, effect.Sidechain);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighCrossoverHz, 2500f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowUpperThresholdDb, -12f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.MidLowerRatio, 0.5f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -4f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LookaheadMs, 5f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[]
+            {
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighCrossoverHz, 2500f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowUpperThresholdDb, -12f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.MidLowerRatio, 0.5f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -4f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.LookaheadMs, 5f),
+            },
+            effect.Parameters
+        );
     }
 
     [Fact]
     public void MultibandConfigurationMapsTheTopBandToTheRuntimeParameters()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "MultibandDynamics"
@@ -251,55 +282,67 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             attack_ms = 2.0
             release_ms = 40.0
             gain_db = 1.5
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopCrossoverHz, 7000f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperThresholdDb, -18f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperRatio, 3f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerThresholdDb, -50f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerRatio, 0.5f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopAttackMs, 2f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopReleaseMs, 40f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopGainDb, 1.5f),
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[]
+            {
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopCrossoverHz, 7000f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperThresholdDb, -18f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopUpperRatio, 3f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerThresholdDb, -50f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopLowerRatio, 0.5f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopAttackMs, 2f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopReleaseMs, 40f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopGainDb, 1.5f),
+                new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f),
+            },
+            effect.Parameters
+        );
     }
 
     [Fact]
     public void AnEmptyTopBandStillTurnsTheBandOn()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "MultibandDynamics"
             [master.effects.top_band]
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[] { new AudioEffectParameter((int)AudioMultibandDynamicsParam.TopMix, 1f) },
+            effect.Parameters
+        );
     }
 
     [Fact]
     public void MultibandConfigurationWithoutATopBandLeavesItUnset()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "MultibandDynamics"
             low_crossover_hz = 200.0
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[] { new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f) },
+            effect.Parameters
+        );
     }
 
     [Fact]
     public void HarmonizerConfigurationMapsItsVoicesToTheRuntimeParameters()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "Harmonizer"
@@ -308,22 +351,28 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             voice_2_semitones = -5.0
             voice_2_level = 0.25
             mix = 0.5
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
         Assert.Equal(AudioEffectKind.Harmonizer, effect.Kind);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Semitones, 7f),
-            new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Level, 0.75f),
-            new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Semitones, -5f),
-            new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Level, 0.25f),
-            new AudioEffectParameter((int)AudioHarmonizerParam.Mix, 0.5f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[]
+            {
+                new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Semitones, 7f),
+                new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Level, 0.75f),
+                new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Semitones, -5f),
+                new AudioEffectParameter((int)AudioHarmonizerParam.Voice2Level, 0.25f),
+                new AudioEffectParameter((int)AudioHarmonizerParam.Mix, 0.5f),
+            },
+            effect.Parameters
+        );
     }
 
     [Fact]
     public void EqConfigurationMapsTheSubAndAirBandsToTheRuntimeParameters()
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [[master.effects]]
             type = "Eq"
@@ -333,16 +382,21 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             air_frequency = 15000.0
             air_q = 0.8
             air_gain_db = -2.0
-            """);
+            """
+        );
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettingsAsset>().master.effects);
-        Assert.Equal(new[] {
-            new AudioEffectParameter((int)AudioEqParam.SubFrequency, 45f),
-            new AudioEffectParameter((int)AudioEqParam.SubQ, 1.2f),
-            new AudioEffectParameter((int)AudioEqParam.SubGainDb, 3f),
-            new AudioEffectParameter((int)AudioEqParam.AirFrequency, 15000f),
-            new AudioEffectParameter((int)AudioEqParam.AirQ, 0.8f),
-            new AudioEffectParameter((int)AudioEqParam.AirGainDb, -2f),
-        }, effect.Parameters);
+        Assert.Equal(
+            new[]
+            {
+                new AudioEffectParameter((int)AudioEqParam.SubFrequency, 45f),
+                new AudioEffectParameter((int)AudioEqParam.SubQ, 1.2f),
+                new AudioEffectParameter((int)AudioEqParam.SubGainDb, 3f),
+                new AudioEffectParameter((int)AudioEqParam.AirFrequency, 15000f),
+                new AudioEffectParameter((int)AudioEqParam.AirQ, 0.8f),
+                new AudioEffectParameter((int)AudioEqParam.AirGainDb, -2f),
+            },
+            effect.Parameters
+        );
     }
 
     [Theory]
@@ -362,15 +416,18 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
     [InlineData("type = \"Harmonizer\"\nvoice_2_semitones = 1.0e40")]
     public void InvalidEffectReloadPreservesTheOriginalGraph(string effectFields)
     {
-        Load("""
+        Load(
+            """
             type = "AudioMixerSettingsAsset"
             [master]
             volume_db = -4.0
-            """);
+            """
+        );
         var settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
         var master = settings.master;
         byte[] payload = TestDataPayload.Encode(
-            "type = \"AudioMixerSettingsAsset\"\n[[master.effects]]\n" + effectFields);
+            "type = \"AudioMixerSettingsAsset\"\n[[master.effects]]\n" + effectFields
+        );
         Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
         Assert.Same(master, settings.master);
         Assert.Equal(-4f, settings.master.volume_db);

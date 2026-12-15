@@ -10,8 +10,8 @@ namespace Acacia.Engine.Rendering3D;
 /// </summary>
 public sealed class TrailRenderer : Renderer3D
 {
-    internal TrailRenderer(EntityRef entity) : base(entity) { }
-
+    internal TrailRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Duration in seconds that each trail point persists. Default 5.0.</summary>
     public float Time
@@ -56,19 +56,28 @@ public sealed class TrailRenderer : Renderer3D
     /// <summary>Set the RGBA color at the newest end of the trail.</summary>
     public Color StartColor
     {
-        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_trail_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A)
+            );
     }
 
     /// <summary>Set the RGBA color at the oldest end of the trail.</summary>
     public Color EndColor
     {
-        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_trail_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A)
+            );
     }
 
     /// <summary>If true, destroy the entity when the trail fully fades and emission stops. Default false.</summary>
     public bool Autodestruct
     {
-        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer_set_autodestruct(Entity.Inner, value ? (byte)1 : (byte)0));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_trail_renderer_set_autodestruct(Entity.Inner, value ? (byte)1 : (byte)0)
+            );
     }
 
     /// <summary>Whether new trail points are recorded. Default true.</summary>
@@ -89,11 +98,16 @@ public sealed class TrailRenderer : Renderer3D
             throw new InvalidOperationException(NativeErrors.Describe("Native TrailRenderer call failed", status));
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native TrailRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native TrailRenderer {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 }

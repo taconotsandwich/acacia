@@ -13,11 +13,13 @@ public sealed class HttpContext
         HttpBackendRequest request,
         IReadOnlyDictionary<string, string> routeValues,
         IServiceProvider services,
-        CancellationToken requestAborted)
+        CancellationToken requestAborted
+    )
     {
         Request = new ServerHttpRequest(request);
         _routeValues = new ReadOnlyDictionary<string, string>(
-            new Dictionary<string, string>(routeValues, StringComparer.Ordinal));
+            new Dictionary<string, string>(routeValues, StringComparer.Ordinal)
+        );
         Services = services;
         RequestAborted = requestAborted;
         Items = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -57,11 +59,11 @@ public sealed class HttpContext
         return HttpTypeRegistry.Deserialize(Request.Body.Span, typeInfo);
     }
 
-    public T GetRequiredService<T>() where T : class
+    public T GetRequiredService<T>()
+        where T : class
     {
         return Services.GetService(typeof(T)) as T
-            ?? throw new InvalidOperationException(
-                $"Required HTTP service {typeof(T).FullName} is not registered.");
+            ?? throw new InvalidOperationException($"Required HTTP service {typeof(T).FullName} is not registered.");
     }
 }
 #endif

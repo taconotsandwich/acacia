@@ -1,4 +1,3 @@
-
 #nullable enable
 
 using Acacia.Engine.Behavior;
@@ -185,10 +184,7 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <param name="clock">The only source allowed to advance the brain.</param>
     /// <param name="tickInterval">How many steps make one evaluation. A manual clock always evaluates, so it must be 1.</param>
     /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
-    public void ConfigureClock(
-        BehaviorClock clock,
-        uint tickInterval = 1,
-        PausePolicy pausePolicy = PausePolicy.Freeze)
+    public void ConfigureClock(BehaviorClock clock, uint tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
     {
         BehaviorGuards.RequireClock(clock, tickInterval, pausePolicy);
         _clock = clock;
@@ -220,9 +216,7 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>Stops the execution, because a disabled brain no longer ticks it.</summary>
     void IOnDisable.OnDisable()
     {
-        if (_runner is { } runner &&
-            runner.TryGetPhase(out ExecutionPhase phase) &&
-            phase == ExecutionPhase.Active)
+        if (_runner is { } runner && runner.TryGetPhase(out ExecutionPhase phase) && phase == ExecutionPhase.Active)
         {
             _stoppedByDisable = true;
             runner.StopIfOwnerLive(ExitCause.Disabled);
@@ -331,7 +325,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
         if (asset.Descriptor is null)
         {
-            throw new InvalidOperationException($"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor.");
+            throw new InvalidOperationException(
+                $"AgentBrain.SetGraph rejected graph '{graph}': the asset has no descriptor."
+            );
         }
 
         if (!_initialized || _runner is null)
@@ -364,15 +360,15 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
         if (_graph.IsEmpty)
         {
-            throw new InvalidOperationException(
-                $"AgentBrain '{GetType().Name}' has no behavior graph assigned.");
+            throw new InvalidOperationException($"AgentBrain '{GetType().Name}' has no behavior graph assigned.");
         }
 
         var asset = LoadAsset(_graph);
         if (asset.Descriptor is null)
         {
             throw new InvalidOperationException(
-                $"AgentBrain '{GetType().Name}' graph asset '{_graph}' has no descriptor.");
+                $"AgentBrain '{GetType().Name}' graph asset '{_graph}' has no descriptor."
+            );
         }
 
         var table = BuildLeafTable();
@@ -397,6 +393,5 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     }
 
     private BehaviorRunner RequireRunner() =>
-        _runner ?? throw new InvalidOperationException(
-            $"AgentBrain '{GetType().Name}' has no active behavior graph.");
+        _runner ?? throw new InvalidOperationException($"AgentBrain '{GetType().Name}' has no active behavior graph.");
 }

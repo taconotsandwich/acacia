@@ -13,7 +13,8 @@ public partial class TimelinePlayer
     /// </summary>
     internal bool ClaimProperty<T>(EntityRef entity, ITrackBinder<T> binder, float weight)
     {
-        if (weight <= 0f || !TimelineBlendCoordinator.Claim(this, entity, binder, out var key)) return false;
+        if (weight <= 0f || !TimelineBlendCoordinator.Claim(this, entity, binder, out var key))
+            return false;
         _claimedProperties.Add(key);
         _ownedProperties.Add(key);
         return true;
@@ -21,7 +22,8 @@ public partial class TimelinePlayer
 
     private void HoldEndingProperties(float time, ref CallbackFailures failures)
     {
-        if (Timeline is not { } timeline || Weight <= 0f || _ownedProperties.Count == 0) return;
+        if (Timeline is not { } timeline || Weight <= 0f || _ownedProperties.Count == 0)
+            return;
         for (int index = 0; index < timeline.Tracks.Count; index++)
         {
             var track = timeline.Tracks[index];
@@ -32,10 +34,12 @@ public partial class TimelinePlayer
             try
             {
                 var binder = RequireBinder(index, track);
-                if (binder is ITimelineContextTrackBinder) continue;
+                if (binder is ITimelineContextTrackBinder)
+                    continue;
                 var entity = ResolveRequiredTargetEntity(track);
                 var key = new TimelineBlendCoordinator.BlendKey(entity.Inner.Bits, binder.PropertyPath);
-                if (_ownedProperties.Contains(key)) _claimedProperties.Add(key);
+                if (_ownedProperties.Contains(key))
+                    _claimedProperties.Add(key);
             }
             catch (Exception exception)
             {
@@ -58,7 +62,8 @@ public partial class TimelinePlayer
         }
         (_ownedProperties, _claimedProperties) = (_claimedProperties, _ownedProperties);
         _claimedProperties.Clear();
-        if (released is null) return;
+        if (released is null)
+            return;
         foreach (var key in released)
             TimelineBlendCoordinator.Release(this, key, ref failures);
     }
@@ -67,7 +72,8 @@ public partial class TimelinePlayer
     private void ReleaseAllProperties(ref CallbackFailures failures)
     {
         _claimedProperties.Clear();
-        if (_ownedProperties.Count == 0) return;
+        if (_ownedProperties.Count == 0)
+            return;
         var released = _ownedProperties.ToArray();
         _ownedProperties.Clear();
         foreach (var key in released)

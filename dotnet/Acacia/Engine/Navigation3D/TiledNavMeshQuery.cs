@@ -21,8 +21,7 @@ public sealed class TiledNavMeshQuery : IDisposable
         ArgumentNullException.ThrowIfNull(tiled);
         ulong handle = NativeMethods.acacia_nav3d_tiled_query_create(tiled.Handle);
         if (handle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to allocate native TiledNavMeshQuery"));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate native TiledNavMeshQuery"));
         _tiled = tiled;
         _handle = handle;
     }
@@ -38,8 +37,7 @@ public sealed class TiledNavMeshQuery : IDisposable
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
         byte ok = NativeMethods.acacia_nav3d_tiled_query_set_area_cost(handle, area, cost);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(SetAreaCost)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_tiled_query_set_area_cost failed"));
+            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_tiled_query_set_area_cost failed"));
     }
 
     /// <summary>Current traversal cost multiplier for <paramref name="area"/>.</summary>
@@ -53,7 +51,8 @@ public sealed class TiledNavMeshQuery : IDisposable
             byte ok = NativeMethods.acacia_nav3d_tiled_query_get_area_cost(handle, area, (IntPtr)(&cost));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(AreaCost)))
                 throw new InvalidOperationException(
-                    NativeErrors.Describe("acacia_nav3d_tiled_query_get_area_cost failed"));
+                    NativeErrors.Describe("acacia_nav3d_tiled_query_get_area_cost failed")
+                );
             return cost;
         }
     }
@@ -69,8 +68,18 @@ public sealed class TiledNavMeshQuery : IDisposable
         ulong handle = ActiveHandle();
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(extents, nameof(extents));
-        var ffiPos = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
-        var ffiExtents = new Vec3 { X = extents.X, Y = extents.Y, Z = extents.Z };
+        var ffiPos = new Vec3
+        {
+            X = position.X,
+            Y = position.Y,
+            Z = position.Z,
+        };
+        var ffiExtents = new Vec3
+        {
+            X = extents.X,
+            Y = extents.Y,
+            Z = extents.Z,
+        };
         unsafe
         {
             FfiTileCoord tile = default;
@@ -82,12 +91,14 @@ public sealed class TiledNavMeshQuery : IDisposable
                 ffiExtents,
                 (IntPtr)(&tile),
                 (IntPtr)(&poly),
-                (IntPtr)(&projected));
+                (IntPtr)(&projected)
+            );
             if (!NavigationGuards.ReadBoolByte(found, nameof(FindNearestPoly)))
                 return null;
             return (
                 new TiledPoly(new TileCoord(tile.X, tile.Z), poly),
-                new Vector3(projected.X, projected.Y, projected.Z));
+                new Vector3(projected.X, projected.Y, projected.Z)
+            );
         }
     }
 
@@ -114,8 +125,18 @@ public sealed class TiledNavMeshQuery : IDisposable
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
 
-        var ffiStart = new Vec3 { X = start.X, Y = start.Y, Z = start.Z };
-        var ffiGoal = new Vec3 { X = goal.X, Y = goal.Y, Z = goal.Z };
+        var ffiStart = new Vec3
+        {
+            X = start.X,
+            Y = start.Y,
+            Z = start.Z,
+        };
+        var ffiGoal = new Vec3
+        {
+            X = goal.X,
+            Y = goal.Y,
+            Z = goal.Z,
+        };
         uint capacity = InitialPathCapacity;
         unsafe
         {
@@ -136,7 +157,8 @@ public sealed class TiledNavMeshQuery : IDisposable
                         capacity,
                         (IntPtr)(&count),
                         (IntPtr)(&isComplete),
-                        (IntPtr)(&totalLength));
+                        (IntPtr)(&totalLength)
+                    );
                 }
                 if (written == NavigationGuards.TruncatedCode)
                 {
@@ -146,7 +168,8 @@ public sealed class TiledNavMeshQuery : IDisposable
                 if (written < 0)
                 {
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"acacia_nav3d_tiled_query_find_path failed (rc={written})"));
+                        NativeErrors.Describe($"acacia_nav3d_tiled_query_find_path failed (rc={written})")
+                    );
                 }
                 if (count == 0)
                 {
@@ -161,7 +184,8 @@ public sealed class TiledNavMeshQuery : IDisposable
                 path = new NavPath3D(
                     waypoints,
                     NavigationGuards.ReadBoolByte(isComplete, nameof(TryFindPath)),
-                    totalLength);
+                    totalLength
+                );
                 return true;
             }
         }

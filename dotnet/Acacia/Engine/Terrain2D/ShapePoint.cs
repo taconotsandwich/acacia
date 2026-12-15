@@ -9,7 +9,8 @@ public readonly record struct ShapePoint(
     ShapeTangentMode Mode = ShapeTangentMode.Linear,
     float Height = 1f,
     int SpriteVariant = 0,
-    bool Corner = true)
+    bool Corner = true
+)
 {
     internal FfiShapePoint ToNative()
     {
@@ -35,11 +36,16 @@ public readonly record struct ShapePoint(
         };
     }
 
-    internal static ShapePoint FromNative(FfiShapePoint point) => new(
-        new Vector2(point.PositionX, point.PositionY),
-        new Vector2(point.LeftTangentX, point.LeftTangentY),
-        new Vector2(point.RightTangentX, point.RightTangentY),
-        (ShapeTangentMode)point.Mode, point.Height, point.SpriteVariant, point.Corner != 0);
+    internal static ShapePoint FromNative(FfiShapePoint point) =>
+        new(
+            new Vector2(point.PositionX, point.PositionY),
+            new Vector2(point.LeftTangentX, point.LeftTangentY),
+            new Vector2(point.RightTangentX, point.RightTangentY),
+            (ShapeTangentMode)point.Mode,
+            point.Height,
+            point.SpriteVariant,
+            point.Corner != 0
+        );
 
     internal static FfiShapePoint[] ToNative(ReadOnlySpan<ShapePoint> points)
     {

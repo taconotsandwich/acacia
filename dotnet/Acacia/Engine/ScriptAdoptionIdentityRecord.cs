@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptAdoptionIdentityRecord(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptAdoptionIdentityRecord(
     ulong TableOwnerId,
     ulong ReferenceId,
     ulong TypeId,
-    ulong LayoutId);
+    ulong LayoutId
+);

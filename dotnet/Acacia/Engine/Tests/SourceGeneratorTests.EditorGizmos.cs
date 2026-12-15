@@ -60,13 +60,15 @@ public partial class SourceGeneratorTests
                     "gizmo Studio.Turret Studio.Zeta Aim 3",
                     "gizmo Studio.Turret Studio.Zeta Range 1",
                 },
-                declared.Entries);
+                declared.Entries
+            );
 
             foreach (Action run in declared.Runs)
                 run();
             Assert.Equal(
                 new[] { "Alpha.Nested.Spawn NotSelected", "Zeta.Aim Selected, NotSelected", "Zeta.Range Selected" },
-                Assert.IsType<List<string>>(declared.StaticField("Studio.Log", "Calls")));
+                Assert.IsType<List<string>>(declared.StaticField("Studio.Log", "Calls"))
+            );
         });
     }
 
@@ -104,8 +106,16 @@ public partial class SourceGeneratorTests
         Assert.All(fixture.Errors, diagnostic => Assert.Equal("ACACIA701", diagnostic.Id));
         string[] messages = fixture.Errors.Select(diagnostic => diagnostic.GetMessage()).ToArray();
         Assert.Equal(5, messages.Length);
-        AssertMessage(messages, "'Drawers.Instance(", "must be static, return void and take (GizmoTarget<T> target, GizmoType type)");
-        AssertMessage(messages, "'Drawers.NoType(", "must be static, return void and take (GizmoTarget<T> target, GizmoType type)");
+        AssertMessage(
+            messages,
+            "'Drawers.Instance(",
+            "must be static, return void and take (GizmoTarget<T> target, GizmoType type)"
+        );
+        AssertMessage(
+            messages,
+            "'Drawers.NoType(",
+            "must be static, return void and take (GizmoTarget<T> target, GizmoType type)"
+        );
         AssertMessage(messages, "'Drawers.Generic<T>(", "must not be generic");
         AssertMessage(messages, "'Drawers.Never(", "must name GizmoType.Selected, GizmoType.NotSelected or both");
         AssertMessage(messages, "'Drawers.ForHidden(", "must be visible to their assembly");
@@ -113,7 +123,9 @@ public partial class SourceGeneratorTests
     }
 
     private static void AssertMessage(string[] messages, string method, string error) =>
-        Assert.Contains(messages, message => message.StartsWith("[DrawGizmo]", StringComparison.Ordinal) &&
-            message.Contains(method, StringComparison.Ordinal) &&
-            message.Contains(error, StringComparison.Ordinal));
+        Assert.Contains(messages, message =>
+            message.StartsWith("[DrawGizmo]", StringComparison.Ordinal)
+            && message.Contains(method, StringComparison.Ordinal)
+            && message.Contains(error, StringComparison.Ordinal)
+        );
 }

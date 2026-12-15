@@ -10,7 +10,8 @@ internal static class SchemeChangedDispatcher
 
     internal static void DrainAndDispatch()
     {
-        if (!ManagedServiceStartGate.IsActive) return;
+        if (!ManagedServiceStartGate.IsActive)
+            return;
         EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
     }
 
@@ -42,7 +43,9 @@ internal static class SchemeChangedDispatcher
     private readonly struct SchemeInvoker : IInputHandlerInvoker
     {
         private readonly ControlSchemeChanged _change;
+
         internal SchemeInvoker(ControlSchemeChanged change) => _change = change;
+
         public void Invoke(InputHandler handler) =>
             ((InputEventSubscription<InputSchemeChangedHandler>)handler).Callback(in _change);
     }

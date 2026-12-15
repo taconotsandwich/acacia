@@ -16,7 +16,8 @@ internal sealed class AudioSourceVtable
         nint ambisonic,
         nint attenuationCurve,
         uint attenuationCurveCount,
-        nint voiceId);
+        nint voiceId
+    );
 
     internal readonly bool Is3D;
     internal readonly string TypeName;
@@ -43,7 +44,8 @@ internal sealed class AudioSourceVtable
         Func<Entity, StatusCode> pauseAll,
         Func<Entity, StatusCode> resumeAll,
         Func<Entity, nint, StatusCode> get,
-        Func<Entity, nint, StatusCode> set)
+        Func<Entity, nint, StatusCode> set
+    )
     {
         Is3D = is3D;
         TypeName = typeName;

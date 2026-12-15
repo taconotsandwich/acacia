@@ -16,12 +16,12 @@ public sealed partial class ScriptImplicitWriteBatchTests
         Assert.True(owner.UsesFixedBlob);
         Assert.Equal(BlobInitialValue, ReadBlobField(owner));
         Assert.Null(ScriptBridge.GuardForDispatchPacket("write", 1, () =>
-        {
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL);
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x56UL);
-            Assert.Equal(0x56UL, ReadBlobField(owner));
-            Assert.Empty(host.Publishes);
-        }));
+            {
+                owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL);
+                owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x56UL);
+                Assert.Equal(0x56UL, ReadBlobField(owner));
+                Assert.Empty(host.Publishes);
+            }));
 
         Assert.Equal(0x56UL, host.Value);
         Assert.Empty(exchange.Operations);
@@ -36,8 +36,11 @@ public sealed partial class ScriptImplicitWriteBatchTests
         using var host = new FakeFixedBlobHost();
         (ScriptOwnerCache owner, _) = CreateBlobOwner(host);
 
-        Assert.Null(ScriptBridge.GuardForDispatchPacket("same", 1, () =>
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), BlobInitialValue)));
+        Assert.Null(
+            ScriptBridge.GuardForDispatchPacket("same", 1, () =>
+                owner.WriteFixed(FixedField, 0, sizeof(ulong), BlobInitialValue)
+            )
+        );
         owner.WriteFixed(FixedField, 0, sizeof(ulong), BlobInitialValue);
 
         Assert.Empty(host.Publishes);
@@ -63,17 +66,18 @@ public sealed partial class ScriptImplicitWriteBatchTests
         (ScriptOwnerCache owner, _) = CreateBlobOwner(host);
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("rollback", 1, () =>
-        {
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL);
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x66UL);
-            throw new InvalidOperationException("callback failed");
-        }));
+            {
+                owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL);
+                owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x66UL);
+                throw new InvalidOperationException("callback failed");
+            }));
 
         Assert.Equal(BlobInitialValue, host.Value);
         Assert.Empty(host.Publishes);
 
-        Assert.Null(ScriptBridge.GuardForDispatchPacket("next", 1, () =>
-            owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x77UL)));
+        Assert.Null(
+            ScriptBridge.GuardForDispatchPacket("next", 1, () => owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x77UL))
+        );
         Assert.Equal(0x77UL, host.Value);
         Assert.Equal(PublishRecord(FixedField), Assert.Single(host.Publishes));
     }
@@ -91,7 +95,8 @@ public sealed partial class ScriptImplicitWriteBatchTests
             {
                 owner.WriteDynamic(FieldA, [0x14]);
                 owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL);
-            }));
+            })
+        );
 
         Assert.Equal(ScriptPacketStatus.RevisionConflict, fatal.Status);
         Assert.Equal(BlobInitialValue, host.Value);
@@ -106,8 +111,7 @@ public sealed partial class ScriptImplicitWriteBatchTests
         _ = owner.DynamicField(FieldA);
         exchange.Operations.Clear();
 
-        owner.WriteBatch(
-        [
+        owner.WriteBatch([
             new ScriptBatchFieldWrite(FixedField, 0, EncodeBlobValue(0x55)),
             new ScriptBatchFieldWrite(FieldA, -1, new byte[] { 0x11 }),
         ]);
@@ -126,11 +130,12 @@ public sealed partial class ScriptImplicitWriteBatchTests
         _ = owner.DynamicField(FieldA);
         exchange.Operations.Clear();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => owner.WriteBatch(
-        [
-            new ScriptBatchFieldWrite(FieldA, -1, new byte[] { 0x11 }),
-            new ScriptBatchFieldWrite(FixedField, 1, EncodeBlobValue(0x55)),
-        ]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            owner.WriteBatch([
+                new ScriptBatchFieldWrite(FieldA, -1, new byte[] { 0x11 }),
+                new ScriptBatchFieldWrite(FixedField, 1, EncodeBlobValue(0x55)),
+            ])
+        );
 
         Assert.Empty(exchange.Operations);
         Assert.Equal(BlobInitialValue, host.Value);
@@ -150,15 +155,21 @@ public sealed partial class ScriptImplicitWriteBatchTests
             ScriptOwnerCache.BeginFixedFieldPublishDeferral();
             try
             {
-                Assert.Null(ScriptBridge.GuardForDispatchPacket("first", 1, () =>
-                    owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL)));
+                Assert.Null(
+                    ScriptBridge.GuardForDispatchPacket("first", 1, () =>
+                        owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x55UL)
+                    )
+                );
             }
             finally
             {
                 ScriptOwnerCache.EndFixedFieldPublishDeferral();
             }
-            Assert.Null(ScriptBridge.GuardForDispatchPacket("second", 1, () =>
-                owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x66UL)));
+            Assert.Null(
+                ScriptBridge.GuardForDispatchPacket("second", 1, () =>
+                    owner.WriteFixed(FixedField, 0, sizeof(ulong), 0x66UL)
+                )
+            );
             Assert.Empty(host.Publishes);
         }
         finally
@@ -166,9 +177,7 @@ public sealed partial class ScriptImplicitWriteBatchTests
             ScriptOwnerCache.EndFixedFieldPublishDeferral();
         }
 
-        Assert.Equal(
-            [.. PublishRecord(FixedField), .. PublishRecord(FixedField)],
-            Assert.Single(host.Publishes));
+        Assert.Equal([.. PublishRecord(FixedField), .. PublishRecord(FixedField)], Assert.Single(host.Publishes));
         Assert.Throws<InvalidOperationException>(ScriptOwnerCache.EndFixedFieldPublishDeferral);
     }
 
@@ -188,14 +197,12 @@ public sealed partial class ScriptImplicitWriteBatchTests
 
         host.Generation++;
         host.LookupStatus = StatusCode.ScriptNotFound;
-        ScriptPacketException gone = Assert.Throws<ScriptPacketException>(
-            () => ReadBlobField(owner));
+        ScriptPacketException gone = Assert.Throws<ScriptPacketException>(() => ReadBlobField(owner));
         Assert.Equal(ScriptPacketStatus.NotFound, gone.Status);
         Assert.False(gone.Fatal);
 
         host.LookupStatus = StatusCode.InvalidHandle;
-        ScriptPacketException replaced = Assert.Throws<ScriptPacketException>(
-            () => ReadBlobField(owner));
+        ScriptPacketException replaced = Assert.Throws<ScriptPacketException>(() => ReadBlobField(owner));
         Assert.Equal(ScriptPacketStatus.IdentityMismatch, replaced.Status);
     }
 
@@ -204,7 +211,8 @@ public sealed partial class ScriptImplicitWriteBatchTests
     {
         using var host = new FakeFixedBlobHost();
         using IDisposable shared = ScriptPacketTransport.PushSharedForTests(
-            new ScriptPacketTransport(new ImplicitBatchExchange(), host));
+            new ScriptPacketTransport(new ImplicitBatchExchange(), host)
+        );
         ScriptOwnerKey owner = ImplicitBatchExchange.Owner;
         FixedBlobReferenceScript.LayoutId = owner.LayoutId;
         ScriptRuntime.RegisterManagedScriptFactory<FixedBlobReferenceScript>(
@@ -212,7 +220,8 @@ public sealed partial class ScriptImplicitWriteBatchTests
             owner.LayoutId,
             typeof(FixedBlobReferenceScript).FullName!,
             0,
-            static () => new FixedBlobReferenceScript());
+            static () => new FixedBlobReferenceScript()
+        );
         var script = new FixedBlobReferenceScript();
         ulong handle = MarshalHelper.Alloc(script);
         try
@@ -224,7 +233,8 @@ public sealed partial class ScriptImplicitWriteBatchTests
                 owner.TypeId,
                 owner.TableOwnerId,
                 enabled: 1,
-                host.Blob);
+                host.Blob
+            );
 
             Assert.Equal(BlobInitialValue, script.ReadBlobField(FixedField));
             Assert.Equal(0, host.LookupCount);
@@ -252,13 +262,7 @@ public sealed partial class ScriptImplicitWriteBatchTests
     {
         using var host = new FakeFixedBlobHost();
         var transport = new ScriptPacketTransport(new ImplicitBatchExchange(), host);
-        var reference = new ScriptOwnerKey(
-            ScriptOwnerKind.Reference,
-            0xe01,
-            0xe02,
-            0xe03,
-            0xe04,
-            0xe05);
+        var reference = new ScriptOwnerKey(ScriptOwnerKind.Reference, 0xe01, 0xe02, 0xe03, 0xe04, 0xe05);
 
         Assert.False(ScriptOwnerCache.For(reference, transport).UsesFixedBlob);
         Assert.False(CreateOwner().Owner.UsesFixedBlob);
@@ -269,7 +273,8 @@ public sealed partial class ScriptImplicitWriteBatchTests
     {
         using var host = new FakeFixedBlobHost();
         using IDisposable shared = ScriptPacketTransport.PushSharedForTests(
-            new ScriptPacketTransport(new ImplicitBatchExchange(), host));
+            new ScriptPacketTransport(new ImplicitBatchExchange(), host)
+        );
         ScriptOwnerKey owner = ImplicitBatchExchange.Owner;
         FixedBlobReferenceScript.LayoutId = owner.LayoutId;
         ScriptRuntime.RegisterManagedScriptFactory<FixedBlobReferenceScript>(
@@ -277,31 +282,31 @@ public sealed partial class ScriptImplicitWriteBatchTests
             owner.LayoutId,
             typeof(FixedBlobReferenceScript).FullName!,
             0,
-            static () => new FixedBlobReferenceScript());
+            static () => new FixedBlobReferenceScript()
+        );
         var script = new FixedBlobReferenceScript();
         script.BindAttachment(new Entity { Bits = owner.EntityBits }, owner.TableOwnerId, enabled: true);
         ScriptThread.MarkCurrent();
 
         // The fake FETCH resolves the slot as null, so a blob that holds RID 0x10
         // disagrees with it and a blob that holds no RID agrees.
-        InvalidDataException stale = Assert.Throws<InvalidDataException>(
-            () => script.ReadReference(FixedReferenceField));
+        InvalidDataException stale = Assert.Throws<InvalidDataException>(() =>
+            script.ReadReference(FixedReferenceField)
+        );
         Assert.Contains("holds RID 16", stale.Message);
 
         script.ClearReference(FixedReferenceField);
         Assert.Null(script.ReadReference(FixedReferenceField));
     }
 
-    private static (ScriptOwnerCache Owner, ImplicitBatchExchange Exchange) CreateBlobOwner(
-        FakeFixedBlobHost host)
+    private static (ScriptOwnerCache Owner, ImplicitBatchExchange Exchange) CreateBlobOwner(FakeFixedBlobHost host)
     {
         var exchange = new ImplicitBatchExchange();
         var transport = new ScriptPacketTransport(exchange, host);
         return (ScriptOwnerCache.For(ImplicitBatchExchange.Owner, transport), exchange);
     }
 
-    private static ulong ReadBlobField(ScriptOwnerCache owner)
-        => owner.ReadFixed<ulong>(FixedField, 0, sizeof(ulong));
+    private static ulong ReadBlobField(ScriptOwnerCache owner) => owner.ReadFixed<ulong>(FixedField, 0, sizeof(ulong));
 
     private static byte[] EncodeBlobValue(ulong value)
     {
@@ -340,12 +345,12 @@ public sealed partial class ScriptImplicitWriteBatchTests
 
         internal ScriptFixedBlob Blob => new(SlotPage, SlotWordOffset, Length, Generation);
 
-        public bool IsLive(ScriptFixedBlob blob)
-            => blob.Generation != 0 &&
-               blob.Page == SlotPage &&
-               blob.WordOffset == SlotWordOffset &&
-               blob.Length == Length &&
-               blob.Generation == Generation;
+        public bool IsLive(ScriptFixedBlob blob) =>
+            blob.Generation != 0
+            && blob.Page == SlotPage
+            && blob.WordOffset == SlotWordOffset
+            && blob.Length == Length
+            && blob.Generation == Generation;
 
         public StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob)
         {
@@ -374,8 +379,6 @@ public sealed partial class ScriptImplicitWriteBatchTests
 
         public void Publish(ReadOnlySpan<ulong> records) => Publishes.Add(records.ToArray());
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
     }
 }

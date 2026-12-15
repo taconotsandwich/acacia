@@ -7,8 +7,8 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Renders a skinned mesh with skeletal animation support.</summary>
 public sealed partial class SkinnedMeshRenderer : Renderer3D
 {
-    internal SkinnedMeshRenderer(EntityRef entity) : base(entity) { }
-
+    internal SkinnedMeshRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>
     /// The material drawn by this skinned mesh renderer. Assign an authored material asset
@@ -100,7 +100,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 uint count;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity.Inner, (nint)(&count)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity.Inner, (nint)(&count))
+                );
                 return count;
             }
         }
@@ -114,7 +116,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 uint count;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_skin_influence_count(Entity.Inner, (nint)(&count)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_influence_count(Entity.Inner, (nint)(&count))
+                );
                 return count;
             }
         }
@@ -128,7 +132,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 uint count;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity.Inner, (nint)(&count)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity.Inner, (nint)(&count))
+                );
                 return count;
             }
         }
@@ -146,7 +152,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 byte state;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity.Inner, (nint)(&state)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity.Inner, (nint)(&state))
+                );
                 return (AssetState)state;
             }
         }
@@ -163,10 +171,15 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             Entity.Inner,
             checked((uint)index),
             nint.Zero,
-            0);
+            0
+        );
         if (required == int.MinValue)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name read failed", StatusCode.InternalError));
+                NativeErrors.Describe(
+                    "Native SkinnedMeshRenderer blend shape name read failed",
+                    StatusCode.InternalError
+                )
+            );
         if (required == 0)
             return null;
 
@@ -180,13 +193,22 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
                     Entity.Inner,
                     checked((uint)index),
                     (nint)ptr,
-                    bytes.Length);
+                    bytes.Length
+                );
                 if (written == int.MinValue)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name read failed", StatusCode.InternalError));
+                        NativeErrors.Describe(
+                            "Native SkinnedMeshRenderer blend shape name read failed",
+                            StatusCode.InternalError
+                        )
+                    );
                 if (written != bytes.Length)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name buffer contract was violated", StatusCode.InternalError));
+                        NativeErrors.Describe(
+                            "Native SkinnedMeshRenderer blend shape name buffer contract was violated",
+                            StatusCode.InternalError
+                        )
+                    );
                 return RuntimeReferenceGuards.GetUtf8String(bytes);
             }
         }
@@ -201,11 +223,14 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             int index;
             fixed (byte* ptr = bytes)
             {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_find_blend_shape(
-                    Entity.Inner,
-                    (nint)ptr,
-                    bytes.Length,
-                    (nint)(&index)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_find_blend_shape(
+                        Entity.Inner,
+                        (nint)ptr,
+                        bytes.Length,
+                        (nint)(&index)
+                    )
+                );
             }
             return index;
         }
@@ -220,11 +245,14 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         {
             fixed (byte* ptr = bytes)
             {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight(
-                    Entity.Inner,
-                    (nint)ptr,
-                    bytes.Length,
-                    weight));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                        Entity.Inner,
+                        (nint)ptr,
+                        bytes.Length,
+                        weight
+                    )
+                );
             }
         }
     }
@@ -238,11 +266,14 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             float weight;
             fixed (byte* ptr = bytes)
             {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight(
-                    Entity.Inner,
-                    (nint)ptr,
-                    bytes.Length,
-                    (nint)(&weight)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight(
+                        Entity.Inner,
+                        (nint)ptr,
+                        bytes.Length,
+                        (nint)(&weight)
+                    )
+                );
             }
             return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         }
@@ -253,10 +284,13 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     {
         RequireBlendShapeIndex(index);
         RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
-        ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
-            Entity.Inner,
-            checked((uint)index),
-            weight));
+        ThrowIfFailed(
+            NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
+                Entity.Inner,
+                checked((uint)index),
+                weight
+            )
+        );
     }
 
     /// <summary>Reads a blend shape weight by target index.</summary>
@@ -266,10 +300,13 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         unsafe
         {
             float weight;
-            ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
-                Entity.Inner,
-                checked((uint)index),
-                (nint)(&weight)));
+            ThrowIfFailed(
+                NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
+                    Entity.Inner,
+                    checked((uint)index),
+                    (nint)(&weight)
+                )
+            );
             return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         }
     }
@@ -306,10 +343,13 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             }
 
             fixed (float* ptr = matrixData)
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_matrices(
-                    Entity.Inner,
-                    (nint)ptr,
-                    checked((uint)skinMatrices.Length)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_matrices(
+                        Entity.Inner,
+                        (nint)ptr,
+                        checked((uint)skinMatrices.Length)
+                    )
+                );
         }
     }
 
@@ -327,15 +367,20 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         {
             if (ffiInfluences.Length == 0)
             {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity.Inner, nint.Zero, 0));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity.Inner, nint.Zero, 0)
+                );
                 return;
             }
 
             fixed (FfiSkinInfluence* ptr = ffiInfluences)
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(
-                    Entity.Inner,
-                    (nint)ptr,
-                    checked((uint)influences.Length)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(
+                        Entity.Inner,
+                        (nint)ptr,
+                        checked((uint)influences.Length)
+                    )
+                );
         }
     }
 
@@ -371,17 +416,18 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         destination[15] = matrix.M44;
     }
 
-    private static FfiSkinInfluence ToFfi(SkinInfluence influence) => new()
-    {
-        Joint0 = influence.Joint0,
-        Joint1 = influence.Joint1,
-        Joint2 = influence.Joint2,
-        Joint3 = influence.Joint3,
-        Weight0 = influence.Weight0,
-        Weight1 = influence.Weight1,
-        Weight2 = influence.Weight2,
-        Weight3 = influence.Weight3,
-    };
+    private static FfiSkinInfluence ToFfi(SkinInfluence influence) =>
+        new()
+        {
+            Joint0 = influence.Joint0,
+            Joint1 = influence.Joint1,
+            Joint2 = influence.Joint2,
+            Joint3 = influence.Joint3,
+            Weight0 = influence.Weight0,
+            Weight1 = influence.Weight1,
+            Weight2 = influence.Weight2,
+            Weight3 = influence.Weight3,
+        };
 
     private static void RequireBlendShapeIndex(int index)
     {
@@ -397,25 +443,44 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     internal static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native SkinnedMeshRenderer call failed", status));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Native SkinnedMeshRenderer call failed", status)
+            );
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native SkinnedMeshRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native SkinnedMeshRenderer {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 
     private static void RequireFinite(Matrix4x4 matrix, string name)
     {
         ReadOnlySpan<float> values =
         [
-            matrix.M11, matrix.M12, matrix.M13, matrix.M14,
-            matrix.M21, matrix.M22, matrix.M23, matrix.M24,
-            matrix.M31, matrix.M32, matrix.M33, matrix.M34,
-            matrix.M41, matrix.M42, matrix.M43, matrix.M44,
+            matrix.M11,
+            matrix.M12,
+            matrix.M13,
+            matrix.M14,
+            matrix.M21,
+            matrix.M22,
+            matrix.M23,
+            matrix.M24,
+            matrix.M31,
+            matrix.M32,
+            matrix.M33,
+            matrix.M34,
+            matrix.M41,
+            matrix.M42,
+            matrix.M43,
+            matrix.M44,
         ];
         for (int i = 0; i < values.Length; i++)
         {

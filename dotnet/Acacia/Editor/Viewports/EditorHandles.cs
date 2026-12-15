@@ -49,7 +49,8 @@ public sealed class EditorHandles
         ref Vector3 position,
         Quaternion rotation,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var rot = NormalizeQuat(rotation);
         var axes = new[]
@@ -128,7 +129,8 @@ public sealed class EditorHandles
         Vector3 position,
         ref Quaternion rotation,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var rot = NormalizeQuat(rotation);
         var axes = new[]
@@ -212,7 +214,8 @@ public sealed class EditorHandles
         Quaternion rotation,
         ref Vector3 scale,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var rot = NormalizeQuat(rotation);
         var axes = new[]
@@ -300,7 +303,8 @@ public sealed class EditorHandles
         Vector3 direction,
         float sizePx = 10f,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var dir = direction.LengthSquared() > 1e-6f ? Vector3.Normalize(direction) : Vector3.UnitY;
         var change = HandleChange.None;
@@ -352,7 +356,8 @@ public sealed class EditorHandles
         Vector3 normal,
         ref float radius,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var n = normal.LengthSquared() > 1e-6f ? Vector3.Normalize(normal) : Vector3.UnitY;
         var (u, v) = OrthonormalPair(n);
@@ -409,7 +414,8 @@ public sealed class EditorHandles
         Vector3 position,
         float sizePx = 10f,
         ToolPointerEvent? pointer = null,
-        ToolDrawContext? draw = null)
+        ToolDrawContext? draw = null
+    )
     {
         var clicked = false;
         if (pointer is { } ev)
@@ -451,10 +457,11 @@ public sealed class EditorHandles
     }
 
     private static Color PartColor(bool active, bool hot, Color fallback, Color hover) =>
-        active ? ActiveColor : hot ? hover : fallback;
+        active ? ActiveColor
+        : hot ? hover
+        : fallback;
 
-    private static Color Srgb(byte red, byte green, byte blue) =>
-        new(red / 255f, green / 255f, blue / 255f, 1f);
+    private static Color Srgb(byte red, byte green, byte blue) => new(red / 255f, green / 255f, blue / 255f, 1f);
 
     private static Quaternion NormalizeQuat(Quaternion q)
     {
@@ -504,7 +511,8 @@ public sealed class EditorHandles
         Vector3 origin,
         Vector3[] axes,
         float scale,
-        float threshold)
+        float threshold
+    )
     {
         if (WorldToScreen(vp, viewSize, origin) is not { } s0)
         {
@@ -538,7 +546,8 @@ public sealed class EditorHandles
         Vector3 origin,
         Vector3[] axes,
         float radius,
-        float threshold)
+        float threshold
+    )
     {
         byte bestPart = 0;
         var bestDist = threshold;

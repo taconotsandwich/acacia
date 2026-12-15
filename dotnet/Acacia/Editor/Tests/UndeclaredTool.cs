@@ -6,6 +6,4 @@ using Xunit;
 
 namespace Acacia.Editor.Tests;
 
-public sealed class UndeclaredTool : EditorTool
-{
-}
+public sealed class UndeclaredTool : EditorTool { }

@@ -7,6 +7,7 @@ internal static class NativeLibraryResolver
 {
     private const uint AcaciaFfiAbiVersion = 0;
     private const string AcaciaFfiAbiMarker = "acacia_ffi_main_program_marker";
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate uint AcaciaFfiAbiProbe();
 
@@ -131,10 +132,7 @@ internal static class NativeLibraryResolver
         // linked into the main program.
         if (_mainProgramHasFfi.Value)
         {
-            return NativeLibrary.TryGetExport(
-                NativeLibrary.GetMainProgramHandle(),
-                "acacia_data_register_type",
-                out _);
+            return NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "acacia_data_register_type", out _);
         }
 
         // `dotnet test` and other non-runtime hosts ship the `acacia_net`
@@ -156,8 +154,7 @@ internal static class NativeLibraryResolver
             && NativeLibrary.TryGetExport(runtime, "acacia_data_register_type", out _);
     });
 
-    internal static bool MainProgramHasNativeRegistrationFfi =>
-        _mainProgramHasNativeRegistrationFfi.Value;
+    internal static bool MainProgramHasNativeRegistrationFfi => _mainProgramHasNativeRegistrationFfi.Value;
 
     internal static void EnsureInstalled()
     {
@@ -186,15 +183,13 @@ internal static class NativeLibraryResolver
             if (InstalledResolvers.TryGetValue(assembly, out _))
                 return;
 
-            NativeLibrary.SetDllImportResolver(
-                assembly,
-                static (libraryName, importing, searchPath) =>
-                {
-                    // Before loading, so a refused import holds no reference to
-                    // the library.
-                    NativePluginSignatures.Verify(importing, libraryName);
-                    return Resolve(libraryName, searchPath);
-                });
+            NativeLibrary.SetDllImportResolver(assembly, static (libraryName, importing, searchPath) =>
+            {
+                // Before loading, so a refused import holds no reference to
+                // the library.
+                NativePluginSignatures.Verify(importing, libraryName);
+                return Resolve(libraryName, searchPath);
+            });
             InstalledResolvers.Add(assembly, InstalledResolverMarker);
         }
 #endif
@@ -316,7 +311,14 @@ internal static class NativeLibraryResolver
             // cdylib ships on device. Resolve the runtime aggregate by soname:
             // `dlopen` returns the already-loaded instance with the full FFI
             // surface (entity, asset, audio, UI, networking, ...).
-            if (NativeLibrary.TryLoad("acacia_runtime", typeof(NativeMethods).Assembly, searchPath, out IntPtr runtimeHandle))
+            if (
+                NativeLibrary.TryLoad(
+                    "acacia_runtime",
+                    typeof(NativeMethods).Assembly,
+                    searchPath,
+                    out IntPtr runtimeHandle
+                )
+            )
                 return runtimeHandle;
 
             return NativeLibrary.GetMainProgramHandle();
@@ -359,11 +361,7 @@ internal static class NativeLibraryResolver
             ValidateAuthenticatedNetAbi(mainProgram);
             return mainProgram;
         }
-        if (NativeLibrary.TryLoad(
-                "acacia_net",
-                typeof(NativeMethods).Assembly,
-                searchPath,
-                out IntPtr sidecar))
+        if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, searchPath, out IntPtr sidecar))
         {
             try
             {
@@ -377,11 +375,7 @@ internal static class NativeLibraryResolver
             }
         }
 
-        if (NativeLibrary.TryLoad(
-                "acacia_runtime",
-                typeof(NativeMethods).Assembly,
-                searchPath,
-                out IntPtr runtime))
+        if (NativeLibrary.TryLoad("acacia_runtime", typeof(NativeMethods).Assembly, searchPath, out IntPtr runtime))
         {
             try
             {
@@ -396,7 +390,8 @@ internal static class NativeLibraryResolver
         }
 
         throw new DllNotFoundException(
-            "Could not load an acacia_net library or runtime aggregate with authenticated network ABI.");
+            "Could not load an acacia_net library or runtime aggregate with authenticated network ABI."
+        );
     }
 
     private static IntPtr ResolveHttpLibrary(DllImportSearchPath? searchPath)
@@ -418,14 +413,11 @@ internal static class NativeLibraryResolver
             ValidateHttpAbi(mainProgram);
             return mainProgram;
         }
-        if (!NativeLibrary.TryLoad(
-                "acacia_http_server",
-                typeof(NativeMethods).Assembly,
-                searchPath,
-                out IntPtr sidecar))
+        if (
+            !NativeLibrary.TryLoad("acacia_http_server", typeof(NativeMethods).Assembly, searchPath, out IntPtr sidecar)
+        )
         {
-            throw new DllNotFoundException(
-                "Could not load an acacia_http_server library with HTTP server ABI.");
+            throw new DllNotFoundException("Could not load an acacia_http_server library with HTTP server ABI.");
         }
 
         try
@@ -442,19 +434,17 @@ internal static class NativeLibraryResolver
 
     internal static unsafe void ValidateHttpAbi(IntPtr handle)
     {
-        if (handle == IntPtr.Zero
-            || !NativeLibrary.TryGetExport(handle, HttpAbiMarker, out IntPtr marker))
+        if (handle == IntPtr.Zero || !NativeLibrary.TryGetExport(handle, HttpAbiMarker, out IntPtr marker))
         {
-            throw new BadImageFormatException(
-                "Loaded acacia_http_server library does not expose HTTP server ABI.");
+            throw new BadImageFormatException("Loaded acacia_http_server library does not expose HTTP server ABI.");
         }
 
         uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
         if (version != HttpAbi)
         {
             throw new BadImageFormatException(
-                $"Loaded acacia_http_server library reported ABI 0x{version:X8}; "
-                + $"expected 0x{HttpAbi:X8}.");
+                $"Loaded acacia_http_server library reported ABI 0x{version:X8}; " + $"expected 0x{HttpAbi:X8}."
+            );
         }
 
         foreach (string export in HttpAbiExports)
@@ -462,26 +452,25 @@ internal static class NativeLibraryResolver
             if (!NativeLibrary.TryGetExport(handle, export, out _))
             {
                 throw new BadImageFormatException(
-                    $"Loaded acacia_http_server library is missing required ABI export '{export}'.");
+                    $"Loaded acacia_http_server library is missing required ABI export '{export}'."
+                );
             }
         }
     }
 
     internal static unsafe void ValidateAuthenticatedNetAbi(IntPtr handle)
     {
-        if (handle == IntPtr.Zero
-            || !NativeLibrary.TryGetExport(handle, AuthenticatedNetAbiMarker, out IntPtr marker))
+        if (handle == IntPtr.Zero || !NativeLibrary.TryGetExport(handle, AuthenticatedNetAbiMarker, out IntPtr marker))
         {
-            throw new BadImageFormatException(
-                "Loaded acacia_net library does not expose authenticated network ABI.");
+            throw new BadImageFormatException("Loaded acacia_net library does not expose authenticated network ABI.");
         }
 
         uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
         if (version != AuthenticatedNetAbi)
         {
             throw new BadImageFormatException(
-                $"Loaded acacia_net library reported ABI 0x{version:X8}; "
-                + $"expected 0x{AuthenticatedNetAbi:X8}.");
+                $"Loaded acacia_net library reported ABI 0x{version:X8}; " + $"expected 0x{AuthenticatedNetAbi:X8}."
+            );
         }
 
         foreach (string export in AuthenticatedNetAbiExports)
@@ -489,7 +478,8 @@ internal static class NativeLibraryResolver
             if (!NativeLibrary.TryGetExport(handle, export, out _))
             {
                 throw new BadImageFormatException(
-                    $"Loaded acacia_net library is missing required ABI export '{export}'.");
+                    $"Loaded acacia_net library is missing required ABI export '{export}'."
+                );
             }
         }
     }

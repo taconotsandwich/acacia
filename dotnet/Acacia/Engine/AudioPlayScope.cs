@@ -37,7 +37,10 @@ internal sealed class AudioPlayScope : IDisposable
         {
             AudioGuards.RequirePlayOptions(options, nameof(options));
             if (options.Ambisonic is not null && (options.MixMatrix is not null || options.Spatializer is not null))
-                throw new ArgumentException("Ambisonic playback owns decoding and cannot use a custom matrix or point spatializer.", nameof(options));
+                throw new ArgumentException(
+                    "Ambisonic playback owns decoding and cannot use a custom matrix or point spatializer.",
+                    nameof(options)
+                );
             float[]? positions = options.MarkerPositions?.ToArray();
             AudioAttenuationPoint[]? curve = options.Attenuation?.Curve?.ToArray();
             AudioScheduledTime? at = options.StartAt;
@@ -46,10 +49,14 @@ internal sealed class AudioPlayScope : IDisposable
                 schedule = AudioClock.ScheduleQuantized(grid);
                 at = schedule.Time;
             }
-            Value = FfiAudioPlayOptions.From(options with {
-                StartAt = at, Quantize = null,
-                Attenuation = options.Attenuation is { } falloff ? falloff with { Curve = curve } : null,
-            });
+            Value = FfiAudioPlayOptions.From(
+                options with
+                {
+                    StartAt = at,
+                    Quantize = null,
+                    Attenuation = options.Attenuation is { } falloff ? falloff with { Curve = curve } : null,
+                }
+            );
             if (options.Spatializer is { } renderer)
             {
                 byte[] name = Encoding.UTF8.GetBytes(renderer.Name);
@@ -65,9 +72,9 @@ internal sealed class AudioPlayScope : IDisposable
             }
             if (curve is { Length: > 0 })
             {
-                FfiAudioAttenuationPoint[] points = curve.Select(point => new FfiAudioAttenuationPoint {
-                    Distance = point.Distance, Gain = point.Gain,
-                }).ToArray();
+                FfiAudioAttenuationPoint[] points = curve
+                    .Select(point => new FfiAudioAttenuationPoint { Distance = point.Distance, Gain = point.Gain })
+                    .ToArray();
                 attenuation = PinnedHandle.Alloc(points, GCHandleType.Pinned);
                 AttenuationCurve = attenuation.AddrOfPinnedObject();
                 AttenuationCurveCount = (uint)points.Length;
@@ -94,9 +101,12 @@ internal sealed class AudioPlayScope : IDisposable
         mixMatrix = null;
         ambisonic?.Dispose();
         ambisonic = null;
-        if (attenuation.IsAllocated) attenuation.Free();
-        if (markers.IsAllocated) markers.Free();
-        if (spatializer.IsAllocated) spatializer.Free();
+        if (attenuation.IsAllocated)
+            attenuation.Free();
+        if (markers.IsAllocated)
+            markers.Free();
+        if (spatializer.IsAllocated)
+            spatializer.Free();
         Value = default;
         SpatializerName = IntPtr.Zero;
         SpatializerLength = 0;

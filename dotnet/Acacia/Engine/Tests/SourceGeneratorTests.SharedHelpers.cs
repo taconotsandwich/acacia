@@ -36,7 +36,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void SharedHelpers_WindowStateRejectsListDeclaredOutsideTheFramework()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor.Windows;
 
             namespace System.Collections.Generic
@@ -48,7 +49,8 @@ public partial class SourceGeneratorTests
             {
                 public sealed class Panel : EditorWindow { public System.Collections.Generic.List<int> Items = new(); }
             }
-            """);
+            """
+        );
 
         Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACASER001");
         Assert.Contains("'System.Collections.Generic.List<int>'", error.GetMessage(), StringComparison.Ordinal);

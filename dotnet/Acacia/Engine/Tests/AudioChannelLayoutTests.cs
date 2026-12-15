@@ -18,7 +18,9 @@ public class AudioChannelLayoutTests
         Assert.True(AudioSpeakerLayout.ForChannels(6).IsDiscrete);
         Assert.Null(AudioSpeakerLayout.ForChannels(6).WaveMask);
         Assert.Null(new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft]).WaveMask);
-        Assert.Throws<ArgumentException>(() => new AudioSpeakerLayout([AudioSpeaker.FrontLeft, AudioSpeaker.FrontLeft]));
+        Assert.Throws<ArgumentException>(() =>
+            new AudioSpeakerLayout([AudioSpeaker.FrontLeft, AudioSpeaker.FrontLeft])
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSpeakerLayout([(AudioSpeaker)255]));
         Assert.Throws<InvalidOperationException>(() => AudioSpeakerLayout.FromWaveMask(0x60f, 8));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioSpeakerLayout.Discrete(65));
@@ -44,8 +46,10 @@ public class AudioChannelLayoutTests
         float[] output = new float[12];
         matrix.Process([0.25f, -0.5f], output);
         Assert.Equal(new float[] { 0.25f, -0.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, output);
-        var swapped = AudioChannelMixMatrix.ForLayouts(AudioSpeakerLayout.Stereo,
-            new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft]));
+        var swapped = AudioChannelMixMatrix.ForLayouts(
+            AudioSpeakerLayout.Stereo,
+            new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft])
+        );
         float[] stereo = new float[2];
         swapped.Process([1, 2], stereo);
         Assert.Equal(new float[] { 2, 1 }, stereo);

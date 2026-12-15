@@ -14,23 +14,15 @@ public sealed class ScriptCollectionLiveViewTests
     public void LiveViewsShareOneScriptBackendAndRetainNoConcreteOwner()
     {
         var owner = new FakeCollectionScript();
-        var list = new AcaciaScriptList<int>(
-            owner,
-            NumbersFieldId,
-            "Numbers",
-            1,
-            isStringElement: false);
+        var list = new AcaciaScriptList<int>(owner, NumbersFieldId, "Numbers", 1, isStringElement: false);
         var dictionary = new AcaciaScriptDictionary<int, string>(
             owner,
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13));
-        var set = new AcaciaScriptHashSet<int>(
-            owner,
-            TagsFieldId,
-            "Tags",
-            ScriptCollectionCodec<int>.CreateValue(1));
+            ScriptCollectionCodec<string>.CreateValue(13)
+        );
+        var set = new AcaciaScriptHashSet<int>(owner, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
 
         IScriptCollectionStorageBackend backend = GetBackend(list);
         Assert.Same(backend, GetBackend(dictionary));
@@ -50,7 +42,8 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13));
+            ScriptCollectionCodec<string>.CreateValue(13)
+        );
 
         Assert.Same(dictionary.Keys, dictionary.Keys);
         Assert.Same(dictionary.Values, dictionary.Values);
@@ -86,7 +79,8 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13));
+            ScriptCollectionCodec<string>.CreateValue(13)
+        );
         dictionary.Add(7, "seven");
         dictionary.Add(9, "nine");
 
@@ -114,7 +108,8 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13));
+            ScriptCollectionCodec<string>.CreateValue(13)
+        );
         dictionary.Add(1, "one");
 
         AcaciaScriptDictionary<int, string>.Enumerator enumerator = dictionary.GetEnumerator();
@@ -146,7 +141,8 @@ public sealed class ScriptCollectionLiveViewTests
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<string>.CreateValue(13));
+            ScriptCollectionCodec<string>.CreateValue(13)
+        );
         dictionary.Add(4, "four");
 
         AcaciaScriptDictionary<int, string>.Enumerator generic = dictionary.GetEnumerator();
@@ -193,7 +189,8 @@ public sealed class ScriptCollectionLiveViewTests
         Assert.False(genericKeys.MoveNext());
         Assert.Equal(0, genericKeys.Current);
 
-        AcaciaScriptDictionary<int, string>.ValueCollection.Enumerator genericValues = dictionary.Values.GetEnumerator();
+        AcaciaScriptDictionary<int, string>.ValueCollection.Enumerator genericValues =
+            dictionary.Values.GetEnumerator();
         Assert.Null(genericValues.Current);
         Assert.True(genericValues.MoveNext());
         Assert.False(genericValues.MoveNext());
@@ -204,11 +201,7 @@ public sealed class ScriptCollectionLiveViewTests
     public void HashSet_ImplementsSetAlgebraQueriesAndSelfOperations()
     {
         var storage = new FakeCollectionStorageBackend();
-        var set = new AcaciaScriptHashSet<int>(
-            storage,
-            TagsFieldId,
-            "Tags",
-            ScriptCollectionCodec<int>.CreateValue(1));
+        var set = new AcaciaScriptHashSet<int>(storage, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
 
         Assert.True(set.Add(1));
         Assert.False(set.Add(1));
@@ -241,11 +234,7 @@ public sealed class ScriptCollectionLiveViewTests
     public void HashSet_RemoveWhereCopyAndEnumeratorInvalidationStayLive()
     {
         var storage = new FakeCollectionStorageBackend();
-        var set = new AcaciaScriptHashSet<int>(
-            storage,
-            TagsFieldId,
-            "Tags",
-            ScriptCollectionCodec<int>.CreateValue(1));
+        var set = new AcaciaScriptHashSet<int>(storage, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
         set.UnionWith(new[] { 1, 2, 3, 4 });
 
         AcaciaScriptHashSet<int>.Enumerator enumerator = set.GetEnumerator();
@@ -267,11 +256,7 @@ public sealed class ScriptCollectionLiveViewTests
     public void HashSet_NonGenericCurrentRequiresAValidElement()
     {
         var storage = new FakeCollectionStorageBackend();
-        var set = new AcaciaScriptHashSet<int>(
-            storage,
-            TagsFieldId,
-            "Tags",
-            ScriptCollectionCodec<int>.CreateValue(1));
+        var set = new AcaciaScriptHashSet<int>(storage, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
         set.Add(12);
 
         AcaciaScriptHashSet<int>.Enumerator generic = set.GetEnumerator();
@@ -293,23 +278,15 @@ public sealed class ScriptCollectionLiveViewTests
     public void EnumeratorConstructionOffScriptThreadFailsBeforeDynamicVersionFfi()
     {
         var owner = new WholeAssignmentHarness();
-        var list = new AcaciaScriptList<int>(
-            owner,
-            NumbersFieldId,
-            "Numbers",
-            1,
-            isStringElement: false);
+        var list = new AcaciaScriptList<int>(owner, NumbersFieldId, "Numbers", 1, isStringElement: false);
         var dictionary = new AcaciaScriptDictionary<int, int>(
             owner,
             ValuesFieldId,
             "Values",
             ScriptCollectionCodec<int>.CreateValue(1),
-            ScriptCollectionCodec<int>.CreateValue(1));
-        var set = new AcaciaScriptHashSet<int>(
-            owner,
-            TagsFieldId,
-            "Tags",
-            ScriptCollectionCodec<int>.CreateValue(1));
+            ScriptCollectionCodec<int>.CreateValue(1)
+        );
+        var set = new AcaciaScriptHashSet<int>(owner, TagsFieldId, "Tags", ScriptCollectionCodec<int>.CreateValue(1));
         var errors = new Exception?[3];
 
         var thread = new Thread(() =>
@@ -333,10 +310,7 @@ public sealed class ScriptCollectionLiveViewTests
     {
         ScriptThread.MarkCurrent();
         var owner = new WholeAssignmentHarness();
-        var dictionary = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["one"] = 1,
-        };
+        var dictionary = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["one"] = 1 };
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "one" };
 
         Assert.Throws<NotSupportedException>(() => owner.ReplaceDictionary(dictionary));
@@ -353,17 +327,16 @@ public sealed class ScriptCollectionLiveViewTests
 
     private static IScriptCollectionStorageBackend GetBackend(object view)
     {
-        System.Reflection.FieldInfo? field = view.GetType().GetField(
-            "_storage",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.FieldInfo? field = view.GetType()
+            .GetField("_storage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.NotNull(field);
         return Assert.IsAssignableFrom<IScriptCollectionStorageBackend>(field.GetValue(view));
     }
 
     private static void AssertNoConcreteOwnerField(object view)
     {
-        System.Reflection.FieldInfo[] fields = view.GetType().GetFields(
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        System.Reflection.FieldInfo[] fields = view.GetType()
+            .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.DoesNotContain(fields, field => typeof(AcaciaScript).IsAssignableFrom(field.FieldType));
     }
 }

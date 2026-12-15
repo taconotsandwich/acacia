@@ -26,7 +26,8 @@ namespace Acacia.Engine.Tests;
 public class ReferenceFieldSerializationTests
 {
     // Compile-only stubs (no resolver bodies needed) for diagnostic + codegen tests.
-    private const string DiagnosticStubs = @"
+    private const string DiagnosticStubs =
+        @"
 using Acacia.Engine;
 namespace Acacia.Engine
 {
@@ -71,7 +72,8 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             CoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
@@ -86,7 +88,8 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             CoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
@@ -100,7 +103,8 @@ namespace Acacia.Engine
         return null;
     }
 
-    private const string RefScript = @"
+    private const string RefScript =
+        @"
 partial class RefHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Node TargetNode;
@@ -121,7 +125,9 @@ partial class RefHolder : Acacia.Engine.AcaciaScript
     [Fact]
     public void NodeField_ProducesNoAcaser001()
     {
-        string src = DiagnosticStubs + @"
+        string src =
+            DiagnosticStubs
+            + @"
 partial class NodeHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Node Target;
@@ -133,7 +139,9 @@ partial class NodeHolder : Acacia.Engine.AcaciaScript
     [Fact]
     public void ComponentField_ProducesNoAcaser001()
     {
-        string src = DiagnosticStubs + @"
+        string src =
+            DiagnosticStubs
+            + @"
 partial class CameraHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Cameras3D.Camera3D Cam;
@@ -145,7 +153,9 @@ partial class CameraHolder : Acacia.Engine.AcaciaScript
     [Fact]
     public void BareAssetField_ProducesNoAcaser001()
     {
-        string src = DiagnosticStubs + @"
+        string src =
+            DiagnosticStubs
+            + @"
 partial class AssetHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.NodeAsset NodeAsset;

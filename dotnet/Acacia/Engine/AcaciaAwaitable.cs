@@ -29,6 +29,7 @@ public readonly struct AcaciaAwaitable
         }
 
         public void OnCompleted(Action continuation) => _continuation.Register(continuation);
+
         public void UnsafeOnCompleted(Action continuation) => _continuation.Register(continuation);
     }
 }
@@ -55,6 +56,7 @@ public readonly struct AcaciaAwaitable<T>
         public T GetResult() => _continuation.GetResult();
 
         public void OnCompleted(Action continuation) => _continuation.Register(continuation);
+
         public void UnsafeOnCompleted(Action continuation) => _continuation.Register(continuation);
     }
 }

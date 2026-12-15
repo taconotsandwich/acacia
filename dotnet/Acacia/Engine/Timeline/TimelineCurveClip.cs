@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
@@ -16,8 +15,11 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
     /// or an <see cref="AssetRef{T}"/>. Its keys step, and writers of one property select a value
     /// instead of blending.
     /// </summary>
-    internal static readonly bool IsDiscreteValue = typeof(T) == typeof(bool) || typeof(T) == typeof(int)
-        || typeof(T).IsEnum || typeof(T).IsAssignableTo(typeof(IAssetRef));
+    internal static readonly bool IsDiscreteValue =
+        typeof(T) == typeof(bool)
+        || typeof(T) == typeof(int)
+        || typeof(T).IsEnum
+        || typeof(T).IsAssignableTo(typeof(IAssetRef));
 
     /// <summary>The sampled curve. Time domain is local to the clip (0..Duration).</summary>
     public Curve<T> Curve { get; }
@@ -37,11 +39,23 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
     CurveInterpolation ITimelineCurveClip.Interpolation => Curve.Interpolation;
 
     bool ITimelineCurveClip.TryPostDiscrete(
-        TimelinePlayer owner, EntityRef entity, ITrackBinder binder, float localTime, float weight)
+        TimelinePlayer owner,
+        EntityRef entity,
+        ITrackBinder binder,
+        float localTime,
+        float weight
+    )
     {
-        if (!IsDiscreteValue || binder is not ITrackBinder<T> typed) return false;
+        if (!IsDiscreteValue || binder is not ITrackBinder<T> typed)
+            return false;
         if (owner.ClaimProperty(entity, typed, weight))
-            TimelineBlendCoordinator.PostDiscrete(entity, typed.PropertyPath, Curve.SampleStep(localTime)!, weight, typed);
+            TimelineBlendCoordinator.PostDiscrete(
+                entity,
+                typed.PropertyPath,
+                Curve.SampleStep(localTime)!,
+                weight,
+                typed
+            );
         return true;
     }
 }

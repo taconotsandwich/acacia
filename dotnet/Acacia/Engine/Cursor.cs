@@ -16,8 +16,10 @@ public static class Cursor
     public static void SetCursor(RuntimeTexture? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
-        NativeErrors.ThrowIfFailed(NativeMethods.acacia_cursor_set_custom(
-            texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode), "Failed to set cursor image");
+        NativeErrors.ThrowIfFailed(
+            NativeMethods.acacia_cursor_set_custom(texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode),
+            "Failed to set cursor image"
+        );
     }
 
     /// <summary>Whether the cursor is visible.</summary>

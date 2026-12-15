@@ -6,8 +6,8 @@ using Acacia.Shared;
 
 namespace Acacia.Engine;
 
-public abstract partial class AcaciaScript {
-
+public abstract partial class AcaciaScript
+{
     /// <summary>
     /// Copy the field's stored bytes out of native storage (the two-call
     /// count-then-fill contract) and decode the length-prefixed string wire
@@ -36,13 +36,13 @@ public abstract partial class AcaciaScript {
         if (isNull != flaggedNull)
         {
             throw new InvalidDataException(
-                $"Dynamic collection field '{name}' null flag disagrees with its authoritative payload.");
+                $"Dynamic collection field '{name}' null flag disagrees with its authoritative payload."
+            );
         }
         return isNull;
     }
 
-    private byte[] MaterializeDynamicFieldPayload(uint fieldId)
-        => OwnerCache.DynamicField(fieldId).Bytes.ToArray();
+    private byte[] MaterializeDynamicFieldPayload(uint fieldId) => OwnerCache.DynamicField(fieldId).Bytes.ToArray();
 
     internal byte[] ReadReferenceCollectionPayload(uint fieldId, string name)
     {
@@ -59,8 +59,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
-    private void StoreStringField(uint fieldId, string? value)
-        => StoreDynamicFieldPayload(fieldId, ScriptReferenceWireEncoding.EncodeNullableString(value));
+    private void StoreStringField(uint fieldId, string? value) =>
+        StoreDynamicFieldPayload(fieldId, ScriptReferenceWireEncoding.EncodeNullableString(value));
 
     /// <summary>
     /// Store a variable-size field's already-encoded bytes in native
@@ -118,8 +118,7 @@ public abstract partial class AcaciaScript {
         int length = BinaryPrimitives.ReadInt32LittleEndian(payload);
 
         if (length < 0)
-            throw new NullReferenceException(
-                $"Array field '{name}' on script '{GetType().FullName}' is null.");
+            throw new NullReferenceException($"Array field '{name}' on script '{GetType().FullName}' is null.");
 
         return length;
     }
@@ -176,7 +175,13 @@ public abstract partial class AcaciaScript {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        SetArrayElement(fieldId, name, index, ArrayElementStringTag, ScriptReferenceWireEncoding.EncodeNullableString(value));
+        SetArrayElement(
+            fieldId,
+            name,
+            index,
+            ArrayElementStringTag,
+            ScriptReferenceWireEncoding.EncodeNullableString(value)
+        );
     }
 
     /// <summary>
@@ -206,11 +211,7 @@ public abstract partial class AcaciaScript {
         StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value));
     }
 
-    protected T ReadAggregateArrayElement<T>(
-        uint fieldId,
-        string name,
-        int index,
-        Func<byte[], T> decode)
+    protected T ReadAggregateArrayElement<T>(uint fieldId, string name, int index, Func<byte[], T> decode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -218,12 +219,7 @@ public abstract partial class AcaciaScript {
         return ScriptCollectionCodec<T>.DecodeAggregate(payload, decode);
     }
 
-    protected void WriteAggregateArrayElement<T>(
-        uint fieldId,
-        string name,
-        int index,
-        T value,
-        Func<T, byte[]> encode)
+    protected void WriteAggregateArrayElement<T>(uint fieldId, string name, int index, T value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -231,11 +227,7 @@ public abstract partial class AcaciaScript {
         SetArrayElement(fieldId, name, index, ArrayElementAggregateTag, payload);
     }
 
-    protected void WriteWholeAggregateArray<T>(
-        uint fieldId,
-        string name,
-        T[]? value,
-        Func<T, byte[]> encode)
+    protected void WriteWholeAggregateArray<T>(uint fieldId, string name, T[]? value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -252,18 +244,14 @@ public abstract partial class AcaciaScript {
     /// <see cref="IndexOutOfRangeException"/> for an out-of-range index, and
     /// <see cref="EngineAccessException"/> for a hard access failure.
     /// </summary>
-    private void GetArrayElement(
-        uint fieldId,
-        string name,
-        int index,
-        byte tag,
-        Span<byte> destination)
+    private void GetArrayElement(uint fieldId, string name, int index, byte tag, Span<byte> destination)
     {
         byte[] element = GetArrayElementBytes(fieldId, name, index, tag);
         if (element.Length != destination.Length)
         {
             throw new InvalidDataException(
-                $"Array field '{name}' element {index} has width {element.Length}; expected {destination.Length}.");
+                $"Array field '{name}' element {index} has width {element.Length}; expected {destination.Length}."
+            );
         }
         element.CopyTo(destination);
     }
@@ -279,12 +267,12 @@ public abstract partial class AcaciaScript {
         int count = ReadCollectionCount(payload, name);
         if (count < 0)
         {
-            throw new NullReferenceException(
-                $"Array field '{name}' on script '{GetType().FullName}' is null.");
+            throw new NullReferenceException($"Array field '{name}' on script '{GetType().FullName}' is null.");
         }
         if ((uint)index >= (uint)count)
             throw new IndexOutOfRangeException(
-                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
+                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'."
+            );
 
         int offset = sizeof(int);
         for (int current = 0; current < count; current++)
@@ -298,23 +286,18 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Overwrite one element with the bytes in <paramref name="source"/>.</summary>
-    private void SetArrayElement(
-        uint fieldId,
-        string name,
-        int index,
-        byte tag,
-        ReadOnlySpan<byte> source)
+    private void SetArrayElement(uint fieldId, string name, int index, byte tag, ReadOnlySpan<byte> source)
     {
         byte[] payload = MaterializeDynamicFieldPayload(fieldId);
         int count = ReadCollectionCount(payload, name);
         if (count < 0)
         {
-            throw new NullReferenceException(
-                $"Array field '{name}' on script '{GetType().FullName}' is null.");
+            throw new NullReferenceException($"Array field '{name}' on script '{GetType().FullName}' is null.");
         }
         if ((uint)index >= (uint)count)
             throw new IndexOutOfRangeException(
-                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
+                $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'."
+            );
 
         int offset = sizeof(int);
         for (int current = 0; current < count; current++)
@@ -344,11 +327,7 @@ public abstract partial class AcaciaScript {
         return count;
     }
 
-    private static int CollectionElementLength(
-        ReadOnlySpan<byte> payload,
-        byte tag,
-        string name,
-        int index)
+    private static int CollectionElementLength(ReadOnlySpan<byte> payload, byte tag, string name, int index)
     {
         int length;
         if (tag is ArrayElementStringTag or ArrayElementAggregateTag)
@@ -360,7 +339,8 @@ public abstract partial class AcaciaScript {
                 return sizeof(int);
             if (bodyLength < 0)
                 throw new InvalidDataException(
-                    $"Collection field '{name}' element {index} has invalid length {bodyLength}.");
+                    $"Collection field '{name}' element {index} has invalid length {bodyLength}."
+                );
             length = checked(sizeof(int) + bodyLength);
         }
         else
@@ -377,7 +357,8 @@ public abstract partial class AcaciaScript {
     /// little-endian <c>Int32</c> element count (<c>-1</c> for a null array)
     /// followed by each element's raw little-endian bytes.
     /// </summary>
-    internal static byte[] EncodeArrayValuePayload<T>(T[]? value) where T : unmanaged
+    internal static byte[] EncodeArrayValuePayload<T>(T[]? value)
+        where T : unmanaged
     {
         if (value == null)
             return ScriptReferenceWireEncoding.NullPayload();
@@ -424,7 +405,8 @@ public abstract partial class AcaciaScript {
 
     internal static byte[] EncodeAggregateSequence<T>(
         System.Collections.Generic.IReadOnlyList<T>? value,
-        Func<T, byte[]> encode)
+        Func<T, byte[]> encode
+    )
     {
         ArgumentNullException.ThrowIfNull(encode);
         using var stream = new System.IO.MemoryStream();

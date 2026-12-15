@@ -45,8 +45,12 @@ namespace Acacia.Engine.Networking
         {
             if (++_depth > PostcardReader.MaxRecursionDepth)
                 throw new InvalidOperationException(
-                    "PostcardWriter: '" + typeName + "' nests deeper than " + PostcardReader.MaxRecursionDepth +
-                    " levels; a value that contains itself cannot be sent");
+                    "PostcardWriter: '"
+                        + typeName
+                        + "' nests deeper than "
+                        + PostcardReader.MaxRecursionDepth
+                        + " levels; a value that contains itself cannot be sent"
+                );
         }
 
         /// <summary>Leaves the level <see cref="EnterRecursive"/> entered.</summary>

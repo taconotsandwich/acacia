@@ -35,14 +35,15 @@ public sealed class UIPropertyReadTests
         UIMessageBuilder.U32(message, Root + 4, 1);
         UIMessageBuilder.U64(message, result + UIAbi.UICommandResult.command, 1);
         UIMessageBuilder.U32(message, result + UIAbi.UICommandResult.value, UIAbi.UICommandResultValue.Property);
-        arguments.Slice(UIAbi.UICommandTargetValue.value, UIAbi.UIPropertyValue.Size).CopyTo(message.AsSpan(Record(message)));
+        arguments
+            .Slice(UIAbi.UICommandTargetValue.value, UIAbi.UIPropertyValue.Size)
+            .CopyTo(message.AsSpan(Record(message)));
         return message;
     }
 
     /// <summary>Where the property value record sits in an answer.</summary>
     private static int Record(byte[] message) =>
-        message.Length - UIAbi.UICommandResult.Size
-            + UIAbi.UICommandResult.value + UIAbi.UICommandResultValue.Payload;
+        message.Length - UIAbi.UICommandResult.Size + UIAbi.UICommandResult.value + UIAbi.UICommandResultValue.Payload;
 
     private static UIPropertyValue Read(byte[] message)
     {
@@ -75,7 +76,9 @@ public sealed class UIPropertyReadTests
         Guid asset = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
         Assert.True(RoundTrip(UIPropertyValue.AssetId(asset)).TryGetAssetId(out Guid readAsset));
         Assert.Equal(asset, readAsset);
-        Assert.True(RoundTrip(UIPropertyValue.Position(UIPosition2.Pixels(3, 4))).TryGetPosition(out UIPosition2 position));
+        Assert.True(
+            RoundTrip(UIPropertyValue.Position(UIPosition2.Pixels(3, 4))).TryGetPosition(out UIPosition2 position)
+        );
         Assert.Equal(UIPosition2.Pixels(3, 4), position);
     }
 
@@ -107,7 +110,8 @@ public sealed class UIPropertyReadTests
         Assert.True(RoundTrip(UIPropertyValue.Key(numbered)).TryGetKey(out key));
         Assert.Equal(numbered, key);
 
-        UICollectionKey[] written = [
+        UICollectionKey[] written =
+        [
             new(UICollectionKeyKind.Integer, 0, string.Empty),
             new(UICollectionKeyKind.Text, 0, string.Empty),
             named,
@@ -121,11 +125,7 @@ public sealed class UIPropertyReadTests
     [Fact]
     public void TextRangesSurviveTheMessage()
     {
-        UITextRange[] written = [
-            new(0, 4, "keyword"),
-            new(4, 4, string.Empty),
-            new(6, 12, "入場"),
-        ];
+        UITextRange[] written = [new(0, 4, "keyword"), new(4, 4, string.Empty), new(6, 12, "入場")];
         Assert.True(RoundTrip(UIPropertyValue.Ranges(written)).TryGetRanges(out var ranges));
         Assert.Equal(written, ranges);
         Assert.True(RoundTrip(UIPropertyValue.Ranges([])).TryGetRanges(out ranges));
@@ -166,7 +166,8 @@ public sealed class UIPropertyReadTests
     [Fact]
     public void AValueReadBackIsWrittenAgainByteForByte()
     {
-        UIPropertyValue[] values = [
+        UIPropertyValue[] values =
+        [
             UIPropertyValue.Boolean(true),
             UIPropertyValue.Integer(-12),
             UIPropertyValue.Number(3.5),
@@ -174,7 +175,10 @@ public sealed class UIPropertyReadTests
             UIPropertyValue.Text("入場"),
             UIPropertyValue.Position(UIPosition2.Pixels(4, 8)),
             UIPropertyValue.Key(new(UICollectionKeyKind.Text, 0, "alpha")),
-            UIPropertyValue.Keys([new(UICollectionKeyKind.Text, 0, "a"), new(UICollectionKeyKind.Integer, 2, string.Empty)]),
+            UIPropertyValue.Keys([
+                new(UICollectionKeyKind.Text, 0, "a"),
+                new(UICollectionKeyKind.Integer, 2, string.Empty),
+            ]),
             UIPropertyValue.Ranges([new(0, 2, "kw"), new(3, 5, string.Empty)]),
             UIPropertyValue.Range(new(4, 1, string.Empty)),
         ];
@@ -219,7 +223,8 @@ public sealed class UIPropertyReadTests
         Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(message));
 
         message = Answer(UIPropertyValue.Ranges([new(0, 2, "kw")]));
-        int ranges = (int)BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(record + UIAbi.UIPropertyValue.Payload));
+        int ranges = (int)
+            BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(record + UIAbi.UIPropertyValue.Payload));
         UIMessageBuilder.U32(message, ranges + UIAbi.UIRange.@class, 8);
         Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(message));
     }

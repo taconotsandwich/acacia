@@ -14,4 +14,5 @@ public sealed record NodeCreationDescriptor(
     string IconId,
     int Order,
     NodeCreationPlacement Placement = NodeCreationPlacement.None,
-    string? CommandId = null);
+    string? CommandId = null
+);

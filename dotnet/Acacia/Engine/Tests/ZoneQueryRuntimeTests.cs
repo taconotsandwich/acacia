@@ -45,7 +45,8 @@ public sealed class ZoneQueryRuntimeTests
     [Fact]
     public void Prepare_Snapshots_QueryBuffers_And_Disposals_WorkAcrossDimensions()
     {
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "zones.queries",
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
@@ -71,7 +72,9 @@ public sealed class ZoneQueryRuntimeTests
                 "acacia_zone_query3d_info",
                 "acacia_zone_query3d_contributions",
                 "acacia_zone_query3d_resolve",
-                "acacia_zone_query3d_release"))
+                "acacia_zone_query3d_release"
+            )
+        )
             return;
 
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
@@ -91,11 +94,15 @@ public sealed class ZoneQueryRuntimeTests
             Assert.True(snap2d.Revision >= 1ul);
             Assert.True(snap3d.Revision >= 1ul);
 
-            var bad2d = Assert.Throws<ZoneError>(
-                () => { _ = snap2d.Query(new Vector2(float.NaN, 0f), ZoneLayerMask.All); });
+            var bad2d = Assert.Throws<ZoneError>(() =>
+            {
+                _ = snap2d.Query(new Vector2(float.NaN, 0f), ZoneLayerMask.All);
+            });
             Assert.Equal(ZoneErrorCode.InvalidValue, bad2d.Code);
-            var bad3d = Assert.Throws<ZoneError>(
-                () => { _ = snap3d.Query(new Vector3(0f, float.PositiveInfinity, 0f), ZoneLayerMask.All); });
+            var bad3d = Assert.Throws<ZoneError>(() =>
+            {
+                _ = snap3d.Query(new Vector3(0f, float.PositiveInfinity, 0f), ZoneLayerMask.All);
+            });
             Assert.Equal(ZoneErrorCode.InvalidValue, bad3d.Code);
 
             using var buffer = new ZoneQueryBuffer(2);
@@ -118,8 +125,10 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(ZoneErrorCode.InvalidValue, reserveErr.Code);
                 var disposeErr = Assert.Throws<ZoneError>(() => buffer.Dispose());
                 Assert.Equal(ZoneErrorCode.InvalidValue, disposeErr.Code);
-                var reuseErr = Assert.Throws<ZoneError>(
-                    () => { _ = snap3d.QueryInto(Vector3.Zero, ZoneLayerMask.All, buffer); });
+                var reuseErr = Assert.Throws<ZoneError>(() =>
+                {
+                    _ = snap3d.QueryInto(Vector3.Zero, ZoneLayerMask.All, buffer);
+                });
                 Assert.Equal(ZoneErrorCode.InvalidValue, reuseErr.Code);
             }
 
@@ -140,26 +149,47 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(new ZoneFieldValue.F32(6.25f), resolvedBlock.Get("distance").Value);
             }
 
-            Assert.Equal(4.25f, ZoneRuntime.Evaluate2D(
-                Vector2.Zero,
-                ZoneLayerMask.All,
-                parity,
-                new ParityZoneOverride { Distance = ZoneValue<float>.Set(4.25f) }).Distance.Value);
-            Assert.Equal(7.75f, ZoneRuntime.Evaluate3D(
-                Vector3.Zero,
-                ZoneLayerMask.All,
-                parity,
-                new ParityZoneOverride { Distance = ZoneValue<float>.Set(7.75f) }).Distance.Value);
+            Assert.Equal(
+                4.25f,
+                ZoneRuntime
+                    .Evaluate2D(
+                        Vector2.Zero,
+                        ZoneLayerMask.All,
+                        parity,
+                        new ParityZoneOverride { Distance = ZoneValue<float>.Set(4.25f) }
+                    )
+                    .Distance.Value
+            );
+            Assert.Equal(
+                7.75f,
+                ZoneRuntime
+                    .Evaluate3D(
+                        Vector3.Zero,
+                        ZoneLayerMask.All,
+                        parity,
+                        new ParityZoneOverride { Distance = ZoneValue<float>.Set(7.75f) }
+                    )
+                    .Distance.Value
+            );
 
             snap2d.Dispose();
-            Assert.Equal(ZoneErrorCode.StaleHandle, Assert.Throws<ZoneError>(() => { _ = snap2d.Revision; }).Code);
+            Assert.Equal(
+                ZoneErrorCode.StaleHandle,
+                Assert
+                    .Throws<ZoneError>(() =>
+                    {
+                        _ = snap2d.Revision;
+                    })
+                    .Code
+            );
         });
     }
 
     [Fact]
     public void Cameras_ZoneAnchor_And_ExposureSettings_RoundTripThroughNative()
     {
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "zones.camera_anchors",
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
@@ -172,21 +202,21 @@ public sealed class ZoneQueryRuntimeTests
                 "acacia_zone_prepare",
                 "acacia_zone_snapshot3d_acquire",
                 "acacia_zone_snapshot3d_query",
-                "acacia_zone_query3d_release"))
+                "acacia_zone_query3d_release"
+            )
+        )
             return;
 
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
             var anchor2d = new EntityRef(NativeMethods.acacia_entity_create());
             var anchor3d = new EntityRef(NativeMethods.acacia_entity_create());
-            var cam2d = new Camera2D(new EntityRef(new Entity
-            {
-                Bits = NativeTestFixtures.acacia_test_tween_camera_create(2),
-            }));
-            var cam3d = new Camera3D(new EntityRef(new Entity
-            {
-                Bits = NativeTestFixtures.acacia_test_tween_camera_create(0),
-            }));
+            var cam2d = new Camera2D(
+                new EntityRef(new Entity { Bits = NativeTestFixtures.acacia_test_tween_camera_create(2) })
+            );
+            var cam3d = new Camera3D(
+                new EntityRef(new Entity { Bits = NativeTestFixtures.acacia_test_tween_camera_create(0) })
+            );
 
             Assert.Null(cam2d.ZoneAnchor);
             cam2d.ZoneAnchor = anchor2d;
@@ -234,11 +264,14 @@ public sealed class ZoneQueryRuntimeTests
     [Fact]
     public void CurrentRenderZones_ReadsAbsentStateAndRejectsMissingWorld()
     {
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "zones.render_zones",
                 "acacia_render_zones_get",
                 "acacia_test_world_install",
-                "acacia_test_world_uninstall"))
+                "acacia_test_world_uninstall"
+            )
+        )
             return;
 
         Assert.Throws<InvalidOperationException>(() => _ = CurrentRenderZones.Current);

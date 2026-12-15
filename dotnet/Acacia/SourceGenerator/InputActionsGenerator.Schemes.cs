@@ -17,17 +17,18 @@ namespace Acacia.SourceGenerator
 
         private static void RegisterControlSchemes(
             IncrementalGeneratorInitializationContext context,
-            IncrementalValueProvider<string> namespaceProvider)
+            IncrementalValueProvider<string> namespaceProvider
+        )
         {
-            IncrementalValuesProvider<(string Path, IReadOnlyList<ControlSchemeInfo> Schemes)> settings =
-                context.AdditionalTextsProvider
-                    .Where(static file => IsInputSettings(file.Path))
-                    .Select(static (file, ct) => (file.Path, ParseControlSchemes(file.GetText(ct)?.ToString())));
+            IncrementalValuesProvider<(string Path, IReadOnlyList<ControlSchemeInfo> Schemes)> settings = context
+                .AdditionalTextsProvider.Where(static file => IsInputSettings(file.Path))
+                .Select(static (file, ct) => (file.Path, ParseControlSchemes(file.GetText(ct)?.ToString())));
 
             IncrementalValueProvider<bool> hasControlSchemeApi = context.CompilationProvider.Select(
-                static (compilation, _) =>
-                    compilation.GetTypeByMetadataName("Acacia.Engine.ControlScheme") is not null);
-            context.RegisterSourceOutput(settings.Collect().Combine(namespaceProvider).Combine(hasControlSchemeApi),
+                static (compilation, _) => compilation.GetTypeByMetadataName("Acacia.Engine.ControlScheme") is not null
+            );
+            context.RegisterSourceOutput(
+                settings.Collect().Combine(namespaceProvider).Combine(hasControlSchemeApi),
                 static (spc, input) =>
                 {
                     var ((files, projectNamespace), hasControlSchemes) = input;
@@ -40,14 +41,21 @@ namespace Acacia.SourceGenerator
                         return;
                     if (!hasControlSchemes)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(InvalidInputAsset, Location.None,
-                            $"Input control schemes in '{path}' require the acacia-input package."));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                InvalidInputAsset,
+                                Location.None,
+                                $"Input control schemes in '{path}' require the acacia-input package."
+                            )
+                        );
                         return;
                     }
                     spc.AddSource(
                         "ControlSchemes.ProjectSettings.g.cs",
-                        SourceText.From(BuildControlSchemes(schemes, projectNamespace), Encoding.UTF8));
-                });
+                        SourceText.From(BuildControlSchemes(schemes, projectNamespace), Encoding.UTF8)
+                    );
+                }
+            );
         }
 
         /// <summary>Whether an AdditionalFile is the project's input settings.</summary>
@@ -61,16 +69,19 @@ namespace Acacia.SourceGenerator
         private static IReadOnlyList<ControlSchemeInfo> ParseControlSchemes(string? toml)
         {
             var schemes = new List<ControlSchemeInfo>();
-            if (toml == null) return schemes;
+            if (toml == null)
+                return schemes;
             try
             {
                 foreach (var entry in GeneratorToml.Parse(toml).Table("input").Table("schemes"))
                 {
                     TomlTable table = RequireTable(entry.Value, entry.Key);
-                    schemes.Add(new ControlSchemeInfo(entry.Key)
-                    {
-                        IsDefault = table.TryGetValue("default", out object? value) && value is bool flag && flag,
-                    });
+                    schemes.Add(
+                        new ControlSchemeInfo(entry.Key)
+                        {
+                            IsDefault = table.TryGetValue("default", out object? value) && value is bool flag && flag,
+                        }
+                    );
                 }
             }
             catch (FormatException)
@@ -89,20 +100,28 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"namespace {ns};");
             sb.AppendLine();
-            sb.AppendLine("/// <summary>The control schemes declared in project settings, in their declared order.</summary>");
+            sb.AppendLine(
+                "/// <summary>The control schemes declared in project settings, in their declared order.</summary>"
+            );
             sb.AppendLine("public static class ControlSchemes");
             sb.AppendLine("{");
-            sb.AppendLine("    [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]");
-            sb.AppendLine("    private static extern global::Acacia.Engine.ControlScheme CreateScheme(ulong id, string name);");
+            sb.AppendLine(
+                "    [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+            );
+            sb.AppendLine(
+                "    private static extern global::Acacia.Engine.ControlScheme CreateScheme(ulong id, string name);"
+            );
             foreach (ControlSchemeInfo scheme in schemes)
             {
                 string property = GeneratorNaming.ManagedPropertyName(scheme.Name);
                 string documented = GeneratorStrings.EscapeXml(scheme.Name);
                 ulong id = XxHash64.Hash(Encoding.UTF8.GetBytes(scheme.Name));
                 sb.AppendLine();
-                sb.AppendLine(scheme.IsDefault
-                    ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
-                    : $"    /// <summary>The \"{documented}\" control scheme.</summary>");
+                sb.AppendLine(
+                    scheme.IsDefault
+                        ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
+                        : $"    /// <summary>The \"{documented}\" control scheme.</summary>"
+                );
                 sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");
                 sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{GeneratorStrings.LiteralBody(scheme.Name)}\");");
             }

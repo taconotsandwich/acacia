@@ -60,9 +60,13 @@ public sealed class AudioClipAssetTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated((AudioWaveform)255, 440, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, double.NaN, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, -1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, 440, double.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClipAsset.Generated(AudioWaveform.Sine, 440, double.PositiveInfinity)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, 440, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, 440, 1, 0));
-        Assert.Throws<InvalidOperationException>(() => AudioClipAsset.Generated(AudioWaveform.Sine, 440, double.MaxValue));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioClipAsset.Generated(AudioWaveform.Sine, 440, double.MaxValue)
+        );
     }
 }

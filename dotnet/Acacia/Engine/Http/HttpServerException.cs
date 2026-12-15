@@ -5,9 +5,11 @@ namespace Acacia.Engine.Http;
 public sealed class HttpServerException : Exception
 {
     internal HttpServerException(string operation, uint status, string? detail)
-        : base(string.IsNullOrEmpty(detail)
-            ? $"{operation} failed with native status {status}."
-            : $"{operation} failed with native status {status}: {detail}")
+        : base(
+            string.IsNullOrEmpty(detail)
+                ? $"{operation} failed with native status {status}."
+                : $"{operation} failed with native status {status}: {detail}"
+        )
     {
         Status = status;
     }

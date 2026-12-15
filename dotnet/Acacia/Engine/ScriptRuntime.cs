@@ -41,13 +41,13 @@ public static partial class ScriptRuntime
 #endif
 
     public static bool HasNativeRegistrationHost =>
-        BrowserRegistrationBuild ||
-        OperatingSystem.IsBrowser() ||
-        NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
+        BrowserRegistrationBuild
+        || OperatingSystem.IsBrowser()
+        || NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
 
     internal static bool HasNativeRegistrationHostForPlatform(
         bool browserBuild,
         bool browserRuntime,
-        bool mainProgramHasNativeRegistrationFfi) =>
-        browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
+        bool mainProgramHasNativeRegistrationFfi
+    ) => browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
 }

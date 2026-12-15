@@ -20,7 +20,9 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.DoesNotContain(declarations.Overlays, overlay => overlay.Id is TerrainOverlay or TilemapOverlay);
         Assert.DoesNotContain(declarations.Tools, tool => tool.Id is TerrainTool or TilemapTool);
-        Assert.DoesNotContain(declarations.NodeCreations, creation => creation.MenuPath is TerrainCreation or TilemapCreation);
+        Assert.DoesNotContain(declarations.NodeCreations, creation =>
+            creation.MenuPath is TerrainCreation or TilemapCreation
+        );
         Assert.DoesNotContain(declarations.AssetActions, action => action.MenuPath == TilesetAction);
         AssertCoreSurfaces(declarations);
     }
@@ -30,7 +32,8 @@ public sealed partial class EditorApiSurfaceTests
     {
         var filtered = EditorDeclarationTable.Read(
             typeof(EditorDeclarationTable).Assembly,
-            new HashSet<string>(StringComparer.Ordinal) { "a", "c" })!;
+            new HashSet<string>(StringComparer.Ordinal) { "a", "c" }
+        )!;
         var unfiltered = EditorDeclarationTable.Read(typeof(EditorDeclarationTable).Assembly, null)!;
 
         Assert.True(filtered.Admits("a"));

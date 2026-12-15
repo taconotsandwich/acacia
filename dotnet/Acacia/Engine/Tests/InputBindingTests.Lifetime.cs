@@ -24,11 +24,15 @@ public sealed partial class InputBindingTests
         InputRebindDispatcher.DrainAndDispatch();
         Assert.Equal(InputRebindStatus.Canceled, first.Status);
         Assert.Equal(InputRebindStatus.TimedOut, second.Status);
-        Assert.Equal(new[] { InputRebindStatus.Canceled, InputRebindStatus.TimedOut, InputRebindStatus.Canceled }, changes);
+        Assert.Equal(
+            new[] { InputRebindStatus.Canceled, InputRebindStatus.TimedOut, InputRebindStatus.Canceled },
+            changes
+        );
         var user = Input.AddUser();
         user.RebindFinished += Finished;
         var other = new InputAction<bool>(user, XxHash64.HashUtf8("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button)
-            .Binding(ControlScheme.None).StartRebind();
+            .Binding(ControlScheme.None)
+            .StartRebind();
         Input.RemoveUser(user);
         InputRebindDispatcher.DrainAndDispatch();
         Assert.False(other.IsValid);
@@ -62,7 +66,8 @@ public sealed partial class InputBindingTests
     public void EndingARebindCallbackDropsTheOldBatchAndCancelsLiveOperations()
     {
         var slot = Action("Jump").Binding(ControlScheme.None);
-        int oldCalls = 0, newCalls = 0;
+        int oldCalls = 0,
+            newCalls = 0;
         void New(in InputRebind rebind) => newCalls++;
         void End(in InputRebind rebind)
         {
@@ -111,7 +116,11 @@ public sealed partial class InputBindingTests
         scripts.Enable(handle);
         Input.PrimaryUser.RebindFinished += listener.Finished;
         var slot = Action("Jump").Binding(ControlScheme.None);
-        void Finish() { slot.StartRebind().Cancel(); InputRebindDispatcher.DrainAndDispatch(); }
+        void Finish()
+        {
+            slot.StartRebind().Cancel();
+            InputRebindDispatcher.DrainAndDispatch();
+        }
         Finish();
         scripts.Disable(handle);
         Finish();
@@ -120,8 +129,16 @@ public sealed partial class InputBindingTests
         var warnings = new List<string>();
         var sink = InputHandlerTable.WarningSink;
         InputHandlerTable.WarningSink = warnings.Add;
-        try { scripts.Destroy(handle); Finish(); Finish(); }
-        finally { InputHandlerTable.WarningSink = sink; }
+        try
+        {
+            scripts.Destroy(handle);
+            Finish();
+            Finish();
+        }
+        finally
+        {
+            InputHandlerTable.WarningSink = sink;
+        }
         Assert.Equal(2, listener.Calls);
         Assert.Single(warnings);
     }
@@ -152,7 +169,9 @@ public sealed partial class InputBindingTests
     public void UsageSlotsFollowTheUsersDeviceAndProviderMetadata()
     {
         _world.LoadActions(Actions.Replace("\"path\":\"Gamepad/South\"", "\"usage\":\"Submit\""));
-        _world.DeviceFrame("""{"devices":[{"id":9,"layout":"Gamepad","name":"Pad","usages":{"Submit":"Gamepad/East"},"display_names":{"Gamepad/East":"Circle"},"glyphs":{"Gamepad/East":"12345678-1234-5678-1234-567812345678"}}]}""");
+        _world.DeviceFrame(
+            """{"devices":[{"id":9,"layout":"Gamepad","name":"Pad","usages":{"Submit":"Gamepad/East"},"display_names":{"Gamepad/East":"Circle"},"glyphs":{"Gamepad/East":"12345678-1234-5678-1234-567812345678"}}]}"""
+        );
         var slot = Action("Fire").Binding(ControlScheme.None);
         Assert.Equal(InputUsages.Submit, slot.Usage);
         Assert.Equal(InputControlPath.None, slot.DefaultPath);
@@ -179,11 +198,13 @@ public sealed partial class InputBindingTests
         var bad = InputBindingOverrides.Parse("not = [valid");
         Assert.Equal(0, bad.Count);
         Assert.NotEmpty(bad.Issues);
-        var mixed = InputBindingOverrides.Parse("""
-        [overrides]
-        "Gameplay/Jump@#primary" = "Keyboard/Enter"
-        "Missing/Action@#0" = "Keyboard/Space"
-        """);
+        var mixed = InputBindingOverrides.Parse(
+            """
+            [overrides]
+            "Gameplay/Jump@#primary" = "Keyboard/Enter"
+            "Missing/Action@#0" = "Keyboard/Space"
+            """
+        );
         Assert.Equal(1, mixed.Count);
         Assert.Single(mixed.Issues);
         Input.PrimaryUser.Bindings.Load(mixed);

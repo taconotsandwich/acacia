@@ -10,14 +10,15 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// </summary>
 public class CameraBlendTests
 {
-    private static CameraState3D At(float x) => new CameraState3D
-    {
-        Position = new Vector3(x, 0, 0),
-        Rotation = Quaternion.Identity,
-        FieldOfView = 60f,
-        NearClip = 0.1f,
-        FarClip = 1000f,
-    };
+    private static CameraState3D At(float x) =>
+        new CameraState3D
+        {
+            Position = new Vector3(x, 0, 0),
+            Rotation = Quaternion.Identity,
+            FieldOfView = 60f,
+            NearClip = 0.1f,
+            FarClip = 1000f,
+        };
 
     [Fact]
     public void FirstTarget_SnapsImmediately_NoBlend()

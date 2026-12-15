@@ -16,8 +16,10 @@ namespace Acacia.SourceGenerator
         {
             /// <summary>True when <paramref name="type"/> is a script the generated serializer module owns.</summary>
             internal static bool IsScript(INamedTypeSymbol type) =>
-                type.TypeKind == TypeKind.Class && !type.IsAbstract &&
-                GeneratorTypes.InheritsFrom(type, BehaviourName) && !IsUnsupportedScriptShape(type);
+                type.TypeKind == TypeKind.Class
+                && !type.IsAbstract
+                && GeneratorTypes.InheritsFrom(type, BehaviourName)
+                && !IsUnsupportedScriptShape(type);
 
             /// <summary>
             /// The serialized fields of <paramref name="script"/> that native storage does not

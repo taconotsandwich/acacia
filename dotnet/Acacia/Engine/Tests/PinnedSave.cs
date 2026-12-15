@@ -6,10 +6,17 @@ namespace Acacia.Engine.Tests;
 [Serializable, Version(2)]
 public sealed class PinnedSave : IUpgradable
 {
-    [Reference] public List<QuestState> quests = new();
-    [NonSerialized] public QuestState? recent;
-    [NonSerialized] public QuestState? pinned;
-    [NonSerialized] public QuestState? spare;
+    [Reference]
+    public List<QuestState> quests = new();
+
+    [NonSerialized]
+    public QuestState? recent;
+
+    [NonSerialized]
+    public QuestState? pinned;
+
+    [NonSerialized]
+    public QuestState? spare;
 
     void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
     {

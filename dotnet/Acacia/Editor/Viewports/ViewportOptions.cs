@@ -15,4 +15,5 @@ public sealed record ViewportOptions(
     bool ShowAudio = false,
     bool ShowGizmos = true,
     bool ShowSelectionOutlines = true,
-    bool SnapEnabled = false);
+    bool SnapEnabled = false
+);

@@ -25,18 +25,22 @@ public static partial class EditorPluginBootstrap
                 var active = Terrain2DShapeTool.Active;
                 if (api == EditorRoutes.TERRAIN2D_SHAPE_TOOL_GET_STATE)
                 {
-                    terrainToolResponse = JsonSerializer.SerializeToUtf8Bytes(new
-                    {
-                        active = active is not null,
-                        selectedPoints = active?.SelectedPoints ?? Array.Empty<int>(),
-                    });
+                    terrainToolResponse = JsonSerializer.SerializeToUtf8Bytes(
+                        new
+                        {
+                            active = active is not null,
+                            selectedPoints = active?.SelectedPoints ?? Array.Empty<int>(),
+                        }
+                    );
                 }
                 else if (api == EditorRoutes.TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT)
                 {
                     if (active is null)
                         throw new InvalidOperationException("The terrain shape tool is not active.");
-                    active.SetSelectedPoint(checked((int)arguments["index"].AsI64()),
-                        NativeEditorHostWire.ShapePointValue(arguments["point"]));
+                    active.SetSelectedPoint(
+                        checked((int)arguments["index"].AsI64()),
+                        NativeEditorHostWire.ShapePointValue(arguments["point"])
+                    );
                     terrainToolResponse = "null"u8.ToArray();
                 }
                 else

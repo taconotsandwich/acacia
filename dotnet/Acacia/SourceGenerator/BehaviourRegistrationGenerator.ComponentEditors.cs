@@ -22,7 +22,8 @@ namespace Acacia.SourceGenerator
                 string typeName,
                 string codeName,
                 string displayName,
-                Location location)
+                Location location
+            )
             {
                 ComponentType = componentType;
                 ComponentName = componentName;
@@ -45,7 +46,8 @@ namespace Acacia.SourceGenerator
             Compilation compilation,
             EditorDeclarationScan scan,
             INamedTypeSymbol type,
-            INamedTypeSymbol editorBase)
+            INamedTypeSymbol editorBase
+        )
         {
             if (type.IsAbstract)
                 return;
@@ -58,9 +60,11 @@ namespace Acacia.SourceGenerator
             if (IsInGenericType(type))
                 error = $"Component editor '{name}' must not be generic.";
             else if (component is not INamedTypeSymbol script || !GeneratorTypes.InheritsFrom(script, BehaviourName))
-                error = $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
+                error =
+                    $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                error = $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                error =
+                    $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Component editor '{name}' must have a public or internal parameterless constructor.";
 
@@ -70,13 +74,19 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.ComponentEditors.Add(scan.Owned(new EditorComponentEditorModel(
-                DescriptorKeyForComponentType((INamedTypeSymbol)component),
-                component.ToDisplayString(),
-                MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                name,
-                type.Locations.FirstOrDefault() ?? Location.None), type));
+            scan.ComponentEditors.Add(
+                scan.Owned(
+                    new EditorComponentEditorModel(
+                        DescriptorKeyForComponentType((INamedTypeSymbol)component),
+                        component.ToDisplayString(),
+                        MetadataFullName(type),
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        name,
+                        type.Locations.FirstOrDefault() ?? Location.None
+                    ),
+                    type
+                )
+            );
         }
 
         // The T of the ComponentEditor<T> that `type` derives from, if any.
@@ -96,21 +106,27 @@ namespace Acacia.SourceGenerator
         private static void SortComponentEditors(EditorDeclarationScan scan)
         {
             var duplicated = new HashSet<string>(StringComparer.Ordinal);
-            foreach (IGrouping<string, EditorComponentEditorModel> group in scan.ComponentEditors
-                         .GroupBy(editor => editor.ComponentType, StringComparer.Ordinal)
-                         .Where(group => group.Count() > 1))
+            foreach (
+                IGrouping<string, EditorComponentEditorModel> group in scan
+                    .ComponentEditors.GroupBy(editor => editor.ComponentType, StringComparer.Ordinal)
+                    .Where(group => group.Count() > 1)
+            )
             {
                 List<EditorComponentEditorModel> editors = group
                     .OrderBy(editor => editor.DisplayName, StringComparer.Ordinal)
                     .ToList();
                 EditorComponentEditorModel last = editors[editors.Count - 1];
-                string names = string.Join(", ", editors.Take(editors.Count - 1).Select(editor => $"'{editor.DisplayName}'")) +
-                    $" and '{last.DisplayName}'";
+                string names =
+                    string.Join(", ", editors.Take(editors.Count - 1).Select(editor => $"'{editor.DisplayName}'"))
+                    + $" and '{last.DisplayName}'";
                 string verb = editors.Count == 2 ? "both edit" : "all edit";
-                scan.Diagnostics.Add(Diagnostic.Create(
-                    InvalidEditorDeclarationRule,
-                    last.Location,
-                    $"{names} {verb} '{last.ComponentName}'; an assembly may declare one ComponentEditor<T> per component type."));
+                scan.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidEditorDeclarationRule,
+                        last.Location,
+                        $"{names} {verb} '{last.ComponentName}'; an assembly may declare one ComponentEditor<T> per component type."
+                    )
+                );
                 duplicated.Add(group.Key);
             }
 

@@ -45,16 +45,22 @@ public readonly ref struct InputStepSamples
             return default!;
         ref readonly FixedActionSample sample = ref _samples[index];
         ref readonly ControlValue value = ref sample.Value;
-        ReadOnlySpan<byte> payload = value.ValueType == 255
-            ? _payload.Slice(sample.PayloadOffset, value.PayloadLen)
-            : ReadOnlySpan<byte>.Empty;
+        ReadOnlySpan<byte> payload =
+            value.ValueType == 255 ? _payload.Slice(sample.PayloadOffset, value.PayloadLen) : ReadOnlySpan<byte>.Empty;
         InputValue inputValue = InputValue.FromNative(
             value.ValueType,
-            value.ValueF0, value.ValueF1, value.ValueF2, value.ValueF3,
-            value.ValueF4, value.ValueF5, value.ValueF6,
-            value.CustomTypeId, value.CustomSchemaHash,
+            value.ValueF0,
+            value.ValueF1,
+            value.ValueF2,
+            value.ValueF3,
+            value.ValueF4,
+            value.ValueF5,
+            value.ValueF6,
+            value.CustomTypeId,
+            value.CustomSchemaHash,
             payload,
-            value.CustomActuated != 0);
+            value.CustomActuated != 0
+        );
         return type.TryRead(inputValue, out T result) ? result : default!;
     }
 

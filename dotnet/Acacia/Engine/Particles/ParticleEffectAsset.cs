@@ -11,6 +11,4 @@ namespace Acacia.Engine.Particles;
 /// <see cref="AssetRef{T}"/> target for effect references.
 /// </remarks>
 [AssetCatalogType("acacia.vfx.particleeffect")]
-public sealed class ParticleEffectAsset : Asset
-{
-}
+public sealed class ParticleEffectAsset : Asset { }

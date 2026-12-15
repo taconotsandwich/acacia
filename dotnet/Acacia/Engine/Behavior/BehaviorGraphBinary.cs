@@ -14,8 +14,7 @@ internal static class BehaviorGraphBinary
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACBG");
     internal const ushort BinaryVersion = 0;
 
-    internal static byte[] Write(
-        BehaviorGraphDescriptor descriptor, string? targetBrain, byte[]? sourceSection = null)
+    internal static byte[] Write(BehaviorGraphDescriptor descriptor, string? targetBrain, byte[]? sourceSection = null)
     {
         BehaviorGraphShapeValidator.Validate(descriptor);
 
@@ -65,7 +64,9 @@ internal static class BehaviorGraphBinary
             var version = reader.ReadUInt16();
             if (version != BinaryVersion)
             {
-                throw new InvalidDataException($"Behavior graph blob: unsupported version {version}; expected {BinaryVersion}.");
+                throw new InvalidDataException(
+                    $"Behavior graph blob: unsupported version {version}; expected {BinaryVersion}."
+                );
             }
 
             var rootCompletion = (RootCompletion)reader.ReadUInt16();
@@ -251,7 +252,9 @@ internal static class BehaviorGraphBinary
         var parallelPolicy = (ParallelPolicy)reader.ReadByte();
         if (!EnumGuards.IsDefined(parallelPolicy))
         {
-            throw new InvalidDataException($"Behavior graph blob contains an unknown parallel policy '{parallelPolicy}'.");
+            throw new InvalidDataException(
+                $"Behavior graph blob contains an unknown parallel policy '{parallelPolicy}'."
+            );
         }
 
         var abortPolicy = (AbortPolicy)reader.ReadByte();
@@ -301,7 +304,9 @@ internal static class BehaviorGraphBinary
 
         if (present != 1)
         {
-            throw new InvalidDataException($"Behavior graph blob contains an invalid nullable status marker '{present}'.");
+            throw new InvalidDataException(
+                $"Behavior graph blob contains an invalid nullable status marker '{present}'."
+            );
         }
 
         var status = (LayerStatus)reader.ReadByte();
@@ -358,7 +363,9 @@ internal static class BehaviorGraphBinary
 
         if (present != 1)
         {
-            throw new InvalidDataException($"Behavior graph blob contains an invalid nullable string marker '{present}'.");
+            throw new InvalidDataException(
+                $"Behavior graph blob contains an invalid nullable string marker '{present}'."
+            );
         }
 
         return ReadString(reader);
@@ -427,7 +434,9 @@ internal static class BehaviorGraphBinary
 
                 return BehaviorTaskConfig.FromBytes(reader.ReadBytes(length));
             default:
-                throw new InvalidDataException("Behavior graph blob contains an invalid task configuration presence byte.");
+                throw new InvalidDataException(
+                    "Behavior graph blob contains an invalid task configuration presence byte."
+                );
         }
     }
 

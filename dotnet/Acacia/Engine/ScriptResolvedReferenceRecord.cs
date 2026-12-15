@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptResolvedReferenceRecord(
@@ -13,4 +12,5 @@ internal readonly record struct ScriptResolvedReferenceRecord(
     ulong LayoutId,
     ulong GcHandle,
     uint CanonicalNameOffset,
-    uint CanonicalNameLength);
+    uint CanonicalNameLength
+);

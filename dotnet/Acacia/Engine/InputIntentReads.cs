@@ -6,13 +6,30 @@ internal static class InputIntentReads
 
     internal static int History(int user, ulong action, Span<InputIntent> destination, double window) =>
         Read(destination, (entries, capacity, payload, payloadCapacity, required) =>
-            NativeMethods.acacia_input_read_history_with_payloads(user, action, window,
-                entries, capacity, payload, payloadCapacity, required));
+            NativeMethods.acacia_input_read_history_with_payloads(
+                user,
+                action,
+                window,
+                entries,
+                capacity,
+                payload,
+                payloadCapacity,
+                required
+            )
+        );
 
     internal static int Trace(int user, ulong since, Span<InputIntent> destination) =>
         Read(destination, (entries, capacity, payload, payloadCapacity, required) =>
-            NativeMethods.acacia_input_read_trace_with_payloads(user, since,
-                entries, capacity, payload, payloadCapacity, required));
+            NativeMethods.acacia_input_read_trace_with_payloads(
+                user,
+                since,
+                entries,
+                capacity,
+                payload,
+                payloadCapacity,
+                required
+            )
+        );
 
     private static unsafe int Read(Span<InputIntent> destination, ReadNative read)
     {
@@ -28,8 +45,13 @@ internal static class InputIntentReads
         fixed (IntentEntry* entriesPtr = entries)
         fixed (byte* payloadPtr = payload)
         {
-            int readCount = read((IntPtr)entriesPtr, capacity, (IntPtr)payloadPtr,
-                payload.Length, (IntPtr)(&payloadRequired));
+            int readCount = read(
+                (IntPtr)entriesPtr,
+                capacity,
+                (IntPtr)payloadPtr,
+                payload.Length,
+                (IntPtr)(&payloadRequired)
+            );
             if (readCount != count || payloadRequired < 0 || payloadRequired > payload.Length)
                 throw new InvalidOperationException("Input intent history changed during the read.");
         }

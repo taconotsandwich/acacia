@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Minimal time-control contract for timeline-driven objects.</summary>

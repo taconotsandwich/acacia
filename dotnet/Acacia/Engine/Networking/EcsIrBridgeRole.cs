@@ -6,7 +6,6 @@
 // world-pointer guard). The per-tick pumps drain raw inboxes and the event
 // stream from the same thread.
 
-
 namespace Acacia.Engine.Networking;
 
 internal enum EcsIrBridgeRole : byte

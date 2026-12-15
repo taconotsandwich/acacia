@@ -8,14 +8,17 @@ public static partial class Audio
         RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
         string path = Assets.GetPath(asset.Id) ?? asset.Id.ToString();
         uint id;
-        AudioInterop.Check(NativeMethods.acacia_audio_event_create(asset.Handle, (IntPtr)(&id)), "Audio event creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_event_create(asset.Handle, (IntPtr)(&id)),
+            "Audio event creation failed"
+        );
         var instance = new AudioEventInstance(id, path);
         AudioEventDispatcher.Register(instance);
         return instance;
     }
 
-    public static IDisposable RegisterProgrammerCallback(string eventPath, Action<AudioEventInstance> callback)
-        => AudioEventDispatcher.RegisterProgrammer(eventPath, callback);
+    public static IDisposable RegisterProgrammerCallback(string eventPath, Action<AudioEventInstance> callback) =>
+        AudioEventDispatcher.RegisterProgrammer(eventPath, callback);
 
     public static AudioEventInstance PlayEvent(AudioEventAsset asset, in AudioEventPlayOptions options = default)
     {
@@ -49,13 +52,18 @@ public static partial class Audio
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_set_global_parameter((IntPtr)data, bytes.Length, value), "Audio global parameter change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_set_global_parameter((IntPtr)data, bytes.Length, value),
+                "Audio global parameter change failed"
+            );
     }
 
     public static unsafe float GetGlobalParameter(string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
-            return AudioEventInstance.RequireFinite(NativeMethods.acacia_audio_get_global_parameter((IntPtr)data, bytes.Length));
+            return AudioEventInstance.RequireFinite(
+                NativeMethods.acacia_audio_get_global_parameter((IntPtr)data, bytes.Length)
+            );
     }
 }

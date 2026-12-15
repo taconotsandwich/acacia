@@ -4,15 +4,19 @@ namespace Acacia.Engine;
 public readonly struct AudioModulation : IEquatable<AudioModulation>
 {
     private readonly FfiAudioModulatorHandle _handle;
+
     private AudioModulation(FfiAudioModulatorHandle handle) => _handle = handle;
+
     internal static AudioModulation? FromNative(FfiAudioModulatorHandle handle) => handle.Id == 0 ? null : new(handle);
+
     public AudioModulatorOwner Owner => (AudioModulatorOwner)_handle.Kind;
     public uint OwnerId => _handle.Owner;
     public int Slot => _handle.Slot;
 
     private FfiAudioModulatorHandle RequireHandle()
     {
-        if (_handle.Id == 0) throw new InvalidOperationException("Modulator handle is invalid");
+        if (_handle.Id == 0)
+            throw new InvalidOperationException("Modulator handle is invalid");
         return _handle;
     }
 
@@ -23,8 +27,12 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         {
             FfiAudioModulatorHandle handle = RequireHandle();
             FfiAudioModulator value;
-            AudioInterop.Check(NativeMethods.acacia_audio_modulator_get((IntPtr)(&handle), (IntPtr)(&value)), "Modulator read failed");
-            return AudioModulator.FromNative(value) ?? throw new InvalidOperationException("Modulator definition is missing");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_modulator_get((IntPtr)(&handle), (IntPtr)(&value)),
+                "Modulator read failed"
+            );
+            return AudioModulator.FromNative(value)
+                ?? throw new InvalidOperationException("Modulator definition is missing");
         }
     }
 
@@ -49,9 +57,17 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         AudioInterop.Check(NativeMethods.acacia_audio_modulator_release((IntPtr)(&handle)), "Modulator release failed");
     }
 
-    public bool Equals(AudioModulation other) => _handle.Id == other._handle.Id && _handle.Owner == other._handle.Owner && _handle.Kind == other._handle.Kind && _handle.Slot == other._handle.Slot;
+    public bool Equals(AudioModulation other) =>
+        _handle.Id == other._handle.Id
+        && _handle.Owner == other._handle.Owner
+        && _handle.Kind == other._handle.Kind
+        && _handle.Slot == other._handle.Slot;
+
     public override bool Equals(object? obj) => obj is AudioModulation other && Equals(other);
+
     public override int GetHashCode() => HashCode.Combine(_handle.Id, _handle.Owner, _handle.Kind, _handle.Slot);
+
     public static bool operator ==(AudioModulation left, AudioModulation right) => left.Equals(right);
+
     public static bool operator !=(AudioModulation left, AudioModulation right) => !left.Equals(right);
 }

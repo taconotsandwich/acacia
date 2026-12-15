@@ -16,8 +16,8 @@ public static class NetTypeRegistry
     {
         public ulong TypeId;
         public ChannelKind Channel;
-        public Delegate? EncodeFn;   // EncodeDelegate<T>
-        public Delegate? DecodeFn;   // DecodeDelegate<T>
+        public Delegate? EncodeFn; // EncodeDelegate<T>
+        public Delegate? DecodeFn; // DecodeDelegate<T>
         public int EncodeBufferHint;
     }
 
@@ -34,7 +34,8 @@ public static class NetTypeRegistry
         ChannelKind channel,
         EncodeDelegate<T> encode,
         DecodeDelegate<T> decode,
-        int encodeBufferHint)
+        int encodeBufferHint
+    )
         where T : struct, INetMessage
     {
         var entry = new Entry
@@ -57,24 +58,29 @@ public static class NetTypeRegistry
         // generator-driven module initializer path.
     }
 
-    public static ulong GetTypeId<T>() where T : struct, INetMessage
+    public static ulong GetTypeId<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry. " +
-                "Mark the type [NetMessage] and rebuild so the source generator emits its registration.");
+                $"{typeof(T).FullName} was not registered with the network type registry. "
+                    + "Mark the type [NetMessage] and rebuild so the source generator emits its registration."
+            );
         return entry.TypeId;
     }
 
-    public static ChannelKind GetChannel<T>() where T : struct, INetMessage
+    public static ChannelKind GetChannel<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry.");
+                $"{typeof(T).FullName} was not registered with the network type registry."
+            );
         return entry.Channel;
     }
 
-    public static int EncodeBufferHint<T>() where T : struct, INetMessage
+    public static int EncodeBufferHint<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>();
         return entry?.EncodeBufferHint ?? 256;
@@ -85,10 +91,10 @@ public static class NetTypeRegistry
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry.");
+                $"{typeof(T).FullName} was not registered with the network type registry."
+            );
         if (entry.EncodeFn is not EncodeDelegate<T> typed)
-            throw new InvalidOperationException(
-                $"Encode delegate for {typeof(T).FullName} has the wrong shape.");
+            throw new InvalidOperationException($"Encode delegate for {typeof(T).FullName} has the wrong shape.");
         return typed(in value, destination);
     }
 
@@ -112,7 +118,8 @@ public static class NetTypeRegistry
         return false;
     }
 
-    private static Entry? GetEntry<T>() where T : struct, INetMessage
+    private static Entry? GetEntry<T>()
+        where T : struct, INetMessage
     {
         return _byType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
     }

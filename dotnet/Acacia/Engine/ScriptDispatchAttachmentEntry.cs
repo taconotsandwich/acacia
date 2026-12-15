@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptDispatchAttachmentEntry(
@@ -7,4 +6,5 @@ internal readonly record struct ScriptDispatchAttachmentEntry(
     ulong TypeId,
     ulong AttachmentIdentity,
     byte Enabled,
-    ScriptFixedBlob FixedBlob = default);
+    ScriptFixedBlob FixedBlob = default
+);

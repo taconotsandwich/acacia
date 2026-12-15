@@ -16,4 +16,5 @@ public sealed record GraphicsAdapterInfo(
     GraphicsFact<bool> Headless,
     IReadOnlyList<GraphicsQueueInfo> Queues,
     IReadOnlyList<GraphicsMemoryHeapInfo> MemoryHeaps,
-    GraphicsCapabilitiesInfo Capabilities);
+    GraphicsCapabilitiesInfo Capabilities
+);

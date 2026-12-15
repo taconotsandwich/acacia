@@ -14,8 +14,13 @@ public static class TweenPlugin
         Span<FfiTweenAdvanceDiagnostic> buffer = stackalloc FfiTweenAdvanceDiagnostic[8];
         uint count = 0;
         fixed (FfiTweenAdvanceDiagnostic* pointer = buffer)
-            TweenLease.Check(NativeMethods.acacia_tween_copy_scheduled_diagnostics(
-                (IntPtr)pointer, (uint)Math.Min(destination.Length, buffer.Length), (IntPtr)(&count)));
+            TweenLease.Check(
+                NativeMethods.acacia_tween_copy_scheduled_diagnostics(
+                    (IntPtr)pointer,
+                    (uint)Math.Min(destination.Length, buffer.Length),
+                    (IntPtr)(&count)
+                )
+            );
         for (int i = 0; i < count; i++)
         {
             ref readonly var value = ref buffer[i];
@@ -25,9 +30,13 @@ public static class TweenPlugin
                 1 => TweenClock.Real,
                 _ => TweenClock.Manual,
             };
-            destination[i] = new(clock, (TweenUpdatePhase)value.Phase,
+            destination[i] = new(
+                clock,
+                (TweenUpdatePhase)value.Phase,
                 value.HasError == 0 ? null : (TweenError)value.LastError,
-                value.ConsecutiveRejections, value.DiscardedTime);
+                value.ConsecutiveRejections,
+                value.DiscardedTime
+            );
         }
         return (int)count;
     }
@@ -42,12 +51,19 @@ public static class TweenPlugin
             uint count = 0;
             uint requested = (uint)Math.Min(buffer.Length, destination.Length - written);
             fixed (FfiTweenSnapshot* pointer = buffer)
-                TweenLease.Check(NativeMethods.acacia_tween_copy_snapshots((uint)written,
-                    (IntPtr)pointer, requested, (IntPtr)(&count)));
+                TweenLease.Check(
+                    NativeMethods.acacia_tween_copy_snapshots(
+                        (uint)written,
+                        (IntPtr)pointer,
+                        requested,
+                        (IntPtr)(&count)
+                    )
+                );
             for (int i = 0; i < count; i++)
                 destination[written + i] = TweenSnapshot.FromNative(buffer[i]);
             written += (int)count;
-            if (count < requested) break;
+            if (count < requested)
+                break;
         }
         return written;
     }
@@ -67,9 +83,14 @@ public static class TweenPlugin
 
     public static unsafe void Initialize(TweenCapacity capacity)
     {
-        FfiTweenCapacity native = new() { Tweens = capacity.Tweens, Sequences = capacity.Sequences,
-            TimelineNodes = capacity.TimelineNodes, Callbacks = capacity.Callbacks,
-            PendingNotifications = capacity.PendingNotifications };
+        FfiTweenCapacity native = new()
+        {
+            Tweens = capacity.Tweens,
+            Sequences = capacity.Sequences,
+            TimelineNodes = capacity.TimelineNodes,
+            Callbacks = capacity.Callbacks,
+            PendingNotifications = capacity.PendingNotifications,
+        };
         TweenLease.Check(NativeMethods.acacia_tween_init_capacity((IntPtr)(&native)));
     }
 
@@ -89,7 +110,8 @@ public static class TweenPlugin
         ulong endingCallbacks = TweenCallbackRegistry.LastIssued;
         byte started = 0;
         TweenLease.Check(NativeMethods.acacia_tween_reset_begin((IntPtr)(&started)));
-        if (started == 0) return new(0, 0, Array.Empty<TweenCallbackFailure>());
+        if (started == 0)
+            return new(0, 0, Array.Empty<TweenCallbackFailure>());
         try
         {
             TweenCallbackRegistry.SuppressThrough(endingCallbacks);
@@ -127,7 +149,11 @@ public static class TweenPlugin
         Advance(deltaSeconds, TweenClock.Manual, phase);
 
     /// <summary>Advance one domain and phase, then dispatch its callbacks.</summary>
-    public static unsafe void Advance(double deltaSeconds, TweenClock clock, TweenUpdatePhase phase = TweenUpdatePhase.Update)
+    public static unsafe void Advance(
+        double deltaSeconds,
+        TweenClock clock,
+        TweenUpdatePhase phase = TweenUpdatePhase.Update
+    )
     {
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
         clock.Validate(nameof(clock));
@@ -147,7 +173,10 @@ public static class TweenPlugin
         }
         var error = TweenLease.CaptureError(status);
         TweenDispatchState dispatch;
-        try { dispatch = TweenDispatch.Run(); }
+        try
+        {
+            dispatch = TweenDispatch.Run();
+        }
         catch (Exception dispatchError) when (error is not null)
         {
             throw new AggregateException("Tween advancement and callback dispatch failed.", error, dispatchError);

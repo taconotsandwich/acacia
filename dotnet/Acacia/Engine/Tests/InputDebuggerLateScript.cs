@@ -4,5 +4,6 @@ namespace Acacia.Engine.Tests;
 internal sealed partial class InputDebuggerLateScript : AcaciaScript
 {
     internal Action Visit { get; init; } = static () => { };
+
     internal void Handle() => Visit();
 }

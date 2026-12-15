@@ -23,8 +23,9 @@ public class AssetKeyTests
     [Fact]
     public void Resolve_RejectsUnregisteredWrapperBeforeNativeDispatch()
     {
-        var error = Assert.Throws<InvalidOperationException>(
-            () => Assets.Resolve<UnregisteredAsset>("project://assets/story.txt"));
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Assets.Resolve<UnregisteredAsset>("project://assets/story.txt")
+        );
         Assert.Contains(nameof(UnregisteredAsset), error.Message);
     }
 }

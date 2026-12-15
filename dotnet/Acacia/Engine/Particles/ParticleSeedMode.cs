@@ -8,6 +8,7 @@ public enum ParticleSeedMode : byte
     /// particles.
     /// </summary>
     Fixed = 0,
+
     /// <summary>
     /// Draw a fresh seed, derived from the authored one, each time playback
     /// starts from <see cref="ParticleSystemState.Stopped"/> and on a restart

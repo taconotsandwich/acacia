@@ -1,28 +1,28 @@
-using static System.Buffers.Binary.BinaryPrimitives;
 using System.Buffers.Binary;
 using System.Text;
+using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace Acacia.Engine;
 
 internal static partial class ScriptDispatchPacket
 {
-
     private static void ValidateNestedTail(
         ScriptPacketHeader header,
         int expectedOffset,
         int expectedLength,
-        string operation)
+        string operation
+    )
     {
-        if (header.PayloadOffset != checked((uint)expectedOffset) ||
-            header.PayloadLength != checked((uint)expectedLength))
+        if (
+            header.PayloadOffset != checked((uint)expectedOffset)
+            || header.PayloadLength != checked((uint)expectedLength)
+        )
         {
             throw new InvalidDataException($"{operation} payload must cover the canonical whole nested tail.");
         }
     }
 
-    private static Exception? DispatchControl(
-        ReadOnlySpan<byte> packet,
-        ScriptDispatchControlRecord control)
+    private static Exception? DispatchControl(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
     {
         switch (control.Kind)
         {
@@ -35,10 +35,7 @@ internal static partial class ScriptDispatchPacket
                 ScriptBridge.InvokeEndScriptFrame();
                 return null;
             case ScriptDispatchControlKind.PumpEvents:
-                return InvokeManagedEntry(
-                    nameof(ScriptBridge.InvokeSwapEvents),
-                    0,
-                    SwapEventsCallback);
+                return InvokeManagedEntry(nameof(ScriptBridge.InvokeSwapEvents), 0, SwapEventsCallback);
             case ScriptDispatchControlKind.InputProviders:
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
                 return InvokeManagedEntry(nameof(ScriptBridge.InvokeInputProviders), 0, InputProvidersCallback);
@@ -47,10 +44,7 @@ internal static partial class ScriptDispatchPacket
 #endif
             case ScriptDispatchControlKind.InputFixedStep:
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
-                return InvokeManagedEntry(
-                    nameof(ScriptBridge.InvokeInputFixedStep),
-                    0,
-                    InputFixedStepCallback);
+                return InvokeManagedEntry(nameof(ScriptBridge.InvokeInputFixedStep), 0, InputFixedStepCallback);
 #else
                 throw new InvalidDataException("Input fixed-step dispatch is unavailable in this managed build.");
 #endif
@@ -69,50 +63,59 @@ internal static partial class ScriptDispatchPacket
             control.EntriesOffset,
             control.EntryCount,
             ScriptPacketWire.DispatchLifecycleEntrySize,
-            "dispatch lifecycle entries");
+            "dispatch lifecycle entries"
+        );
         int entryCount = checked((int)control.EntryCount);
         Exception? firstFatal = null;
         for (int index = 0; index < entryCount; index++)
         {
             ScriptDispatchLifecycleEntry entry = ScriptPacketWire.ReadDispatchLifecycleEntry(
-                entryBytes[(index * ScriptPacketWire.DispatchLifecycleEntrySize)..]);
+                entryBytes[(index * ScriptPacketWire.DispatchLifecycleEntrySize)..]
+            );
             Exception? fatal = control.Kind switch
             {
                 ScriptDispatchControlKind.Awake => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeAwake),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    AwakeCallback),
+                    AwakeCallback
+                ),
                 ScriptDispatchControlKind.Enable => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeEnable),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    EnableCallback),
+                    EnableCallback
+                ),
                 ScriptDispatchControlKind.Disable => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeDisable),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    DisableCallback),
+                    DisableCallback
+                ),
                 ScriptDispatchControlKind.Destroy => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeDestroy),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    DestroyCallback),
+                    DestroyCallback
+                ),
                 ScriptDispatchControlKind.ApplicationQuit => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeApplicationQuit),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    ApplicationQuitCallback),
+                    ApplicationQuitCallback
+                ),
                 ScriptDispatchControlKind.ApplicationFocusGained => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeApplicationFocusGained),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    ApplicationFocusGainedCallback),
+                    ApplicationFocusGainedCallback
+                ),
                 ScriptDispatchControlKind.ApplicationFocusLost => InvokeManagedEntry(
                     nameof(ScriptBridge.InvokeApplicationFocusLost),
                     entry.GcHandle,
                     new LifecycleInvocation(entry.GcHandle, entry.EntityBits),
-                    ApplicationFocusLostCallback),
+                    ApplicationFocusLostCallback
+                ),
                 _ => throw new InvalidDataException("Lifecycle entry belongs to a non-lifecycle control."),
             };
             if (fatal is null)
@@ -124,21 +127,21 @@ internal static partial class ScriptDispatchPacket
         return firstFatal;
     }
 
-    private static Exception? DispatchAttachments(
-        ReadOnlySpan<byte> packet,
-        ScriptDispatchControlRecord control)
+    private static Exception? DispatchAttachments(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
     {
         ReadOnlySpan<byte> entryBytes = ScriptPacketWire.SliceRecords(
             packet,
             control.EntriesOffset,
             control.EntryCount,
             ScriptPacketWire.DispatchAttachmentEntrySize,
-            "dispatch attachment entries");
+            "dispatch attachment entries"
+        );
         int entryCount = checked((int)control.EntryCount);
         for (int index = 0; index < entryCount; index++)
         {
             ScriptDispatchAttachmentEntry entry = ScriptPacketWire.ReadDispatchAttachmentEntry(
-                entryBytes[(index * ScriptPacketWire.DispatchAttachmentEntrySize)..]);
+                entryBytes[(index * ScriptPacketWire.DispatchAttachmentEntrySize)..]
+            );
             Exception? fatal = InvokeManagedEntry(
                 nameof(ScriptBridge.InvokeBindAttachment),
                 entry.GcHandle,
@@ -148,30 +151,32 @@ internal static partial class ScriptDispatchPacket
                     entry.TypeId,
                     entry.AttachmentIdentity,
                     entry.Enabled,
-                    entry.FixedBlob),
-                BindAttachmentCallback);
+                    entry.FixedBlob
+                ),
+                BindAttachmentCallback
+            );
             if (fatal is not null)
                 return fatal;
         }
         return null;
     }
 
-    private static void DrainRetirements(
-        ReadOnlySpan<byte> packet,
-        ScriptDispatchControlRecord control)
+    private static void DrainRetirements(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
     {
         ReadOnlySpan<byte> entryBytes = ScriptPacketWire.SliceRecords(
             packet,
             control.EntriesOffset,
             control.EntryCount,
             ScriptPacketWire.RetirementIdentitySize,
-            "dispatch retirement entries");
+            "dispatch retirement entries"
+        );
         int entryCount = checked((int)control.EntryCount);
         var identities = new ScriptRetirementIdentityRecord[entryCount];
         for (int index = 0; index < entryCount; index++)
         {
             identities[index] = ScriptPacketWire.ReadRetirementIdentity(
-                entryBytes[(index * ScriptPacketWire.RetirementIdentitySize)..]);
+                entryBytes[(index * ScriptPacketWire.RetirementIdentitySize)..]
+            );
         }
         ScriptReferenceHandleRegistry.RetireBatch(identities, control.ContextEntityBits);
     }
@@ -180,13 +185,10 @@ internal static partial class ScriptDispatchPacket
         string operation,
         ScriptDispatchPhaseEntry entry,
         TState state,
-        Action<TState> callback) =>
-        InvokeManagedEntry(operation, entry.GcHandle, state, callback);
+        Action<TState> callback
+    ) => InvokeManagedEntry(operation, entry.GcHandle, state, callback);
 
-    private static Exception? InvokeManagedEntry(
-        string operation,
-        ulong gcHandle,
-        Action callback)
+    private static Exception? InvokeManagedEntry(string operation, ulong gcHandle, Action callback)
     {
         BeginOverlayScope();
         return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, callback);
@@ -212,14 +214,11 @@ internal static partial class ScriptDispatchPacket
         string operation,
         ulong gcHandle,
         TState state,
-        Action<TState> callback)
+        Action<TState> callback
+    )
     {
         BeginOverlayScope();
-        return ScriptBridge.GuardForDispatchPacket(
-            operation,
-            gcHandle,
-            state,
-            callback);
+        return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, state, callback);
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
@@ -244,8 +243,11 @@ internal static partial class ScriptDispatchPacket
             uint once = ReadUInt32LittleEndian(call[12..]);
             if (id.Value == 0 || passive > 1 || once > 1)
                 throw new InvalidDataException("Invalid UI listener delivery.");
-            if ((outcome & UI.UIEvent.Immediate) != 0 ||
-                !UI.UIPresentation.TryGetListener(id, once != 0, out var listener) || listener is null)
+            if (
+                (outcome & UI.UIEvent.Immediate) != 0
+                || !UI.UIPresentation.TryGetListener(id, once != 0, out var listener)
+                || listener is null
+            )
                 continue;
             var evt = new UI.UIEvent(action, passive != 0, outcome);
             Exception? fatal = InvokeManagedEntry("UI event listener", 0, () => listener(evt));
@@ -263,16 +265,15 @@ internal static partial class ScriptDispatchPacket
         ScriptPacketStatus status,
         bool fatal,
         string? message,
-        uint? uiOutcome = null)
+        uint? uiOutcome = null
+    )
     {
         packet.Clear();
         int detailLength = 0;
         if (status != ScriptPacketStatus.Ok)
         {
             string detail = string.IsNullOrEmpty(message) ? status.ToString() : message;
-            int maximum = Math.Min(
-                ScriptPacketWire.MaxUtf8Bytes,
-                packet.Length - ScriptPacketWire.HeaderSize);
+            int maximum = Math.Min(ScriptPacketWire.MaxUtf8Bytes, packet.Length - ScriptPacketWire.HeaderSize);
             detailLength = EncodeDetail(detail, packet[ScriptPacketWire.HeaderSize..], maximum);
             if (detailLength == 0)
                 detailLength = EncodeDetail(status.ToString(), packet[ScriptPacketWire.HeaderSize..], maximum);
@@ -300,7 +301,9 @@ internal static partial class ScriptDispatchPacket
                 checked((uint)detailLength),
                 identity.RequestId,
                 0,
-                identity.StorageEpoch));
+                identity.StorageEpoch
+            )
+        );
         return (uint)status;
     }
 
@@ -328,9 +331,7 @@ internal static partial class ScriptDispatchPacket
         return 0;
     }
 
-    private readonly record struct LifecycleInvocation(
-        ulong GcHandle,
-        ulong EntityBits);
+    private readonly record struct LifecycleInvocation(ulong GcHandle, ulong EntityBits);
 
     private readonly record struct AttachmentInvocation(
         ulong GcHandle,
@@ -338,31 +339,32 @@ internal static partial class ScriptDispatchPacket
         ulong TypeId,
         ulong AttachmentIdentity,
         byte Enabled,
-        ScriptFixedBlob FixedBlob);
+        ScriptFixedBlob FixedBlob
+    );
 
     private readonly record struct PhaseInvocation(
         ulong GcHandle,
         ulong EntityBits,
         float DeltaSeconds,
-        ScriptFixedBlob FixedBlob);
+        ScriptFixedBlob FixedBlob
+    );
 
-    private readonly record struct DispatchIdentity(
-        ScriptPacketOpcode Opcode,
-        ulong RequestId,
-        ulong StorageEpoch)
+    private readonly record struct DispatchIdentity(ScriptPacketOpcode Opcode, ulong RequestId, ulong StorageEpoch)
     {
         internal static DispatchIdentity ReadBestEffort(ReadOnlySpan<byte> packet)
         {
             ushort rawOpcode = BinaryPrimitives.ReadUInt16LittleEndian(packet[8..]);
-            ScriptPacketOpcode opcode = rawOpcode == (ushort)ScriptPacketOpcode.DispatchPhase
-                ? ScriptPacketOpcode.DispatchPhase
-                : ScriptPacketOpcode.DispatchControl;
+            ScriptPacketOpcode opcode =
+                rawOpcode == (ushort)ScriptPacketOpcode.DispatchPhase
+                    ? ScriptPacketOpcode.DispatchPhase
+                    : ScriptPacketOpcode.DispatchControl;
             ulong requestId = BinaryPrimitives.ReadUInt64LittleEndian(packet[40..]);
             ulong storageEpoch = BinaryPrimitives.ReadUInt64LittleEndian(packet[56..]);
             return new DispatchIdentity(
                 opcode,
                 requestId == 0 ? 1UL : requestId,
-                storageEpoch == 0 ? 1UL : storageEpoch);
+                storageEpoch == 0 ? 1UL : storageEpoch
+            );
         }
     }
 }

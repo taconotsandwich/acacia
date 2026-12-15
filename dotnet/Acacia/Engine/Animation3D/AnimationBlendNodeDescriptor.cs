@@ -6,4 +6,5 @@ public sealed record AnimationBlendNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId A,
     AnimationNodeId B,
-    AnimationParameterId AlphaParameter) : AnimationNodeDescriptor(Id, AnimationNodeKind.Blend);
+    AnimationParameterId AlphaParameter
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.Blend);

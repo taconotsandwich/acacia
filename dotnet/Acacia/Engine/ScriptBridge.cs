@@ -11,8 +11,7 @@ namespace Acacia.Engine;
 public static partial class ScriptBridge
 {
     [UnmanagedCallersOnly(EntryPoint = "managed_script_dispatch_packet")]
-    public static uint DispatchPacket(nint packetPtr, uint packetLen) =>
-        InvokeDispatchPacket(packetPtr, packetLen);
+    public static uint DispatchPacket(nint packetPtr, uint packetLen) => InvokeDispatchPacket(packetPtr, packetLen);
 
     public static uint InvokeDispatchPacket(nint packetPtr, uint packetLen) =>
         ScriptDispatchPacket.Invoke(packetPtr, packetLen);
@@ -51,8 +50,7 @@ public static partial class ScriptBridge
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine(
-                    $"[Acacia] Frame flush callback threw and was contained: {ex}");
+                Console.Error.WriteLine($"[Acacia] Frame flush callback threw and was contained: {ex}");
             }
         }
     }
@@ -71,8 +69,7 @@ public static partial class ScriptBridge
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine(
-                    $"[Acacia] Frame discard callback threw and was contained: {ex}");
+                Console.Error.WriteLine($"[Acacia] Frame discard callback threw and was contained: {ex}");
             }
         }
     }
@@ -147,7 +144,8 @@ public static partial class ScriptBridge
         catch (Exception ex)
         {
             Console.Error.WriteLine(
-                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}");
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}"
+            );
         }
         finally
         {
@@ -168,7 +166,8 @@ public static partial class ScriptBridge
             {
                 callbackSucceeded = false;
                 Console.Error.WriteLine(
-                    $"[Acacia] Script callback '{operation}' field flush threw and was contained: {ex}");
+                    $"[Acacia] Script callback '{operation}' field flush threw and was contained: {ex}"
+                );
             }
             try
             {
@@ -184,7 +183,8 @@ public static partial class ScriptBridge
                 EntityFrameCache.Discard();
                 TransformFrameCache.Discard();
                 Console.Error.WriteLine(
-                    $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}");
+                    $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}"
+                );
             }
             if (callbackSucceeded && !fatal)
                 FlushFrameCallbacks();
@@ -194,29 +194,21 @@ public static partial class ScriptBridge
         return fatal;
     }
 
-    internal static Exception? GuardForDispatchPacket(
-        string operation,
-        ulong gcHandle,
-        Action body)
-        => GuardForDispatchPacketCore(
-            operation,
-            gcHandle,
-            new GuardedCallback(body));
+    internal static Exception? GuardForDispatchPacket(string operation, ulong gcHandle, Action body) =>
+        GuardForDispatchPacketCore(operation, gcHandle, new GuardedCallback(body));
 
     internal static Exception? GuardForDispatchPacket<TState>(
         string operation,
         ulong gcHandle,
         TState state,
-        Action<TState> body)
-        => GuardForDispatchPacketCore(
-            operation,
-            gcHandle,
-            new GuardedCallback<TState>(body, state));
+        Action<TState> body
+    ) => GuardForDispatchPacketCore(operation, gcHandle, new GuardedCallback<TState>(body, state));
 
     private static Exception? GuardForDispatchPacketCore<TCallback>(
         string operation,
         ulong gcHandle,
-        TCallback callback)
+        TCallback callback
+    )
         where TCallback : struct, IGuardedCallback
     {
         ScriptThread.MarkCurrent();
@@ -237,7 +229,8 @@ public static partial class ScriptBridge
         catch (Exception error)
         {
             Console.Error.WriteLine(
-                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {error}");
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {error}"
+            );
         }
         finally
         {
@@ -258,7 +251,8 @@ public static partial class ScriptBridge
                 else
                 {
                     Console.Error.WriteLine(
-                        $"[Acacia] Script callback '{operation}' field flush threw and was contained: {error}");
+                        $"[Acacia] Script callback '{operation}' field flush threw and was contained: {error}"
+                    );
                 }
             }
             try
@@ -281,7 +275,8 @@ public static partial class ScriptBridge
                 else
                 {
                     Console.Error.WriteLine(
-                        $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}");
+                        $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {error}"
+                    );
                 }
             }
             if (callbackSucceeded && fatal is null)
@@ -304,13 +299,13 @@ public static partial class ScriptBridge
             if (fatal is not null)
             {
                 Console.Error.WriteLine(
-                    $"[Acacia] Managed phase transform flush failed after a fatal callback: {error}");
+                    $"[Acacia] Managed phase transform flush failed after a fatal callback: {error}"
+                );
                 return fatal;
             }
             if (IsDispatchFatal(error))
                 return error;
-            Console.Error.WriteLine(
-                $"[Acacia] Managed phase transform flush threw and was contained: {error}");
+            Console.Error.WriteLine($"[Acacia] Managed phase transform flush threw and was contained: {error}");
         }
         return fatal;
     }
@@ -349,16 +344,16 @@ public static partial class ScriptBridge
     }
 
     public static bool IsDispatchFatal(Exception error) =>
-        error is EngineAccessException or IScriptDispatchFatal ||
-        error is ScriptPacketException { Fatal: true };
+        error is EngineAccessException or IScriptDispatchFatal || error is ScriptPacketException { Fatal: true };
 
     private static AcaciaScript RequireBehaviour(ulong gcHandle, string operation)
     {
         try
         {
-            return MarshalHelper.GetBehaviour(gcHandle) ??
-                throw new ScriptDispatchFatalException(
-                    $"Script callback '{operation}' could not resolve exact GCHandle 0x{gcHandle:X}.");
+            return MarshalHelper.GetBehaviour(gcHandle)
+                ?? throw new ScriptDispatchFatalException(
+                    $"Script callback '{operation}' could not resolve exact GCHandle 0x{gcHandle:X}."
+                );
         }
         catch (ScriptDispatchFatalException)
         {
@@ -368,8 +363,8 @@ public static partial class ScriptBridge
         {
             throw new ScriptDispatchFatalException(
                 $"Script callback '{operation}' could not validate exact GCHandle 0x{gcHandle:X}.",
-                error);
+                error
+            );
         }
     }
-
 }

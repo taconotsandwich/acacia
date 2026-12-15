@@ -43,7 +43,10 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     internal AssetRef<SpriteAnimationClipAsset> SpriteClip(uint frames, float secondsPerFrame)
     {
         byte* id = stackalloc byte[16];
-        Require(NativeTestFixtures.acacia_test_animation_load_sprite_clip(frames, secondsPerFrame, (nint)id), "sprite clip");
+        Require(
+            NativeTestFixtures.acacia_test_animation_load_sprite_clip(frames, secondsPerFrame, (nint)id),
+            "sprite clip"
+        );
         return AssetRef<SpriteAnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
@@ -56,7 +59,8 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         {
             Require(
                 NativeTestFixtures.acacia_test_animation_load_pose_clip(seconds, (nint)namePtr, name.Length, (nint)id),
-                "pose clip");
+                "pose clip"
+            );
         }
 
         return AssetRef<AnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
@@ -72,8 +76,15 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         fixed (byte* namePtr = name)
         {
             Require(
-                NativeTestFixtures.acacia_test_animation_load_montage((nint)clipId, (nint)namePtr, name.Length, seconds, (nint)id),
-                "montage");
+                NativeTestFixtures.acacia_test_animation_load_montage(
+                    (nint)clipId,
+                    (nint)namePtr,
+                    name.Length,
+                    seconds,
+                    (nint)id
+                ),
+                "montage"
+            );
         }
 
         return AssetRef<MontageAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
@@ -86,7 +97,10 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         byte* id = stackalloc byte[16];
         fixed (byte* bytesPtr = bytes)
         {
-            Require(NativeTestFixtures.acacia_test_animation_load_graph((nint)bytesPtr, bytes.Length, (nint)id), "graph");
+            Require(
+                NativeTestFixtures.acacia_test_animation_load_graph((nint)bytesPtr, bytes.Length, (nint)id),
+                "graph"
+            );
         }
 
         return AssetRef<AnimationGraphAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
@@ -102,7 +116,8 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         {
             Require(
                 NativeTestFixtures.acacia_test_animation_catalog_unloadable((nint)namePtr, name.Length, (nint)id),
-                "unloadable asset");
+                "unloadable asset"
+            );
         }
 
         return AssetRef<T>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Tests;
@@ -29,6 +28,6 @@ internal abstract class AggregateReferenceHarness : AcaciaScript
         return payload;
     }
 
-    private static byte[] GuidBytes(Guid value)
-        => ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
+    private static byte[] GuidBytes(Guid value) =>
+        ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
 }

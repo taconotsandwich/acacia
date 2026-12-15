@@ -43,7 +43,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.Once,
             NewTrack(Context, Clip("A", 0f, 1f), Clip("B", 1.5f, 1f)),
-            NewTrack(Plain, Clip("C", 3f, 2f)));
+            NewTrack(Plain, Clip("C", 3f, 2f))
+        );
         player.Play();
 
         while (player.State == PlaybackState.Playing)
@@ -73,7 +74,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.Once,
             NewTrack(Plain, Clip("B", 1f, 1f)),
-            NewTrack(Context, Clip("A", 0f, 1f)));
+            NewTrack(Context, Clip("A", 0f, 1f))
+        );
         player.Play();
 
         player.Tick(0.5f);
@@ -159,7 +161,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.Loop,
             NewTrack(Context, Clip("A", 0.5f, 1f)),
-            NewTrack(Plain, Clip("B", 2f, 1f)));
+            NewTrack(Plain, Clip("B", 2f, 1f))
+        );
         player.Speed = -1f;
         player.Play();
 
@@ -180,7 +183,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.PingPong,
             NewTrack(Context, Clip("A", 0f, 1f)),
-            NewTrack(Plain, Clip("C", 1.5f, 1f), Clip("B", 3f, 1f)));
+            NewTrack(Plain, Clip("C", 1.5f, 1f), Clip("B", 3f, 1f))
+        );
         player.Play();
 
         for (int i = 0; i < 16; i++)
@@ -189,10 +193,20 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "enter A", "exit A", "enter C", "exit C", "enter B", "exit B",
-                "enter B", "exit B", "enter C", "exit C", "enter A",
+                "enter A",
+                "exit A",
+                "enter C",
+                "exit C",
+                "enter B",
+                "exit B",
+                "enter B",
+                "exit B",
+                "enter C",
+                "exit C",
+                "enter A",
             },
-            Transitions);
+            Transitions
+        );
         Assert.Equal(new[] { "A" }, EnteredIds(player));
         player.Stop();
         Assert.Equal("exit A", Transitions.Last());
@@ -288,7 +302,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             6f,
             WrapMode.Once,
             NewTrack(Plain, Clip("A", 0f, 1f), Clip("B", 2f, 1f)),
-            NewTrack(Context, Clip("C", 4f, 1f)));
+            NewTrack(Context, Clip("C", 4f, 1f))
+        );
         player.Play();
         player.Tick(0.5f);
 
@@ -329,7 +344,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.Once,
             NewTrack(Context, Clip("A", 0f, 2f)),
-            NewTrack(Plain, Clip("B", 1f, 2f)));
+            NewTrack(Plain, Clip("B", 1f, 2f))
+        );
         player.Play();
         player.Tick(1.5f);
 
@@ -366,7 +382,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
         Assert.Equal(
             new[] { "binder 1 load", "binder 1 enter A", "binder 2 load", "binder 1 exit A", "binder 1 release" },
-            Transitions);
+            Transitions
+        );
         Assert.Empty(player.EnteredClips);
     }
 
@@ -396,7 +413,8 @@ public sealed class TimelineClipLifecycleTests : IDisposable
             4f,
             WrapMode.Once,
             NewTrack(Plain, Clip("A", 0f, 2f)),
-            NewTrack(Context, Clip("B", 0f, 3f)));
+            NewTrack(Context, Clip("B", 0f, 3f))
+        );
         player.Play();
         player.Tick(0.5f);
 
@@ -418,9 +436,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
         ((IOnDestroy)player).OnDestroy();
 
-        Assert.Equal(
-            new[] { "binder 1 load", "binder 1 enter A", "binder 1 exit A", "binder 1 release" },
-            Transitions);
+        Assert.Equal(new[] { "binder 1 load", "binder 1 enter A", "binder 1 exit A", "binder 1 release" }, Transitions);
         Assert.Empty(player.EnteredClips);
     }
 
@@ -464,8 +480,12 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
             throw new InvalidOperationException("the player passes context binders the evaluation context");
 
-        public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime) =>
-            log.Add($"evaluate {clip.Id}");
+        public void Evaluate(
+            TimelineEvaluationContext context,
+            TimelineClip clip,
+            float localTime,
+            float normalizedTime
+        ) => log.Add($"evaluate {clip.Id}");
 
         public void OnClipEnter(TimelineEvaluationContext context, TimelineClip clip) => log.Add($"enter {clip.Id}");
 

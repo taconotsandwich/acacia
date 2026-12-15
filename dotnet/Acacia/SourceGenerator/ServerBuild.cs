@@ -14,6 +14,7 @@ namespace Acacia.SourceGenerator
 
         internal static IncrementalValueProvider<bool> Provider(IncrementalGeneratorInitializationContext context) =>
             context.ParseOptionsProvider.Select(
-                static (options, _) => options.PreprocessorSymbolNames.Contains(Define));
+                static (options, _) => options.PreprocessorSymbolNames.Contains(Define)
+            );
     }
 }

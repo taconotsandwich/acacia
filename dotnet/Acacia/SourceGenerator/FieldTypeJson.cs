@@ -68,17 +68,14 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        internal static string ForEnum(string variantsJson) =>
-            "{\"kind\":\"enum\",\"variants\":" + variantsJson + "}";
+        internal static string ForEnum(string variantsJson) => "{\"kind\":\"enum\",\"variants\":" + variantsJson + "}";
 
         internal static string ForEnum(string variantsJson, string valuesJson) =>
             "{\"kind\":\"enum\",\"variants\":" + variantsJson + ",\"values\":" + valuesJson + "}";
 
-        internal static string ForArray(string elementJson) =>
-            "{\"kind\":\"array\",\"element\":" + elementJson + "}";
+        internal static string ForArray(string elementJson) => "{\"kind\":\"array\",\"element\":" + elementJson + "}";
 
-        internal static string ForTable(string fieldsJson) =>
-            "{\"kind\":\"table\",\"fields\":" + fieldsJson + "}";
+        internal static string ForTable(string fieldsJson) => "{\"kind\":\"table\",\"fields\":" + fieldsJson + "}";
 
         /// <summary>
         /// The typed <c>assetRef</c> field type for an asset catalog key. The
@@ -89,7 +86,10 @@ namespace Acacia.SourceGenerator
         /// camelCase key would be silently ignored.
         /// </summary>
         internal static string ForAssetRef(string key, Func<string, string> jsonString) =>
-            "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                jsonString(DescriptorIdContract.DescriptorId(key)) + ",\"key\":" + jsonString(key) + "}}";
+            "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":"
+            + jsonString(DescriptorIdContract.DescriptorId(key))
+            + ",\"key\":"
+            + jsonString(key)
+            + "}}";
     }
 }

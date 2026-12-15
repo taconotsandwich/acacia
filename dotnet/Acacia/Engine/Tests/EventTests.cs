@@ -1,9 +1,9 @@
 using Acacia.Engine.Particles;
+using Xunit;
 using static global::Acacia.Engine.Events;
-using EventBus_TestEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.TestEvent>;
 using EventBus_OtherEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.OtherEvent>;
 using EventBus_ReferenceEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.ReferenceEvent>;
-using Xunit;
+using EventBus_TestEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.TestEvent>;
 
 namespace Acacia.Engine.Tests;
 
@@ -187,10 +187,12 @@ public class EventTests : IDisposable
     [Fact]
     public void SendTo_Script_RejectsNullTarget()
     {
-        Assert.Throws<ArgumentNullException>(
-            () => Events.SendTo<TestEvent>((AcaciaScript)null!, new TestEvent { Value = 1 }));
-        Assert.Throws<ArgumentNullException>(
-            () => EventBus_TestEvent.SendTo((AcaciaScript)null!, new TestEvent { Value = 1 }));
+        Assert.Throws<ArgumentNullException>(() =>
+            Events.SendTo<TestEvent>((AcaciaScript)null!, new TestEvent { Value = 1 })
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            EventBus_TestEvent.SendTo((AcaciaScript)null!, new TestEvent { Value = 1 })
+        );
     }
 
     // Node-target dispatch (entity bits -> ScriptLookup.GetScripts -> DispatchTo)
@@ -207,7 +209,8 @@ public class EventTests : IDisposable
         var targetNode = new Node(default);
 
         Assert.Throws<InvalidEntityException>(() =>
-            EventBus_TestEvent.SendTo(targetNode, new TestEvent { Value = 11 }));
+            EventBus_TestEvent.SendTo(targetNode, new TestEvent { Value = 11 })
+        );
     }
 
     [Fact]
@@ -264,20 +267,27 @@ public class EventTests : IDisposable
                 {
                     EventId = EngineEventId.ParticleDeath3D,
                     Phase = (byte)EngineEventPhase.End,
-                    F320 = 1f, F321 = 2f, F322 = 3f,
-                    F323 = 4f, F324 = 5f, F325 = 6f,
+                    F320 = 1f,
+                    F321 = 2f,
+                    F322 = 3f,
+                    F323 = 4f,
+                    F324 = 5f,
+                    F325 = 6f,
                     F326 = 0.25f,
                 },
                 new FfiEngineEvent
                 {
                     EventId = EngineEventId.ParticleDeath2D,
                     Phase = (byte)EngineEventPhase.End,
-                    F320 = 7f, F321 = 8f,
-                    F323 = 9f, F324 = 10f,
+                    F320 = 7f,
+                    F321 = 8f,
+                    F323 = 9f,
+                    F324 = 10f,
                     F326 = 0.5f,
                 },
             },
-            ReadOnlySpan<byte>.Empty);
+            ReadOnlySpan<byte>.Empty
+        );
 
         Swap();
 
@@ -305,18 +315,25 @@ public class EventTests : IDisposable
                 {
                     EventId = EngineEventId.ParticleCollision3D,
                     Phase = (byte)EngineEventPhase.End,
-                    F320 = 1f, F321 = 2f, F322 = 3f,
-                    F323 = 0f, F324 = 1f, F325 = 0f,
+                    F320 = 1f,
+                    F321 = 2f,
+                    F322 = 3f,
+                    F323 = 0f,
+                    F324 = 1f,
+                    F325 = 0f,
                 },
                 new FfiEngineEvent
                 {
                     EventId = EngineEventId.ParticleCollision2D,
                     Phase = (byte)EngineEventPhase.End,
-                    F320 = 4f, F321 = 5f,
-                    F323 = 1f, F324 = 0f,
+                    F320 = 4f,
+                    F321 = 5f,
+                    F323 = 1f,
+                    F324 = 0f,
                 },
             },
-            ReadOnlySpan<byte>.Empty);
+            ReadOnlySpan<byte>.Empty
+        );
 
         Swap();
 
@@ -343,7 +360,8 @@ public class EventTests : IDisposable
                 new FfiEngineEvent { EventId = EngineEventId.ParticleFinished2D, Phase = (byte)EngineEventPhase.End },
                 new FfiEngineEvent { EventId = EngineEventId.ParticleFinished2D, Phase = (byte)EngineEventPhase.End },
             },
-            ReadOnlySpan<byte>.Empty);
+            ReadOnlySpan<byte>.Empty
+        );
 
         Swap();
 
@@ -356,23 +374,20 @@ public class EventTests : IDisposable
     public void ParticleEvents_Of_Another_Dimension_Are_Rejected()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            Particles2D.ParticleEventDispatcher2D.DispatchEngineEvent(new FfiEngineEvent
-            {
-                EventId = EngineEventId.ParticleFinished3D,
-                Phase = (byte)EngineEventPhase.End,
-            }));
+            Particles2D.ParticleEventDispatcher2D.DispatchEngineEvent(
+                new FfiEngineEvent { EventId = EngineEventId.ParticleFinished3D, Phase = (byte)EngineEventPhase.End }
+            )
+        );
         Assert.Throws<InvalidOperationException>(() =>
-            Particles3D.ParticleEventDispatcher3D.DispatchEngineEvent(new FfiEngineEvent
-            {
-                EventId = EngineEventId.ParticleFinished2D,
-                Phase = (byte)EngineEventPhase.End,
-            }));
+            Particles3D.ParticleEventDispatcher3D.DispatchEngineEvent(
+                new FfiEngineEvent { EventId = EngineEventId.ParticleFinished2D, Phase = (byte)EngineEventPhase.End }
+            )
+        );
         Assert.Throws<InvalidOperationException>(() =>
-            Particles.ParticleEventDispatcher.DispatchEngineEvent(new FfiEngineEvent
-            {
-                EventId = 0x08FF,
-                Phase = (byte)EngineEventPhase.End,
-            }));
+            Particles.ParticleEventDispatcher.DispatchEngineEvent(
+                new FfiEngineEvent { EventId = 0x08FF, Phase = (byte)EngineEventPhase.End }
+            )
+        );
     }
 
     [Fact]
@@ -410,23 +425,12 @@ public class EventTests : IDisposable
     {
         EngineEventDispatcher.DispatchBatch(
             [
-                new FfiEngineEvent
-                {
-                    EventId = EngineEventId.AppFocusGained,
-                    Phase = (byte)EngineEventPhase.End,
-                },
-                new FfiEngineEvent
-                {
-                    EventId = EngineEventId.AppFocusLost,
-                    Phase = (byte)EngineEventPhase.End,
-                },
-                new FfiEngineEvent
-                {
-                    EventId = EngineEventId.AppQuit,
-                    Phase = (byte)EngineEventPhase.End,
-                },
+                new FfiEngineEvent { EventId = EngineEventId.AppFocusGained, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.AppFocusLost, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.AppQuit, Phase = (byte)EngineEventPhase.End },
             ],
-            ReadOnlySpan<byte>.Empty);
+            ReadOnlySpan<byte>.Empty
+        );
 
         Swap();
 
@@ -457,7 +461,8 @@ public class EventTests : IDisposable
                     F321 = 17.5f,
                 },
             ],
-            ReadOnlySpan<byte>.Empty);
+            ReadOnlySpan<byte>.Empty
+        );
 
         Swap();
 
@@ -561,7 +566,8 @@ public class EventTests : IDisposable
                     PayloadLen = timelineLen,
                 },
             ],
-            arena.ToArray());
+            arena.ToArray()
+        );
 
         Swap();
 

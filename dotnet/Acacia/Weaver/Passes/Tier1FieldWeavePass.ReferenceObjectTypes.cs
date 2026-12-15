@@ -1,8 +1,7 @@
-using Mono.Cecil;
-using Mono.Cecil.Cil;
-
 using Acacia.Shared;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -12,7 +11,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeReference closedOwner,
         TypeDefinition declaringType,
-        TypeReference fieldType)
+        TypeReference fieldType
+    )
     {
         TypeReference? current = closedOwner;
         var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -26,19 +26,17 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             if (ReferenceEquals(definition, declaringType))
             {
-                return module.ImportReference(
-                    InflateTypeReference(fieldType, current as GenericInstanceType));
+                return module.ImportReference(InflateTypeReference(fieldType, current as GenericInstanceType));
             }
             current = definition.BaseType is null
                 ? null
-                : InflateTypeReference(
-                    definition.BaseType,
-                    current as GenericInstanceType);
+                : InflateTypeReference(definition.BaseType, current as GenericInstanceType);
         }
         throw new WeaverException(
-            $"cannot resolve closed declaring context for inherited field " +
-            $"'{declaringType.FullName}::{fieldType.FullName}' from " +
-            $"'{closedOwner.FullName}'.");
+            $"cannot resolve closed declaring context for inherited field "
+                + $"'{declaringType.FullName}::{fieldType.FullName}' from "
+                + $"'{closedOwner.FullName}'."
+        );
     }
 
     private static void CreateReferenceAggregateFields(
@@ -59,7 +57,8 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference writeDynamicSet,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
         var runtime = new ReferenceAggregateRuntimeApi(module, runtimeDefinition);
         foreach (WovenAggregateField aggregate in plan.Aggregates)
@@ -79,14 +78,16 @@ public sealed partial class Tier1FieldWeavePass
                     runtime,
                     valueWriterType,
                     valueWriterWriteCollectionValue,
-                    valueWriterWriteReferenceAggregateCollectionValue);
+                    valueWriterWriteReferenceAggregateCollectionValue
+                );
             }
 
             string safeName = SafeGeneratedIdentifier(propertyName);
             var attachedGetter = new MethodDefinition(
                 $"<{safeName}>k__ReferenceAggregateAttachedGet",
                 MethodAttributes.Private | MethodAttributes.HideBySig,
-                module.ImportReference(aggregate.Field.FieldType));
+                module.ImportReference(aggregate.Field.FieldType)
+            );
             EmitAggregateRootGetter(module, attachedGetter, aggregate);
             plan.Type.Methods.Add(attachedGetter);
 
@@ -94,7 +95,8 @@ public sealed partial class Tier1FieldWeavePass
             var getter = new MethodDefinition(
                 "get_" + propertyName,
                 visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-                module.ImportReference(aggregate.Field.FieldType));
+                module.ImportReference(aggregate.Field.FieldType)
+            );
             ILProcessor getterIl = getter.Body.GetILProcessor();
             Instruction attachedRead = getterIl.Create(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
@@ -113,11 +115,15 @@ public sealed partial class Tier1FieldWeavePass
             var setter = new MethodDefinition(
                 "set_" + propertyName,
                 visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setter.Parameters.Add(new ParameterDefinition(
-                "value",
-                ParameterAttributes.None,
-                module.ImportReference(aggregate.Field.FieldType)));
+                module.TypeSystem.Void
+            );
+            setter.Parameters.Add(
+                new ParameterDefinition(
+                    "value",
+                    ParameterAttributes.None,
+                    module.ImportReference(aggregate.Field.FieldType)
+                )
+            );
             EmitReferenceAggregateRootSetter(
                 module,
                 api,
@@ -126,14 +132,16 @@ public sealed partial class Tier1FieldWeavePass
                 plan.AttachmentField,
                 isDetached,
                 beginAggregateWrite,
-                commitAggregateWrite);
+                commitAggregateWrite
+            );
             plan.Type.Methods.Add(setter);
             aggregate.Setter = setter;
 
             var property = new PropertyDefinition(
                 propertyName,
                 PropertyAttributes.None,
-                module.ImportReference(aggregate.Field.FieldType))
+                module.ImportReference(aggregate.Field.FieldType)
+            )
             {
                 GetMethod = getter,
                 SetMethod = setter,
@@ -152,7 +160,8 @@ public sealed partial class Tier1FieldWeavePass
                 writeDynamicArray,
                 writeDynamicList,
                 writeDynamicDictionary,
-                writeDynamicSet);
+                writeDynamicSet
+            );
         }
     }
 
@@ -165,25 +174,31 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
         var synthetic = new FieldDefinition(
             leaf.StorageName,
             FieldAttributes.Private,
-            module.ImportReference(leaf.ValueType));
+            module.ImportReference(leaf.ValueType)
+        );
         plan.Type.Fields.Add(synthetic);
         try
         {
             if (leaf.FixedField is not null)
             {
                 CanonicalFixedField manifest = leaf.FixedField;
-                (FieldWeaveKind kind, TypeReference? referenceType) =
-                    ClassifyAggregateFixedLeaf(manifest, leaf.ValueType, synthetic);
+                (FieldWeaveKind kind, TypeReference? referenceType) = ClassifyAggregateFixedLeaf(
+                    manifest,
+                    leaf.ValueType,
+                    synthetic
+                );
                 if (kind is not FieldWeaveKind.Value and not FieldWeaveKind.SerializedReference)
                 {
                     throw new WeaverException(
-                        $"reference aggregate fixed leaf '{leaf.StorageName}' uses unsupported " +
-                        $"reference-object storage kind {kind}.");
+                        $"reference aggregate fixed leaf '{leaf.StorageName}' uses unsupported "
+                            + $"reference-object storage kind {kind}."
+                    );
                 }
                 var scalar = new WovenField(
                     plan.Type,
@@ -193,29 +208,25 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.TypeTag,
                     kind,
                     referenceType,
-                    manifest.HasInitializer)
+                    manifest.HasInitializer
+                )
                 {
                     StorageName = leaf.StorageName,
                     FieldId = leaf.FieldId,
                 };
                 leaf.Scalar = scalar;
-                leaf.Getter = CreateReferenceAggregateFixedLeafGetter(
-                    module,
-                    plan.Type,
-                    leaf,
-                    scalar,
-                    runtime);
+                leaf.Getter = CreateReferenceAggregateFixedLeafGetter(module, plan.Type, leaf, scalar, runtime);
                 return;
             }
 
             CanonicalDynamicField dynamic = leaf.DynamicField!;
             if (dynamic.Kind == ScriptFieldTagContract.DynamicScalarKind)
             {
-                if (dynamic.ValueTag != ScriptFieldTagContract.String ||
-                    leaf.ValueType.FullName != StringFullName)
+                if (dynamic.ValueTag != ScriptFieldTagContract.String || leaf.ValueType.FullName != StringFullName)
                 {
                     throw new WeaverException(
-                        $"reference aggregate dynamic leaf '{leaf.StorageName}' is not a string scalar.");
+                        $"reference aggregate dynamic leaf '{leaf.StorageName}' is not a string scalar."
+                    );
                 }
                 leaf.Scalar = new WovenField(
                     plan.Type,
@@ -225,7 +236,8 @@ public sealed partial class Tier1FieldWeavePass
                     ScriptFieldTagContract.String,
                     FieldWeaveKind.StringDynamic,
                     null,
-                    dynamic.HasInitializer)
+                    dynamic.HasInitializer
+                )
                 {
                     StorageName = leaf.StorageName,
                     FieldId = leaf.FieldId,
@@ -234,7 +246,8 @@ public sealed partial class Tier1FieldWeavePass
                     module,
                     plan.Type,
                     leaf,
-                    runtime.ReadDynamicString);
+                    runtime.ReadDynamicString
+                );
                 return;
             }
 
@@ -252,7 +265,8 @@ public sealed partial class Tier1FieldWeavePass
                         runtime,
                         valueWriterType,
                         valueWriterWriteCollectionValue,
-                        valueWriterWriteReferenceAggregateCollectionValue);
+                        valueWriterWriteReferenceAggregateCollectionValue
+                    );
                     break;
                 case ScriptFieldTagContract.DynamicListKind:
                     CreateReferenceAggregateListLeaf(
@@ -266,7 +280,8 @@ public sealed partial class Tier1FieldWeavePass
                         runtime,
                         valueWriterType,
                         valueWriterWriteCollectionValue,
-                        valueWriterWriteReferenceAggregateCollectionValue);
+                        valueWriterWriteReferenceAggregateCollectionValue
+                    );
                     break;
                 case ScriptFieldTagContract.DynamicDictionaryKind:
                     CreateReferenceAggregateDictionaryLeaf(
@@ -280,7 +295,8 @@ public sealed partial class Tier1FieldWeavePass
                         runtime,
                         valueWriterType,
                         valueWriterWriteCollectionValue,
-                        valueWriterWriteReferenceAggregateCollectionValue);
+                        valueWriterWriteReferenceAggregateCollectionValue
+                    );
                     break;
                 case ScriptFieldTagContract.DynamicSetKind:
                     CreateReferenceAggregateSetLeaf(
@@ -294,12 +310,14 @@ public sealed partial class Tier1FieldWeavePass
                         runtime,
                         valueWriterType,
                         valueWriterWriteCollectionValue,
-                        valueWriterWriteReferenceAggregateCollectionValue);
+                        valueWriterWriteReferenceAggregateCollectionValue
+                    );
                     break;
                 default:
                     throw new WeaverException(
-                        $"reference aggregate dynamic leaf '{leaf.StorageName}' uses unsupported kind " +
-                        $"{dynamic.Kind}.");
+                        $"reference aggregate dynamic leaf '{leaf.StorageName}' uses unsupported kind "
+                            + $"{dynamic.Kind}."
+                    );
             }
         }
         finally
@@ -313,12 +331,14 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         AggregateRootLeaf leaf,
         WovenField scalar,
-        ReferenceAggregateRuntimeApi runtime)
+        ReferenceAggregateRuntimeApi runtime
+    )
     {
         var getter = new MethodDefinition(
             $"<{SafeGeneratedIdentifier(leaf.StorageName)}>k__ReferenceAggregateLeafGet",
             MethodAttributes.Private | MethodAttributes.HideBySig,
-            module.ImportReference(leaf.ValueType));
+            module.ImportReference(leaf.ValueType)
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
@@ -342,12 +362,14 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeDefinition owner,
         AggregateRootLeaf leaf,
-        MethodReference readDynamicString)
+        MethodReference readDynamicString
+    )
     {
         var getter = new MethodDefinition(
             $"<{SafeGeneratedIdentifier(leaf.StorageName)}>k__ReferenceAggregateLeafGet",
             MethodAttributes.Private | MethodAttributes.HideBySig,
-            module.TypeSystem.String);
+            module.TypeSystem.String
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
@@ -357,5 +379,4 @@ public sealed partial class Tier1FieldWeavePass
         owner.Methods.Add(getter);
         return getter;
     }
-
 }

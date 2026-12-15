@@ -16,14 +16,18 @@ public sealed class TextureAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>Texture width in pixels.</summary>
-    public int Width => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_texture_asset_width(Handle),
-        "TextureAsset is not loaded.");
+    public int Width =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_texture_asset_width(Handle),
+            "TextureAsset is not loaded."
+        );
 
     /// <summary>Texture height in pixels.</summary>
-    public int Height => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_texture_asset_height(Handle),
-        "TextureAsset is not loaded.");
+    public int Height =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_texture_asset_height(Handle),
+            "TextureAsset is not loaded."
+        );
 
     /// <summary>Texture pixel format.</summary>
     public TextureFormat Format
@@ -32,16 +36,20 @@ public sealed class TextureAsset : Asset
         {
             int value = AssetServerAssetInterop.RequireNonNegative(
                 NativeMethods.acacia_texture_asset_format(Handle),
-                "TextureAsset is not loaded.");
+                "TextureAsset is not loaded."
+            );
             return AssetServerAssetInterop.RequireDefined<TextureFormat>(
                 value,
-                "TextureAsset returned an unknown texture format.");
+                "TextureAsset returned an unknown texture format."
+            );
         }
     }
 
     /// <summary>Number of mip levels stored by this texture asset.</summary>
-    public int MipCount => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_texture_asset_mip_count(Handle),
-        "TextureAsset is not loaded.");
+    public int MipCount =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_texture_asset_mip_count(Handle),
+            "TextureAsset is not loaded."
+        );
 }
 #endif

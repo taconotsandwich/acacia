@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Networking;
 
 internal interface IManagedNetEventSource

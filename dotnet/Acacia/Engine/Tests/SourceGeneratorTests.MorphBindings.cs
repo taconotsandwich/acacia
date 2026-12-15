@@ -28,7 +28,8 @@ name = "vrc.v_ih"
     {
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
-            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", LapwingHeadDescriptor));
+            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", LapwingHeadDescriptor)
+        );
 
         Assert.Empty(result.Diagnostics);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -40,10 +41,9 @@ name = "vrc.v_ih"
         Assert.Contains($"private const ulong BindingSignature = {LapwingHeadSignature}UL;", source);
         Assert.Contains(
             "private LapwingHeadMorphs(SkinnedMeshRenderer renderer) : base(renderer, BindingSignature)",
-            source);
-        Assert.Contains(
-            "public static LapwingHeadMorphs Bind(SkinnedMeshRenderer renderer) => new(renderer);",
-            source);
+            source
+        );
+        Assert.Contains("public static LapwingHeadMorphs Bind(SkinnedMeshRenderer renderer) => new(renderer);", source);
         Assert.Contains("public float VrcVAa", source);
         Assert.Contains("get => Get(\"vrc.v_aa\");", source);
         Assert.Contains("set => Set(\"vrc.v_aa\", value);", source);
@@ -52,8 +52,8 @@ name = "vrc.v_ih"
 
         // Properties follow descriptor order, unlike the order-free signature.
         Assert.True(
-            source.IndexOf("VrcVAa", StringComparison.Ordinal)
-            < source.IndexOf("VrcVIh", StringComparison.Ordinal));
+            source.IndexOf("VrcVAa", StringComparison.Ordinal) < source.IndexOf("VrcVIh", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -62,12 +62,13 @@ name = "vrc.v_ih"
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
             out Compilation output,
-            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", LapwingHeadDescriptor));
+            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", LapwingHeadDescriptor)
+        );
 
         Assert.Empty(result.Diagnostics);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 
     [Fact]
@@ -86,13 +87,14 @@ name = "vrc.v_aa"
 
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
-            new InMemoryAdditionalText("/tmp/LapwingHeadReversed.acaciadata", reversed));
+            new InMemoryAdditionalText("/tmp/LapwingHeadReversed.acaciadata", reversed)
+        );
 
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains($"private const ulong BindingSignature = {LapwingHeadSignature}UL;", source);
         Assert.True(
-            source.IndexOf("VrcVIh", StringComparison.Ordinal)
-            < source.IndexOf("VrcVAa", StringComparison.Ordinal));
+            source.IndexOf("VrcVIh", StringComparison.Ordinal) < source.IndexOf("VrcVAa", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -105,7 +107,8 @@ class_name = "EmptyMorphs"
 
         GeneratorRunResult result = RunMorphGenerator(
             null,
-            new InMemoryAdditionalText("/tmp/Empty.acaciadata", descriptor));
+            new InMemoryAdditionalText("/tmp/Empty.acaciadata", descriptor)
+        );
 
         Assert.Empty(result.Diagnostics);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -129,7 +132,8 @@ name = "rim_width"
 
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
-            new InMemoryAdditionalText("/tmp/CharacterSurface.acaciadata", material));
+            new InMemoryAdditionalText("/tmp/CharacterSurface.acaciadata", material)
+        );
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(result.GeneratedSources);
@@ -213,7 +217,8 @@ class_name = "SharedMorphs"
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
             new InMemoryAdditionalText("/tmp/first.acaciadata", descriptor),
-            new InMemoryAdditionalText("/tmp/second.acaciadata", descriptor));
+            new InMemoryAdditionalText("/tmp/second.acaciadata", descriptor)
+        );
 
         Diagnostic diagnostic = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA402", diagnostic.Id);
@@ -229,7 +234,8 @@ class_name = "SharedMorphs"
     {
         GeneratorRunResult result = RunServerBuildWithoutEngine(
             new MorphBindingsGenerator().AsSourceGenerator(),
-            "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\"");
+            "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\""
+        );
 
         Assert.Empty(result.GeneratedSources);
         Assert.Empty(result.Diagnostics);
@@ -239,7 +245,8 @@ class_name = "SharedMorphs"
     {
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
-            new InMemoryAdditionalText("/tmp/Invalid.acaciadata", descriptor));
+            new InMemoryAdditionalText("/tmp/Invalid.acaciadata", descriptor)
+        );
 
         Diagnostic diagnostic = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA401", diagnostic.Id);
@@ -249,20 +256,22 @@ class_name = "SharedMorphs"
 
     private static GeneratorRunResult RunMorphGenerator(
         string? rootNamespace,
-        params InMemoryAdditionalText[] additionalTexts) =>
-        RunMorphGenerator(rootNamespace, out _, additionalTexts);
+        params InMemoryAdditionalText[] additionalTexts
+    ) => RunMorphGenerator(rootNamespace, out _, additionalTexts);
 
     private static GeneratorRunResult RunMorphGenerator(
         string? rootNamespace,
         out Compilation output,
-        params InMemoryAdditionalText[] additionalTexts)
+        params InMemoryAdditionalText[] additionalTexts
+    )
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }");
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MorphBindingsGeneratorTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var globalOptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (rootNamespace != null)
@@ -274,7 +283,8 @@ class_name = "SharedMorphs"
             new[] { new MorphBindingsGenerator().AsSourceGenerator() },
             additionalTexts,
             (CSharpParseOptions)tree.Options,
-            new TestAnalyzerConfigOptionsProvider(globalOptions));
+            new TestAnalyzerConfigOptionsProvider(globalOptions)
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out _);
         return Assert.Single(driver.GetRunResult().Results);
     }
@@ -283,18 +293,22 @@ class_name = "SharedMorphs"
     public void SharedHelpers_MorphTargetNameWithLineSeparatorCompiles()
     {
         string descriptor = LapwingHeadDescriptor.Replace(
-            "vrc.v_ih", "vrc.v" + LineSeparator + "ih", StringComparison.Ordinal);
+            "vrc.v_ih",
+            "vrc.v" + LineSeparator + "ih",
+            StringComparison.Ordinal
+        );
 
         GeneratorRunResult result = RunMorphGenerator(
             "Lapwing.Game",
             out Compilation output,
-            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", descriptor));
+            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", descriptor)
+        );
 
         Assert.Empty(result.Diagnostics);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.DoesNotContain(LineSeparator, source);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
     }
 }

@@ -7,5 +7,6 @@ internal readonly record struct ParsedJoinTicket(
     Guid Subject,
     long IssuedAt,
     long ExpiresAt,
-    byte[] Claims);
+    byte[] Claims
+);
 #endif

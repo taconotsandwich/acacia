@@ -14,5 +14,6 @@ public static class NodeAssets
         EditorApi.Invoke<NodeRef>(
             EditorRoutes.WORLD_NODE_ASSETS_INSTANTIATE,
             EditorApi.Arg("nodeAssetPath", nodeAssetPath),
-            EditorApi.Arg("parent", parent));
+            EditorApi.Arg("parent", parent)
+        );
 }

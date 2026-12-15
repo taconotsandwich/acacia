@@ -15,20 +15,24 @@ public sealed partial class Tier1FieldWeavePass
         HashSet<Instruction> branchTargets,
         out Instruction? call,
         out MethodReference? target,
-        out bool isGetter)
+        out bool isGetter
+    )
     {
         call = null;
         target = null;
         isGetter = false;
-        (Instruction? consumer, int depth, int pops, string? diagnostic) =
-            FindCollectionConsumer(producer);
-        if (consumer is null || diagnostic is not null ||
-            !IsStraightLineRange(producer, consumer, branchTargets) ||
-            consumer.Operand is not MethodReference called ||
-            (consumer.OpCode != OpCodes.Call && consumer.OpCode != OpCodes.Callvirt) ||
-            !called.HasThis || pops - depth != 0 ||
-            SafeResolve(called.DeclaringType)?.FullName != sourceCollectionFullName ||
-            !IsIndexerGetOrSet(called, out isGetter))
+        (Instruction? consumer, int depth, int pops, string? diagnostic) = FindCollectionConsumer(producer);
+        if (
+            consumer is null
+            || diagnostic is not null
+            || !IsStraightLineRange(producer, consumer, branchTargets)
+            || consumer.Operand is not MethodReference called
+            || (consumer.OpCode != OpCodes.Call && consumer.OpCode != OpCodes.Callvirt)
+            || !called.HasThis
+            || pops - depth != 0
+            || SafeResolve(called.DeclaringType)?.FullName != sourceCollectionFullName
+            || !IsIndexerGetOrSet(called, out isGetter)
+        )
         {
             return false;
         }
@@ -55,7 +59,8 @@ public sealed partial class Tier1FieldWeavePass
         out Instruction? getter,
         out MethodReference? getterTarget,
         out Instruction? setter,
-        out MethodReference? setterTarget)
+        out MethodReference? setterTarget
+    )
     {
         getter = null;
         getterTarget = null;
@@ -88,21 +93,33 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 duplicate = current;
             }
-            else if ((current.OpCode == OpCodes.Call || current.OpCode == OpCodes.Callvirt) &&
-                     current.Operand is MethodReference called &&
-                     SafeResolve(called.DeclaringType)?.FullName == sourceCollectionFullName)
+            else if (
+                (current.OpCode == OpCodes.Call || current.OpCode == OpCodes.Callvirt)
+                && current.Operand is MethodReference called
+                && SafeResolve(called.DeclaringType)?.FullName == sourceCollectionFullName
+            )
             {
-                if (called.HasThis && called.Name == "set_Item" &&
-                    called.Parameters.Count == 2 && depth + pushes - pops == 0)
+                if (
+                    called.HasThis
+                    && called.Name == "set_Item"
+                    && called.Parameters.Count == 2
+                    && depth + pushes - pops == 0
+                )
                 {
                     terminal = current;
                     terminalCall = called;
                     break;
                 }
 
-                if (!called.HasThis || pairedGetter is not null || duplicate is null ||
-                    called.Name != "get_Item" || called.Parameters.Count != 1 ||
-                    depth - pops != 1 || !OnlyIndexerArgumentsBetween(duplicate, current, called))
+                if (
+                    !called.HasThis
+                    || pairedGetter is not null
+                    || duplicate is null
+                    || called.Name != "get_Item"
+                    || called.Parameters.Count != 1
+                    || depth - pops != 1
+                    || !OnlyIndexerArgumentsBetween(duplicate, current, called)
+                )
                 {
                     return false;
                 }
@@ -121,9 +138,12 @@ public sealed partial class Tier1FieldWeavePass
             }
         }
 
-        if (terminal is null || terminalCall is null ||
-            pairedGetter?.Operand is not MethodReference getterCall ||
-            !IsStraightLineRange(load, terminal, branchTargets))
+        if (
+            terminal is null
+            || terminalCall is null
+            || pairedGetter?.Operand is not MethodReference getterCall
+            || !IsStraightLineRange(load, terminal, branchTargets)
+        )
         {
             return false;
         }
@@ -141,10 +161,7 @@ public sealed partial class Tier1FieldWeavePass
         return true;
     }
 
-    private static bool OnlyIndexerArgumentsBetween(
-        Instruction duplicate,
-        Instruction call,
-        MethodReference called)
+    private static bool OnlyIndexerArgumentsBetween(Instruction duplicate, Instruction call, MethodReference called)
     {
         int pushes = 0;
         for (Instruction? current = duplicate.Next; current is not null && current != call; current = current.Next)
@@ -162,12 +179,12 @@ public sealed partial class Tier1FieldWeavePass
     private static bool IsStraightLineRange(
         Instruction producer,
         Instruction consumer,
-        HashSet<Instruction> branchTargets)
+        HashSet<Instruction> branchTargets
+    )
     {
         for (Instruction? current = producer.Next; current is not null; current = current.Next)
         {
-            if (branchTargets.Contains(current) ||
-                (current != consumer && IsFlowBreak(current.OpCode)))
+            if (branchTargets.Contains(current) || (current != consumer && IsFlowBreak(current.OpCode)))
             {
                 return false;
             }
@@ -185,9 +202,7 @@ public sealed partial class Tier1FieldWeavePass
         return isGetter || method.Name == "set_Item" && method.Parameters.Count == 2;
     }
 
-    private static bool SameTypeArguments(
-        IList<TypeReference> left,
-        IReadOnlyList<TypeReference> right)
+    private static bool SameTypeArguments(IList<TypeReference> left, IReadOnlyList<TypeReference> right)
     {
         if (left.Count != right.Count)
         {
@@ -224,9 +239,7 @@ public sealed partial class Tier1FieldWeavePass
     {
         if (type is GenericParameter generic)
         {
-            return generic.Type == GenericParameterType.Method
-                ? $"M{generic.Position}"
-                : $"T{generic.Position}";
+            return generic.Type == GenericParameterType.Method ? $"M{generic.Position}" : $"T{generic.Position}";
         }
 
         return type switch
@@ -234,9 +247,10 @@ public sealed partial class Tier1FieldWeavePass
             ByReferenceType byReference => "&" + SignatureShape(byReference.ElementType, declaringType),
             PointerType pointer => "*" + SignatureShape(pointer.ElementType, declaringType),
             ArrayType array => $"[{array.Rank}]" + SignatureShape(array.ElementType, declaringType),
-            GenericInstanceType instance =>
-                instance.ElementType.FullName + "<" +
-                string.Join(",", instance.GenericArguments.Select(a => SignatureShape(a, declaringType))) + ">",
+            GenericInstanceType instance => instance.ElementType.FullName
+                + "<"
+                + string.Join(",", instance.GenericArguments.Select(a => SignatureShape(a, declaringType)))
+                + ">",
             _ => type.FullName,
         };
     }
@@ -308,12 +322,11 @@ public sealed partial class Tier1FieldWeavePass
         }
     }
 
-    private static VariableDefinition? VariableAt(MethodDefinition method, int index)
-        => index < method.Body.Variables.Count ? method.Body.Variables[index] : null;
+    private static VariableDefinition? VariableAt(MethodDefinition method, int index) =>
+        index < method.Body.Variables.Count ? method.Body.Variables[index] : null;
 
-    private static bool LoadsLocalValue(
-        MethodDefinition method, Instruction instruction, VariableDefinition local)
-        => instruction.OpCode.Code switch
+    private static bool LoadsLocalValue(MethodDefinition method, Instruction instruction, VariableDefinition local) =>
+        instruction.OpCode.Code switch
         {
             Code.Ldloc_0 => ReferenceEquals(VariableAt(method, 0), local),
             Code.Ldloc_1 => ReferenceEquals(VariableAt(method, 1), local),
@@ -323,13 +336,12 @@ public sealed partial class Tier1FieldWeavePass
             _ => false,
         };
 
-    private static bool LoadsLocalAddress(Instruction instruction, VariableDefinition local)
-        => (instruction.OpCode.Code is Code.Ldloca or Code.Ldloca_S) &&
-           ReferenceEquals(instruction.Operand, local);
+    private static bool LoadsLocalAddress(Instruction instruction, VariableDefinition local) =>
+        (instruction.OpCode.Code is Code.Ldloca or Code.Ldloca_S) && ReferenceEquals(instruction.Operand, local);
 
-    private static string ListDiag(WovenListField woven, MethodDefinition method, Instruction at, string reason)
-        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (List): {reason} in " +
-           $"{method.FullName} at IL_{at.Offset:x4}";
+    private static string ListDiag(WovenListField woven, MethodDefinition method, Instruction at, string reason) =>
+        $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (List): {reason} in "
+        + $"{method.FullName} at IL_{at.Offset:x4}";
 
     private sealed class LiveCollectionUse
     {
@@ -343,12 +355,14 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition Local,
         string SourceEnumeratorFullName,
         TypeDefinition TargetEnumerator,
-        TypeReference[] TypeArguments);
+        TypeReference[] TypeArguments
+    );
 
     private sealed record ViewLocalRetype(
         VariableDefinition Local,
         TypeDefinition TargetView,
-        TypeReference[] TypeArguments);
+        TypeReference[] TypeArguments
+    );
 
     private enum DictionaryProjection
     {
@@ -360,7 +374,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         WeaveApi api,
         List<MethodDefinition> methods,
-        Dictionary<FieldDefinition, WovenDictionaryField> dictionaryPlan)
+        Dictionary<FieldDefinition, WovenDictionaryField> dictionaryPlan
+    )
     {
         if (dictionaryPlan.Count == 0)
         {
@@ -372,7 +387,9 @@ public sealed partial class Tier1FieldWeavePass
             pair => pair.Key,
             pair => new CompoundCollectionField(
                 pair.Value.ShimGetter,
-                new[] { pair.Value.KeyType, pair.Value.ValueType }));
+                new[] { pair.Value.KeyType, pair.Value.ValueType }
+            )
+        );
         foreach (MethodDefinition method in methods)
         {
             bool isConstructor = method.IsConstructor && !method.IsStatic;
@@ -382,7 +399,8 @@ public sealed partial class Tier1FieldWeavePass
                 method,
                 compoundFields,
                 DictionaryOpenTypeFullName,
-                api.AcaciaScriptDictionaryDef);
+                api.AcaciaScriptDictionaryDef
+            );
             ApplyCompoundCollectionRewrite(compound);
             var loads = new List<(Instruction Load, WovenDictionaryField Woven, LiveCollectionUse Use)>();
             var stores = new List<(Instruction Store, WovenDictionaryField Woven, bool Drop)>();
@@ -414,20 +432,23 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (AssignedByDirectUnsupportedComparerConstruction(
-                        instruction, DictionaryOpenTypeFullName))
+                    if (AssignedByDirectUnsupportedComparerConstruction(instruction, DictionaryOpenTypeFullName))
                     {
-                        diagnostics.Add(DictionaryDiag(
-                            woven,
-                            method,
-                            instruction,
-                            "an assigned Dictionary<TKey,TValue> is constructed with a custom comparer"));
+                        diagnostics.Add(
+                            DictionaryDiag(
+                                woven,
+                                method,
+                                instruction,
+                                "an assigned Dictionary<TKey,TValue> is constructed with a custom comparer"
+                            )
+                        );
                         continue;
                     }
 
                     bool constructorScratch =
-                        isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction);
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction);
                     if (!constructorScratch || !woven.PreserveConstructorScratch)
                     {
                         stores.Add((instruction, woven, constructorScratch));
@@ -435,8 +456,14 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
-                    diagnostics.Add(DictionaryDiag(
-                        woven, method, instruction, "the dictionary field is taken by managed address (ldflda)"));
+                    diagnostics.Add(
+                        DictionaryDiag(
+                            woven,
+                            method,
+                            instruction,
+                            "the dictionary field is taken by managed address (ldflda)"
+                        )
+                    );
                 }
             }
 
@@ -451,7 +478,10 @@ public sealed partial class Tier1FieldWeavePass
                 foreach (ViewLocalRetype viewLocal in use.ViewLocals)
                 {
                     viewLocal.Local.VariableType = MakeClosedType(
-                        module, viewLocal.TargetView, viewLocal.TypeArguments);
+                        module,
+                        viewLocal.TargetView,
+                        viewLocal.TypeArguments
+                    );
                 }
                 foreach (EnumeratorRetype enumerator in use.Enumerators)
                 {
@@ -478,12 +508,13 @@ public sealed partial class Tier1FieldWeavePass
         if (diagnostics.Count > 0)
         {
             throw new WeaverException(
-                "a woven serialized Dictionary<TKey,TValue> field is used in a shape the live-view rewrite " +
-                "cannot weave. Supported dictionary members, foreach, Keys/Values traversal, whole-field " +
-                "assignment, and interface/LINQ uses remain live. Custom comparers, CollectionsMarshal ref " +
-                "access, concrete Dictionary/KeyCollection/ValueCollection sinks, and unsupported concrete " +
-                "members are not supported. Sites:\n" + string.Join("\n", diagnostics));
+                "a woven serialized Dictionary<TKey,TValue> field is used in a shape the live-view rewrite "
+                    + "cannot weave. Supported dictionary members, foreach, Keys/Values traversal, whole-field "
+                    + "assignment, and interface/LINQ uses remain live. Custom comparers, CollectionsMarshal ref "
+                    + "access, concrete Dictionary/KeyCollection/ValueCollection sinks, and unsupported concrete "
+                    + "members are not supported. Sites:\n"
+                    + string.Join("\n", diagnostics)
+            );
         }
     }
-
 }

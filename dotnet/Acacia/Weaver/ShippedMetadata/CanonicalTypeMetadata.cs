@@ -14,4 +14,5 @@ internal sealed record CanonicalTypeMetadata(
     byte[] LayoutSignature,
     string WovenFieldTable,
     IReadOnlyDictionary<string, uint> FieldIds,
-    bool IsReferenceType);
+    bool IsReferenceType
+);

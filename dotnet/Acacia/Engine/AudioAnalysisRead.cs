@@ -46,9 +46,12 @@ internal static unsafe class AudioAnalysisRead
             if (bands > snapshot.Magnitudes.Length)
                 throw new InvalidOperationException("Audio constant-Q tap changed while being read.");
         }
-        if (bands == 0) return false;
-        if (bands < snapshot.Magnitudes.Length) snapshot.Magnitudes = snapshot.Magnitudes[..bands];
-        if (bands < snapshot.Phases.Length) snapshot.Phases = snapshot.Phases[..bands];
+        if (bands == 0)
+            return false;
+        if (bands < snapshot.Magnitudes.Length)
+            snapshot.Magnitudes = snapshot.Magnitudes[..bands];
+        if (bands < snapshot.Phases.Length)
+            snapshot.Phases = snapshot.Phases[..bands];
         snapshot.MinHz = header.MinHz;
         snapshot.BandsPerOctave = checked((int)header.BandsPerOctave);
         snapshot.SampleRate = header.SampleRate;
@@ -66,11 +69,11 @@ internal static unsafe class AudioAnalysisRead
         FfiAudioLoudnessSnapshot header;
         fixed (ulong* counts = histogram.Counts)
         {
-            int result = read(
-                source, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
+            int result = read(source, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
             if (result < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio loudness histogram read failed"));
-            if (result == 0) return false;
+            if (result == 0)
+                return false;
             if (result != histogram.Counts.Length)
                 throw new InvalidOperationException("Audio loudness histogram size differs from the managed API.");
         }
@@ -78,26 +81,49 @@ internal static unsafe class AudioAnalysisRead
         return true;
     }
 
-    private static int ReadSpectrumInto(ulong source, float[] magnitudes, float[] phases, FfiAudioSpectrumSnapshot* header, BinsReader read)
+    private static int ReadSpectrumInto(
+        ulong source,
+        float[] magnitudes,
+        float[] phases,
+        FfiAudioSpectrumSnapshot* header,
+        BinsReader read
+    )
     {
         fixed (float* data = magnitudes)
         fixed (float* phaseData = phases)
         {
-            int bins = read(source, (IntPtr)header, (IntPtr)data, (IntPtr)phaseData, Math.Min(magnitudes.Length, phases.Length));
+            int bins = read(
+                source,
+                (IntPtr)header,
+                (IntPtr)data,
+                (IntPtr)phaseData,
+                Math.Min(magnitudes.Length, phases.Length)
+            );
             if (bins < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio spectrum read failed"));
             return bins;
         }
     }
 
-    private static int ReadConstantQInto(ulong source, AudioConstantQSnapshot snapshot, FfiAudioConstantQSnapshot* header, BinsReader read)
+    private static int ReadConstantQInto(
+        ulong source,
+        AudioConstantQSnapshot snapshot,
+        FfiAudioConstantQSnapshot* header,
+        BinsReader read
+    )
     {
         fixed (float* magnitudes = snapshot.Magnitudes)
         fixed (float* phases = snapshot.Phases)
         {
-            int bands = read(source, (IntPtr)header,
-                (IntPtr)magnitudes, (IntPtr)phases, Math.Min(snapshot.Magnitudes.Length, snapshot.Phases.Length));
-            if (bands < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio constant-Q read failed"));
+            int bands = read(
+                source,
+                (IntPtr)header,
+                (IntPtr)magnitudes,
+                (IntPtr)phases,
+                Math.Min(snapshot.Magnitudes.Length, snapshot.Phases.Length)
+            );
+            if (bands < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio constant-Q read failed"));
             return bands;
         }
     }
@@ -115,5 +141,6 @@ internal static unsafe class AudioAnalysisRead
             value.Percentile95Lufs,
             value.SampleRate,
             value.DspSample,
-            value.Sequence);
+            value.Sequence
+        );
 }

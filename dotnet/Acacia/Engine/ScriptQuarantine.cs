@@ -63,8 +63,7 @@ internal static class ScriptQuarantine
         byte[] bytes = new byte[-required];
         fixed (byte* ptr = bytes)
         {
-            int written = NativeMethods.acacia_script_quarantine_get_name(
-                index, (IntPtr)ptr, bytes.Length);
+            int written = NativeMethods.acacia_script_quarantine_get_name(index, (IntPtr)ptr, bytes.Length);
             if (written <= 0 || written > bytes.Length)
                 return null;
             return Encoding.UTF8.GetString(bytes, 0, written);

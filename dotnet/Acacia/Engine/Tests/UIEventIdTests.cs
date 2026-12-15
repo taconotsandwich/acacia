@@ -24,7 +24,11 @@ public class UIEventIdTests
     [InlineData(UIEventId.Scroll, UIEventPhase.Update, false, false)]
     [InlineData(UIEventId.Mount, UIEventPhase.Start, false, false)]
     public void APublishedEventBubblesAndComposesAsItsDomEventDoes(
-        UIEventId id, UIEventPhase phase, bool bubbles, bool composed)
+        UIEventId id,
+        UIEventPhase phase,
+        bool bubbles,
+        bool composed
+    )
     {
         Assert.Equal(bubbles, id.Bubbles(phase));
         Assert.Equal(composed, id.Composed(phase));
@@ -44,8 +48,19 @@ public class UIEventIdTests
     public void AListenerCancelsOnlyWhatTheEngineHoldsForIt(UIEventId id, UIEventPhase phase, bool cancelable)
     {
         Assert.Equal(cancelable, id.Cancelable(phase));
-        var action = new UIActionEvent(1, 2, 0, default, id, phase, UIActionModifiers.None,
-            new UIActionPayload.None(), "", null, null);
+        var action = new UIActionEvent(
+            1,
+            2,
+            0,
+            default,
+            id,
+            phase,
+            UIActionModifiers.None,
+            new UIActionPayload.None(),
+            "",
+            null,
+            null
+        );
         Assert.Equal(cancelable, action.Cancelable);
     }
 

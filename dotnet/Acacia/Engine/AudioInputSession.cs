@@ -8,7 +8,8 @@ public sealed unsafe class AudioInputSession : IDisposable
 
     internal AudioInputSession(ulong handle)
     {
-        if (handle == 0) throw new ArgumentException("Audio input session must not be zero.", nameof(handle));
+        if (handle == 0)
+            throw new ArgumentException("Audio input session must not be zero.", nameof(handle));
         _handle = handle;
     }
 
@@ -20,7 +21,10 @@ public sealed unsafe class AudioInputSession : IDisposable
         AudioRecordingOptions resolved = options ?? new AudioRecordingOptions();
         resolved.Validate();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_input_start_recording(RequireSession(), resolved.MaxFrames, (IntPtr)(&handle)), "Input recording failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_input_start_recording(RequireSession(), resolved.MaxFrames, (IntPtr)(&handle)),
+            "Input recording failed"
+        );
         return new AudioRecording(handle);
     }
 
@@ -33,9 +37,18 @@ public sealed unsafe class AudioInputSession : IDisposable
         fixed (byte* data = bytes)
         {
             ulong handle;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_start_file_recording(RequireSession(),
-                (IntPtr)data, bytes.Length, (byte)resolved.Format, resolved.BufferMs, resolved.MaxFrames,
-                (IntPtr)(&handle)), "Input file recording failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_input_start_file_recording(
+                    RequireSession(),
+                    (IntPtr)data,
+                    bytes.Length,
+                    (byte)resolved.Format,
+                    resolved.BufferMs,
+                    resolved.MaxFrames,
+                    (IntPtr)(&handle)
+                ),
+                "Input file recording failed"
+            );
             return new AudioFileRecording(handle);
         }
     }
@@ -46,7 +59,14 @@ public sealed unsafe class AudioInputSession : IDisposable
         AudioPcmOptions resolved = options ?? new AudioPcmOptions();
         resolved.Validate();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_input_subscribe_pcm(RequireSession(), resolved.CapacityFrames, (IntPtr)(&handle)), "Input PCM subscription failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_input_subscribe_pcm(
+                RequireSession(),
+                resolved.CapacityFrames,
+                (IntPtr)(&handle)
+            ),
+            "Input PCM subscription failed"
+        );
         return new AudioPcmSubscription(handle);
     }
 
@@ -54,7 +74,11 @@ public sealed unsafe class AudioInputSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(callback);
         RequireSession();
-        return AudioInput.OnDeviceLost(id => { if (id == Id && Volatile.Read(ref _disposed) == 0) callback(); });
+        return AudioInput.OnDeviceLost(id =>
+        {
+            if (id == Id && Volatile.Read(ref _disposed) == 0)
+                callback();
+        });
     }
 
     public void Dispose()
@@ -70,15 +94,22 @@ public sealed unsafe class AudioInputSession : IDisposable
     }
 
     /// <summary>Close the device. Frames still in the ring are gone; a monitor voice plays out what it has queued and ends.</summary>
-    public void Stop() => AudioInterop.Check(NativeMethods.acacia_audio_input_stop(RequireSession()), "Audio input stop failed");
+    public void Stop() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_input_stop(RequireSession()), "Audio input stop failed");
 
     public bool IsCapturing =>
-        AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_capturing(RequireSession()), "Audio input state read failed");
+        AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_input_is_capturing(RequireSession()),
+            "Audio input state read failed"
+        );
 
     /// <summary>Live delivery is suspended during manual rendering or an OS interruption.
     /// The session remains open and queued samples can still be read.</summary>
     public bool IsSuspended =>
-        AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_suspended(RequireSession()), "Audio input suspension read failed");
+        AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_input_is_suspended(RequireSession()),
+            "Audio input suspension read failed"
+        );
 
     /// <summary>The format of the running capture; null when idle.</summary>
     public AudioInputFormat? Format
@@ -100,7 +131,8 @@ public sealed unsafe class AudioInputSession : IDisposable
                 value.CaptureChannels,
                 value.SampleRate,
                 value.Channels,
-                AudioStreamBuffering.FromNative(value.Buffering));
+                AudioStreamBuffering.FromNative(value.Buffering)
+            );
         }
     }
 
@@ -125,8 +157,15 @@ public sealed unsafe class AudioInputSession : IDisposable
         fixed (float* data = destination)
         {
             FfiAudioPcmRead read;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_read(RequireSession(), (IntPtr)data, destination.Length, (IntPtr)(&read)),
-                "Audio input read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_input_read(
+                    RequireSession(),
+                    (IntPtr)data,
+                    destination.Length,
+                    (IntPtr)(&read)
+                ),
+                "Audio input read failed"
+            );
             return AudioPcmRead.FromNative(read);
         }
     }
@@ -136,7 +175,10 @@ public sealed unsafe class AudioInputSession : IDisposable
         get
         {
             FfiAudioInputPosition value;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_get_position(RequireSession(), (IntPtr)(&value)), "Audio input position read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_input_get_position(RequireSession(), (IntPtr)(&value)),
+                "Audio input position read failed"
+            );
             return new AudioInputPosition(value.Captured, value.Consumed, value.DspSample);
         }
     }
@@ -146,8 +188,16 @@ public sealed unsafe class AudioInputSession : IDisposable
         get
         {
             FfiAudioInputDiagnostics value;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_get_diagnostics(RequireSession(), (IntPtr)(&value)), "Audio input diagnostics read failed");
-            return new AudioInputDiagnostics(value.OverflowFrames, value.Overflows, value.MonitorOverflowFrames, value.MonitorUnderrunFrames);
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_input_get_diagnostics(RequireSession(), (IntPtr)(&value)),
+                "Audio input diagnostics read failed"
+            );
+            return new AudioInputDiagnostics(
+                value.OverflowFrames,
+                value.Overflows,
+                value.MonitorOverflowFrames,
+                value.MonitorUnderrunFrames
+            );
         }
     }
 
@@ -170,21 +220,51 @@ public sealed unsafe class AudioInputSession : IDisposable
         AudioGuards.RequireNonNegative(options.Volume, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.Volume)}");
         AudioGuards.RequireFade(options.FadeIn, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
         if (options.LatencyMs == 0)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputMonitorOptions.LatencyMs)}", options.LatencyMs, "LatencyMs must be longer than zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioInputMonitorOptions.LatencyMs)}",
+                options.LatencyMs,
+                "LatencyMs must be longer than zero."
+            );
 
         if (options.Drift is { } drift)
         {
-            if (!float.IsFinite(drift.MaxCorrectionPpm) || drift.MaxCorrectionPpm < 1f || drift.MaxCorrectionPpm > 10_000f)
-                throw new ArgumentOutOfRangeException(nameof(options), "Drift correction must be finite and in 1..=10000 ppm.");
+            if (
+                !float.IsFinite(drift.MaxCorrectionPpm)
+                || drift.MaxCorrectionPpm < 1f
+                || drift.MaxCorrectionPpm > 10_000f
+            )
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    "Drift correction must be finite and in 1..=10000 ppm."
+                );
             if (!float.IsFinite(drift.ResponseSeconds) || drift.ResponseSeconds < 0.1f || drift.ResponseSeconds > 60f)
-                throw new ArgumentOutOfRangeException(nameof(options), "Drift response must be finite and in 0.1..=60 seconds.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    "Drift response must be finite and in 0.1..=60 seconds."
+                );
         }
-        uint fadeMs = AudioGuards.SecondsToMilliseconds(options.FadeIn.Seconds, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
+        uint fadeMs = AudioGuards.SecondsToMilliseconds(
+            options.FadeIn.Seconds,
+            $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}"
+        );
         using var concurrency = new AudioConcurrencyPins(options.Concurrency);
         uint voice;
         AudioInterop.Check(
-            NativeMethods.acacia_audio_input_monitor(RequireSession(), options.Bus.Value, options.Volume, options.Priority, fadeMs, (byte)options.FadeIn.Shape, options.LatencyMs, options.Drift?.MaxCorrectionPpm ?? 0f, options.Drift?.ResponseSeconds ?? 0f, concurrency.Pointer, (IntPtr)(&voice)),
-            "Audio input monitor failed");
+            NativeMethods.acacia_audio_input_monitor(
+                RequireSession(),
+                options.Bus.Value,
+                options.Volume,
+                options.Priority,
+                fadeMs,
+                (byte)options.FadeIn.Shape,
+                options.LatencyMs,
+                options.Drift?.MaxCorrectionPpm ?? 0f,
+                options.Drift?.ResponseSeconds ?? 0f,
+                concurrency.Pointer,
+                (IntPtr)(&voice)
+            ),
+            "Audio input monitor failed"
+        );
         return new AudioVoice(voice);
     }
 
@@ -193,7 +273,10 @@ public sealed unsafe class AudioInputSession : IDisposable
     {
         AudioGuards.RequireFade(fade, nameof(fade));
         uint fadeMs = AudioGuards.SecondsToMilliseconds(fade.Seconds, nameof(fade));
-        AudioInterop.Check(NativeMethods.acacia_audio_input_stop_monitor(RequireSession(), fadeMs, (byte)fade.Shape), "Audio input monitor stop failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_input_stop_monitor(RequireSession(), fadeMs, (byte)fade.Shape),
+            "Audio input monitor stop failed"
+        );
     }
 
     /// <summary>The voice playing the microphone, while one is.</summary>
@@ -217,7 +300,13 @@ public sealed unsafe class AudioInputSession : IDisposable
             int status = NativeMethods.acacia_audio_input_get_processing_status(RequireSession(), (IntPtr)(&value));
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Input processing status query failed"));
-            return status == 0 ? null : new AudioInputProcessingStatus((AudioInputProcessingState)value.EchoCancellation, (AudioInputProcessingState)value.NoiseSuppression, (AudioInputProcessingState)value.AutomaticGainControl);
+            return status == 0
+                ? null
+                : new AudioInputProcessingStatus(
+                    (AudioInputProcessingState)value.EchoCancellation,
+                    (AudioInputProcessingState)value.NoiseSuppression,
+                    (AudioInputProcessingState)value.AutomaticGainControl
+                );
         }
     }
 
@@ -229,7 +318,14 @@ public sealed unsafe class AudioInputSession : IDisposable
             int status = NativeMethods.acacia_audio_input_get_monitor_drift(RequireSession(), (IntPtr)(&value));
             if (status < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio input drift read failed"));
-            return status == 0 ? null : new AudioInputDriftStatus(value.CorrectionPpm, value.BufferedFrames, value.TargetFrames, value.Limited != 0);
+            return status == 0
+                ? null
+                : new AudioInputDriftStatus(
+                    value.CorrectionPpm,
+                    value.BufferedFrames,
+                    value.TargetFrames,
+                    value.Limited != 0
+                );
         }
     }
 

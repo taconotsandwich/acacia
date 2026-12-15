@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptDispatchPhaseRecord(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptDispatchPhaseRecord(
     uint EntriesOffset,
     uint EntryCount,
     ulong DispatchSerial,
-    float DeltaSeconds);
+    float DeltaSeconds
+);

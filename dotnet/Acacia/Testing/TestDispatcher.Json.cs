@@ -4,54 +4,62 @@ namespace Acacia.Testing;
 
 public sealed partial class TestDispatcher
 {
-    private byte[] WriteDiscovery() => WriteJson(writer =>
-    {
-        writer.WriteStartObject();
-        writer.WriteStartArray("tests");
-        foreach (TestCaseDefinition definition in _cases.Values.OrderBy(item => item.Descriptor.Id, StringComparer.Ordinal))
+    private byte[] WriteDiscovery() =>
+        WriteJson(writer =>
         {
-            TestDescriptor descriptor = definition.Descriptor;
             writer.WriteStartObject();
-            writer.WriteString("id", descriptor.Id);
-            writer.WriteString("name", descriptor.Name);
-            writer.WriteString("language", "csharp");
-            WriteSource(writer, descriptor.SourceFile, descriptor.SourceLine);
-            WriteOptions(writer, descriptor.Options);
-            WriteStrings(writer, "covers", descriptor.Covers);
-            writer.WriteStartArray("parameters");
-            foreach (object? parameter in descriptor.Parameters)
-                TestCommandJson.WriteValue(writer, parameter, nonFiniteAsNames: true);
+            writer.WriteStartArray("tests");
+            foreach (
+                TestCaseDefinition definition in _cases.Values.OrderBy(
+                    item => item.Descriptor.Id,
+                    StringComparer.Ordinal
+                )
+            )
+            {
+                TestDescriptor descriptor = definition.Descriptor;
+                writer.WriteStartObject();
+                writer.WriteString("id", descriptor.Id);
+                writer.WriteString("name", descriptor.Name);
+                writer.WriteString("language", "csharp");
+                WriteSource(writer, descriptor.SourceFile, descriptor.SourceLine);
+                WriteOptions(writer, descriptor.Options);
+                WriteStrings(writer, "covers", descriptor.Covers);
+                writer.WriteStartArray("parameters");
+                foreach (object? parameter in descriptor.Parameters)
+                    TestCommandJson.WriteValue(writer, parameter, nonFiniteAsNames: true);
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
             writer.WriteEndArray();
             writer.WriteEndObject();
-        }
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-    });
+        });
 
-    private byte[] WriteResult() => WriteJson(writer =>
-    {
-        writer.WriteStartObject();
-        writer.WriteString("status", _execution?.Status ?? "canceled");
-        if (_execution?.Failures.FirstOrDefault() is { } failure)
+    private byte[] WriteResult() =>
+        WriteJson(writer =>
         {
-            writer.WritePropertyName("failure");
-            WriteFailure(writer, failure);
-        }
-        else writer.WriteNull("failure");
-        writer.WriteStartArray("failures");
-        if (_execution is not null)
-            foreach (TestFailureRecord item in _execution.Failures)
-                WriteFailure(writer, item);
-        writer.WriteEndArray();
-        writer.WriteStartArray("commands");
-        if (_context is not null)
-            foreach (JsonElement command in _context.DrainCommands())
-                command.WriteTo(writer);
-        writer.WriteEndArray();
-        writer.WriteStartArray("observations");
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-    });
+            writer.WriteStartObject();
+            writer.WriteString("status", _execution?.Status ?? "canceled");
+            if (_execution?.Failures.FirstOrDefault() is { } failure)
+            {
+                writer.WritePropertyName("failure");
+                WriteFailure(writer, failure);
+            }
+            else
+                writer.WriteNull("failure");
+            writer.WriteStartArray("failures");
+            if (_execution is not null)
+                foreach (TestFailureRecord item in _execution.Failures)
+                    WriteFailure(writer, item);
+            writer.WriteEndArray();
+            writer.WriteStartArray("commands");
+            if (_context is not null)
+                foreach (JsonElement command in _context.DrainCommands())
+                    command.WriteTo(writer);
+            writer.WriteEndArray();
+            writer.WriteStartArray("observations");
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        });
 
     private static void WriteFailure(Utf8JsonWriter writer, TestFailureRecord failure)
     {
@@ -75,8 +83,10 @@ public sealed partial class TestDispatcher
         WriteStrings(writer, "requires", options.Requires);
         WriteStrings(writer, "tags", options.Tags);
         writer.WriteNumber("frame_delta_secs", options.FrameDelta);
-        if (options.FixedDelta is { } fixedDelta) writer.WriteNumber("fixed_delta_secs", fixedDelta);
-        else writer.WriteNull("fixed_delta_secs");
+        if (options.FixedDelta is { } fixedDelta)
+            writer.WriteNumber("fixed_delta_secs", fixedDelta);
+        else
+            writer.WriteNull("fixed_delta_secs");
         writer.WriteNumber("max_frames", options.MaxFrames);
         writer.WriteNumber("timeout_ms", options.TimeoutMilliseconds);
         writer.WriteEndObject();
@@ -98,14 +108,16 @@ public sealed partial class TestDispatcher
     private static void WriteStrings(Utf8JsonWriter writer, string name, IEnumerable<string> values)
     {
         writer.WriteStartArray(name);
-        foreach (string value in values) writer.WriteStringValue(value);
+        foreach (string value in values)
+            writer.WriteStringValue(value);
         writer.WriteEndArray();
     }
 
     private static byte[] WriteJson(Action<Utf8JsonWriter> write)
     {
         using var output = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(output)) write(writer);
+        using (var writer = new Utf8JsonWriter(output))
+            write(writer);
         return output.ToArray();
     }
 }

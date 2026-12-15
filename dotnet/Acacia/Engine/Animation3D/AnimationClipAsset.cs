@@ -15,17 +15,23 @@ public sealed class AnimationClipAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
-    public float Duration => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_animation_clip_duration(Handle),
-        "AnimationClipAsset is not loaded.");
+    public float Duration =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_animation_clip_duration(Handle),
+            "AnimationClipAsset is not loaded."
+        );
 
     /// <summary>Animation sample rate in Hz.</summary>
-    public float SampleRate => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_animation_clip_sample_rate(Handle),
-        "AnimationClipAsset is not loaded.");
+    public float SampleRate =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_animation_clip_sample_rate(Handle),
+            "AnimationClipAsset is not loaded."
+        );
 
     /// <summary>Total number of animation tracks.</summary>
-    public int TrackCount => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_animation_clip_track_count(Handle),
-        "AnimationClipAsset is not loaded.");
+    public int TrackCount =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_animation_clip_track_count(Handle),
+            "AnimationClipAsset is not loaded."
+        );
 }

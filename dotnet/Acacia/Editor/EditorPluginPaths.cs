@@ -18,7 +18,8 @@ internal sealed record EditorPluginPaths(
     IReadOnlyList<string> Packages,
     string? Project,
     IReadOnlyList<string> EnginePackages,
-    EditorWindowStateLocation? State = null)
+    EditorWindowStateLocation? State = null
+)
 {
     public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null, Array.Empty<string>());
 

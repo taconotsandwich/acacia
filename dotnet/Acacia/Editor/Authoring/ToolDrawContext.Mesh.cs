@@ -21,10 +21,22 @@ public sealed partial class ToolDrawContext
 
         ReadOnlySpan<float> elements =
         [
-            world.M11, world.M12, world.M13, world.M14,
-            world.M21, world.M22, world.M23, world.M24,
-            world.M31, world.M32, world.M33, world.M34,
-            world.M41, world.M42, world.M43, world.M44,
+            world.M11,
+            world.M12,
+            world.M13,
+            world.M14,
+            world.M21,
+            world.M22,
+            world.M23,
+            world.M24,
+            world.M31,
+            world.M32,
+            world.M33,
+            world.M34,
+            world.M41,
+            world.M42,
+            world.M43,
+            world.M44,
         ];
         foreach (var element in elements)
         {

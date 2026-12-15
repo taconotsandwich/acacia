@@ -104,8 +104,10 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
         var track = IntensityTrack(10f);
         var player = Play(Asset(2f, new[] { track }));
         Frame(0.5f, player);
-        if (mute) track.Muted = true;
-        else player.Weight = 0f;
+        if (mute)
+            track.Muted = true;
+        else
+            player.Weight = 0f;
 
         Frame(2f, player);
 
@@ -198,10 +200,18 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
 
         switch (release)
         {
-            case nameof(TimelinePlayer.Stop): player.Stop(); break;
-            case nameof(TimelinePlayer.OnDisable): player.OnDisable(); break;
-            case nameof(TimelinePlayer.OnDestroy): player.OnDestroy(); break;
-            default: player.SetTimeline(Asset(4f), RootBindings(Lamp)); break;
+            case nameof(TimelinePlayer.Stop):
+                player.Stop();
+                break;
+            case nameof(TimelinePlayer.OnDisable):
+                player.OnDisable();
+                break;
+            case nameof(TimelinePlayer.OnDestroy):
+                player.OnDestroy();
+                break;
+            default:
+                player.SetTimeline(Asset(4f), RootBindings(Lamp));
+                break;
         }
 
         Assert.Equal(3f, _intensity[Lamp]);

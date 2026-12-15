@@ -14,11 +14,7 @@ public readonly struct TileRetryPolicy
     public float BackoffMultiplier { get; }
     public uint MaxBackoffMs { get; }
 
-    public TileRetryPolicy(
-        uint maxRetries,
-        uint initialBackoffMs,
-        float backoffMultiplier,
-        uint maxBackoffMs)
+    public TileRetryPolicy(uint maxRetries, uint initialBackoffMs, float backoffMultiplier, uint maxBackoffMs)
     {
         MaxRetries = maxRetries;
         InitialBackoffMs = initialBackoffMs;

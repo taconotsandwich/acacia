@@ -26,9 +26,7 @@ public sealed class TreeReader
 
     /// <summary>A read of the tree <paramref name="root"/>, where a <c>$ref</c> may name an object stored anywhere in it.</summary>
     internal TreeReader(TreeLoadMode mode, Dictionary<string, object> root, bool dataAsset = false)
-        : this(mode, dataAsset, new ReferenceGraph(root))
-    {
-    }
+        : this(mode, dataAsset, new ReferenceGraph(root)) { }
 
     private TreeReader(TreeLoadMode mode, bool dataAsset, ReferenceGraph graph)
     {
@@ -58,7 +56,13 @@ public sealed class TreeReader
     /// <c>[Reference]</c> object; <paramref name="readers"/> are the generated readers of the
     /// assembly that emitted the codec.
     /// </summary>
-    public void Upgrade<T>(ref T value, int fromVersion, Dictionary<string, object> table, bool reference, StoredValueReaders readers)
+    public void Upgrade<T>(
+        ref T value,
+        int fromVersion,
+        Dictionary<string, object> table,
+        bool reference,
+        StoredValueReaders readers
+    )
         where T : IUpgradable => value.Upgrade(fromVersion, new StoredFields(table, this, readers, reference));
 
     /// <summary>
@@ -160,9 +164,9 @@ public sealed class TreeReader
 
     /// <summary>True for <c>{"$null": true}</c>.</summary>
     public static bool IsNull(object value) =>
-        value is Dictionary<string, object> { Count: 1 } table &&
-        table.TryGetValue(TreeWriter.NullKey, out object? flag) &&
-        flag is true;
+        value is Dictionary<string, object> { Count: 1 } table
+        && table.TryGetValue(TreeWriter.NullKey, out object? flag)
+        && flag is true;
 
     public static Dictionary<string, object> TableOf(object value) =>
         value as Dictionary<string, object> ?? throw new FormatException($"Expected a table, found {Kind(value)}.");
@@ -187,32 +191,37 @@ public sealed class TreeReader
     }
 
     public static long IntegerKey(string key) =>
-        long.TryParse(key, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number) &&
-        number.ToString(CultureInfo.InvariantCulture) == key
+        long.TryParse(key, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number)
+        && number.ToString(CultureInfo.InvariantCulture) == key
             ? number
             : throw new FormatException($"Dictionary key '{key}' is not an integer in canonical decimal form.");
 
     public static ulong UInt64Key(string key) =>
-        ulong.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out ulong number) &&
-        number.ToString(CultureInfo.InvariantCulture) == key
+        ulong.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out ulong number)
+        && number.ToString(CultureInfo.InvariantCulture) == key
             ? number
-            : throw new FormatException($"Dictionary key '{key}' is not an unsigned integer in canonical decimal form.");
+            : throw new FormatException(
+                $"Dictionary key '{key}' is not an unsigned integer in canonical decimal form."
+            );
 
-    public static TEnum EnumKey<TEnum>(string key) where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(key);
+    public static TEnum EnumKey<TEnum>(string key)
+        where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(key);
 
     /// <summary>An enum key that may be a member's old name: <paramref name="former"/> as for <see cref="EnumOf{TEnum}"/>.</summary>
-    public static TEnum EnumKey<TEnum>(string key, string[] former) where TEnum : struct, Enum =>
-        DataValueReader.ToEnum<TEnum>(CurrentMember<TEnum>(key, former));
+    public static TEnum EnumKey<TEnum>(string key, string[] former)
+        where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(CurrentMember<TEnum>(key, former));
 
     /// <summary>
     /// An enum value by the <see cref="DataValueReader.ToEnum{TEnum}"/> rule, or by an old
     /// member name, as declared or in snake_case. <paramref name="former"/> holds each old
     /// name followed by the member's current name; a current name wins over an old one.
     /// </summary>
-    public static TEnum EnumOf<TEnum>(object value, string[] former) where TEnum : struct, Enum =>
+    public static TEnum EnumOf<TEnum>(object value, string[] former)
+        where TEnum : struct, Enum =>
         DataValueReader.ToEnum<TEnum>(value is string name ? CurrentMember<TEnum>(name, former) : value);
 
-    private static string CurrentMember<TEnum>(string name, string[] former) where TEnum : struct, Enum
+    private static string CurrentMember<TEnum>(string name, string[] former)
+        where TEnum : struct, Enum
     {
         if (DataValueReader.IsEnumName<TEnum>(name))
             return name;
@@ -237,17 +246,19 @@ public sealed class TreeReader
     /// or an object that is not a <typeparamref name="T"/>, is an error in strict mode and null
     /// in lenient mode. A data asset holds a tree, so there a <c>$ref</c> or <c>$id</c> key is an error.
     /// </summary>
-    public bool TryResolve<T>(ref Dictionary<string, object> table, string contract, out T? target) where T : class
+    public bool TryResolve<T>(ref Dictionary<string, object> table, string contract, out T? target)
+        where T : class
     {
         target = null;
         if (DataAsset)
             return RequireTree(table);
         if (!table.TryGetValue(TreeWriter.RefKey, out object? idValue))
         {
-            return table.TryGetValue(TreeWriter.IdKey, out object? own) && own is long ownId &&
-                _graph.TryGet(ownId, out object? read, out Dictionary<string, object>? source) &&
-                ReferenceEquals(source, table) &&
-                Resolved(read, TreeWriter.IdKey, ownId, contract, out target);
+            return table.TryGetValue(TreeWriter.IdKey, out object? own)
+                && own is long ownId
+                && _graph.TryGet(ownId, out object? read, out Dictionary<string, object>? source)
+                && ReferenceEquals(source, table)
+                && Resolved(read, TreeWriter.IdKey, ownId, contract, out target);
         }
         if (table.Count != 1)
             throw new FormatException("A '$ref' table holds no other keys.");
@@ -261,15 +272,19 @@ public sealed class TreeReader
         }
         return Mode == TreeLoadMode.Lenient
             ? true
-            : throw new FormatException($"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names no object in the tree.");
+            : throw new FormatException(
+                $"'$ref' {id.ToString(CultureInfo.InvariantCulture)} names no object in the tree."
+            );
     }
 
-    private bool Resolved<T>(object found, string key, long id, string contract, out T? target) where T : class
+    private bool Resolved<T>(object found, string key, long id, string contract, out T? target)
+        where T : class
     {
         target = found as T;
         if (target is null && Mode == TreeLoadMode.Strict)
             throw new FormatException(
-                $"'{key}' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'.");
+                $"'{key}' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'."
+            );
         return true;
     }
 
@@ -278,8 +293,12 @@ public sealed class TreeReader
     /// first occurrence, which names its implementation with <c>$type</c>, or <c>type</c> in a data asset.
     /// </summary>
     public bool IsReference(object node) =>
-        node is Dictionary<string, object> table &&
-        (DataAsset ? table.ContainsKey(DataTypeKey) : table.ContainsKey(TreeWriter.RefKey) || table.ContainsKey(TreeWriter.TypeKey));
+        node is Dictionary<string, object> table
+        && (
+            DataAsset
+                ? table.ContainsKey(DataTypeKey)
+                : table.ContainsKey(TreeWriter.RefKey) || table.ContainsKey(TreeWriter.TypeKey)
+        );
 
     /// <summary>
     /// The canonical type name of a <c>[Reference]</c> object's first occurrence. A data asset
@@ -329,7 +348,8 @@ public sealed class TreeReader
     /// A <c>$type</c> that no implementation of the <c>[Reference]</c> base lists: an error in
     /// strict mode, at the <c>type</c> key in a data asset, and null in lenient mode.
     /// </summary>
-    public T? UnknownType<T>(string typeName, string contract) where T : class
+    public T? UnknownType<T>(string typeName, string contract)
+        where T : class
     {
         if (Mode == TreeLoadMode.Lenient)
             return null;
@@ -340,27 +360,30 @@ public sealed class TreeReader
     /// <summary>A data asset holds a tree, so a table that shares an object is an error.</summary>
     private static bool RequireTree(Dictionary<string, object> table)
     {
-        string? key = table.ContainsKey(TreeWriter.RefKey) ? TreeWriter.RefKey
+        string? key =
+            table.ContainsKey(TreeWriter.RefKey) ? TreeWriter.RefKey
             : table.ContainsKey(TreeWriter.IdKey) ? TreeWriter.IdKey
             : null;
         return key is null
             ? false
             : throw new FormatException(
-                $"'{key}' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>.");
+                $"'{key}' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>."
+            );
     }
 
-    private static string Kind(object? value) => value switch
-    {
-        null => "nothing",
-        string => "a string",
-        long => "an integer",
-        double => "a number",
-        bool => "a boolean",
-        AvalDatetime => "a datetime",
-        List<object> => "an array",
-        Dictionary<string, object> => "a table",
-        _ => value.GetType().Name,
-    };
+    private static string Kind(object? value) =>
+        value switch
+        {
+            null => "nothing",
+            string => "a string",
+            long => "an integer",
+            double => "a number",
+            bool => "a boolean",
+            AvalDatetime => "a datetime",
+            List<object> => "an array",
+            Dictionary<string, object> => "a table",
+            _ => value.GetType().Name,
+        };
 
     /// <summary>
     /// The <c>[Reference]</c> objects of one value-tree read, shared by every reader of that tree:
@@ -376,7 +399,11 @@ public sealed class TreeReader
         /// <summary>How many objects are registered.</summary>
         public int Count => _order.Count;
 
-        public bool TryGet(long id, [MaybeNullWhen(false)] out object value, [MaybeNullWhen(false)] out Dictionary<string, object> table)
+        public bool TryGet(
+            long id,
+            [MaybeNullWhen(false)] out object value,
+            [MaybeNullWhen(false)] out Dictionary<string, object> table
+        )
         {
             bool found = _objects.TryGetValue(id, out (object Value, Dictionary<string, object> Table) entry);
             (value, table) = entry;
@@ -420,8 +447,14 @@ public sealed class TreeReader
             switch (node)
             {
                 case Dictionary<string, object> table:
-                    if (table.TryGetValue(TreeWriter.IdKey, out object? id) && id is long number && !sites.TryAdd(number, table))
-                        throw new FormatException($"'$id' {number.ToString(CultureInfo.InvariantCulture)} appears twice.");
+                    if (
+                        table.TryGetValue(TreeWriter.IdKey, out object? id)
+                        && id is long number
+                        && !sites.TryAdd(number, table)
+                    )
+                        throw new FormatException(
+                            $"'$id' {number.ToString(CultureInfo.InvariantCulture)} appears twice."
+                        );
                     foreach (object value in table.Values)
                         Collect(value, sites);
                     break;

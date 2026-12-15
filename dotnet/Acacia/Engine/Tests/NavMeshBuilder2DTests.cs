@@ -30,7 +30,9 @@ public class NavMeshBuilder2DTests
         var builder = new NavMeshBuilder2D();
         Assert.Throws<ArgumentException>(() => builder.AddOutline([]));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddOutline(Room, 64));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddOutline([Vector2.Zero, Vector2.One, new(float.NaN, 1f)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddOutline([Vector2.Zero, Vector2.One, new(float.NaN, 1f)])
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacleCircle(Vector2.Zero, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacleBox(Vector2.Zero, Vector2.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacleBox(Vector2.Zero, Vector2.One, float.NaN));

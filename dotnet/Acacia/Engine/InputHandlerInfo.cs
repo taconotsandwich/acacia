@@ -8,4 +8,5 @@ public readonly record struct InputHandlerInfo(
     string Owner,
     int ExecutionOrder,
     string Method,
-    bool Enabled);
+    bool Enabled
+);

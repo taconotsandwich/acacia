@@ -73,7 +73,9 @@ public sealed partial class Terrain3D : Component3D
             EnsureAttached();
             float size = NativeMethods.acacia_terrain3d_get_tile_world_size(Entity.Inner);
             if (!float.IsFinite(size) || size <= 0.0f)
-                throw new InvalidOperationException("Terrain3D.TileWorldSize failed: the entity has no Terrain3D component.");
+                throw new InvalidOperationException(
+                    "Terrain3D.TileWorldSize failed: the entity has no Terrain3D component."
+                );
             return size;
         }
     }
@@ -98,7 +100,9 @@ public sealed partial class Terrain3D : Component3D
             EnsureAttached();
             int count = NativeMethods.acacia_terrain3d_get_layer_count(Entity.Inner);
             if (count < 0)
-                throw new InvalidOperationException("Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded.");
+                throw new InvalidOperationException(
+                    "Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded."
+                );
             return count;
         }
     }
@@ -106,12 +110,12 @@ public sealed partial class Terrain3D : Component3D
     private (int Width, int Height) ReadGridSize()
     {
         EnsureAttached();
-        uint width = 0, height = 0;
+        uint width = 0,
+            height = 0;
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_grid_size(
-                Entity.Inner, (nint)(&width), (nint)(&height));
+            status = NativeMethods.acacia_terrain3d_get_grid_size(Entity.Inner, (nint)(&width), (nint)(&height));
         }
         ThrowIfContentFailed(status, "GridSize");
         return (checked((int)width), checked((int)height));
@@ -120,12 +124,12 @@ public sealed partial class Terrain3D : Component3D
     private (float Min, float Max) ReadHeightRange()
     {
         EnsureAttached();
-        float min = 0.0f, max = 0.0f;
+        float min = 0.0f,
+            max = 0.0f;
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_height_range(
-                Entity.Inner, (nint)(&min), (nint)(&max));
+            status = NativeMethods.acacia_terrain3d_get_height_range(Entity.Inner, (nint)(&min), (nint)(&max));
         }
         ThrowIfContentFailed(status, "HeightRange");
         return (min, max);
@@ -134,12 +138,16 @@ public sealed partial class Terrain3D : Component3D
     private (int Heightmap, int Splatmap) ReadResolutions()
     {
         EnsureAttached();
-        uint heightmap = 0, splatmap = 0;
+        uint heightmap = 0,
+            splatmap = 0;
         StatusCode status;
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_get_resolutions(
-                Entity.Inner, (nint)(&heightmap), (nint)(&splatmap));
+                Entity.Inner,
+                (nint)(&heightmap),
+                (nint)(&splatmap)
+            );
         }
         ThrowIfContentFailed(status, "Resolutions");
         return (checked((int)heightmap), checked((int)splatmap));
@@ -178,7 +186,11 @@ public sealed partial class Terrain3D : Component3D
         set
         {
             if (value < 2 || value > 1024)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be in [2, 1024].");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "ClipmapBaseResolution must be in [2, 1024]."
+                );
             var settings = ReadSettings();
             settings.ClipmapBaseResolution = (uint)value;
             WriteSettings(settings);
@@ -275,17 +287,29 @@ public sealed partial class Terrain3D : Component3D
         if (requested == 0)
             return;
         if (requested < 0)
-            throw new ArgumentOutOfRangeException(nameof(requested), requested, "CollisionResolution must be 0 or a positive power of two.");
+            throw new ArgumentOutOfRangeException(
+                nameof(requested),
+                requested,
+                "CollisionResolution must be 0 or a positive power of two."
+            );
 
         const int Min = 8;
         if (requested < Min)
-            throw new ArgumentOutOfRangeException(nameof(requested), requested, $"CollisionResolution must be 0 or at least {Min}.");
+            throw new ArgumentOutOfRangeException(
+                nameof(requested),
+                requested,
+                $"CollisionResolution must be 0 or at least {Min}."
+            );
         if ((requested & (requested - 1)) != 0)
             throw new ArgumentException("CollisionResolution must be a power of two.", nameof(requested));
 
         int heightmapRes = HeightmapResolution;
         if (heightmapRes > 0 && requested > heightmapRes)
-            throw new ArgumentOutOfRangeException(nameof(requested), requested, "CollisionResolution must not exceed HeightmapResolution.");
+            throw new ArgumentOutOfRangeException(
+                nameof(requested),
+                requested,
+                "CollisionResolution must not exceed HeightmapResolution."
+            );
     }
 
     /// <summary>
@@ -359,7 +383,9 @@ public sealed partial class Terrain3D : Component3D
     public float SampleHeight(Vector3 worldPosition)
     {
         if (!TrySampleHeight(worldPosition, out float height))
-            throw new InvalidOperationException("Terrain3D.SampleHeight failed: no terrain height at the requested position.");
+            throw new InvalidOperationException(
+                "Terrain3D.SampleHeight failed: no terrain height at the requested position."
+            );
         return height;
     }
 
@@ -378,7 +404,11 @@ public sealed partial class Terrain3D : Component3D
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_try_sample_height(
-                Entity.Inner, worldPosition.X, worldPosition.Z, (nint)(&sampled));
+                Entity.Inner,
+                worldPosition.X,
+                worldPosition.Z,
+                (nint)(&sampled)
+            );
         }
         if (status == StatusCode.Ok)
         {
@@ -398,7 +428,9 @@ public sealed partial class Terrain3D : Component3D
     public Vector3 SampleNormal(Vector3 worldPosition)
     {
         if (!TrySampleNormal(worldPosition, out Vector3 normal))
-            throw new InvalidOperationException("Terrain3D.SampleNormal failed: no terrain height at the requested position.");
+            throw new InvalidOperationException(
+                "Terrain3D.SampleNormal failed: no terrain height at the requested position."
+            );
         return normal;
     }
 
@@ -414,13 +446,20 @@ public sealed partial class Terrain3D : Component3D
             normal = default;
             return false;
         }
-        float nx = 0.0f, ny = 1.0f, nz = 0.0f;
+        float nx = 0.0f,
+            ny = 1.0f,
+            nz = 0.0f;
         StatusCode status;
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_sample_normal(
-                Entity.Inner, worldPosition.X, worldPosition.Z,
-                (nint)(&nx), (nint)(&ny), (nint)(&nz));
+                Entity.Inner,
+                worldPosition.X,
+                worldPosition.Z,
+                (nint)(&nx),
+                (nint)(&ny),
+                (nint)(&nz)
+            );
         }
         ThrowIfTerrainFailed(status, nameof(TrySampleNormal));
         normal = new Vector3(nx, ny, nz);
@@ -438,7 +477,9 @@ public sealed partial class Terrain3D : Component3D
     public float[] SampleSplat(Vector3 worldPosition)
     {
         if (!TrySampleSplat(worldPosition, out float[] weights))
-            throw new InvalidOperationException("Terrain3D.SampleSplat failed: no terrain height at the requested position.");
+            throw new InvalidOperationException(
+                "Terrain3D.SampleSplat failed: no terrain height at the requested position."
+            );
         return weights;
     }
 }

@@ -6,4 +6,5 @@ public sealed record GraphicsCapabilitiesInfo(
     GraphicsFeatures Features,
     GraphicsLimitsInfo Limits,
     IReadOnlyList<GraphicsTextureFormatCapabilities> Formats,
-    GraphicsFact<ulong> TimestampPeriodPicoseconds);
+    GraphicsFact<ulong> TimestampPeriodPicoseconds
+);

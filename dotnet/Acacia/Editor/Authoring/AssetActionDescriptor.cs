@@ -17,4 +17,5 @@ public sealed record AssetActionDescriptor(
     IReadOnlyList<string> Extensions,
     string IconId,
     int Order,
-    string? CommandId = null);
+    string? CommandId = null
+);

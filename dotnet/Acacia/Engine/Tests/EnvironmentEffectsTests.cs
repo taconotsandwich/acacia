@@ -12,5 +12,4 @@ public class EnvironmentEffectsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.EnvironmentEffects = (EnvironmentEffects)16);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.EnvironmentEffects = (EnvironmentEffects)255);
     }
-
 }

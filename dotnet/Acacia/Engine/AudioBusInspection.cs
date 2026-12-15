@@ -1,6 +1,16 @@
 namespace Acacia.Engine;
 
 public sealed record AudioBusInspection(
-    uint Id, string Path, uint? Parent, uint? Vca, float Volume, bool Muted, bool Soloed, bool Paused,
-    AudioMeterInspection Meter, AudioBusCpuCost Cost, IReadOnlyList<AudioVoiceSend> Sends,
-    IReadOnlyList<AudioEffectInspection> Effects);
+    uint Id,
+    string Path,
+    uint? Parent,
+    uint? Vca,
+    float Volume,
+    bool Muted,
+    bool Soloed,
+    bool Paused,
+    AudioMeterInspection Meter,
+    AudioBusCpuCost Cost,
+    IReadOnlyList<AudioVoiceSend> Sends,
+    IReadOnlyList<AudioEffectInspection> Effects
+);

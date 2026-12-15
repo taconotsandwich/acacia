@@ -58,10 +58,12 @@ public class AsyncTests : IDisposable
     [Fact]
     public void Seconds_Rejects_Invalid_Durations()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => global::Acacia.Engine.Acacia.Seconds(-0.01f, TestContext.Current.CancellationToken));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => global::Acacia.Engine.Acacia.Seconds(float.NaN, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            global::Acacia.Engine.Acacia.Seconds(-0.01f, TestContext.Current.CancellationToken)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            global::Acacia.Engine.Acacia.Seconds(float.NaN, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -107,10 +109,12 @@ public class AsyncTests : IDisposable
     [Fact]
     public void Predicate_Awaitables_Reject_Null_Predicates()
     {
-        Assert.Throws<ArgumentNullException>(
-            () => global::Acacia.Engine.Acacia.Until(null!, TestContext.Current.CancellationToken));
-        Assert.Throws<ArgumentNullException>(
-            () => global::Acacia.Engine.Acacia.During(null!, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() =>
+            global::Acacia.Engine.Acacia.Until(null!, TestContext.Current.CancellationToken)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            global::Acacia.Engine.Acacia.During(null!, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -203,9 +207,7 @@ public class AsyncTests : IDisposable
         int survivingInvocations = 0;
         for (int index = 0; index < 1_024; index++)
         {
-            ulong entityBits = index % 4 == 0
-                ? purgedEntity
-                : checked(0x5a00UL + (ulong)index);
+            ulong entityBits = index % 4 == 0 ? purgedEntity : checked(0x5a00UL + (ulong)index);
             var pending = new PendingContinuation(() => true, entityBits);
             if (entityBits == purgedEntity)
                 pending.Register(() => purgedInvocations++);
@@ -333,14 +335,14 @@ public class AsyncTests : IDisposable
     {
         const string scriptName = "Acacia.Engine.Tests.PlayEnterRollback";
         ScriptRuntime.ClearManagedScriptFactories();
-        ScriptRuntime.RegisterManagedScriptFactory(
-            0xACAC1A01UL,
-            0xACAC1A02UL,
-            scriptName,
-            0,
-            static () => new AsyncDestroySchedulingScript());
+        ScriptRuntime.RegisterManagedScriptFactory(0xACAC1A01UL, 0xACAC1A02UL, scriptName, 0, static () =>
+            new AsyncDestroySchedulingScript()
+        );
         typeof(ScriptRuntime)
-            .GetField("_fieldMapLoaded", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+            .GetField(
+                "_fieldMapLoaded",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+            )!
             .SetValue(null, true);
 
         byte[] name = System.Text.Encoding.UTF8.GetBytes(scriptName);
@@ -370,7 +372,8 @@ public class AsyncTests : IDisposable
                     (nint)requestPtr,
                     request.Length,
                     (nint)(&response),
-                    (nint)(&responseLength));
+                    (nint)(&responseLength)
+                );
                 Assert.Equal(-1, result);
             }
 

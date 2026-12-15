@@ -9,7 +9,4 @@ using Acacia.Engine;
 
 namespace Acacia.Editor;
 
-internal sealed record EditorOverlayDeclaration(
-    string Id,
-    string Title,
-    bool DefaultDisplay);
+internal sealed record EditorOverlayDeclaration(string Id, string Title, bool DefaultDisplay);

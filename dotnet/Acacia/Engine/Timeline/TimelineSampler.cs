@@ -29,7 +29,8 @@ public static class TimelineSampler
     public static float ClipLocalTime(TimelineClip clip, float timelineTime)
     {
         ArgumentNullException.ThrowIfNull(clip);
-        if (clip.Duration <= 0f) return 0f;
+        if (clip.Duration <= 0f)
+            return 0f;
 
         float local = (timelineTime - clip.StartTime) * clip.SpeedMultiplier;
         float length = clip.Duration * clip.SpeedMultiplier;
@@ -51,13 +52,16 @@ public static class TimelineSampler
     public static float ClipNormalizedTime(TimelineClip clip, float timelineTime)
     {
         ArgumentNullException.ThrowIfNull(clip);
-        if (clip.Duration <= 0f) return 0f;
+        if (clip.Duration <= 0f)
+            return 0f;
         if (ExtrapolationAt(clip, timelineTime) != ClipExtrapolation.None)
             return ClipLocalTime(clip, timelineTime) / (clip.Duration * clip.SpeedMultiplier);
 
         float local = (timelineTime - clip.StartTime) / clip.Duration;
-        if (local < 0f) return 0f;
-        if (local > 1f) return 1f;
+        if (local < 0f)
+            return 0f;
+        if (local > 1f)
+            return 1f;
         return local;
     }
 
@@ -169,7 +173,8 @@ public static class TimelineSampler
     public static TimelineClip? FindExtrapolatingClip(TimelineTrack track, float timelineTime)
     {
         ArgumentNullException.ThrowIfNull(track);
-        if (float.IsNaN(timelineTime) || timelineTime < 0f) return null;
+        if (float.IsNaN(timelineTime) || timelineTime < 0f)
+            return null;
 
         // The gap runs from the latest clip end at or before the time to the earliest clip
         // start after it.
@@ -177,17 +182,23 @@ public static class TimelineSampler
         float gapEnd = float.PositiveInfinity;
         foreach (var clip in track.Clips)
         {
-            if (clip.Duration <= 0f) continue;
-            if (timelineTime >= clip.StartTime && timelineTime < clip.EndTime) return null;
-            if (clip.EndTime <= timelineTime) gapStart = MathF.Max(gapStart, clip.EndTime);
-            else gapEnd = MathF.Min(gapEnd, clip.StartTime);
+            if (clip.Duration <= 0f)
+                continue;
+            if (timelineTime >= clip.StartTime && timelineTime < clip.EndTime)
+                return null;
+            if (clip.EndTime <= timelineTime)
+                gapStart = MathF.Max(gapStart, clip.EndTime);
+            else
+                gapEnd = MathF.Min(gapEnd, clip.StartTime);
         }
 
         TimelineClip? next = null;
         foreach (var clip in track.Clips)
         {
-            if (clip.EndTime == gapStart && ExtrapolatesAfter(clip)) return clip;
-            if (next is null && clip.StartTime == gapEnd && ExtrapolatesBefore(clip)) next = clip;
+            if (clip.EndTime == gapStart && ExtrapolatesAfter(clip))
+                return clip;
+            if (next is null && clip.StartTime == gapEnd && ExtrapolatesBefore(clip))
+                next = clip;
         }
         return next;
     }
@@ -218,14 +229,15 @@ public static class TimelineSampler
     /// </summary>
     private static ClipExtrapolation ExtrapolationAt(TimelineClip clip, float timelineTime)
     {
-        if (timelineTime < clip.StartTime) return Effective(clip, clip.PreExtrapolation);
-        if (timelineTime >= clip.EndTime) return Effective(clip, clip.PostExtrapolation);
+        if (timelineTime < clip.StartTime)
+            return Effective(clip, clip.PreExtrapolation);
+        if (timelineTime >= clip.EndTime)
+            return Effective(clip, clip.PostExtrapolation);
         return ClipExtrapolation.None;
     }
 
     private static ClipExtrapolation Effective(TimelineClip clip, ClipExtrapolation mode) =>
-        mode is ClipExtrapolation.Hold or ClipExtrapolation.Loop or ClipExtrapolation.PingPong
-        && CanExtrapolate(clip)
+        mode is ClipExtrapolation.Hold or ClipExtrapolation.Loop or ClipExtrapolation.PingPong && CanExtrapolate(clip)
             ? mode
             : ClipExtrapolation.None;
 
@@ -233,7 +245,8 @@ public static class TimelineSampler
     private static float Repeat(float value, float length)
     {
         float wrapped = value % length;
-        if (wrapped < 0f) wrapped += length;
+        if (wrapped < 0f)
+            wrapped += length;
         return wrapped < length ? wrapped : 0f;
     }
 
@@ -255,7 +268,8 @@ public static class TimelineSampler
     public static float Blend(float valueA, float valueB, float weightA, float weightB)
     {
         float total = weightA + weightB;
-        if (total <= 0f) return valueA;
+        if (total <= 0f)
+            return valueA;
         float alpha = weightB / total;
         return valueA + (valueB - valueA) * alpha;
     }
@@ -264,7 +278,8 @@ public static class TimelineSampler
     public static Vector3 Blend(Vector3 valueA, Vector3 valueB, float weightA, float weightB)
     {
         float total = weightA + weightB;
-        if (total <= 0f) return valueA;
+        if (total <= 0f)
+            return valueA;
         float alpha = weightB / total;
         return Vector3.Lerp(valueA, valueB, alpha);
     }
@@ -276,7 +291,8 @@ public static class TimelineSampler
     public static Quaternion Blend(Quaternion valueA, Quaternion valueB, float weightA, float weightB)
     {
         float total = weightA + weightB;
-        if (total <= 0f) return valueA;
+        if (total <= 0f)
+            return valueA;
         float alpha = weightB / total;
         return Quaternion.Slerp(valueA, valueB, alpha);
     }

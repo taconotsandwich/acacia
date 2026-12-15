@@ -26,8 +26,8 @@ namespace Acacia.SourceGenerator
                 return false;
             if (field.DeclaredAccessibility == Accessibility.Public)
                 return true;
-            return SymbolEqualityComparer.Default.Equals(field.ContainingAssembly, consumer) &&
-                HasSerializeField(field);
+            return SymbolEqualityComparer.Default.Equals(field.ContainingAssembly, consumer)
+                && HasSerializeField(field);
         }
 
         /// <summary>
@@ -40,13 +40,16 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol type,
             IAssemblySymbol consumer,
             Func<INamedTypeSymbol, bool>? stopAt = null,
-            bool baseFirst = false)
+            bool baseFirst = false
+        )
         {
             var declaringTypes = new List<List<IFieldSymbol>>();
             var names = new HashSet<string>(StringComparer.Ordinal);
-            for (INamedTypeSymbol? current = type;
-                 current != null && (stopAt == null || !stopAt(current));
-                 current = current.BaseType)
+            for (
+                INamedTypeSymbol? current = type;
+                current != null && (stopAt == null || !stopAt(current));
+                current = current.BaseType
+            )
             {
                 var declared = new List<IFieldSymbol>();
                 foreach (ISymbol member in current.GetMembers())
@@ -69,9 +72,11 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static IFieldSymbol? FindHidingField(INamedTypeSymbol from, IFieldSymbol field)
         {
-            for (INamedTypeSymbol? current = from;
-                 current != null && !SymbolEqualityComparer.Default.Equals(current, field.ContainingType);
-                 current = current.BaseType)
+            for (
+                INamedTypeSymbol? current = from;
+                current != null && !SymbolEqualityComparer.Default.Equals(current, field.ContainingType);
+                current = current.BaseType
+            )
             {
                 foreach (ISymbol member in current.GetMembers(field.Name))
                 {
@@ -84,7 +89,9 @@ namespace Acacia.SourceGenerator
 
         /// <summary>True when <paramref name="symbol"/> carries <c>[Acacia.Engine.SerializeField]</c>.</summary>
         internal static bool HasSerializeField(ISymbol symbol) =>
-            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactEngineType(attribute, "SerializeFieldAttribute"));
+            GeneratorTypes.HasAttribute(symbol, attribute =>
+                GeneratorTypes.IsExactEngineType(attribute, "SerializeFieldAttribute")
+            );
 
         /// <summary>
         /// True when <paramref name="symbol"/> carries <c>[System.NonSerialized]</c>. On a field
@@ -93,15 +100,17 @@ namespace Acacia.SourceGenerator
         /// field's metadata row decides.
         /// </summary>
         internal static bool HasNonSerialized(ISymbol symbol) =>
-            GeneratorTypes.HasAttribute(symbol, attribute => GeneratorTypes.IsExactSystemType(attribute, "NonSerializedAttribute")) ||
-            (symbol is IFieldSymbol field && IsNotSerializedInMetadata(field.OriginalDefinition));
+            GeneratorTypes.HasAttribute(symbol, attribute =>
+                GeneratorTypes.IsExactSystemType(attribute, "NonSerializedAttribute")
+            ) || (symbol is IFieldSymbol field && IsNotSerializedInMetadata(field.OriginalDefinition));
 
         private static bool IsNotSerializedInMetadata(IFieldSymbol field)
         {
             ModuleMetadata? metadata = field.ContainingModule?.GetMetadata();
             if (metadata == null || field.MetadataToken == 0)
                 return false;
-            FieldDefinition definition = metadata.GetMetadataReader()
+            FieldDefinition definition = metadata
+                .GetMetadataReader()
                 .GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(field.MetadataToken));
             return (definition.Attributes & FieldAttributes.NotSerialized) != 0;
         }

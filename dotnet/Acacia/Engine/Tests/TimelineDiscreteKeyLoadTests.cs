@@ -39,7 +39,11 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
     [InlineData(Mode, "\"1\"", "'value' must name a declared PropertyTrackLampMode member (got '1')")]
     [InlineData(Mode, "\"Off, On\"", "'value' must name a declared PropertyTrackLampMode member (got 'Off, On')")]
     [InlineData(Mode, "\" On\"", "'value' must name a declared PropertyTrackLampMode member (got ' On')")]
-    [InlineData(Mode, "\"" + GlowId + "\"", "'value' must name a declared PropertyTrackLampMode member (got '" + GlowId + "')")]
+    [InlineData(
+        Mode,
+        "\"" + GlowId + "\"",
+        "'value' must name a declared PropertyTrackLampMode member (got '" + GlowId + "')"
+    )]
     [InlineData(Glow, "1", "'value' must be a string (got System.Int64)")]
     [InlineData(Glow, "\"project://glow.asset\"", "invalid value asset id 'project://glow.asset'")]
     [InlineData(Glow, "\"Blinking\"", "invalid value asset id 'Blinking'")]
@@ -63,7 +67,8 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
 
             Assert.Equal(
                 $"timeline TOML: 'interpolation' must be Step for a discrete value (got '{shown}')",
-                FailOnBothPaths(toml));
+                FailOnBothPaths(toml)
+            );
         }
     }
 
@@ -74,11 +79,18 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
     {
         Assert.True(LoadOnlyKey<bool>(Lit, "true", clipSetting));
         Assert.Equal(int.MinValue, LoadOnlyKey<int>(Level, "-2147483648", clipSetting));
-        Assert.Equal(PropertyTrackLampMode.Blinking, LoadOnlyKey<PropertyTrackLampMode>(Mode, "\"Blinking\"", clipSetting));
+        Assert.Equal(
+            PropertyTrackLampMode.Blinking,
+            LoadOnlyKey<PropertyTrackLampMode>(Mode, "\"Blinking\"", clipSetting)
+        );
         Assert.Equal(
             AssetRef<PropertyTrackGlow>.Parse(GlowId),
-            LoadOnlyKey<AssetRef<PropertyTrackGlow>>(Glow, "\"" + GlowId + "\"", clipSetting));
-        Assert.Equal(AssetRef<PropertyTrackGlow>.Empty, LoadOnlyKey<AssetRef<PropertyTrackGlow>>(Glow, "\"\"", clipSetting));
+            LoadOnlyKey<AssetRef<PropertyTrackGlow>>(Glow, "\"" + GlowId + "\"", clipSetting)
+        );
+        Assert.Equal(
+            AssetRef<PropertyTrackGlow>.Empty,
+            LoadOnlyKey<AssetRef<PropertyTrackGlow>>(Glow, "\"\"", clipSetting)
+        );
     }
 
     [Fact]
@@ -86,10 +98,16 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
     {
         var mode = Assert.Throws<ArgumentException>(() =>
             TimelineRegistry.RegisterPropertyTrack<SilentBinder<PropertyTrackLampMode>, PropertyTrackLampMode>(
-                "Tests.ModeWithoutReader", new TrackTypeId(71001)));
+                "Tests.ModeWithoutReader",
+                new TrackTypeId(71001)
+            )
+        );
         var text = Assert.Throws<ArgumentException>(() =>
             TimelineRegistry.RegisterPropertyTrack<SilentBinder<string>, string>(
-                "Tests.TextWithoutReader", new TrackTypeId(71002)));
+                "Tests.TextWithoutReader",
+                new TrackTypeId(71002)
+            )
+        );
 
         Assert.Equal("TValue", mode.ParamName);
         Assert.Equal("TValue", text.ParamName);
@@ -120,7 +138,8 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
 
         var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
         var baked = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         Assert.Equal(text.Message, baked.Message);
         return text.Message;
@@ -135,7 +154,9 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
         string toml = TimelineAuthoredDocuments.OneKeyframe(trackType, value, clipSetting);
         using var handle = Assets.Load(AssetRef<TimelineAsset>.From(TimelineAuthoredDocuments.Cache(toml)));
         Assert.True(handle.IsLoaded, handle.Error);
-        var baked = Assert.IsType<TimelineCurveClip<T>>(Assert.Single(Assert.Single(handle.Asset.Timeline!.Tracks).Clips));
+        var baked = Assert.IsType<TimelineCurveClip<T>>(
+            Assert.Single(Assert.Single(handle.Asset.Timeline!.Tracks).Clips)
+        );
 
         Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
         document.Remove("type");

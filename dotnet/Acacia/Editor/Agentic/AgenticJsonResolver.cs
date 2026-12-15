@@ -14,11 +14,15 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
 
     public JsonTypeInfo? GetTypeInfo(Type type, JsonSerializerOptions options)
     {
-        if (!type.IsCollectible) return shared.GetTypeInfo(type, options);
+        if (!type.IsCollectible)
+            return shared.GetTypeInfo(type, options);
         var info = JsonTypeInfo.CreateJsonTypeInfo(type, options);
         if (info.Kind == JsonTypeInfoKind.Object)
-            return (JsonTypeInfo)typeof(AgenticJsonResolver).GetMethod(nameof(ObjectInfo), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(type).Invoke(null, [options])!;
+            return (JsonTypeInfo)
+                typeof(AgenticJsonResolver)
+                    .GetMethod(nameof(ObjectInfo), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(type)
+                    .Invoke(null, [options])!;
         if (info.Kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary)
         {
             var concrete = type;
@@ -27,8 +31,13 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
                 var generic = type.GetGenericTypeDefinition();
                 if (generic == typeof(IDictionary<,>) || generic == typeof(IReadOnlyDictionary<,>))
                     concrete = typeof(Dictionary<,>).MakeGenericType(type.GenericTypeArguments);
-                else if (generic == typeof(IEnumerable<>) || generic == typeof(ICollection<>) || generic == typeof(IList<>)
-                    || generic == typeof(IReadOnlyCollection<>) || generic == typeof(IReadOnlyList<>))
+                else if (
+                    generic == typeof(IEnumerable<>)
+                    || generic == typeof(ICollection<>)
+                    || generic == typeof(IList<>)
+                    || generic == typeof(IReadOnlyCollection<>)
+                    || generic == typeof(IReadOnlyList<>)
+                )
                     concrete = typeof(List<>).MakeGenericType(type.GenericTypeArguments);
             }
             if (concrete.GetConstructor(Type.EmptyTypes) is { } constructor)
@@ -37,32 +46,52 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
         return info;
     }
 
-    private static JsonTypeInfo<T> ObjectInfo<T>(JsonSerializerOptions options) where T : notnull
+    private static JsonTypeInfo<T> ObjectInfo<T>(JsonSerializerOptions options)
+        where T : notnull
     {
         var type = typeof(T);
         var constructors = type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        var constructor = constructors.SingleOrDefault(candidate => candidate.IsDefined(typeof(JsonConstructorAttribute)))
-            ?? type.GetConstructor(Type.EmptyTypes);
+        var constructor = constructors.SingleOrDefault(candidate =>
+            candidate.IsDefined(typeof(JsonConstructorAttribute))
+        ) ?? type.GetConstructor(Type.EmptyTypes);
         var publicConstructors = constructors.Where(candidate => candidate.IsPublic).ToArray();
-        if (constructor is null && !type.IsValueType && publicConstructors.Length == 1) constructor = publicConstructors[0];
+        if (constructor is null && !type.IsValueType && publicConstructors.Length == 1)
+            constructor = publicConstructors[0];
         var parameters = constructor?.GetParameters() ?? [];
         var nullability = new NullabilityInfoContext();
-        return JsonMetadataServices.CreateObjectInfo<T>(options, new JsonObjectInfoValues<T>
-        {
-            ObjectCreator = parameters.Length != 0 ? null : constructor is not null
-                ? () => (T)constructor.Invoke(null) : type.IsValueType ? () => default! : null,
-            ObjectWithParameterizedConstructorCreator = parameters.Length == 0 ? null : values => (T)constructor!.Invoke(values[..parameters.Length]),
-            ConstructorParameterMetadataInitializer = () => parameters.Select(parameter => new JsonParameterInfoValues
+        return JsonMetadataServices.CreateObjectInfo<T>(
+            options,
+            new JsonObjectInfoValues<T>
             {
-                Name = parameter.Name!, ParameterType = parameter.ParameterType, Position = parameter.Position,
-                HasDefaultValue = parameter.HasDefaultValue, DefaultValue = parameter.HasDefaultValue ? parameter.DefaultValue : null,
-                IsNullable = nullability.Create(parameter).ReadState != NullabilityState.NotNull,
-            }).ToArray(),
-            PropertyMetadataInitializer = _ => Properties(type, options, nullability),
-        });
+                ObjectCreator =
+                    parameters.Length != 0 ? null
+                    : constructor is not null ? () => (T)constructor.Invoke(null)
+                    : type.IsValueType ? () => default!
+                    : null,
+                ObjectWithParameterizedConstructorCreator =
+                    parameters.Length == 0 ? null : values => (T)constructor!.Invoke(values[..parameters.Length]),
+                ConstructorParameterMetadataInitializer = () =>
+                    parameters
+                        .Select(parameter => new JsonParameterInfoValues
+                        {
+                            Name = parameter.Name!,
+                            ParameterType = parameter.ParameterType,
+                            Position = parameter.Position,
+                            HasDefaultValue = parameter.HasDefaultValue,
+                            DefaultValue = parameter.HasDefaultValue ? parameter.DefaultValue : null,
+                            IsNullable = nullability.Create(parameter).ReadState != NullabilityState.NotNull,
+                        })
+                        .ToArray(),
+                PropertyMetadataInitializer = _ => Properties(type, options, nullability),
+            }
+        );
     }
 
-    private static JsonPropertyInfo[] Properties(Type type, JsonSerializerOptions options, NullabilityInfoContext nullability)
+    private static JsonPropertyInfo[] Properties(
+        Type type,
+        JsonSerializerOptions options,
+        NullabilityInfoContext nullability
+    )
     {
         var properties = new List<JsonPropertyInfo>();
         foreach (var member in type.GetMembers(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -73,9 +102,13 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
             Action<object, object?>? set;
             var include = member.IsDefined(typeof(JsonIncludeAttribute));
             var ignore = member.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition;
-            if (ignore == JsonIgnoreCondition.Always) continue;
-            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0
-                && (include || property.GetMethod?.IsPublic == true || property.SetMethod?.IsPublic == true))
+            if (ignore == JsonIgnoreCondition.Always)
+                continue;
+            if (
+                member is PropertyInfo property
+                && property.GetIndexParameters().Length == 0
+                && (include || property.GetMethod?.IsPublic == true || property.SetMethod?.IsPublic == true)
+            )
             {
                 memberType = property.PropertyType;
                 nullable = nullability.Create(property);
@@ -89,10 +122,15 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
                 get = field.GetValue;
                 set = field.IsInitOnly ? null : field.SetValue;
             }
-            else continue;
-            var info = (JsonPropertyInfo)typeof(AgenticJsonResolver).GetMethod(nameof(Property), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(memberType).Invoke(null, [options, member, get, set, ignore])!;
-            info.IsRequired = member.IsDefined(typeof(JsonRequiredAttribute)) || member.IsDefined(typeof(RequiredMemberAttribute));
+            else
+                continue;
+            var info = (JsonPropertyInfo)
+                typeof(AgenticJsonResolver)
+                    .GetMethod(nameof(Property), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(memberType)
+                    .Invoke(null, [options, member, get, set, ignore])!;
+            info.IsRequired =
+                member.IsDefined(typeof(JsonRequiredAttribute)) || member.IsDefined(typeof(RequiredMemberAttribute));
             info.IsGetNullable = nullable.ReadState != NullabilityState.NotNull;
             info.IsSetNullable = nullable.WriteState != NullabilityState.NotNull;
             properties.Add(info);
@@ -100,15 +138,26 @@ internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
         return properties.ToArray();
     }
 
-    private static JsonPropertyInfo Property<T>(JsonSerializerOptions options, MemberInfo member,
-        Func<object, object?>? get, Action<object, object?>? set, JsonIgnoreCondition? ignore) =>
-        JsonMetadataServices.CreatePropertyInfo(options, new JsonPropertyInfoValues<T>
-        {
-            IsProperty = member is PropertyInfo, IsPublic = true, HasJsonInclude = member.IsDefined(typeof(JsonIncludeAttribute)),
-            DeclaringType = member.DeclaringType!, PropertyName = member.Name,
-            JsonPropertyName = member.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name,
-            Getter = get is null ? null : target => (T)get(target)!,
-            Setter = set is null ? null : (target, value) => set(target, value),
-            IgnoreCondition = ignore,
-        });
+    private static JsonPropertyInfo Property<T>(
+        JsonSerializerOptions options,
+        MemberInfo member,
+        Func<object, object?>? get,
+        Action<object, object?>? set,
+        JsonIgnoreCondition? ignore
+    ) =>
+        JsonMetadataServices.CreatePropertyInfo(
+            options,
+            new JsonPropertyInfoValues<T>
+            {
+                IsProperty = member is PropertyInfo,
+                IsPublic = true,
+                HasJsonInclude = member.IsDefined(typeof(JsonIncludeAttribute)),
+                DeclaringType = member.DeclaringType!,
+                PropertyName = member.Name,
+                JsonPropertyName = member.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name,
+                Getter = get is null ? null : target => (T)get(target)!,
+                Setter = set is null ? null : (target, value) => set(target, value),
+                IgnoreCondition = ignore,
+            }
+        );
 }

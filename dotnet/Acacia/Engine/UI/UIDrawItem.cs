@@ -26,7 +26,8 @@ public readonly record struct UIDrawItem(
     float StrokeWidth,
     float FontSize,
     string Data,
-    UIFillRule FillRule = UIFillRule.NonZero)
+    UIFillRule FillRule = UIFillRule.NonZero
+)
 {
     /// <summary>SVG path data placed at <paramref name="origin"/>, filled and then stroked.</summary>
     public static UIDrawItem Path(
@@ -35,8 +36,8 @@ public readonly record struct UIDrawItem(
         Color fill,
         Color stroke = default,
         float strokeWidth = 0,
-        UIFillRule fillRule = UIFillRule.NonZero) =>
-        new(UIDrawKind.Path, new Vector4(origin, 0, 0), fill, stroke, strokeWidth, 0, data, fillRule);
+        UIFillRule fillRule = UIFillRule.NonZero
+    ) => new(UIDrawKind.Path, new Vector4(origin, 0, 0), fill, stroke, strokeWidth, 0, data, fillRule);
 
     /// <summary>A rectangle of <paramref name="bounds"/>, filled and then stroked.</summary>
     public static UIDrawItem Rect(Vector4 bounds, Color fill, Color stroke = default, float strokeWidth = 0) =>

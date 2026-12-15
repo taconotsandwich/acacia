@@ -25,9 +25,7 @@ public readonly struct InputIntent
     public readonly uint? DeviceId;
 
     internal InputIntent(IntentEntry entry)
-        : this(entry, ReadOnlySpan<byte>.Empty)
-    {
-    }
+        : this(entry, ReadOnlySpan<byte>.Empty) { }
 
     internal InputIntent(IntentEntry entry, ReadOnlySpan<byte> payloadBuffer)
     {
@@ -36,7 +34,11 @@ public readonly struct InputIntent
         InputGuards.RequireBoolByte(entry.CustomActuated, nameof(entry));
         RuntimeReferenceGuards.RequireFinite(entry.Timestamp, nameof(entry));
         if (entry.Timestamp < 0.0)
-            throw new ArgumentOutOfRangeException(nameof(entry), entry.Timestamp, "Input intent timestamp must be non-negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(entry),
+                entry.Timestamp,
+                "Input intent timestamp must be non-negative."
+            );
         ActionId = entry.ActionId;
         Phase = entry.Phase;
         ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, entry.PayloadOffset, entry.PayloadLen);
@@ -52,7 +54,8 @@ public readonly struct InputIntent
             entry.CustomTypeId,
             entry.CustomSchemaHash,
             payload,
-            entry.CustomActuated != 0);
+            entry.CustomActuated != 0
+        );
         Timestamp = TimeSpan.FromSeconds(entry.Timestamp);
         Frame = entry.Frame;
         Sequence = entry.Sequence;
@@ -64,7 +67,11 @@ public readonly struct InputIntent
         if (offset == -1 && length == 0)
             return ReadOnlySpan<byte>.Empty;
         if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
-            throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
+            throw new ArgumentOutOfRangeException(
+                nameof(length),
+                length,
+                "Input payload range is outside the provided buffer."
+            );
         if (length == 0)
             return ReadOnlySpan<byte>.Empty;
 

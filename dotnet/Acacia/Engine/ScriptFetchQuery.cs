@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptFetchQuery(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptFetchQuery(
     ulong KnownOwnerRevision,
     uint FieldIdsOffset,
     ushort FieldCount,
-    ScriptFetchFlags Flags);
+    ScriptFetchFlags Flags
+);

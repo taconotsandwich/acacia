@@ -6,6 +6,9 @@ namespace Acacia.Engine.Tests;
 [Serializable]
 public sealed class TargetSave
 {
-    [Reference] public List<QuestState> quests = new();
-    [FormerlyNamed("aTarget"), Reference] public QuestState? zTarget;
+    [Reference]
+    public List<QuestState> quests = new();
+
+    [FormerlyNamed("aTarget"), Reference]
+    public QuestState? zTarget;
 }

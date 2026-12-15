@@ -5,7 +5,9 @@ public struct TreeRange<T>
 {
     public T min;
     public T max;
-    [SerializeField] private T step;
+
+    [SerializeField]
+    private T step;
 
     public T Step
     {

@@ -33,7 +33,8 @@ internal sealed partial class ScriptCollectionCodec<T>
         byte tag,
         Func<Guid, T> resolveReference,
         Func<T, Guid> extractReference,
-        bool requireResolvedHashReferences)
+        bool requireResolvedHashReferences
+    )
     {
         Tag = tag;
         _fixedSize = 16;
@@ -45,7 +46,8 @@ internal sealed partial class ScriptCollectionCodec<T>
     private ScriptCollectionCodec(
         Func<T, byte[]> encodeAggregate,
         Func<byte[], T> decodeAggregate,
-        bool requireResolvedHashReferences)
+        bool requireResolvedHashReferences
+    )
     {
         Tag = AggregateTag;
         _encodeAggregate = encodeAggregate;
@@ -56,7 +58,8 @@ internal sealed partial class ScriptCollectionCodec<T>
     private ScriptCollectionCodec(
         AcaciaReferenceValueEncoder<T> encodeAggregate,
         AcaciaReferenceAggregateDecoder<T> decodeAggregate,
-        bool requireResolvedHashReferences)
+        bool requireResolvedHashReferences
+    )
     {
         Tag = AggregateTag;
         _encodeReferenceAggregate = encodeAggregate;
@@ -81,33 +84,23 @@ internal sealed partial class ScriptCollectionCodec<T>
 
     internal bool IsReferenceRid => _isReferenceRid;
 
-    internal bool RequiresReferenceContext =>
-        _isReferenceRid || _encodeReferenceAggregate is not null;
+    internal bool RequiresReferenceContext => _isReferenceRid || _encodeReferenceAggregate is not null;
 
-    internal IEqualityComparer<T> Comparer => _isReferenceRid
-        ? new ReferenceIdentityComparer(null)
+    internal IEqualityComparer<T> Comparer =>
+        _isReferenceRid ? new ReferenceIdentityComparer(null)
         : _encodeReferenceAggregate is not null
-            ? new ReferenceAggregateWireComparer(
-                _encodeReferenceAggregate,
-                guard: null,
-                _requireResolvedHashReferences)
-        : _encodeAggregate == null
-            ? EqualityComparer<T>.Default
-            : new AggregateWireComparer(_encodeAggregate, null, _requireResolvedHashReferences);
+            ? new ReferenceAggregateWireComparer(_encodeReferenceAggregate, guard: null, _requireResolvedHashReferences)
+        : _encodeAggregate == null ? EqualityComparer<T>.Default
+        : new AggregateWireComparer(_encodeAggregate, null, _requireResolvedHashReferences);
 
     internal IEqualityComparer<T> CreateGuardedComparer(Action guard)
     {
         ArgumentNullException.ThrowIfNull(guard);
-        return _isReferenceRid
-            ? new ReferenceIdentityComparer(guard)
+        return _isReferenceRid ? new ReferenceIdentityComparer(guard)
             : _encodeReferenceAggregate is not null
-                ? new ReferenceAggregateWireComparer(
-                    _encodeReferenceAggregate,
-                    guard,
-                    _requireResolvedHashReferences)
-            : _encodeAggregate == null
-                ? EqualityComparer<T>.Default
-                : new AggregateWireComparer(_encodeAggregate, guard, _requireResolvedHashReferences);
+                ? new ReferenceAggregateWireComparer(_encodeReferenceAggregate, guard, _requireResolvedHashReferences)
+            : _encodeAggregate == null ? EqualityComparer<T>.Default
+            : new AggregateWireComparer(_encodeAggregate, guard, _requireResolvedHashReferences);
     }
 
     internal static ScriptCollectionCodec<T> CreateValue(byte tag)
@@ -116,24 +109,30 @@ internal sealed partial class ScriptCollectionCodec<T>
         {
             if (typeof(T) != typeof(string))
                 throw new InvalidOperationException(
-                    $"Dynamic collection tag {StringTag} requires System.String, not {typeof(T).FullName}.");
+                    $"Dynamic collection tag {StringTag} requires System.String, not {typeof(T).FullName}."
+                );
             return new ScriptCollectionCodec<T>(tag, fixedSize: 0);
         }
 
         int size = FixedSizeForTag(tag);
         if (tag is AssetRefTag or NodeRefTag)
             throw new InvalidOperationException(
-                $"Reference collection tag {tag} requires a reference-specialized shim factory.");
+                $"Reference collection tag {tag} requires a reference-specialized shim factory."
+            );
         Type actualType = typeof(T).IsEnum ? Enum.GetUnderlyingType(typeof(T)) : typeof(T);
         Type expectedType = ClrTypeForTag(tag);
         if (actualType != expectedType)
             throw new InvalidOperationException(
-                $"Dynamic collection tag {tag} requires {expectedType.FullName}, not {typeof(T).FullName}.");
+                $"Dynamic collection tag {tag} requires {expectedType.FullName}, not {typeof(T).FullName}."
+            );
         if (Unsafe.SizeOf<T>() != size)
             throw new InvalidOperationException(
-                $"Dynamic collection tag {tag} has width {size}, but {typeof(T).FullName} has width {Unsafe.SizeOf<T>()}.");
+                $"Dynamic collection tag {tag} has width {size}, but {typeof(T).FullName} has width {Unsafe.SizeOf<T>()}."
+            );
         if (!BitConverter.IsLittleEndian)
-            throw new PlatformNotSupportedException("Acacia dynamic collection scalars require a little-endian runtime.");
+            throw new PlatformNotSupportedException(
+                "Acacia dynamic collection scalars require a little-endian runtime."
+            );
         return new ScriptCollectionCodec<T>(tag, size);
     }
 
@@ -141,43 +140,36 @@ internal sealed partial class ScriptCollectionCodec<T>
         byte tag,
         Func<Guid, T> resolveReference,
         Func<T, Guid> extractReference,
-        bool requireResolvedHashReferences = false)
+        bool requireResolvedHashReferences = false
+    )
     {
         if (tag is not AssetRefTag and not NodeRefTag)
             throw new ArgumentOutOfRangeException(nameof(tag), tag, "Reference collections require tag 17 or 18.");
-        return new ScriptCollectionCodec<T>(
-            tag,
-            resolveReference,
-            extractReference,
-            requireResolvedHashReferences);
+        return new ScriptCollectionCodec<T>(tag, resolveReference, extractReference, requireResolvedHashReferences);
     }
 
     internal static ScriptCollectionCodec<T> CreateAggregate(
         Func<T, byte[]> encodeAggregate,
         Func<byte[], T> decodeAggregate,
-        bool requireResolvedHashReferences = false)
+        bool requireResolvedHashReferences = false
+    )
     {
         ArgumentNullException.ThrowIfNull(encodeAggregate);
         ArgumentNullException.ThrowIfNull(decodeAggregate);
         RequireAggregateType();
-        return new ScriptCollectionCodec<T>(
-            encodeAggregate,
-            decodeAggregate,
-            requireResolvedHashReferences);
+        return new ScriptCollectionCodec<T>(encodeAggregate, decodeAggregate, requireResolvedHashReferences);
     }
 
     internal static ScriptCollectionCodec<T> CreateReferenceAggregate(
         AcaciaReferenceValueEncoder<T> encodeAggregate,
         AcaciaReferenceAggregateDecoder<T> decodeAggregate,
-        bool requireResolvedHashReferences = false)
+        bool requireResolvedHashReferences = false
+    )
     {
         ArgumentNullException.ThrowIfNull(encodeAggregate);
         ArgumentNullException.ThrowIfNull(decodeAggregate);
         RequireAggregateType();
-        return new ScriptCollectionCodec<T>(
-            encodeAggregate,
-            decodeAggregate,
-            requireResolvedHashReferences);
+        return new ScriptCollectionCodec<T>(encodeAggregate, decodeAggregate, requireResolvedHashReferences);
     }
 
     internal static ScriptCollectionCodec<T> CreateReferenceRid()
@@ -185,7 +177,8 @@ internal sealed partial class ScriptCollectionCodec<T>
         if (typeof(T).IsValueType)
         {
             throw new InvalidOperationException(
-                $"Serialized RID collections require a reference contract type, not {typeof(T).FullName}.");
+                $"Serialized RID collections require a reference contract type, not {typeof(T).FullName}."
+            );
         }
         return new ScriptCollectionCodec<T>(isReferenceRid: true);
     }
@@ -195,7 +188,8 @@ internal sealed partial class ScriptCollectionCodec<T>
         if (RequiresReferenceContext)
         {
             throw new InvalidOperationException(
-                "RID-bearing collection values require a reference-owner mutation context.");
+                "RID-bearing collection values require a reference-owner mutation context."
+            );
         }
         if (_encodeAggregate != null)
             return EncodeAggregateValue(value);
@@ -218,7 +212,8 @@ internal sealed partial class ScriptCollectionCodec<T>
         if (RequiresReferenceContext)
         {
             throw new InvalidOperationException(
-                "RID-bearing collection values require a reference-owner resolution context.");
+                "RID-bearing collection values require a reference-owner resolution context."
+            );
         }
         if (_decodeAggregate != null)
             return DecodeAggregateValue(bytes);
@@ -238,20 +233,18 @@ internal sealed partial class ScriptCollectionCodec<T>
         return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(bytes));
     }
 
-    internal T Decode(
-        ReadOnlySpan<byte> bytes,
-        AcaciaReferenceValueResolver resolver)
+    internal T Decode(ReadOnlySpan<byte> bytes, AcaciaReferenceValueResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         if (_decodeReferenceAggregate is null)
         {
             throw new InvalidOperationException(
-                $"Collection codec for {typeof(T).FullName} is not a RID-bearing aggregate codec.");
+                $"Collection codec for {typeof(T).FullName} is not a RID-bearing aggregate codec."
+            );
         }
         byte[] payload = ValidateAggregatePayload(bytes.ToArray());
         return _requireResolvedHashReferences
-            ? AcaciaScript.WithHashReferenceScope(() =>
-                _decodeReferenceAggregate(payload, resolver))
+            ? AcaciaScript.WithHashReferenceScope(() => _decodeReferenceAggregate(payload, resolver))
             : _decodeReferenceAggregate(payload, resolver);
     }
 
@@ -264,7 +257,8 @@ internal sealed partial class ScriptCollectionCodec<T>
             if (referenceId > ReferenceAttachment.MaxReferenceId)
             {
                 throw new InvalidOperationException(
-                    $"A serialized RID collection element contains invalid RID {referenceId}.");
+                    $"A serialized RID collection element contains invalid RID {referenceId}."
+                );
             }
             return sizeof(ulong);
         }
@@ -278,7 +272,8 @@ internal sealed partial class ScriptCollectionCodec<T>
             if (bodyLength < 0)
             {
                 throw new InvalidOperationException(
-                    $"Dynamic collection element tag {Tag} has invalid body length {bodyLength}.");
+                    $"Dynamic collection element tag {Tag} has invalid body length {bodyLength}."
+                );
             }
             int totalLength = checked(sizeof(int) + bodyLength);
             RequireAvailable(bytes, totalLength);
@@ -290,9 +285,7 @@ internal sealed partial class ScriptCollectionCodec<T>
                 }
                 catch (DecoderFallbackException error)
                 {
-                    throw new InvalidOperationException(
-                        "Dynamic collection string is not valid UTF-8.",
-                        error);
+                    throw new InvalidOperationException("Dynamic collection string is not valid UTF-8.", error);
                 }
             }
             return totalLength;
@@ -329,9 +322,7 @@ internal sealed partial class ScriptCollectionCodec<T>
         writer.WriteSerializedBytes(Encode(value));
     }
 
-    internal byte[] EncodeDetachedValue(
-        AcaciaReferenceValueWriter owner,
-        T value)
+    internal byte[] EncodeDetachedValue(AcaciaReferenceValueWriter owner, T value)
     {
         ArgumentNullException.ThrowIfNull(owner);
         AcaciaReferenceValueWriter nested = owner.CreateNested();

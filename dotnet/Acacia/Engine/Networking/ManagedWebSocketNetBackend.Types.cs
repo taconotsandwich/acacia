@@ -10,8 +10,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         private readonly Queue<SharedOutboundFrame> _sendQueue = new();
         private readonly CancellationTokenSource _sendCancellation;
         private readonly CancellationToken _sendToken;
-        private readonly TaskCompletionSource<bool> _removed = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _removed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _sendCancellationDisposed;
         private int _localDisconnectStarted;
         private bool _sendPumpActive;
@@ -23,7 +22,8 @@ internal sealed partial class ManagedWebSocketNetBackend
             WebSocket socket,
             long generation,
             CancellationToken cancellationToken,
-            JoinTicketIdentity? identity)
+            JoinTicketIdentity? identity
+        )
         {
             Id = id;
             Socket = socket;
@@ -41,8 +41,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         public bool IsLocalDisconnectStarted => Volatile.Read(ref _localDisconnectStarted) != 0;
         public Task Removed => _removed.Task;
 
-        public bool TryBeginLocalDisconnect() =>
-            Interlocked.CompareExchange(ref _localDisconnectStarted, 1, 0) == 0;
+        public bool TryBeginLocalDisconnect() => Interlocked.CompareExchange(ref _localDisconnectStarted, 1, 0) == 0;
 
         public void MarkRemoved() => _removed.TrySetResult(true);
 
@@ -61,8 +60,10 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             lock (_sendQueueLock)
             {
-                if (_pendingSendCount >= MaxPendingSendCount
-                    || frame.PayloadBytes > MaxPendingSendBytes - _pendingSendBytes)
+                if (
+                    _pendingSendCount >= MaxPendingSendCount
+                    || frame.PayloadBytes > MaxPendingSendBytes - _pendingSendBytes
+                )
                 {
                     throw new InvalidOperationException("WebSocket peer send reservation changed during enqueue.");
                 }
@@ -95,9 +96,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             lock (_sendQueueLock)
             {
-                if (_pendingSendCount <= 0
-                    || payloadBytes < 0
-                    || payloadBytes > _pendingSendBytes)
+                if (_pendingSendCount <= 0 || payloadBytes < 0 || payloadBytes > _pendingSendBytes)
                 {
                     throw new InvalidOperationException("WebSocket peer send accounting underflowed.");
                 }
@@ -128,8 +127,14 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             if (Interlocked.Exchange(ref _sendCancellationDisposed, 1) != 0)
                 return;
-            try { _sendCancellation.Cancel(); }
-            finally { _sendCancellation.Dispose(); }
+            try
+            {
+                _sendCancellation.Cancel();
+            }
+            finally
+            {
+                _sendCancellation.Dispose();
+            }
         }
     }
 
@@ -168,7 +173,5 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     private readonly record struct ManagedIncoming(ClientId From, ChannelKind Channel, byte[] Payload);
 
-    private sealed class NetworkAuthenticationRejectedException : Exception
-    {
-    }
+    private sealed class NetworkAuthenticationRejectedException : Exception { }
 }

@@ -9,7 +9,8 @@ internal sealed class ScriptReferenceCapturedPatch
         string fieldName,
         int fixedOffset,
         ImmutableArray<byte> expectedPrevious,
-        ReadOnlySpan<byte> detachedReplacement)
+        ReadOnlySpan<byte> detachedReplacement
+    )
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));

@@ -12,15 +12,12 @@ public sealed class ZoneGeometry2D : IDisposable
 
     private ZoneGeometry2D(ulong handle) => _handle = handle;
 
-    private ulong Handle => _disposed || _handle == 0
-        ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
-        : _handle;
+    private ulong Handle =>
+        _disposed || _handle == 0
+            ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
+            : _handle;
 
-    public static unsafe ZoneGeometry2D Prepare(
-        ZoneShape2D shape,
-        Vector2 translation,
-        float rotation,
-        Vector2 scale)
+    public static unsafe ZoneGeometry2D Prepare(ZoneShape2D shape, Vector2 translation, float rotation, Vector2 scale)
     {
         ArgumentNullException.ThrowIfNull(shape);
         shape.Validate();
@@ -60,17 +57,20 @@ public sealed class ZoneGeometry2D : IDisposable
         ulong handle = 0;
         fixed (Vector2* ptsPtr = points)
         {
-            ZoneNative.Check(NativeMethods.acacia_zone_geometry2d_prepare(
-                tag,
-                size,
-                radius,
-                halfHeight,
-                (IntPtr)ptsPtr,
-                (uint)points.Length,
-                new Vec2 { X = translation.X, Y = translation.Y },
-                rotation,
-                new Vec2 { X = scale.X, Y = scale.Y },
-                (IntPtr)(&handle)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_geometry2d_prepare(
+                    tag,
+                    size,
+                    radius,
+                    halfHeight,
+                    (IntPtr)ptsPtr,
+                    (uint)points.Length,
+                    new Vec2 { X = translation.X, Y = translation.Y },
+                    rotation,
+                    new Vec2 { X = scale.X, Y = scale.Y },
+                    (IntPtr)(&handle)
+                )
+            );
         }
         return new ZoneGeometry2D(handle);
     }
@@ -80,14 +80,10 @@ public sealed class ZoneGeometry2D : IDisposable
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
             throw new ZoneError(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
         FfiZoneProjection2D proj = default;
-        ZoneNative.Check(NativeMethods.acacia_zone_geometry2d_project(
-            Handle,
-            new Vec2 { X = point.X, Y = point.Y },
-            (IntPtr)(&proj)));
-        return new ZoneProjection2D(
-            new Vector2(proj.Point.X, proj.Point.Y),
-            proj.Inside != 0,
-            proj.Distance);
+        ZoneNative.Check(
+            NativeMethods.acacia_zone_geometry2d_project(Handle, new Vec2 { X = point.X, Y = point.Y }, (IntPtr)(&proj))
+        );
+        return new ZoneProjection2D(new Vector2(proj.Point.X, proj.Point.Y), proj.Inside != 0, proj.Distance);
     }
 
     public unsafe ZoneBounds2D? Bounds
@@ -96,21 +92,19 @@ public sealed class ZoneGeometry2D : IDisposable
         {
             byte hasBounds = 0;
             FfiZoneBounds2D bounds = default;
-            ZoneNative.Check(NativeMethods.acacia_zone_geometry2d_bounds(
-                Handle,
-                (IntPtr)(&hasBounds),
-                (IntPtr)(&bounds)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_geometry2d_bounds(Handle, (IntPtr)(&hasBounds), (IntPtr)(&bounds))
+            );
             return hasBounds == 0
                 ? null
-                : new ZoneBounds2D(
-                    new Vector2(bounds.Min.X, bounds.Min.Y),
-                    new Vector2(bounds.Max.X, bounds.Max.Y));
+                : new ZoneBounds2D(new Vector2(bounds.Min.X, bounds.Min.Y), new Vector2(bounds.Max.X, bounds.Max.Y));
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         if (_handle != 0)
         {

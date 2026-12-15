@@ -11,4 +11,5 @@ public readonly record struct ViewportCameraState(
     float OrthographicSize,
     bool Orthographic,
     float Near,
-    float Far);
+    float Far
+);

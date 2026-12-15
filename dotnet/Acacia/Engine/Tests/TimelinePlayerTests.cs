@@ -38,8 +38,8 @@ public class TimelinePlayerTests
     private static TimelineDefinition MakeAsset(
         float duration = 10f,
         IEnumerable<TimelineMarker>? markers = null,
-        IEnumerable<TimelineTrack>? tracks = null) =>
-        Asset(duration, tracks, markers);
+        IEnumerable<TimelineTrack>? tracks = null
+    ) => Asset(duration, tracks, markers);
 
     private static TimelinePlayer MakePlayer(TimelineDefinition asset, WrapMode wrap = WrapMode.Once)
     {
@@ -159,10 +159,10 @@ public class TimelinePlayerTests
         p.Tick(1f);
         Assert.Equal(0, fireCount);
 
-        p.Tick(1.5f);  // crosses 2.0
+        p.Tick(1.5f); // crosses 2.0
         Assert.Equal(1, fireCount);
 
-        p.Tick(0.5f);  // already past, no re-fire
+        p.Tick(0.5f); // already past, no re-fire
         Assert.Equal(1, fireCount);
     }
 
@@ -193,7 +193,7 @@ public class TimelinePlayerTests
         p.Marker += _ => fireCount++;
 
         p.Play();
-        p.Tick(3f);  // crosses past 2.0
+        p.Tick(3f); // crosses past 2.0
         Assert.Equal(1, fireCount);
 
         // Seek backward then play forward again -- without Stop/Loop the fired set persists,
@@ -218,11 +218,7 @@ public class TimelinePlayerTests
     [Fact]
     public void Subscribe_OnlyFiresForMatchingName()
     {
-        var p = MakePlayer(MakeAsset(markers: new[]
-        {
-            Marker("Open", 1f),
-            Marker("Close", 2f),
-        }));
+        var p = MakePlayer(MakeAsset(markers: new[] { Marker("Open", 1f), Marker("Close", 2f) }));
         int openCount = 0;
         p.Subscribe(new TimelineMarkerId("Open"), _ => openCount++);
 
@@ -243,7 +239,7 @@ public class TimelinePlayerTests
         p.OnFinished += () => finished++;
 
         p.Play();
-        p.Tick(5f);  // past the end
+        p.Tick(5f); // past the end
 
         Assert.Equal(PlaybackState.Stopped, p.State);
         Assert.Equal(2f, p.CurrentTime, Tol);
@@ -291,7 +287,7 @@ public class TimelinePlayerTests
     {
         var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.PingPong);
         p.Play();
-        p.Tick(2.5f);  // past end -> bounces back to (2 - 0.5) = 1.5
+        p.Tick(2.5f); // past end -> bounces back to (2 - 0.5) = 1.5
         Assert.Equal(1.5f, p.CurrentTime, Tol);
 
         // Continue ticking -- direction is now reverse, so time decreases.
@@ -403,11 +399,11 @@ public class TimelinePlayerTests
         p.InitialTime = 2f;
         p.Play();
 
-        p.Tick(0f);  // same time
+        p.Tick(0f); // same time
         Assert.Equal(0, count);
 
         p.Speed = -1f;
-        p.Tick(1.5f);  // backward across the marker
+        p.Tick(1.5f); // backward across the marker
         Assert.Equal(0, count);
     }
 }

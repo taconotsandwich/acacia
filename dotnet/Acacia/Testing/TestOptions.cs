@@ -16,12 +16,25 @@ public sealed record TestOptions
     {
         if (!Enum.IsDefined(Host) || !Enum.IsDefined(Presentation))
             throw new ArgumentOutOfRangeException(nameof(Host), "Unknown test host or presentation.");
-        if (!double.IsFinite(FrameDelta) || FrameDelta < 0.00001 || FrameDelta > 0.1 ||
-            FixedDelta is { } fixedDelta && (!double.IsFinite(fixedDelta) || fixedDelta < 0.00001 || fixedDelta > 0.1))
-            throw new ArgumentOutOfRangeException(nameof(FrameDelta), "Test clock deltas must be between 0.00001 and 0.1 seconds.");
+        if (
+            !double.IsFinite(FrameDelta)
+            || FrameDelta < 0.00001
+            || FrameDelta > 0.1
+            || FixedDelta is { } fixedDelta
+                && (!double.IsFinite(fixedDelta) || fixedDelta < 0.00001 || fixedDelta > 0.1)
+        )
+            throw new ArgumentOutOfRangeException(
+                nameof(FrameDelta),
+                "Test clock deltas must be between 0.00001 and 0.1 seconds."
+            );
         if (MaxFrames < 1 || TimeoutMilliseconds < 1)
             throw new ArgumentOutOfRangeException(nameof(MaxFrames), "Test budgets must be positive.");
-        if (Requires is null || Tags is null || Requires.Any(string.IsNullOrWhiteSpace) || Tags.Any(string.IsNullOrWhiteSpace))
+        if (
+            Requires is null
+            || Tags is null
+            || Requires.Any(string.IsNullOrWhiteSpace)
+            || Tags.Any(string.IsNullOrWhiteSpace)
+        )
             throw new ArgumentException("Test capability and tag names must be nonempty.");
     }
 }

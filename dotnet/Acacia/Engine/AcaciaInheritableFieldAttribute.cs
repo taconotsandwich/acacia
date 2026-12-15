@@ -31,7 +31,8 @@ public sealed class AcaciaInheritableFieldAttribute : Attribute
         int order,
         bool hasInitializer,
         string defaultValueJson,
-        string? descriptorDefaultValueJson)
+        string? descriptorDefaultValueJson
+    )
     {
         DeclaringType = declaringType ?? throw new ArgumentNullException(nameof(declaringType));
         Name = name ?? throw new ArgumentNullException(nameof(name));

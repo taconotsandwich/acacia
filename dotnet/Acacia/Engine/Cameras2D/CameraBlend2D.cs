@@ -13,7 +13,8 @@ public sealed class CameraBlend2D
         CameraState2D.Default,
         CinemachineGuards.RequireCameraState2D,
         StatesEqual,
-        CameraState2D.Lerp);
+        CameraState2D.Lerp
+    );
 
     internal CameraBlendCore<CameraState2D> Core => _core;
 
@@ -50,8 +51,5 @@ public sealed class CameraBlend2D
     public CameraState2D Advance(float dt) => _core.Advance(dt);
 
     private static bool StatesEqual(in CameraState2D a, in CameraState2D b) =>
-        a.Position == b.Position
-        && a.Rotation == b.Rotation
-        && a.Zoom == b.Zoom
-        && a.Background == b.Background;
+        a.Position == b.Position && a.Rotation == b.Rotation && a.Zoom == b.Zoom && a.Background == b.Background;
 }

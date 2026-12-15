@@ -84,7 +84,15 @@ public readonly struct ParticleParameters
 
     /// <summary>Override an <c>Int</c> parameter.</summary>
     public void SetInt(ParticleParameter parameter, int value) =>
-        Set(parameter, new FfiParticleParameterValue { X = value, IntValue = value, Kind = KindInt });
+        Set(
+            parameter,
+            new FfiParticleParameterValue
+            {
+                X = value,
+                IntValue = value,
+                Kind = KindInt,
+            }
+        );
 
     /// <summary>Override a <c>Bool</c> parameter.</summary>
     public void SetBool(ParticleParameter parameter, bool value) =>
@@ -94,14 +102,31 @@ public readonly struct ParticleParameters
     public void SetVector2(ParticleParameter parameter, Vector2 value)
     {
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        Set(parameter, new FfiParticleParameterValue { X = value.X, Y = value.Y, Kind = KindVector2 });
+        Set(
+            parameter,
+            new FfiParticleParameterValue
+            {
+                X = value.X,
+                Y = value.Y,
+                Kind = KindVector2,
+            }
+        );
     }
 
     /// <summary>Override a <c>Vec3</c> parameter.</summary>
     public void SetVector3(ParticleParameter parameter, Vector3 value)
     {
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        Set(parameter, new FfiParticleParameterValue { X = value.X, Y = value.Y, Z = value.Z, Kind = KindVector3 });
+        Set(
+            parameter,
+            new FfiParticleParameterValue
+            {
+                X = value.X,
+                Y = value.Y,
+                Z = value.Z,
+                Kind = KindVector3,
+            }
+        );
     }
 
     /// <summary>
@@ -111,14 +136,17 @@ public readonly struct ParticleParameters
     public void SetColor(ParticleParameter parameter, Vector4 value)
     {
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        Set(parameter, new FfiParticleParameterValue
-        {
-            X = value.X,
-            Y = value.Y,
-            Z = value.Z,
-            W = value.W,
-            Kind = KindColor,
-        });
+        Set(
+            parameter,
+            new FfiParticleParameterValue
+            {
+                X = value.X,
+                Y = value.Y,
+                Z = value.Z,
+                W = value.W,
+                Kind = KindColor,
+            }
+        );
     }
 
     /// <summary>Override a <c>Color</c> parameter.</summary>
@@ -223,7 +251,8 @@ public readonly struct ParticleParameters
         if (!TryGet(parameter, kind, out FfiParticleParameterValue value))
         {
             throw new InvalidOperationException(
-                $"The effect of this {Native.TypeName} declares no {kindName} parameter '{parameter.Name}'.");
+                $"The effect of this {Native.TypeName} declares no {kindName} parameter '{parameter.Name}'."
+            );
         }
         return value;
     }

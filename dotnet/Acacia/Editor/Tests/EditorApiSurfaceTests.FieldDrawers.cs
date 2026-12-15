@@ -15,12 +15,16 @@ public sealed partial class EditorApiSurfaceTests
         try
         {
             using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-                new[] { typeof(SliderTestDrawer).Assembly.Location });
+                new[] { typeof(SliderTestDrawer).Assembly.Location }
+            );
             session.Invoke(() =>
             {
-                string Drawn(Type drawer) => Assert.Single(
-                    session.Declarations.FieldDrawers,
-                    declaration => declaration.DrawerType == drawer.FullName).Attribute;
+                string Drawn(Type drawer) =>
+                    Assert
+                        .Single(session.Declarations.FieldDrawers, declaration =>
+                            declaration.DrawerType == drawer.FullName
+                        )
+                        .Attribute;
                 const string turret = "script://GameAssembly/Game.Turret";
                 static ComponentEditorSection Section(string path, string attribute, JsonObject? arguments) =>
                     new(
@@ -28,7 +32,8 @@ public sealed partial class EditorApiSurfaceTests
                         "node",
                         ["node"],
                         turret,
-                        new DrawnField(path, $"{path} label", attribute, arguments));
+                        new DrawnField(path, $"{path} label", attribute, arguments)
+                    );
 
                 var slider = Drawn(typeof(SliderTestDrawer));
                 Assert.Equal("script://GameAssembly/Acacia.Editor.Tests.SliderTestAttribute", slider);
@@ -44,14 +49,16 @@ public sealed partial class EditorApiSurfaceTests
                         (reach.Id, "Editor/Slider.html", null),
                         (broken.Id, null, null),
                     },
-                    shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields)));
+                    shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields))
+                );
                 Assert.Equal(
                     new[]
                     {
                         $"node {turret} Range 'Range label' max 90 no step, build 1",
                         $"node {turret} Reach 'Reach label' max 5 step 1, build 1",
                     },
-                    calls);
+                    calls
+                );
 
                 // Listed again as it was, each field keeps its GUI.
                 Assert.Equal(shown, session.ComponentEditors.Show(new[] { range, reach, broken }));
@@ -62,7 +69,10 @@ public sealed partial class EditorApiSurfaceTests
                 var reshown = session.ComponentEditors.Show(new[] { narrowed, reach, broken });
                 Assert.NotEqual(shown[0].Instance, reshown[0].Instance);
                 Assert.Equal(shown.Skip(1), reshown.Skip(1));
-                Assert.Equal($"node {turret} Range 'Range label' max 45 no step, build 1", Assert.Single(calls.Skip(2)));
+                Assert.Equal(
+                    $"node {turret} Range 'Range label' max 45 no step, build 1",
+                    Assert.Single(calls.Skip(2))
+                );
             });
         }
         finally
@@ -82,7 +92,8 @@ public sealed partial class EditorApiSurfaceTests
             component,
             new PropertyPath("Range"),
             "Range",
-            new JsonObject { ["max"] = 90f, ["Label"] = "Reach" });
+            new JsonObject { ["max"] = 90f, ["Label"] = "Reach" }
+        );
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
@@ -97,7 +108,8 @@ public sealed partial class EditorApiSurfaceTests
         var set = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.SetValue");
         Assert.Equal(
             new[] { new NodeRef("node") },
-            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(set.Arguments["nodes"]));
+            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(set.Arguments["nodes"])
+        );
         Assert.Equal(new PropertyPath("Range"), set.Arguments["path"]);
         Assert.Equal(PropertyValue.Float(45), set.Arguments["value"]);
 
@@ -124,26 +136,32 @@ public sealed partial class EditorApiSurfaceTests
                 (ComponentEditorLevel.Engine, "Engine", [Entry("a", "EngineA"), Entry("b", "EngineB")]),
                 (ComponentEditorLevel.Package, "Package", [Entry("b", "PackageB")]),
                 (ComponentEditorLevel.Project, "Project", [Entry("b", "ProjectB")]),
-            });
+            }
+        );
         Assert.Equal(
             new[]
             {
                 new FieldDrawerDeclaration("a", "EngineA", "engine", false),
                 new FieldDrawerDeclaration("b", "ProjectB", "project", false),
             },
-            registry.FieldDrawerDeclarations);
+            registry.FieldDrawerDeclarations
+        );
         Assert.Empty(registry.Declarations);
 
-        var error = Assert.Throws<InvalidOperationException>(() => ComponentEditorRegistry.Create(
-            [],
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
-            {
-                (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
-                (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
-            }));
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            ComponentEditorRegistry.Create(
+                [],
+                new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
+                {
+                    (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
+                    (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
+                }
+            )
+        );
         Assert.Equal(
-            "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both draw 'b' at the package level; " +
-            "one FieldDrawer per attribute type may be declared there.",
-            error.Message);
+            "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both draw 'b' at the package level; "
+                + "one FieldDrawer per attribute type may be declared there.",
+            error.Message
+        );
     }
 }

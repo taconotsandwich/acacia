@@ -90,7 +90,8 @@ public static class EditorEvents
             EditorApi.Invoke(
                 EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
                 EditorApi.Arg("kind", kind),
-                EditorApi.Arg("handler", handler));
+                EditorApi.Arg("handler", handler)
+            );
         }
     }
 
@@ -101,7 +102,8 @@ public static class EditorEvents
             EditorApi.Invoke(
                 EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE,
                 EditorApi.Arg("kind", kind),
-                EditorApi.Arg("handler", handler));
+                EditorApi.Arg("handler", handler)
+            );
         }
     }
 }

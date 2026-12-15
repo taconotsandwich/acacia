@@ -45,7 +45,8 @@ namespace Acacia.SourceGenerator
                     type.CanonicalName(),
                     isClass: true,
                     owned: true,
-                    dataAsset: false);
+                    dataAsset: false
+                );
                 _objects.Add(type, model);
                 _pending.Enqueue(model);
                 roots.Add(model);

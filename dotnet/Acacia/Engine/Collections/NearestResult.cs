@@ -5,7 +5,8 @@ namespace Acacia.Engine.Collections;
 /// <summary>
 /// A single result from a <see cref="KdTree{T}"/> nearest-neighbor query.
 /// </summary>
-public readonly struct NearestResult<T> where T : unmanaged
+public readonly struct NearestResult<T>
+    where T : unmanaged
 {
     /// <summary>The stored value at the matched point.</summary>
     public T Value { get; }

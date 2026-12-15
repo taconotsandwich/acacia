@@ -1,14 +1,12 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     [Fact]
     public void Tier4_woven_list_fixture_is_ilverify_clean()
     {
@@ -96,8 +94,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier4_weave_errors_loudly_on_mixed_list_enumerator_producers()
     {
-        var dll = BuildTier4ListFixtureAssembly(
-            ListFixtureFlaw.MixedEnumeratorProducer, stringElement: false);
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.MixedEnumeratorProducer, stringElement: false);
 
         var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("mixed or non-woven collection producers", ex.Message);
@@ -108,12 +105,12 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier46_list_compound_indexer_unsafe_locals_are_rejected()
     {
-        foreach (ListFixtureFlaw flaw in new[]
-                 { ListFixtureFlaw.MixedCompoundLocal, ListFixtureFlaw.CompoundLocalAddress })
+        foreach (
+            ListFixtureFlaw flaw in new[] { ListFixtureFlaw.MixedCompoundLocal, ListFixtureFlaw.CompoundLocalAddress }
+        )
         {
             var dll = BuildTier4ListFixtureAssembly(flaw, stringElement: false);
-            var ex = Assert.Throws<WeaverException>(
-                () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+            var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
             Assert.Contains("stored into a concrete List<T> slot", ex.Message);
             Assert.Contains(ListScriptFqn + ".Values", ex.Message);
             Assert.Null(Weaver.Inspect(dll));
@@ -123,20 +120,16 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier4_list_manifest_rejects_undefined_element_tag()
     {
-        var dll = BuildTier4ListFixtureAssembly(
-            ListFixtureFlaw.None, stringElement: false, manifestElementTag: 23);
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false, manifestElementTag: 23);
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unsupported element tag 23", ex.Message);
     }
 
     [Fact]
     public void Tier4_list_manifest_rejects_element_type_skew()
     {
-        var dll = BuildTier4ListFixtureAssembly(
-            ListFixtureFlaw.None, stringElement: false, manifestElementTag: 13);
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false, manifestElementTag: 13);
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", ex.Message);
         Assert.Contains("maps to tag 1", ex.Message);
     }
@@ -154,7 +147,8 @@ public sealed partial class WeaverTests
         ListFixtureFlaw flaw,
         bool stringElement,
         byte? manifestElementTag = null,
-        bool withCompoundIndexers = false)
+        bool withCompoundIndexers = false
+    )
     {
         var dir = ScratchDirectory.Create("acacia-weaver-tier4-list-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
@@ -164,22 +158,25 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var script = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedListScript",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(script);
 
         byte elementTag = stringElement ? (byte)13 : (byte)1;
@@ -226,9 +223,12 @@ public sealed partial class WeaverTests
         // base-call order the C# compiler emits.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Newobj, listCtor);
@@ -241,16 +241,36 @@ public sealed partial class WeaverTests
         // Add, Count, indexer get, indexer set, Contains, Clear, ToArray.
         var tick = new MethodDefinition("Tick", MethodAttributes.Public, module.TypeSystem.Void);
         var t = tick.Body.GetILProcessor();
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); EmitValue(t); t.Emit(OpCodes.Callvirt, addM);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, getCount); t.Emit(OpCodes.Pop);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Ldc_I4_0);
-        t.Emit(OpCodes.Callvirt, getItem); t.Emit(OpCodes.Pop);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Ldc_I4_1); EmitValue(t);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        EmitValue(t);
+        t.Emit(OpCodes.Callvirt, addM);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        t.Emit(OpCodes.Callvirt, getCount);
+        t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        t.Emit(OpCodes.Ldc_I4_0);
+        t.Emit(OpCodes.Callvirt, getItem);
+        t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        t.Emit(OpCodes.Ldc_I4_1);
+        EmitValue(t);
         t.Emit(OpCodes.Callvirt, setItem);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); EmitValue(t);
-        t.Emit(OpCodes.Callvirt, containsM); t.Emit(OpCodes.Pop);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, clearM);
-        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, toArrayM); t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        EmitValue(t);
+        t.Emit(OpCodes.Callvirt, containsM);
+        t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        t.Emit(OpCodes.Callvirt, clearM);
+        t.Emit(OpCodes.Ldarg_0);
+        t.Emit(OpCodes.Ldfld, field);
+        t.Emit(OpCodes.Callvirt, toArrayM);
+        t.Emit(OpCodes.Pop);
         t.Emit(OpCodes.Ret);
         script.Methods.Add(tick);
 
@@ -264,14 +284,14 @@ public sealed partial class WeaverTests
             var getCompoundIndex = new MethodDefinition(
                 "GetCompoundIndex",
                 MethodAttributes.Private | MethodAttributes.Static,
-                module.TypeSystem.Int32);
+                module.TypeSystem.Int32
+            );
             var indexIl = getCompoundIndex.Body.GetILProcessor();
             indexIl.Emit(OpCodes.Ldc_I4_0);
             indexIl.Emit(OpCodes.Ret);
             script.Methods.Add(getCompoundIndex);
 
-            var spill = new MethodDefinition(
-                "CompoundSpill", MethodAttributes.Public, module.TypeSystem.Void);
+            var spill = new MethodDefinition("CompoundSpill", MethodAttributes.Public, module.TypeSystem.Void);
             spill.Body.InitLocals = true;
             var spillReceiver = new VariableDefinition(listType);
             var spillIndex = new VariableDefinition(module.TypeSystem.Int32);
@@ -296,8 +316,7 @@ public sealed partial class WeaverTests
 
             MethodDefinition BuildIncrement(string name, bool postfix)
             {
-                var increment = new MethodDefinition(
-                    name, MethodAttributes.Public, module.TypeSystem.Int32);
+                var increment = new MethodDefinition(name, MethodAttributes.Public, module.TypeSystem.Int32);
                 increment.Body.InitLocals = true;
                 var index = new VariableDefinition(module.TypeSystem.Int32);
                 var value = new VariableDefinition(module.TypeSystem.Int32);
@@ -341,27 +360,37 @@ public sealed partial class WeaverTests
         // Whole-list reassignment in a non-constructor: `Field = new List<T>();`.
         var replace = new MethodDefinition("Replace", MethodAttributes.Public, module.TypeSystem.Void);
         var r = replace.Body.GetILProcessor();
-        r.Emit(OpCodes.Ldarg_0); r.Emit(OpCodes.Newobj, listCtor); r.Emit(OpCodes.Stfld, field); r.Emit(OpCodes.Ret);
+        r.Emit(OpCodes.Ldarg_0);
+        r.Emit(OpCodes.Newobj, listCtor);
+        r.Emit(OpCodes.Stfld, field);
+        r.Emit(OpCodes.Ret);
         script.Methods.Add(replace);
 
         // Null assignment: `Field = null;`.
         var setNull = new MethodDefinition("SetNull", MethodAttributes.Public, module.TypeSystem.Void);
         var s = setNull.Body.GetILProcessor();
-        s.Emit(OpCodes.Ldarg_0); s.Emit(OpCodes.Ldnull); s.Emit(OpCodes.Stfld, field); s.Emit(OpCodes.Ret);
+        s.Emit(OpCodes.Ldarg_0);
+        s.Emit(OpCodes.Ldnull);
+        s.Emit(OpCodes.Stfld, field);
+        s.Emit(OpCodes.Ret);
         script.Methods.Add(setNull);
 
         // A static sink taking IEnumerable<T> (the LINQ/interface hand-off shape).
         var consume = new MethodDefinition(
             "Consume",
             MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         consume.Parameters.Add(new ParameterDefinition("items", ParameterAttributes.None, enumerableTypeRef));
         consume.Body.GetILProcessor().Emit(OpCodes.Ret);
         script.Methods.Add(consume);
 
         var escape = new MethodDefinition("Escape", MethodAttributes.Public, module.TypeSystem.Void);
         var e = escape.Body.GetILProcessor();
-        e.Emit(OpCodes.Ldarg_0); e.Emit(OpCodes.Ldfld, field); e.Emit(OpCodes.Call, consume); e.Emit(OpCodes.Ret);
+        e.Emit(OpCodes.Ldarg_0);
+        e.Emit(OpCodes.Ldfld, field);
+        e.Emit(OpCodes.Call, consume);
+        e.Emit(OpCodes.Ret);
         script.Methods.Add(escape);
 
         // foreach (var x in Field) { } exactly as Roslyn lowers it: struct enumerator
@@ -404,118 +433,154 @@ public sealed partial class WeaverTests
         l.Append(dispose);
         l.Append(endFinally);
         l.Append(afterRet);
-        loop.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Finally)
-        {
-            TryStart = brToCheck,
-            TryEnd = finStart,
-            HandlerStart = finStart,
-            HandlerEnd = afterRet,
-        });
+        loop.Body.ExceptionHandlers.Add(
+            new ExceptionHandler(ExceptionHandlerType.Finally)
+            {
+                TryStart = brToCheck,
+                TryEnd = finStart,
+                HandlerStart = finStart,
+                HandlerEnd = afterRet,
+            }
+        );
         script.Methods.Add(loop);
 
         switch (flaw)
         {
             case ListFixtureFlaw.UnsupportedMember:
-                {
-                    // `Field.Reverse();` — an in-place List<T> member the live view has no
-                    // equivalent for.
-                    var reverse = module.ImportReference(listClrType.GetMethod("Reverse", Type.EmptyTypes));
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Callvirt, reverse);
-                    b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                // `Field.Reverse();` — an in-place List<T> member the live view has no
+                // equivalent for.
+                var reverse = module.ImportReference(listClrType.GetMethod("Reverse", Type.EmptyTypes));
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Callvirt, reverse);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.ConcreteSink:
-                {
-                    // `List<T> leaked = this.Field;` — a hand-off to a concrete List<T> slot.
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    bad.Body.InitLocals = true;
-                    bad.Body.Variables.Add(new VariableDefinition(listType));
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Stloc_0); b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                // `List<T> leaked = this.Field;` — a hand-off to a concrete List<T> slot.
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                bad.Body.InitLocals = true;
+                bad.Body.Variables.Add(new VariableDefinition(listType));
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Stloc_0);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.Ldflda:
-                {
-                    // The list field taken by managed address.
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldflda, field); b.Emit(OpCodes.Pop); b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                // The list field taken by managed address.
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldflda, field);
+                b.Emit(OpCodes.Pop);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.ObjectEscape:
-                {
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Ldnull);
-                    b.Emit(OpCodes.Call, module.ImportReference(typeof(object).GetMethod(
-                        "ReferenceEquals", new[] { typeof(object), typeof(object) })!));
-                    b.Emit(OpCodes.Pop); b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Ldnull);
+                b.Emit(
+                    OpCodes.Call,
+                    module.ImportReference(
+                        typeof(object).GetMethod("ReferenceEquals", new[] { typeof(object), typeof(object) })!
+                    )
+                );
+                b.Emit(OpCodes.Pop);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.MixedEnumeratorProducer:
-                {
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    bad.Parameters.Add(new ParameterDefinition(
-                        "other", ParameterAttributes.None, listType));
-                    bad.Body.InitLocals = true;
-                    var mixed = new VariableDefinition(enumTypeRef);
-                    bad.Body.Variables.Add(mixed);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field);
-                    b.Emit(OpCodes.Callvirt, getEnumerator); b.Emit(OpCodes.Stloc, mixed);
-                    b.Emit(OpCodes.Ldarg_1); b.Emit(OpCodes.Callvirt, getEnumerator);
-                    b.Emit(OpCodes.Stloc, mixed);
-                    b.Emit(OpCodes.Ldloca, mixed); b.Emit(OpCodes.Call, enumMoveNext); b.Emit(OpCodes.Pop);
-                    b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                bad.Parameters.Add(new ParameterDefinition("other", ParameterAttributes.None, listType));
+                bad.Body.InitLocals = true;
+                var mixed = new VariableDefinition(enumTypeRef);
+                bad.Body.Variables.Add(mixed);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Callvirt, getEnumerator);
+                b.Emit(OpCodes.Stloc, mixed);
+                b.Emit(OpCodes.Ldarg_1);
+                b.Emit(OpCodes.Callvirt, getEnumerator);
+                b.Emit(OpCodes.Stloc, mixed);
+                b.Emit(OpCodes.Ldloca, mixed);
+                b.Emit(OpCodes.Call, enumMoveNext);
+                b.Emit(OpCodes.Pop);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.MixedCompoundLocal:
-                {
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    bad.Parameters.Add(new ParameterDefinition(
-                        "other", ParameterAttributes.None, listType));
-                    bad.Body.InitLocals = true;
-                    var receiver = new VariableDefinition(listType);
-                    bad.Body.Variables.Add(receiver);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Stloc, receiver);
-                    b.Emit(OpCodes.Ldarg_1); b.Emit(OpCodes.Stloc, receiver);
-                    b.Emit(OpCodes.Ldloc, receiver); b.Emit(OpCodes.Ldc_I4_0);
-                    b.Emit(OpCodes.Ldloc, receiver); b.Emit(OpCodes.Ldc_I4_0);
-                    b.Emit(OpCodes.Callvirt, getItem); b.Emit(OpCodes.Ldc_I4_1); b.Emit(OpCodes.Add);
-                    b.Emit(OpCodes.Callvirt, setItem); b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                bad.Parameters.Add(new ParameterDefinition("other", ParameterAttributes.None, listType));
+                bad.Body.InitLocals = true;
+                var receiver = new VariableDefinition(listType);
+                bad.Body.Variables.Add(receiver);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Stloc, receiver);
+                b.Emit(OpCodes.Ldarg_1);
+                b.Emit(OpCodes.Stloc, receiver);
+                b.Emit(OpCodes.Ldloc, receiver);
+                b.Emit(OpCodes.Ldc_I4_0);
+                b.Emit(OpCodes.Ldloc, receiver);
+                b.Emit(OpCodes.Ldc_I4_0);
+                b.Emit(OpCodes.Callvirt, getItem);
+                b.Emit(OpCodes.Ldc_I4_1);
+                b.Emit(OpCodes.Add);
+                b.Emit(OpCodes.Callvirt, setItem);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
 
             case ListFixtureFlaw.CompoundLocalAddress:
-                {
-                    var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
-                    bad.Body.InitLocals = true;
-                    var receiver = new VariableDefinition(listType);
-                    bad.Body.Variables.Add(receiver);
-                    var b = bad.Body.GetILProcessor();
-                    b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Stloc, receiver);
-                    b.Emit(OpCodes.Ldloca, receiver); b.Emit(OpCodes.Pop);
-                    b.Emit(OpCodes.Ldloc, receiver); b.Emit(OpCodes.Ldc_I4_0);
-                    b.Emit(OpCodes.Ldloc, receiver); b.Emit(OpCodes.Ldc_I4_0);
-                    b.Emit(OpCodes.Callvirt, getItem); b.Emit(OpCodes.Ldc_I4_1); b.Emit(OpCodes.Add);
-                    b.Emit(OpCodes.Callvirt, setItem); b.Emit(OpCodes.Ret);
-                    script.Methods.Add(bad);
-                    break;
-                }
+            {
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                bad.Body.InitLocals = true;
+                var receiver = new VariableDefinition(listType);
+                bad.Body.Variables.Add(receiver);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0);
+                b.Emit(OpCodes.Ldfld, field);
+                b.Emit(OpCodes.Stloc, receiver);
+                b.Emit(OpCodes.Ldloca, receiver);
+                b.Emit(OpCodes.Pop);
+                b.Emit(OpCodes.Ldloc, receiver);
+                b.Emit(OpCodes.Ldc_I4_0);
+                b.Emit(OpCodes.Ldloc, receiver);
+                b.Emit(OpCodes.Ldc_I4_0);
+                b.Emit(OpCodes.Callvirt, getItem);
+                b.Emit(OpCodes.Ldc_I4_1);
+                b.Emit(OpCodes.Add);
+                b.Emit(OpCodes.Callvirt, setItem);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
         }
 
         // The baked manifest exactly as the source generator emits it: a list is a
@@ -525,28 +590,35 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + ListScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
-                "\"dynamicFields\":[{\"name\":\"" + fieldName + "\",\"memberPath\":[\"" + fieldName + "\"],\"kind\":2,\"elementTag\":" +
-                (manifestElementTag ?? elementTag) +
-                ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]," +
-                "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + ListScriptFqn
+                + "\",\"typeId\":1,\"fixedFields\":[],"
+                + "\"dynamicFields\":[{\"name\":\""
+                + fieldName
+                + "\",\"memberPath\":[\""
+                + fieldName
+                + "\"],\"kind\":2,\"elementTag\":"
+                + (manifestElementTag ?? elementTag)
+                + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],"
+                + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 

@@ -8,4 +8,5 @@ public sealed record AnimationFullBodyIKSolverSettings(
     bool AllowStretch = false,
     float MaxAngle = 45f,
     float OverRelaxation = 1.3f,
-    FullBodyIKRootBehavior RootBehavior = FullBodyIKRootBehavior.PrePull);
+    FullBodyIKRootBehavior RootBehavior = FullBodyIKRootBehavior.PrePull
+);

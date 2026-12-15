@@ -11,9 +11,7 @@ public sealed partial class CameraConfiner3D : AcaciaScript3D, ILateUpdate
 
     public void LateUpdate()
     {
-        Transform3D.WorldPosition = Clamp(
-            Transform3D.WorldPosition,
-            Aabb3D.FromCenterSize(BoundsCenter, BoundsSize));
+        Transform3D.WorldPosition = Clamp(Transform3D.WorldPosition, Aabb3D.FromCenterSize(BoundsCenter, BoundsSize));
     }
 
     internal static Vector3 Clamp(Vector3 position, Aabb3D bounds)
@@ -29,6 +27,7 @@ public sealed partial class CameraConfiner3D : AcaciaScript3D, ILateUpdate
         return new Vector3(
             Math.Clamp(position.X, min.X, max.X),
             Math.Clamp(position.Y, min.Y, max.Y),
-            Math.Clamp(position.Z, min.Z, max.Z));
+            Math.Clamp(position.Z, min.Z, max.Z)
+        );
     }
 }

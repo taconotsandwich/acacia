@@ -67,8 +67,9 @@ public sealed class TileData3D : IDisposable
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];
         fixed (byte* ptr = bytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_encode(
-                _handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_data_encode(_handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length))
+            );
         return bytes;
     }
 
@@ -113,8 +114,16 @@ public sealed class TileData3D : IDisposable
             return data.GetTile(cell);
         int tile;
         byte orientation;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_tile(
-            _handle, cell.X, cell.Y, cell.Z, (IntPtr)(&tile), (IntPtr)(&orientation)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_get_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation)
+            )
+        );
         return CellValues.Cell(tile, orientation);
     }
 
@@ -133,8 +142,16 @@ public sealed class TileData3D : IDisposable
             data.SetTile(cell, tileId, orientation);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_set_tile(
-            _handle, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_set_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Writes one tile id and orientation to every cell of
@@ -149,9 +166,19 @@ public sealed class TileData3D : IDisposable
             data.BoxFill(area, tileId, orientation);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_box_fill(
-            _handle, area.Position.X, area.Position.Y, area.Position.Z,
-            area.Size.X, area.Size.Y, area.Size.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_box_fill(
+                _handle,
+                area.Position.X,
+                area.Position.Y,
+                area.Position.Z,
+                area.Size.X,
+                area.Size.Y,
+                area.Size.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Replaces <paramref name="results"/> with the cells that hold a tile.</summary>
@@ -165,11 +192,14 @@ public sealed class TileData3D : IDisposable
             return;
         }
         int count;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, IntPtr.Zero, 0, (IntPtr)(&count)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, IntPtr.Zero, 0, (IntPtr)(&count))
+        );
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(
-                _handle, (IntPtr)ptr, count, (IntPtr)(&count)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, (IntPtr)ptr, count, (IntPtr)(&count))
+            );
         CellValues.Fill(results, cells, count);
     }
 
@@ -183,9 +213,17 @@ public sealed class TileData3D : IDisposable
             data.ResizeBounds(bounds);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_resize_bounds(
-            _handle, bounds.Position.X, bounds.Position.Y, bounds.Position.Z,
-            bounds.Size.X, bounds.Size.Y, bounds.Size.Z));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_resize_bounds(
+                _handle,
+                bounds.Position.X,
+                bounds.Position.Y,
+                bounds.Position.Z,
+                bounds.Size.X,
+                bounds.Size.Y,
+                bounds.Size.Z
+            )
+        );
     }
 
     /// <summary>Shrinks <see cref="CellBounds"/> to the smallest box that
@@ -211,7 +249,13 @@ public sealed class TileData3D : IDisposable
     /// The origin, direction or cell size is not finite, or
     /// <paramref name="maxDistance"/> is NaN or negative.
     /// </exception>
-    public unsafe bool Raycast(Vector3 localOrigin, Vector3 localDirection, Vector3 cellSize, float maxDistance, out CellHit hit)
+    public unsafe bool Raycast(
+        Vector3 localOrigin,
+        Vector3 localDirection,
+        Vector3 cellSize,
+        float maxDistance,
+        out CellHit hit
+    )
     {
         CellValues.RequireRay(localOrigin, localDirection, maxDistance);
         RuntimeReferenceGuards.RequireFinite(cellSize, nameof(cellSize));
@@ -224,9 +268,21 @@ public sealed class TileData3D : IDisposable
         int tile;
         byte orientation;
         byte found;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_raycast(
-            _handle, CellValues.Ffi(localOrigin), CellValues.Ffi(localDirection), CellValues.Ffi(cellSize), maxDistance,
-            (IntPtr)cell, (IntPtr)normal, (IntPtr)(&distance), (IntPtr)(&tile), (IntPtr)(&orientation), (IntPtr)(&found)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_raycast(
+                _handle,
+                CellValues.Ffi(localOrigin),
+                CellValues.Ffi(localDirection),
+                CellValues.Ffi(cellSize),
+                maxDistance,
+                (IntPtr)cell,
+                (IntPtr)normal,
+                (IntPtr)(&distance),
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation),
+                (IntPtr)(&found)
+            )
+        );
         hit = found != 0 ? CellValues.Hit(cell, normal, distance, tile, orientation) : default;
         return found != 0;
     }

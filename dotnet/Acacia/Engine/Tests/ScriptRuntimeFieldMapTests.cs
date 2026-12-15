@@ -18,12 +18,16 @@ public sealed class ScriptRuntimeFieldMapTests
     public void BrowserAndNativeRuntimeHostsAlwaysStartNativeRegistration(
         bool browserBuild,
         bool browserRuntime,
-        bool mainProgramHasNativeRegistrationFfi)
+        bool mainProgramHasNativeRegistrationFfi
+    )
     {
-        Assert.True(ScriptRuntime.HasNativeRegistrationHostForPlatform(
-            browserBuild,
-            browserRuntime,
-            mainProgramHasNativeRegistrationFfi));
+        Assert.True(
+            ScriptRuntime.HasNativeRegistrationHostForPlatform(
+                browserBuild,
+                browserRuntime,
+                mainProgramHasNativeRegistrationFfi
+            )
+        );
     }
 
     [Fact]
@@ -38,11 +42,9 @@ public sealed class ScriptRuntimeFieldMapTests
         const ulong typeId = 0xA6C1_0000_0000_0001;
         const ulong layoutFingerprint = 0xA6C1_0000_0000_0002;
         const string typeName = "Acacia.Engine.Tests.RegistrationReference";
-        ScriptReferenceRuntime.RegisterFactory<RegistrationReference>(
-            typeId,
-            layoutFingerprint,
-            typeName,
-            static () => new RegistrationReference());
+        ScriptReferenceRuntime.RegisterFactory<RegistrationReference>(typeId, layoutFingerprint, typeName, static () =>
+            new RegistrationReference()
+        );
 
         ScriptRuntime.PrepareScriptRegistrationState();
 
@@ -58,7 +60,8 @@ public sealed class ScriptRuntimeFieldMapTests
             Path.GetTempPath(),
             "acacia-field-map-test",
             Guid.NewGuid().ToString("N"),
-            "field_map.bin");
+            "field_map.bin"
+        );
 
         ScriptRuntime.ClearFieldMapCandidatePaths();
         ScriptRuntime.AddFieldMapCandidatePath(path);
@@ -77,7 +80,8 @@ public sealed class ScriptRuntimeFieldMapTests
             Path.GetTempPath(),
             "acacia-field-map-test",
             Guid.NewGuid().ToString("N"),
-            "field_map.bin");
+            "field_map.bin"
+        );
 
         ScriptRuntime.ClearFieldMapCandidatePaths();
         ScriptRuntime.AddFieldMapCandidatePath(path);
@@ -162,7 +166,8 @@ public sealed class ScriptRuntimeFieldMapTests
 
         Assert.Same(
             typeof(ScriptRuntime).Assembly,
-            GameplayAssemblyLoader.ResolveHostAssemblyOverrideForTesting(requested));
+            GameplayAssemblyLoader.ResolveHostAssemblyOverrideForTesting(requested)
+        );
     }
 
     [Fact]
@@ -170,16 +175,16 @@ public sealed class ScriptRuntimeFieldMapTests
     {
         AssemblyBuilder collectible = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName($"AcaciaCollectibleDependency{Guid.NewGuid():N}"),
-            AssemblyBuilderAccess.RunAndCollect);
+            AssemblyBuilderAccess.RunAndCollect
+        );
         _ = collectible.DefineDynamicModule("Main");
 
         Assert.True(collectible.IsCollectible);
-        Assert.Null(GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(
-            collectible.GetName()));
+        Assert.Null(GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(collectible.GetName()));
         Assert.Same(
             typeof(ScriptRuntime).Assembly,
-            GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(
-                typeof(ScriptRuntime).Assembly.GetName()));
+            GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(typeof(ScriptRuntime).Assembly.GetName())
+        );
     }
 
     /// <summary>
@@ -192,13 +197,23 @@ public sealed class ScriptRuntimeFieldMapTests
     {
         string name = $"AcaciaComponentDependency{Guid.NewGuid():N}";
         using var image = new MemoryStream();
-        Assert.True(CSharpCompilation.Create(
-                name,
-                new[] { CSharpSyntaxTree.ParseText("public sealed class Marker { }", cancellationToken: TestContext.Current.CancellationToken) },
-                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
-            .Emit(image, cancellationToken: TestContext.Current.CancellationToken)
-            .Success);
+        Assert.True(
+            CSharpCompilation
+                .Create(
+                    name,
+                    new[]
+                    {
+                        CSharpSyntaxTree.ParseText(
+                            "public sealed class Marker { }",
+                            cancellationToken: TestContext.Current.CancellationToken
+                        ),
+                    },
+                    new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+                )
+                .Emit(image, cancellationToken: TestContext.Current.CancellationToken)
+                .Success
+        );
         image.Position = 0;
         Assembly component = new AssemblyLoadContext(name, isCollectible: false).LoadFromStream(image);
 
@@ -207,11 +222,8 @@ public sealed class ScriptRuntimeFieldMapTests
     }
 #endif
 
-    private static string TemporaryFieldMapPath() => Path.Combine(
-        Path.GetTempPath(),
-        "acacia-field-map-test",
-        Guid.NewGuid().ToString("N"),
-        "field_map.bin");
+    private static string TemporaryFieldMapPath() =>
+        Path.Combine(Path.GetTempPath(), "acacia-field-map-test", Guid.NewGuid().ToString("N"), "field_map.bin");
 
     private static void SetHostFieldMapPath(string path)
     {
@@ -230,7 +242,8 @@ public sealed class ScriptRuntimeFieldMapTests
     {
         var method = typeof(ScriptRuntime).GetMethod(
             "GetFieldMapCandidatePaths",
-            BindingFlags.Static | BindingFlags.NonPublic);
+            BindingFlags.Static | BindingFlags.NonPublic
+        );
 
         Assert.NotNull(method);
         return Assert.IsType<string[]>(method.Invoke(null, null));
@@ -245,40 +258,30 @@ public sealed class ScriptRuntimeFieldMapTests
         public ReferenceAttachment AcaciaReferenceAttachment => _attachment;
         public ulong AcaciaReferenceTypeId => TypeId;
         public ulong AcaciaReferenceLayoutId => LayoutFingerprint;
-        public string AcaciaReferenceConcreteTypeName =>
-            "Acacia.Engine.Tests.RegistrationReference";
+        public string AcaciaReferenceConcreteTypeName => "Acacia.Engine.Tests.RegistrationReference";
         public ulong AcaciaReferenceConcreteTypeId => TypeId;
         public ulong AcaciaReferenceExpectedLayoutId => LayoutFingerprint;
         public ulong AcaciaReferenceLayoutHash => LayoutFingerprint;
         public ReadOnlyMemory<byte> AcaciaReferenceFixedBytes => ReadOnlyMemory<byte>.Empty;
-        public IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>
-            AcaciaReferenceDynamicFields => Array.Empty<KeyValuePair<string, ReadOnlyMemory<byte>>>();
-        public IReadOnlyList<ScriptReferenceCapturedDynamicField>
-            AcaciaReferenceDynamicFieldRecords => Array.Empty<ScriptReferenceCapturedDynamicField>();
-        public IReadOnlyList<IAcaciaReferenceObject?> AcaciaReferenceChildren =>
-            Array.Empty<IAcaciaReferenceObject?>();
+        public IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> AcaciaReferenceDynamicFields =>
+            Array.Empty<KeyValuePair<string, ReadOnlyMemory<byte>>>();
+        public IReadOnlyList<ScriptReferenceCapturedDynamicField> AcaciaReferenceDynamicFieldRecords =>
+            Array.Empty<ScriptReferenceCapturedDynamicField>();
+        public IReadOnlyList<IAcaciaReferenceObject?> AcaciaReferenceChildren => Array.Empty<IAcaciaReferenceObject?>();
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-        {
-        }
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) { }
 
-        public void ClearAcaciaReferenceScratch()
-        {
-        }
+        public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
+            ulong layoutId
+        )
         {
-            _attachment = _attachment.Bind(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         }
 
         public void InvalidateAcaciaReference(
@@ -286,14 +289,10 @@ public sealed class ScriptRuntimeFieldMapTests
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
+            ulong layoutId
+        )
         {
-            _attachment = _attachment.Invalidate(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         }
     }
 }

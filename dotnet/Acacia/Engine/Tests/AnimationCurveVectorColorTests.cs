@@ -16,7 +16,10 @@ public class AnimationCurveVectorColorTests
 
     private static readonly Vector4[] Values =
     {
-        new(0f, 1f, -2f, 4f), new(3f, -1f, 0.5f, 4f), new(-2f, 2f, 7f, 0f), new(1f, 1f, 1f, -3f),
+        new(0f, 1f, -2f, 4f),
+        new(3f, -1f, 0.5f, 4f),
+        new(-2f, 2f, 7f, 0f),
+        new(1f, 1f, 1f, -3f),
     };
 
     private static CurveKey<T> Kf<T>(float time, T value) => new(time, value);
@@ -95,7 +98,7 @@ public class AnimationCurveVectorColorTests
 
         Assert.Equal(a, curve.Sample(0.99f));
         Assert.Equal(b, curve.Sample(1.5f));
-        Assert.Equal(a, curve.Sample(2f));   // at/past the last keyframe step holds the last one
+        Assert.Equal(a, curve.Sample(2f)); // at/past the last keyframe step holds the last one
     }
 
     [Fact]
@@ -103,7 +106,8 @@ public class AnimationCurveVectorColorTests
     {
         var curve = new Curve<Color>(
             new[] { Kf(0f, new Color(0f, 0f, 0f, 0f)), Kf(1f, new Color(1f, 1f, 1f, 1f)) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
 
         // Linear-light midpoint of black and white is sRGB 0.735357, not the naive 0.5.
         AssertColor(0.735357f, 0.735357f, 0.735357f, 0.5f, curve.Sample(0.5f));
@@ -129,7 +133,8 @@ public class AnimationCurveVectorColorTests
     {
         var curve = new Curve<Color>(
             new[] { Kf(0f, Color.Black), Kf(1f, Color.White) },
-            CurveInterpolation.CubicSpline);
+            CurveInterpolation.CubicSpline
+        );
 
         // Catmull-Rom with clamped neighbours puts t = 0.25 at linear 0.203125 (lerp would be
         // 0.25), which encodes to sRGB 0.488026.
@@ -143,7 +148,8 @@ public class AnimationCurveVectorColorTests
         var high = new Color(1f, 0f, 1f, 1f);
         var curve = new Curve<Color>(
             new[] { Kf(0f, low), Kf(1f, high), Kf(2f, high), Kf(3f, low) },
-            CurveInterpolation.CubicSpline);
+            CurveInterpolation.CubicSpline
+        );
 
         // Unclamped, the middle segment peaks at 1.125 and dips to -0.125, which Color rejects.
         AssertColor(1f, 0f, 1f, 1f, curve.Sample(1.5f));

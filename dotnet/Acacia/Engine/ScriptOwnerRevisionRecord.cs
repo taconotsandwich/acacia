@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptOwnerRevisionRecord(
@@ -7,4 +6,5 @@ internal readonly record struct ScriptOwnerRevisionRecord(
     ulong FixedRevision,
     ulong GraphRevision,
     uint PatchResultsOffset,
-    uint PatchResultCount);
+    uint PatchResultCount
+);

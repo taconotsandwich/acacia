@@ -1,9 +1,11 @@
 namespace Acacia.Engine.Tweening;
 
 /// <summary>A typed destination description. No property value is captured until playback.</summary>
-public readonly struct TweenTarget<T> where T : unmanaged
+public readonly struct TweenTarget<T>
+    where T : unmanaged
 {
     internal TweenTargetBinding? Binding { get; }
+
     internal TweenTarget(TweenTargetBinding binding)
     {
         _ = TweenTypedValue<T>.Shape;

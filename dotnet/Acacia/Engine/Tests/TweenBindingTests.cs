@@ -135,27 +135,25 @@ public class TweenBindingTests
     public void Of_NonFieldSelector_Throws()
     {
         // Method calls and arithmetic are not direct field accesses.
-        Assert.Throws<TweenException>(() =>
-            TweenBinding.Of<Health>(h => h.Value + 1f));
+        Assert.Throws<TweenException>(() => TweenBinding.Of<Health>(h => h.Value + 1f));
     }
 
     [Fact]
     public void Of_NullSelector_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            TweenBinding.Of<Health>(null!));
+        Assert.Throws<ArgumentNullException>(() => TweenBinding.Of<Health>(null!));
     }
 
     [Fact]
     public void OfColor_NullSelector_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
-            TweenBinding.OfColor<Tint>(null!));
+        Assert.Throws<ArgumentNullException>(() => TweenBinding.OfColor<Tint>(null!));
     }
 
     // ---- Build-time diagnostic tests ----
 
-    private const string TweenBindingStubs = @"
+    private const string TweenBindingStubs =
+        @"
 using System.Linq.Expressions;
 using System.Numerics;
 namespace Acacia.Engine.Tweening
@@ -175,30 +173,26 @@ namespace Acacia.Engine.Tweening
 
     private static ImmutableArray<Diagnostic> RunTweenGenerator(string userSource)
     {
-        SyntaxTree[] trees =
-        {
-            CSharpSyntaxTree.ParseText(TweenBindingStubs),
-            CSharpSyntaxTree.ParseText(userSource),
-        };
+        SyntaxTree[] trees = { CSharpSyntaxTree.ParseText(TweenBindingStubs), CSharpSyntaxTree.ParseText(userSource) };
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "TweenBindingDiagnosticTest",
             trees,
             TrustedPlatformReferences.Framework,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new TweenBindingGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
-        return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA_TWEEN_001")
-            .ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACACIA_TWEEN_001").ToImmutableArray();
     }
 
     [Fact]
     public void Diagnostic_Of_NonFloatField_FailsBuild()
     {
-        const string source = @"
+        const string source =
+            @"
 using Acacia.Engine.Tweening;
 public struct Bad { public int Length; }
 public static class Site
@@ -217,7 +211,8 @@ public static class Site
     [Fact]
     public void Diagnostic_OfColor_NonVec4Field_FailsBuild()
     {
-        const string source = @"
+        const string source =
+            @"
 using System.Numerics;
 using Acacia.Engine.Tweening;
 public struct BadC { public Vector3 NotAColor; }
@@ -237,7 +232,8 @@ public static class Site
     [Fact]
     public void Diagnostic_Of_FloatField_Succeeds()
     {
-        const string source = @"
+        const string source =
+            @"
 using Acacia.Engine.Tweening;
 public struct H { public float Value; }
 public static class Site
@@ -252,7 +248,8 @@ public static class Site
     [Fact]
     public void Diagnostic_OfColor_Vec4Field_Succeeds()
     {
-        const string source = @"
+        const string source =
+            @"
 using System.Numerics;
 using Acacia.Engine.Tweening;
 public struct C { public Vector4 Color; }
@@ -269,7 +266,8 @@ public static class Site
     public void Diagnostic_UnrelatedInvocation_NotFlagged()
     {
         // Make sure we do not chase invocations that happen to be named "Of".
-        const string source = @"
+        const string source =
+            @"
 namespace Other
 {
     public static class Helper

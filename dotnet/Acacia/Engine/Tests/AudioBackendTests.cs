@@ -30,8 +30,14 @@ public class AudioBackendTests
             Assert.True(!entry.Input || entry.Compiled);
             Assert.True(!entry.Output || entry.Compiled);
             Assert.Equal(entry.Compiled && entry.Backend == AudioBackend.Jack, entry.ServerControlsRateAndBuffer);
-            Assert.Equal(entry.Compiled && entry.Backend is AudioBackend.Asio or AudioBackend.Jack, entry.SharedDuplexRateAndBuffer);
-            Assert.Equal(entry.Compiled && entry.Backend is AudioBackend.Jack or AudioBackend.PipeWire, entry.ExternalPortRouting);
+            Assert.Equal(
+                entry.Compiled && entry.Backend is AudioBackend.Asio or AudioBackend.Jack,
+                entry.SharedDuplexRateAndBuffer
+            );
+            Assert.Equal(
+                entry.Compiled && entry.Backend is AudioBackend.Jack or AudioBackend.PipeWire,
+                entry.ExternalPortRouting
+            );
         }
     }
 

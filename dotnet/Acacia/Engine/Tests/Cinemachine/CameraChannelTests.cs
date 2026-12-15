@@ -30,9 +30,9 @@ public class CameraChannelTests
     public void Channel01_And_MaskContainingChannel01AndDefault_Matches()
     {
         // A brain whose mask includes Channel01 (plus Default) sees a Channel01 vcam.
-        Assert.True(CameraBrain3D.ChannelMatches(
-            CameraChannel.Channel01,
-            CameraChannel.Channel01 | CameraChannel.Default));
+        Assert.True(
+            CameraBrain3D.ChannelMatches(CameraChannel.Channel01, CameraChannel.Channel01 | CameraChannel.Default)
+        );
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public class CameraChannelTests
     public void Channel01OrChannel02_And_Channel02_Matches()
     {
         // Vcam broadcasting on two channels; brain listening to one of them — must match.
-        Assert.True(CameraBrain3D.ChannelMatches(
-            CameraChannel.Channel01 | CameraChannel.Channel02,
-            CameraChannel.Channel02));
+        Assert.True(
+            CameraBrain3D.ChannelMatches(CameraChannel.Channel01 | CameraChannel.Channel02, CameraChannel.Channel02)
+        );
     }
 }

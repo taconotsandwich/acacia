@@ -102,8 +102,10 @@ public readonly struct Ease : IEquatable<Ease>
     /// <summary>Hermite smoothstep <c>t*t*(3-2*t)</c> as <c>cubic-bezier(1/3, 0, 2/3, 1)</c>.</summary>
     public static Ease SmoothStep => CubicBezier(1.0f / 3.0f, 0.0f, 2.0f / 3.0f, 1.0f);
 
-    private static readonly Ease[] BuiltInAllArray =
-        Enumerable.Range(0, BuiltInCount).Select(i => BuiltIn((uint)i)).ToArray();
+    private static readonly Ease[] BuiltInAllArray = Enumerable
+        .Range(0, BuiltInCount)
+        .Select(i => BuiltIn((uint)i))
+        .ToArray();
 
     /// <summary>All 32 built-in variants in canonical tag order (<c>0..31</c>).</summary>
     public static IReadOnlyList<Ease> BuiltInAll => BuiltInAllArray;
@@ -115,13 +117,16 @@ public readonly struct Ease : IEquatable<Ease>
             throw new ArgumentOutOfRangeException(
                 nameof(overshoot),
                 overshoot,
-                "Overshoot must be finite and non-negative.");
-        return new(new FfiEase
-        {
-            Tag = TagBack,
-            A = (uint)direction,
-            B = FloatBits(overshoot),
-        });
+                "Overshoot must be finite and non-negative."
+            );
+        return new(
+            new FfiEase
+            {
+                Tag = TagBack,
+                A = (uint)direction,
+                B = FloatBits(overshoot),
+            }
+        );
     }
 
     public static Ease Elastic(EaseDirection direction, float amplitude, float period)
@@ -131,16 +136,19 @@ public readonly struct Ease : IEquatable<Ease>
             throw new ArgumentOutOfRangeException(
                 nameof(amplitude),
                 amplitude,
-                "Amplitude must be finite and positive.");
+                "Amplitude must be finite and positive."
+            );
         if (!float.IsFinite(period) || period <= 0f)
             throw new ArgumentOutOfRangeException(nameof(period), period, "Period must be finite and positive.");
-        return new(new FfiEase
-        {
-            Tag = TagElastic,
-            A = (uint)direction,
-            B = FloatBits(amplitude),
-            C = FloatBits(period),
-        });
+        return new(
+            new FfiEase
+            {
+                Tag = TagElastic,
+                A = (uint)direction,
+                B = FloatBits(amplitude),
+                C = FloatBits(period),
+            }
+        );
     }
 
     public static Ease CubicBezier(float x1, float y1, float x2, float y2)
@@ -153,14 +161,16 @@ public readonly struct Ease : IEquatable<Ease>
             throw new ArgumentOutOfRangeException(nameof(x2), x2, "Bezier x2 coordinate must lie in [0, 1].");
         if (!float.IsFinite(y2))
             throw new ArgumentOutOfRangeException(nameof(y2), y2, "Bezier y2 coordinate must be finite.");
-        return new(new FfiEase
-        {
-            Tag = TagCubicBezier,
-            A = FloatBits(x1),
-            B = FloatBits(y1),
-            C = FloatBits(x2),
-            D = FloatBits(y2),
-        });
+        return new(
+            new FfiEase
+            {
+                Tag = TagCubicBezier,
+                A = FloatBits(x1),
+                B = FloatBits(y1),
+                C = FloatBits(x2),
+                D = FloatBits(y2),
+            }
+        );
     }
 
     public static Ease Steps(uint count, StepPosition position = StepPosition.JumpEnd)
@@ -170,13 +180,16 @@ public readonly struct Ease : IEquatable<Ease>
             throw new ArgumentOutOfRangeException(
                 nameof(count),
                 count,
-                "Step count must be >= 1 (or >= 2 for JumpNone).");
-        return new(new FfiEase
-        {
-            Tag = TagSteps,
-            A = count,
-            B = (uint)position,
-        });
+                "Step count must be >= 1 (or >= 2 for JumpNone)."
+            );
+        return new(
+            new FfiEase
+            {
+                Tag = TagSteps,
+                A = count,
+                B = (uint)position,
+            }
+        );
     }
 
     public static Ease FromBuiltInIndex(byte index)
@@ -206,13 +219,15 @@ public readonly struct Ease : IEquatable<Ease>
             throw new ArgumentOutOfRangeException(
                 nameof(normalizedTime),
                 normalizedTime,
-                "Normalized time must be finite.");
+                "Normalized time must be finite."
+            );
         float result = 0f;
         StatusCode status = NativeMethods.acacia_curve_ease_evaluate(Wire, normalizedTime, (IntPtr)(&result));
         if (status == StatusCode.InvalidArgument)
             throw new ArgumentOutOfRangeException(
                 nameof(normalizedTime),
-                "Invalid Ease parameters or non-finite time.");
+                "Invalid Ease parameters or non-finite time."
+            );
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"Native ease evaluation failed with status {status}.");
         return result;
@@ -222,43 +237,117 @@ public readonly struct Ease : IEquatable<Ease>
     {
         switch (name)
         {
-            case "Linear" or "linear": ease = Linear; return true;
-            case "ease": ease = CssEase; return true;
-            case "ease-in": ease = EaseIn; return true;
-            case "ease-out": ease = EaseOut; return true;
-            case "ease-in-out": ease = EaseInOut; return true;
-            case "InSine" or "in_sine": ease = InSine; return true;
-            case "OutSine" or "out_sine": ease = OutSine; return true;
-            case "InOutSine" or "in_out_sine": ease = InOutSine; return true;
-            case "InQuad" or "in_quad": ease = InQuad; return true;
-            case "OutQuad" or "out_quad": ease = OutQuad; return true;
-            case "InOutQuad" or "in_out_quad": ease = InOutQuad; return true;
-            case "InCubic" or "in_cubic": ease = InCubic; return true;
-            case "OutCubic" or "out_cubic": ease = OutCubic; return true;
-            case "InOutCubic" or "in_out_cubic": ease = InOutCubic; return true;
-            case "InQuart" or "in_quart": ease = InQuart; return true;
-            case "OutQuart" or "out_quart": ease = OutQuart; return true;
-            case "InOutQuart" or "in_out_quart": ease = InOutQuart; return true;
-            case "InQuint" or "in_quint": ease = InQuint; return true;
-            case "OutQuint" or "out_quint": ease = OutQuint; return true;
-            case "InOutQuint" or "in_out_quint": ease = InOutQuint; return true;
-            case "InExpo" or "in_expo": ease = InExpo; return true;
-            case "OutExpo" or "out_expo": ease = OutExpo; return true;
-            case "InOutExpo" or "in_out_expo": ease = InOutExpo; return true;
-            case "InCirc" or "in_circ": ease = InCirc; return true;
-            case "OutCirc" or "out_circ": ease = OutCirc; return true;
-            case "InOutCirc" or "in_out_circ": ease = InOutCirc; return true;
-            case "InBack" or "in_back": ease = InBack; return true;
-            case "OutBack" or "out_back": ease = OutBack; return true;
-            case "InOutBack" or "in_out_back": ease = InOutBack; return true;
-            case "InElastic" or "in_elastic": ease = InElastic; return true;
-            case "OutElastic" or "out_elastic": ease = OutElastic; return true;
-            case "InOutElastic" or "in_out_elastic": ease = InOutElastic; return true;
-            case "InBounce" or "in_bounce": ease = InBounce; return true;
-            case "OutBounce" or "out_bounce": ease = OutBounce; return true;
-            case "InOutBounce" or "in_out_bounce": ease = InOutBounce; return true;
-            case "Spring" or "spring": ease = Spring; return true;
-            default: ease = default; return false;
+            case "Linear" or "linear":
+                ease = Linear;
+                return true;
+            case "ease":
+                ease = CssEase;
+                return true;
+            case "ease-in":
+                ease = EaseIn;
+                return true;
+            case "ease-out":
+                ease = EaseOut;
+                return true;
+            case "ease-in-out":
+                ease = EaseInOut;
+                return true;
+            case "InSine" or "in_sine":
+                ease = InSine;
+                return true;
+            case "OutSine" or "out_sine":
+                ease = OutSine;
+                return true;
+            case "InOutSine" or "in_out_sine":
+                ease = InOutSine;
+                return true;
+            case "InQuad" or "in_quad":
+                ease = InQuad;
+                return true;
+            case "OutQuad" or "out_quad":
+                ease = OutQuad;
+                return true;
+            case "InOutQuad" or "in_out_quad":
+                ease = InOutQuad;
+                return true;
+            case "InCubic" or "in_cubic":
+                ease = InCubic;
+                return true;
+            case "OutCubic" or "out_cubic":
+                ease = OutCubic;
+                return true;
+            case "InOutCubic" or "in_out_cubic":
+                ease = InOutCubic;
+                return true;
+            case "InQuart" or "in_quart":
+                ease = InQuart;
+                return true;
+            case "OutQuart" or "out_quart":
+                ease = OutQuart;
+                return true;
+            case "InOutQuart" or "in_out_quart":
+                ease = InOutQuart;
+                return true;
+            case "InQuint" or "in_quint":
+                ease = InQuint;
+                return true;
+            case "OutQuint" or "out_quint":
+                ease = OutQuint;
+                return true;
+            case "InOutQuint" or "in_out_quint":
+                ease = InOutQuint;
+                return true;
+            case "InExpo" or "in_expo":
+                ease = InExpo;
+                return true;
+            case "OutExpo" or "out_expo":
+                ease = OutExpo;
+                return true;
+            case "InOutExpo" or "in_out_expo":
+                ease = InOutExpo;
+                return true;
+            case "InCirc" or "in_circ":
+                ease = InCirc;
+                return true;
+            case "OutCirc" or "out_circ":
+                ease = OutCirc;
+                return true;
+            case "InOutCirc" or "in_out_circ":
+                ease = InOutCirc;
+                return true;
+            case "InBack" or "in_back":
+                ease = InBack;
+                return true;
+            case "OutBack" or "out_back":
+                ease = OutBack;
+                return true;
+            case "InOutBack" or "in_out_back":
+                ease = InOutBack;
+                return true;
+            case "InElastic" or "in_elastic":
+                ease = InElastic;
+                return true;
+            case "OutElastic" or "out_elastic":
+                ease = OutElastic;
+                return true;
+            case "InOutElastic" or "in_out_elastic":
+                ease = InOutElastic;
+                return true;
+            case "InBounce" or "in_bounce":
+                ease = InBounce;
+                return true;
+            case "OutBounce" or "out_bounce":
+                ease = OutBounce;
+                return true;
+            case "InOutBounce" or "in_out_bounce":
+                ease = InOutBounce;
+                return true;
+            case "Spring" or "spring":
+                ease = Spring;
+                return true;
+            default:
+                ease = default;
+                return false;
         }
     }
 
@@ -271,12 +360,14 @@ public readonly struct Ease : IEquatable<Ease>
         BinaryPrimitives.WriteUInt32LittleEndian(bytes[16..], Wire.D);
     }
 
-    private static uint FloatBits(float value) =>
-        BitConverter.SingleToUInt32Bits(value == 0f ? 0f : value);
+    private static uint FloatBits(float value) => BitConverter.SingleToUInt32Bits(value == 0f ? 0f : value);
 
     public bool Equals(Ease other) =>
-        Wire.Tag == other.Wire.Tag && Wire.A == other.Wire.A && Wire.B == other.Wire.B
-        && Wire.C == other.Wire.C && Wire.D == other.Wire.D;
+        Wire.Tag == other.Wire.Tag
+        && Wire.A == other.Wire.A
+        && Wire.B == other.Wire.B
+        && Wire.C == other.Wire.C
+        && Wire.D == other.Wire.D;
 
     public override bool Equals(object? obj) => obj is Ease other && Equals(other);
 
@@ -286,55 +377,57 @@ public readonly struct Ease : IEquatable<Ease>
 
     public static bool operator !=(Ease left, Ease right) => !left.Equals(right);
 
-    public override string ToString() => BuiltInName ?? Wire.Tag switch
-    {
-        TagBack => $"Back({(EaseDirection)Wire.A}, {BitConverter.UInt32BitsToSingle(Wire.B)})",
-        TagElastic =>
-            $"Elastic({(EaseDirection)Wire.A}, {BitConverter.UInt32BitsToSingle(Wire.B)}, " +
-            $"{BitConverter.UInt32BitsToSingle(Wire.C)})",
-        TagCubicBezier =>
-            $"CubicBezier({BitConverter.UInt32BitsToSingle(Wire.A)}, {BitConverter.UInt32BitsToSingle(Wire.B)}, " +
-            $"{BitConverter.UInt32BitsToSingle(Wire.C)}, {BitConverter.UInt32BitsToSingle(Wire.D)})",
-        TagSteps => $"Steps({Wire.A}, {(StepPosition)Wire.B})",
-        _ => $"Ease({Wire.Tag})",
-    };
+    public override string ToString() =>
+        BuiltInName
+        ?? Wire.Tag switch
+        {
+            TagBack => $"Back({(EaseDirection)Wire.A}, {BitConverter.UInt32BitsToSingle(Wire.B)})",
+            TagElastic => $"Elastic({(EaseDirection)Wire.A}, {BitConverter.UInt32BitsToSingle(Wire.B)}, "
+                + $"{BitConverter.UInt32BitsToSingle(Wire.C)})",
+            TagCubicBezier =>
+                $"CubicBezier({BitConverter.UInt32BitsToSingle(Wire.A)}, {BitConverter.UInt32BitsToSingle(Wire.B)}, "
+                    + $"{BitConverter.UInt32BitsToSingle(Wire.C)}, {BitConverter.UInt32BitsToSingle(Wire.D)})",
+            TagSteps => $"Steps({Wire.A}, {(StepPosition)Wire.B})",
+            _ => $"Ease({Wire.Tag})",
+        };
 
-    private string? BuiltInName => Wire.Tag switch
-    {
-        TagLinear => nameof(Linear),
-        TagInSine => nameof(InSine),
-        TagOutSine => nameof(OutSine),
-        TagInOutSine => nameof(InOutSine),
-        TagInQuad => nameof(InQuad),
-        TagOutQuad => nameof(OutQuad),
-        TagInOutQuad => nameof(InOutQuad),
-        TagInCubic => nameof(InCubic),
-        TagOutCubic => nameof(OutCubic),
-        TagInOutCubic => nameof(InOutCubic),
-        TagInQuart => nameof(InQuart),
-        TagOutQuart => nameof(OutQuart),
-        TagInOutQuart => nameof(InOutQuart),
-        TagInQuint => nameof(InQuint),
-        TagOutQuint => nameof(OutQuint),
-        TagInOutQuint => nameof(InOutQuint),
-        TagInExpo => nameof(InExpo),
-        TagOutExpo => nameof(OutExpo),
-        TagInOutExpo => nameof(InOutExpo),
-        TagInCirc => nameof(InCirc),
-        TagOutCirc => nameof(OutCirc),
-        TagInOutCirc => nameof(InOutCirc),
-        TagInBack => nameof(InBack),
-        TagOutBack => nameof(OutBack),
-        TagInOutBack => nameof(InOutBack),
-        TagInElastic => nameof(InElastic),
-        TagOutElastic => nameof(OutElastic),
-        TagInOutElastic => nameof(InOutElastic),
-        TagInBounce => nameof(InBounce),
-        TagOutBounce => nameof(OutBounce),
-        TagInOutBounce => nameof(InOutBounce),
-        TagSpring => nameof(Spring),
-        _ => null,
-    };
+    private string? BuiltInName =>
+        Wire.Tag switch
+        {
+            TagLinear => nameof(Linear),
+            TagInSine => nameof(InSine),
+            TagOutSine => nameof(OutSine),
+            TagInOutSine => nameof(InOutSine),
+            TagInQuad => nameof(InQuad),
+            TagOutQuad => nameof(OutQuad),
+            TagInOutQuad => nameof(InOutQuad),
+            TagInCubic => nameof(InCubic),
+            TagOutCubic => nameof(OutCubic),
+            TagInOutCubic => nameof(InOutCubic),
+            TagInQuart => nameof(InQuart),
+            TagOutQuart => nameof(OutQuart),
+            TagInOutQuart => nameof(InOutQuart),
+            TagInQuint => nameof(InQuint),
+            TagOutQuint => nameof(OutQuint),
+            TagInOutQuint => nameof(InOutQuint),
+            TagInExpo => nameof(InExpo),
+            TagOutExpo => nameof(OutExpo),
+            TagInOutExpo => nameof(InOutExpo),
+            TagInCirc => nameof(InCirc),
+            TagOutCirc => nameof(OutCirc),
+            TagInOutCirc => nameof(InOutCirc),
+            TagInBack => nameof(InBack),
+            TagOutBack => nameof(OutBack),
+            TagInOutBack => nameof(InOutBack),
+            TagInElastic => nameof(InElastic),
+            TagOutElastic => nameof(OutElastic),
+            TagInOutElastic => nameof(InOutElastic),
+            TagInBounce => nameof(InBounce),
+            TagOutBounce => nameof(OutBounce),
+            TagInOutBounce => nameof(InOutBounce),
+            TagSpring => nameof(Spring),
+            _ => null,
+        };
 
     internal void WriteJson(Utf8JsonWriter writer)
     {
@@ -391,14 +484,16 @@ public readonly struct Ease : IEquatable<Ease>
         {
             return Back(
                 Enum.Parse<EaseDirection>(back.GetProperty("direction").GetString()!),
-                back.GetProperty("overshoot").GetSingle());
+                back.GetProperty("overshoot").GetSingle()
+            );
         }
         if (element.TryGetProperty("Elastic", out JsonElement elastic))
         {
             return Elastic(
                 Enum.Parse<EaseDirection>(elastic.GetProperty("direction").GetString()!),
                 elastic.GetProperty("amplitude").GetSingle(),
-                elastic.GetProperty("period").GetSingle());
+                elastic.GetProperty("period").GetSingle()
+            );
         }
         if (element.TryGetProperty("CubicBezier", out JsonElement bezier))
         {
@@ -406,13 +501,15 @@ public readonly struct Ease : IEquatable<Ease>
                 bezier.GetProperty("x1").GetSingle(),
                 bezier.GetProperty("y1").GetSingle(),
                 bezier.GetProperty("x2").GetSingle(),
-                bezier.GetProperty("y2").GetSingle());
+                bezier.GetProperty("y2").GetSingle()
+            );
         }
         if (element.TryGetProperty("Steps", out JsonElement steps))
         {
             return Steps(
                 steps.GetProperty("count").GetUInt32(),
-                Enum.Parse<StepPosition>(steps.GetProperty("position").GetString()!));
+                Enum.Parse<StepPosition>(steps.GetProperty("position").GetString()!)
+            );
         }
         throw new FormatException("Unknown ease JSON object.");
     }

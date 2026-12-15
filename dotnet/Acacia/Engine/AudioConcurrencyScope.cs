@@ -1,3 +1,8 @@
 namespace Acacia.Engine;
 
-public enum AudioConcurrencyScope : byte { Group, Event, Engine }
+public enum AudioConcurrencyScope : byte
+{
+    Group,
+    Event,
+    Engine,
+}

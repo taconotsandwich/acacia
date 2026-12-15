@@ -25,16 +25,27 @@ public ref struct NetWriter
     }
 
     public void WriteBool(bool value) => _writer.WriteBool(value);
+
     public void WriteU8(byte value) => _writer.WriteU8(value);
+
     public void WriteI8(sbyte value) => _writer.WriteI8(value);
+
     public void WriteU16(ushort value) => _writer.WriteU16(value);
+
     public void WriteI16(short value) => _writer.WriteI16(value);
+
     public void WriteU32(uint value) => _writer.WriteU32(value);
+
     public void WriteI32(int value) => _writer.WriteI32(value);
+
     public void WriteU64(ulong value) => _writer.WriteU64(value);
+
     public void WriteI64(long value) => _writer.WriteI64(value);
+
     public void WriteF32(float value) => _writer.WriteF32(value);
+
     public void WriteF64(double value) => _writer.WriteF64(value);
+
     public void WriteString(string value) => _writer.WriteString(value);
 
     /// <summary>Writes bytes behind their varint length.</summary>
@@ -47,6 +58,8 @@ public ref struct NetWriter
     public void WriteOptionTag(bool isSome) => _writer.WriteOptionTag(isSome);
 
     public void WriteEntityRef(EntityRef value) => _writer.WriteEntityRef(value);
+
     public void WriteAssetId(AssetId value) => _writer.WriteAssetId(value);
+
     public void WriteColor(Color value) => _writer.WriteColor(value);
 }

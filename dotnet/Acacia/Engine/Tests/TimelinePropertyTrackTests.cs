@@ -42,11 +42,15 @@ public sealed class TimelinePropertyTrackTests : IDisposable
         Assert.Equal(
             new[]
             {
-                LampIntensityTrack.AcaciaTrackTypeId, LampOffsetTrack.AcaciaTrackTypeId,
-                LampDriftTrack.AcaciaTrackTypeId, LampChannelsTrack.AcaciaTrackTypeId,
-                LampSpinTrack.AcaciaTrackTypeId, LampTintTrack.AcaciaTrackTypeId,
+                LampIntensityTrack.AcaciaTrackTypeId,
+                LampOffsetTrack.AcaciaTrackTypeId,
+                LampDriftTrack.AcaciaTrackTypeId,
+                LampChannelsTrack.AcaciaTrackTypeId,
+                LampSpinTrack.AcaciaTrackTypeId,
+                LampTintTrack.AcaciaTrackTypeId,
             },
-            LoadPropertyTracks().Tracks.Select(track => track.TypeId));
+            LoadPropertyTracks().Tracks.Select(track => track.TypeId)
+        );
     }
 
     [Fact]
@@ -114,7 +118,11 @@ public sealed class TimelinePropertyTrackTests : IDisposable
         AssertNear("Offset", new(t, -2f * t, 0f, 0f), new(lamp.Offset, 0f, 0f));
         AssertNear("Drift", new(t, 2f * t, 3f * t, 0f), new(lamp.Drift, 0f));
         AssertNear("Channels", new(t, 2f * t, 3f * t, 4f * t), lamp.Channels);
-        AssertNear("Spin", new(spin.X, spin.Y, spin.Z, spin.W), new(lamp.Spin.X, lamp.Spin.Y, lamp.Spin.Z, lamp.Spin.W));
+        AssertNear(
+            "Spin",
+            new(spin.X, spin.Y, spin.Z, spin.W),
+            new(lamp.Spin.X, lamp.Spin.Y, lamp.Spin.Z, lamp.Spin.W)
+        );
         AssertNear("Tint", new(1f, 0.5f, 0.25f, t / 2f), new(lamp.Tint.R, lamp.Tint.G, lamp.Tint.B, lamp.Tint.A));
     }
 

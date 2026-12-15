@@ -21,7 +21,8 @@ internal static class EditorActionReads
     internal static UIActionBatch Unread(
         Func<UIActionCursor, UIActionBatch> read,
         UIActionCursor? position,
-        Action<string> report)
+        Action<string> report
+    )
     {
         var batch = read(position ?? UIActionCursor.Start);
         switch (batch.Error)
@@ -31,8 +32,9 @@ internal static class EditorActionReads
                 break;
             case UIActionReadError.CursorOverrun overrun when position is { } stale:
                 report(
-                    $"The action stream retired actions {stale.Value} to {overrun.OldestAvailable.Value} " +
-                    "before they were read.");
+                    $"The action stream retired actions {stale.Value} to {overrun.OldestAvailable.Value} "
+                        + "before they were read."
+                );
                 return read(overrun.OldestAvailable);
         }
         return batch;

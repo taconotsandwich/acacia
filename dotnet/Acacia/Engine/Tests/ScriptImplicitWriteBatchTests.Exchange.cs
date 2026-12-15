@@ -1,32 +1,19 @@
 using System.Buffers.Binary;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptImplicitWriteBatchTests {
 
+public sealed partial class ScriptImplicitWriteBatchTests
+{
     private sealed class ImplicitBatchExchange : IScriptPacketExchange
     {
-        internal static readonly ScriptOwnerKey Owner =
-            ScriptOwnerKey.ForScript(0xc01, 0xc02, 0xc03, 0xc04);
-        internal static readonly ScriptOwnerKey SecondOwner =
-            ScriptOwnerKey.ForScript(0xd01, 0xd02, 0xd03, 0xd04);
+        internal static readonly ScriptOwnerKey Owner = ScriptOwnerKey.ForScript(0xc01, 0xc02, 0xc03, 0xc04);
+        internal static readonly ScriptOwnerKey SecondOwner = ScriptOwnerKey.ForScript(0xd01, 0xd02, 0xd03, 0xd04);
 
         private readonly Dictionary<uint, FieldState> _fields = new()
         {
-            [FieldA] = new FieldState(
-                [0x10],
-                10,
-                ScriptDynamicEncoding.Opaque,
-                ScriptDynamicFieldFlags.None),
-            [FieldB] = new FieldState(
-                [0x20],
-                20,
-                ScriptDynamicEncoding.Opaque,
-                ScriptDynamicFieldFlags.None),
-            [FieldC] = new FieldState(
-                [0, 0, 0, 0],
-                30,
-                ScriptDynamicEncoding.Scalar,
-                ScriptDynamicFieldFlags.None),
+            [FieldA] = new FieldState([0x10], 10, ScriptDynamicEncoding.Opaque, ScriptDynamicFieldFlags.None),
+            [FieldB] = new FieldState([0x20], 20, ScriptDynamicEncoding.Opaque, ScriptDynamicFieldFlags.None),
+            [FieldC] = new FieldState([0, 0, 0, 0], 30, ScriptDynamicEncoding.Scalar, ScriptDynamicFieldFlags.None),
         };
         private readonly byte[] _fixedBytes = [0x10, 0, 0, 0, 0, 0, 0, 0];
         private ulong _ownerRevision = 30;
@@ -80,18 +67,15 @@ public sealed partial class ScriptImplicitWriteBatchTests {
 
         private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(packet.Slice(ScriptPacketWire.HeaderSize));
             if (query.Owner != Owner && query.Owner != SecondOwner)
                 throw new InvalidOperationException("Unexpected implicit-batch FETCH request.");
             if (query.FieldCount == 0)
             {
                 if (query.Owner == SecondOwner)
                     return WriteFixedFetch(packet, request, query.Owner);
-                bool metadataOnlyFixed =
-                    (query.Flags & ScriptFetchFlags.MetadataOnly) != 0;
-                bool resolveFixed =
-                    (query.Flags & ScriptFetchFlags.ResolveReferences) != 0;
+                bool metadataOnlyFixed = (query.Flags & ScriptFetchFlags.MetadataOnly) != 0;
+                bool resolveFixed = (query.Flags & ScriptFetchFlags.ResolveReferences) != 0;
                 return metadataOnlyFixed || resolveFixed
                     ? WriteFixedFetch(packet, request, query)
                     : WriteFixedFetch(packet, request, query.Owner);
@@ -105,46 +89,38 @@ public sealed partial class ScriptImplicitWriteBatchTests {
             for (int index = 0; index < fieldIds.Length; index++)
             {
                 fieldIds[index] = BinaryPrimitives.ReadUInt32LittleEndian(
-                    packet.Slice(checked((int)query.FieldIdsOffset) + index * sizeof(uint)));
+                    packet.Slice(checked((int)query.FieldIdsOffset) + index * sizeof(uint))
+                );
             }
             Operations.Add(
-                metadataOnly
-                    ? $"FETCH-METADATA:{string.Join(',', fieldIds)}"
-                    : $"FETCH:{string.Join(',', fieldIds)}");
+                metadataOnly ? $"FETCH-METADATA:{string.Join(',', fieldIds)}" : $"FETCH:{string.Join(',', fieldIds)}"
+            );
             if (ResetCachesOnNextFetch && MutateOwnerOnResetFetch)
             {
                 MutateOwnerOnResetFetch = false;
                 FieldState field = _fields[FieldB];
-                _fields[FieldB] = new FieldState(
-                    [0x22],
-                    field.Revision + 1,
-                    field.Encoding,
-                    field.Flags);
+                _fields[FieldB] = new FieldState([0x22], field.Revision + 1, field.Encoding, field.Flags);
                 _ownerRevision++;
                 _storageEpoch++;
             }
 
-            bool includeReference = ReturnResolvedReference &&
-                (query.Flags & ScriptFetchFlags.ResolveReferences) != 0 &&
-                fieldIds.Contains(FieldA);
+            bool includeReference =
+                ReturnResolvedReference
+                && (query.Flags & ScriptFetchFlags.ResolveReferences) != 0
+                && fieldIds.Contains(FieldA);
             int dynamicOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
-            int metadataEnd = dynamicOffset +
-                fieldIds.Length * ScriptPacketWire.DynamicFieldSize;
-            int referencesOffset = includeReference
-                ? ScriptPacketWire.Align8(metadataEnd)
-                : 0;
+            int metadataEnd = dynamicOffset + fieldIds.Length * ScriptPacketWire.DynamicFieldSize;
+            int referencesOffset = includeReference ? ScriptPacketWire.Align8(metadataEnd) : 0;
             if (includeReference)
                 metadataEnd = referencesOffset + ScriptPacketWire.ResolvedReferenceSize;
-            int dataCursor = ScriptPacketWire.Align8(
-                metadataEnd);
+            int dataCursor = ScriptPacketWire.Align8(metadataEnd);
             var dataOffsets = new int[fieldIds.Length];
             if (!metadataOnly)
             {
                 for (int index = 0; index < fieldIds.Length; index++)
                 {
                     dataOffsets[index] = dataCursor;
-                    dataCursor = ScriptPacketWire.Align8(
-                        dataCursor + _fields[fieldIds[index]].Bytes.Length);
+                    dataCursor = ScriptPacketWire.Align8(dataCursor + _fields[fieldIds[index]].Bytes.Length);
                 }
             }
             ReadOnlySpan<byte> referenceName = "Type"u8;
@@ -169,7 +145,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     checked((uint)referencesOffset),
                     includeReference ? 1U : 0U,
                     checked((uint)nameOffset),
-                    checked((uint)name.Length)));
+                    checked((uint)name.Length)
+                )
+            );
             for (int index = 0; index < fieldIds.Length; index++)
             {
                 uint fieldId = fieldIds[index];
@@ -185,7 +163,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                         flags,
                         field.Revision,
                         metadataOnly ? 0 : checked((uint)dataOffsets[index]),
-                        metadataOnly ? 0 : checked((uint)field.Bytes.Length)));
+                        metadataOnly ? 0 : checked((uint)field.Bytes.Length)
+                    )
+                );
                 if (!metadataOnly)
                     field.Bytes.CopyTo(packet[dataOffsets[index]..]);
             }
@@ -205,7 +185,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                         0x700,
                         0,
                         checked((uint)referenceNameOffset),
-                        checked((uint)referenceName.Length)));
+                        checked((uint)referenceName.Length)
+                    )
+                );
                 referenceName.CopyTo(packet[referenceNameOffset..]);
             }
             name.CopyTo(packet[nameOffset..]);
@@ -224,20 +206,17 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 1,
                 ScriptPacketWire.HeaderSize,
                 dynamicOffset,
-                usedBytes - dynamicOffset);
+                usedBytes - dynamicOffset
+            );
         }
 
-        private uint WriteFixedFetch(
-            Span<byte> packet,
-            ScriptPacketHeader request,
-            ScriptOwnerKey owner)
+        private uint WriteFixedFetch(Span<byte> packet, ScriptPacketHeader request, ScriptOwnerKey owner)
         {
             bool secondOwner = owner == SecondOwner;
             Operations.Add(secondOwner ? "FETCH:fixed:second" : "FETCH:fixed");
             if (secondOwner)
                 SecondOwnerFixedFetchCount++;
-            int fixedOffset = ScriptPacketWire.Align8(
-                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
+            int fixedOffset = ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
             const int fixedLength = sizeof(ulong);
             int nameOffset = ScriptPacketWire.Align8(fixedOffset + fixedLength);
             ReadOnlySpan<byte> name = "ImplicitBatch"u8;
@@ -257,7 +236,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     0,
                     0,
                     checked((uint)nameOffset),
-                    checked((uint)name.Length)));
+                    checked((uint)name.Length)
+                )
+            );
             if (secondOwner)
                 _secondFixedBytes.CopyTo(packet[fixedOffset..]);
             else
@@ -272,29 +253,22 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 1,
                 ScriptPacketWire.HeaderSize,
                 fixedOffset,
-                usedBytes - fixedOffset);
+                usedBytes - fixedOffset
+            );
         }
 
-        private uint WriteFixedFetch(
-            Span<byte> packet,
-            ScriptPacketHeader request,
-            ScriptFetchQuery query)
+        private uint WriteFixedFetch(Span<byte> packet, ScriptPacketHeader request, ScriptFetchQuery query)
         {
             if ((query.Flags & ScriptFetchFlags.Fixed) == 0)
                 throw new InvalidOperationException("Empty FETCH did not request fixed bytes.");
             bool metadataOnly = (query.Flags & ScriptFetchFlags.MetadataOnly) != 0;
-            bool resolveReferences =
-                (query.Flags & ScriptFetchFlags.ResolveReferences) != 0;
+            bool resolveReferences = (query.Flags & ScriptFetchFlags.ResolveReferences) != 0;
             Operations.Add(metadataOnly ? "FETCH-METADATA:FIXED" : "FETCH:fixed");
 
             int payloadOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize;
             int referencesOffset = resolveReferences ? payloadOffset : 0;
-            int cursor = resolveReferences
-                ? referencesOffset + ScriptPacketWire.ResolvedReferenceSize
-                : payloadOffset;
-            int fixedOffset = metadataOnly
-                ? 0
-                : ScriptPacketWire.Align8(cursor);
+            int cursor = resolveReferences ? referencesOffset + ScriptPacketWire.ResolvedReferenceSize : payloadOffset;
+            int fixedOffset = metadataOnly ? 0 : ScriptPacketWire.Align8(cursor);
             if (!metadataOnly)
                 cursor = fixedOffset + _fixedBytes.Length;
             int nameOffset = ScriptPacketWire.Align8(cursor);
@@ -315,7 +289,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     resolveReferences ? checked((uint)referencesOffset) : 0,
                     resolveReferences ? 1U : 0,
                     checked((uint)nameOffset),
-                    checked((uint)name.Length)));
+                    checked((uint)name.Length)
+                )
+            );
             if (resolveReferences)
             {
                 ScriptPacketWire.WriteResolvedReference(
@@ -332,7 +308,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                         0,
                         0,
                         0,
-                        0));
+                        0
+                    )
+                );
             }
             if (!metadataOnly)
                 _fixedBytes.CopyTo(packet[fixedOffset..]);
@@ -346,13 +324,13 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 1,
                 ScriptPacketWire.HeaderSize,
                 payloadOffset,
-                usedBytes - payloadOffset);
+                usedBytes - payloadOffset
+            );
         }
 
         private uint WritePatch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(packet.Slice(ScriptPacketWire.HeaderSize));
             if (owner.Owner == SecondOwner)
                 return WriteSecondOwnerFixedPatch(packet, request, owner);
             if (owner.Owner != Owner || owner.ExpectedOwnerRevision != _ownerRevision)
@@ -371,18 +349,16 @@ public sealed partial class ScriptImplicitWriteBatchTests {
             for (int index = 0; index < mutations.Length; index++)
             {
                 ScriptMutationPatchRecord mutation = ScriptPacketWire.ReadMutationPatch(
-                    packet.Slice(
-                        checked((int)owner.PatchesOffset) +
-                        index * ScriptPacketWire.MutationPatchSize));
-                byte[] value = packet.Slice(
-                    checked((int)mutation.ValueOffset),
-                    checked((int)mutation.ValueLength)).ToArray();
+                    packet.Slice(checked((int)owner.PatchesOffset) + index * ScriptPacketWire.MutationPatchSize)
+                );
+                byte[] value = packet
+                    .Slice(checked((int)mutation.ValueOffset), checked((int)mutation.ValueLength))
+                    .ToArray();
                 if (mutation.FieldId == FixedReferenceField)
                 {
                     if (mutation.ExpectedFieldRevision != _fixedRevision || value.Length != 2)
                     {
-                        throw new InvalidOperationException(
-                            "Unexpected implicit-batch fixed field revision or width.");
+                        throw new InvalidOperationException("Unexpected implicit-batch fixed field revision or width.");
                     }
                     if (!_fixedBytes.AsSpan(SecondFixedOffset, value.Length).SequenceEqual(value))
                     {
@@ -400,17 +376,11 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     if (!field.Bytes.AsSpan().SequenceEqual(value))
                     {
                         ScriptDynamicFieldFlags flags =
-                            field.Encoding == ScriptDynamicEncoding.Opaque
-                                ? field.Flags
-                                : value.Length >= sizeof(int) &&
-                                    BinaryPrimitives.ReadInt32LittleEndian(value) == -1
-                                    ? field.Flags | ScriptDynamicFieldFlags.IsNull
-                                    : field.Flags & ~ScriptDynamicFieldFlags.IsNull;
-                        field = new FieldState(
-                            value,
-                            field.Revision + 1,
-                            field.Encoding,
-                            flags);
+                            field.Encoding == ScriptDynamicEncoding.Opaque ? field.Flags
+                            : value.Length >= sizeof(int) && BinaryPrimitives.ReadInt32LittleEndian(value) == -1
+                                ? field.Flags | ScriptDynamicFieldFlags.IsNull
+                            : field.Flags & ~ScriptDynamicFieldFlags.IsNull;
+                        field = new FieldState(value, field.Revision + 1, field.Encoding, flags);
                         _fields[mutation.FieldId] = field;
                         changed = true;
                     }
@@ -451,14 +421,15 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     _fixedRevision,
                     32,
                     checked((uint)resultsOffset),
-                    checked((uint)mutations.Length)));
+                    checked((uint)mutations.Length)
+                )
+            );
             for (int index = 0; index < mutations.Length; index++)
             {
                 ScriptPacketWire.WritePatchResult(
                     packet.Slice(resultsOffset + index * ScriptPacketWire.PatchResultSize),
-                    new ScriptPatchResultRecord(
-                        mutations[index].FieldId,
-                        resultRevisions[index]));
+                    new ScriptPatchResultRecord(mutations[index].FieldId, resultRevisions[index])
+                );
             }
             return WriteHeader(
                 packet,
@@ -469,18 +440,21 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 1,
                 ScriptPacketWire.HeaderSize,
                 resultsOffset,
-                usedBytes - resultsOffset);
+                usedBytes - resultsOffset
+            );
         }
 
         private uint WriteSecondOwnerFixedPatch(
             Span<byte> packet,
             ScriptPacketHeader request,
-            ScriptPatchOwnerRecord owner)
+            ScriptPatchOwnerRecord owner
+        )
         {
             if (owner.PatchCount != 1)
                 throw new InvalidOperationException("Unexpected second-owner PATCH request.");
             ScriptMutationPatchRecord mutation = ScriptPacketWire.ReadMutationPatch(
-                packet.Slice(checked((int)owner.PatchesOffset)));
+                packet.Slice(checked((int)owner.PatchesOffset))
+            );
             if (mutation.FieldId != FixedReferenceField)
                 throw new InvalidOperationException("Unexpected second-owner fixed PATCH field.");
             PatchCount++;
@@ -488,19 +462,19 @@ public sealed partial class ScriptImplicitWriteBatchTests {
             Operations.Add("PATCH:fixed:second");
             SecondOwnerRequestedOwnerRevision = owner.ExpectedOwnerRevision;
             SecondOwnerRequestedFieldRevision = mutation.ExpectedFieldRevision;
-            if (owner.ExpectedOwnerRevision != _secondOwnerRevision ||
-                mutation.ExpectedFieldRevision != _secondFixedRevision)
+            if (
+                owner.ExpectedOwnerRevision != _secondOwnerRevision
+                || mutation.ExpectedFieldRevision != _secondFixedRevision
+            )
             {
                 return WriteFailure(packet, request, "second-owner revision conflict"u8);
             }
-            byte[] value = packet.Slice(
-                checked((int)mutation.ValueOffset),
-                checked((int)mutation.ValueLength)).ToArray();
+            byte[] value = packet
+                .Slice(checked((int)mutation.ValueOffset), checked((int)mutation.ValueLength))
+                .ToArray();
             if (value.Length != 2)
                 throw new InvalidOperationException("Unexpected second-owner fixed PATCH width.");
-            bool changed = !_secondFixedBytes.AsSpan(
-                SecondFixedOffset,
-                value.Length).SequenceEqual(value);
+            bool changed = !_secondFixedBytes.AsSpan(SecondFixedOffset, value.Length).SequenceEqual(value);
             value.CopyTo(_secondFixedBytes, SecondFixedOffset);
             if (changed)
             {
@@ -520,12 +494,13 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     _secondFixedRevision,
                     52,
                     checked((uint)resultsOffset),
-                    1));
+                    1
+                )
+            );
             ScriptPacketWire.WritePatchResult(
                 packet.Slice(resultsOffset),
-                new ScriptPatchResultRecord(
-                    FixedReferenceField,
-                    _secondFixedRevision));
+                new ScriptPatchResultRecord(FixedReferenceField, _secondFixedRevision)
+            );
             return WriteHeader(
                 packet,
                 request,
@@ -535,13 +510,11 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 1,
                 ScriptPacketWire.HeaderSize,
                 resultsOffset,
-                ScriptPacketWire.PatchResultSize);
+                ScriptPacketWire.PatchResultSize
+            );
         }
 
-        private uint WriteFailure(
-            Span<byte> packet,
-            ScriptPacketHeader request,
-            ReadOnlySpan<byte> detail)
+        private uint WriteFailure(Span<byte> packet, ScriptPacketHeader request, ReadOnlySpan<byte> detail)
         {
             int usedBytes = ScriptPacketWire.HeaderSize + detail.Length;
             packet[..usedBytes].Clear();
@@ -555,14 +528,15 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 0,
                 0,
                 ScriptPacketWire.HeaderSize,
-                detail.Length);
+                detail.Length
+            );
         }
 
         private uint WriteInstallRejected(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptInstallHandleRequestRecord install =
-                ScriptPacketWire.ReadInstallHandleRequest(
-                    packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptInstallHandleRequestRecord install = ScriptPacketWire.ReadInstallHandleRequest(
+                packet.Slice(ScriptPacketWire.HeaderSize)
+            );
             InstallCount++;
             InstallExpectedGraphRevision = install.ExpectedGraphRevision;
             ReadOnlySpan<byte> detail = "rejected"u8;
@@ -578,7 +552,8 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                 0,
                 0,
                 ScriptPacketWire.HeaderSize,
-                detail.Length);
+                detail.Length
+            );
         }
 
         private uint WriteHeader(
@@ -590,7 +565,8 @@ public sealed partial class ScriptImplicitWriteBatchTests {
             int recordCount,
             int recordsOffset,
             int payloadOffset,
-            int payloadLength)
+            int payloadLength
+        )
         {
             ScriptPacketWire.WriteHeader(
                 packet,
@@ -606,7 +582,9 @@ public sealed partial class ScriptImplicitWriteBatchTests {
                     checked((uint)payloadLength),
                     request.RequestId,
                     request.TransactionId,
-                    _storageEpoch));
+                    _storageEpoch
+                )
+            );
             return (uint)status;
         }
 
@@ -614,6 +592,7 @@ public sealed partial class ScriptImplicitWriteBatchTests {
             byte[] Bytes,
             ulong Revision,
             ScriptDynamicEncoding Encoding,
-            ScriptDynamicFieldFlags Flags);
+            ScriptDynamicFieldFlags Flags
+        );
     }
 }

@@ -17,7 +17,11 @@ public class EngineAccessExceptionTests
     [Fact]
     public void Exception_CarriesActionableContext()
     {
-        var ex = EngineAccessException.OffThread(typeof(EngineAccessProbeScript), entityBits: 0x2_0000_0007, scriptTypeId: 0xabcd);
+        var ex = EngineAccessException.OffThread(
+            typeof(EngineAccessProbeScript),
+            entityBits: 0x2_0000_0007,
+            scriptTypeId: 0xabcd
+        );
 
         Assert.Equal(EngineAccessViolation.OffThread, ex.Violation);
         Assert.Equal(0x2_0000_0007ul, ex.EntityBits);
@@ -113,43 +117,48 @@ public class EngineAccessExceptionTests
         {
             Assert.Null(ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
             Assert.Null(
-                ScriptBridge.GuardForDispatchPacket("probe", 0,
-                    () => throw new InvalidOperationException("ordinary failure")));
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () =>
+                    throw new InvalidOperationException("ordinary failure")
+                )
+            );
             EngineAccessException fatal = Assert.IsType<EngineAccessException>(
-                ScriptBridge.GuardForDispatchPacket("probe", 0,
-                    () => throw EngineAccessException.OffThread(
-                        typeof(EngineAccessProbeScript), entityBits: 1, scriptTypeId: 2)));
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () =>
+                    throw EngineAccessException.OffThread(
+                        typeof(EngineAccessProbeScript),
+                        entityBits: 1,
+                        scriptTypeId: 2
+                    )
+                )
+            );
             Assert.Equal(EngineAccessViolation.OffThread, fatal.Violation);
             Assert.Null(
-                ScriptBridge.GuardForDispatchPacket("probe", 0,
-                    () => throw new ScriptPacketException(
-                        ScriptPacketStatus.NotFound,
-                        fatal: false,
-                        "ordinary packet miss")));
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () =>
+                    throw new ScriptPacketException(ScriptPacketStatus.NotFound, fatal: false, "ordinary packet miss")
+                )
+            );
             Assert.IsType<ScriptPacketException>(
-                ScriptBridge.GuardForDispatchPacket("probe", 0,
-                    () => throw new ScriptPacketException(
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () =>
+                    throw new ScriptPacketException(
                         ScriptPacketStatus.Internal,
                         fatal: true,
-                        "fatal packet integrity failure")));
+                        "fatal packet integrity failure"
+                    )
+                )
+            );
             Assert.IsType<ScriptDispatchFatalException>(
-                ScriptBridge.GuardForDispatchPacket("probe", 0,
-                    () => throw new ScriptDispatchFatalException("poisoned cache")));
+                ScriptBridge.GuardForDispatchPacket("probe", 0, () =>
+                    throw new ScriptDispatchFatalException("poisoned cache")
+                )
+            );
 
-            TransformFrameCache.EndFailureForTests =
-                new ScriptDispatchFatalException("fatal transform flush");
-            Assert.IsType<ScriptDispatchFatalException>(
-                ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
+            TransformFrameCache.EndFailureForTests = new ScriptDispatchFatalException("fatal transform flush");
+            Assert.IsType<ScriptDispatchFatalException>(ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
 
             var bodyFatal = new ScriptDispatchFatalException("first fatal");
-            TransformFrameCache.EndFailureForTests =
-                new ScriptDispatchFatalException("second fatal");
-            Assert.Same(
-                bodyFatal,
-                ScriptBridge.GuardForDispatchPacket("probe", 0, () => throw bodyFatal));
+            TransformFrameCache.EndFailureForTests = new ScriptDispatchFatalException("second fatal");
+            Assert.Same(bodyFatal, ScriptBridge.GuardForDispatchPacket("probe", 0, () => throw bodyFatal));
 
-            TransformFrameCache.EndFailureForTests =
-                new InvalidOperationException("ordinary flush failure");
+            TransformFrameCache.EndFailureForTests = new InvalidOperationException("ordinary flush failure");
             Assert.Null(ScriptBridge.GuardForDispatchPacket("probe", 0, () => { }));
         }
         finally
@@ -170,7 +179,9 @@ public class EngineAccessExceptionTests
                 0x1112_1314_1516_1718,
                 0x2122_2324_2526_2728,
                 ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke,
-                new ScriptFixedBlob(2, 3, 0x38, 0x39)));
+                new ScriptFixedBlob(2, 3, 0x38, 0x39)
+            )
+        );
 
         Assert.Equal(40, bytes.Length);
         Assert.Equal(0x0102_0304_0506_0708UL, BinaryPrimitives.ReadUInt64LittleEndian(bytes));
@@ -193,7 +204,8 @@ public class EngineAccessExceptionTests
             0x2122_2324_2526_2728,
             0x3132_3334_3536_3738,
             1,
-            new ScriptFixedBlob(2, 3, 0x3C, 0x3D));
+            new ScriptFixedBlob(2, 3, 0x3C, 0x3D)
+        );
         ScriptPacketWire.WriteDispatchAttachmentEntry(bytes, entry);
 
         Assert.Equal(48, bytes.Length);
@@ -212,21 +224,35 @@ public class EngineAccessExceptionTests
     public void DispatchPhaseEntry_RejectsNonCanonicalOrOutOfBoundsFixedBlob()
     {
         var bytes = new byte[ScriptPacketWire.DispatchPhaseEntrySize];
-        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
-            bytes,
-            new ScriptDispatchPhaseEntry(
-                1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 1, 0, 0))));
-        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
-            bytes,
-            new ScriptDispatchPhaseEntry(
-                1,
-                2,
-                3,
-                ScriptDispatchEntryFlags.Invoke,
-                new ScriptFixedBlob(ScriptPacketWire.FixedArenaMaxPages, 0, 8, 1))));
-        Assert.Throws<InvalidDataException>(() => ScriptPacketWire.WriteDispatchPhaseEntry(
-            bytes,
-            new ScriptDispatchPhaseEntry(
-                1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 16_384, 8, 1))));
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.WriteDispatchPhaseEntry(
+                bytes,
+                new ScriptDispatchPhaseEntry(1, 2, 3, ScriptDispatchEntryFlags.Invoke, new ScriptFixedBlob(0, 1, 0, 0))
+            )
+        );
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.WriteDispatchPhaseEntry(
+                bytes,
+                new ScriptDispatchPhaseEntry(
+                    1,
+                    2,
+                    3,
+                    ScriptDispatchEntryFlags.Invoke,
+                    new ScriptFixedBlob(ScriptPacketWire.FixedArenaMaxPages, 0, 8, 1)
+                )
+            )
+        );
+        Assert.Throws<InvalidDataException>(() =>
+            ScriptPacketWire.WriteDispatchPhaseEntry(
+                bytes,
+                new ScriptDispatchPhaseEntry(
+                    1,
+                    2,
+                    3,
+                    ScriptDispatchEntryFlags.Invoke,
+                    new ScriptFixedBlob(0, 16_384, 8, 1)
+                )
+            )
+        );
     }
 }

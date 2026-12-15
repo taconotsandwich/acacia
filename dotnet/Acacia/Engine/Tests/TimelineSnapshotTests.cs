@@ -25,8 +25,14 @@ public class TimelineSnapshotTests
     {
         public readonly List<Vector3> Applies = new();
         public string PropertyPath { get; }
-        public CaptureVec3Binder(string propertyPath) { PropertyPath = propertyPath; }
+
+        public CaptureVec3Binder(string propertyPath)
+        {
+            PropertyPath = propertyPath;
+        }
+
         public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+
         public void Apply(EntityRef _, Vector3 value) => Applies.Add(value);
     }
 
@@ -34,11 +40,12 @@ public class TimelineSnapshotTests
     {
         public readonly List<(int Frame, string Kind, float StartTime)> Calls = new();
         public int CurrentFrame;
+
         public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
-        public void OnClipEnter(EntityRef _, TimelineClip clip) =>
-            Calls.Add((CurrentFrame, "Enter", clip.StartTime));
-        public void OnClipExit(EntityRef _, TimelineClip clip) =>
-            Calls.Add((CurrentFrame, "Exit", clip.StartTime));
+
+        public void OnClipEnter(EntityRef _, TimelineClip clip) => Calls.Add((CurrentFrame, "Enter", clip.StartTime));
+
+        public void OnClipExit(EntityRef _, TimelineClip clip) => Calls.Add((CurrentFrame, "Exit", clip.StartTime));
     }
 
     // ---------------------------------------------------------------------
@@ -89,7 +96,7 @@ public class TimelineSnapshotTests
         player.SetTimeline(asset, RootBindings());
 
         const int totalFrames = 120;
-        const float dt = 1f / 64f;  // exact in float
+        const float dt = 1f / 64f; // exact in float
         player.Play();
         for (int frame = 0; frame < totalFrames; frame++)
         {
@@ -148,10 +155,10 @@ public class TimelineSnapshotTests
         // -- Track A: 2 clips overlapping in [0.25, 0.75]
         var trackA = Track("A", trackAId);
         var aClip1 = MakeConstantVec3Clip(0f, 0.75f, new Vector3(0f, 0f, 0f));
-        aClip1.BlendOutDuration = 0.5f;        // ramps 1 -> 0 over [0.25, 0.75]
+        aClip1.BlendOutDuration = 0.5f; // ramps 1 -> 0 over [0.25, 0.75]
         aClip1.BlendOutCurve = Ease.Linear;
         var aClip2 = MakeConstantVec3Clip(0.25f, 0.75f, new Vector3(10f, 0f, 0f));
-        aClip2.BlendInDuration = 0.5f;          // ramps 0 -> 1 over [0.25, 0.75]
+        aClip2.BlendInDuration = 0.5f; // ramps 0 -> 1 over [0.25, 0.75]
         aClip2.BlendInCurve = Ease.Linear;
         trackA.AddClip(aClip1);
         trackA.AddClip(aClip2);
@@ -206,16 +213,12 @@ public class TimelineSnapshotTests
     // Helpers
     // ---------------------------------------------------------------------
 
-    private static TimelineCurveClip<Vector3> MakeConstantVec3Clip(
-        float startTime, float duration, Vector3 value)
+    private static TimelineCurveClip<Vector3> MakeConstantVec3Clip(float startTime, float duration, Vector3 value)
     {
         var curve = new Curve<Vector3>(
-            new[]
-            {
-                new CurveKey<Vector3>(0f, value),
-                new CurveKey<Vector3>(duration, value),
-            },
-            CurveInterpolation.Linear);
+            new[] { new CurveKey<Vector3>(0f, value), new CurveKey<Vector3>(duration, value) },
+            CurveInterpolation.Linear
+        );
         return CurveClip($"vec3-{startTime.ToString(Inv)}-{duration.ToString(Inv)}", startTime, duration, curve);
     }
 }

@@ -26,10 +26,7 @@ public sealed partial class MeshFilter : Component3D
     /// <summary>Add or replace the mesh filter component on an entity.</summary>
     internal static MeshFilter Add(EntityRef entity, AssetRef<MeshAsset> mesh)
     {
-        var data = new FfiMeshFilter
-        {
-            Mesh = FfiAssetRef.FromGuid(mesh.Id.Value),
-        };
+        var data = new FfiMeshFilter { Mesh = FfiAssetRef.FromGuid(mesh.Id.Value) };
 
         unsafe
         {

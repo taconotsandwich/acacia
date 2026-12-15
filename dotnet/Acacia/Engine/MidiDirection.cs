@@ -1,3 +1,7 @@
 namespace Acacia.Engine;
 
-public enum MidiDirection : byte { Input, Output }
+public enum MidiDirection : byte
+{
+    Input,
+    Output,
+}

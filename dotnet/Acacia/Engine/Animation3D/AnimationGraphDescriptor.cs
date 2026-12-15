@@ -11,7 +11,8 @@ public sealed class AnimationGraphDescriptor
         IReadOnlyList<AnimationParameterDescriptor> parameters,
         IReadOnlyList<AnimationSlot> slots,
         IReadOnlyList<AnimationNodeDescriptor> nodes,
-        AnimationNodeId output)
+        AnimationNodeId output
+    )
     {
         Name = name;
         Skeleton = skeleton;

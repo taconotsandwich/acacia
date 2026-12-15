@@ -24,7 +24,8 @@ public sealed partial class Animator3D
         AnimationFade fade = default,
         AnimationRestart restart = AnimationRestart.Restart,
         AnimationSync sync = AnimationSync.None,
-        PlaybackOwner owner = default)
+        PlaybackOwner owner = default
+    )
     {
         RequireState(state, nameof(state));
         RequireFade(fade, nameof(fade));
@@ -35,9 +36,18 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_state(
-                    Entity.Inner, state.Channel.Value, state.Index, fade.Seconds, fade.Curve.Wire,
-                    (byte)restart, (byte)sync, owner.Value, (nint)(&result)),
-                "State play failed");
+                    Entity.Inner,
+                    state.Channel.Value,
+                    state.Index,
+                    fade.Seconds,
+                    fade.Curve.Wire,
+                    (byte)restart,
+                    (byte)sync,
+                    owner.Value,
+                    (nint)(&result)
+                ),
+                "State play failed"
+            );
             return NewPlayback(result);
         }
     }
@@ -47,7 +57,8 @@ public sealed partial class Animator3D
         AnimationState state,
         AnimationFade fade,
         float earlyFade,
-        AnimationSync sync)
+        AnimationSync sync
+    )
     {
         RequireState(state, nameof(state));
         RequireFade(fade, nameof(fade));
@@ -59,9 +70,18 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_then_state(
-                    Entity.Inner, Ffi(predecessor), state.Channel.Value, state.Index, fade.Seconds,
-                    fade.Curve.Wire, earlyFade, (byte)sync, (nint)(&result)),
-                "State follow-on failed");
+                    Entity.Inner,
+                    Ffi(predecessor),
+                    state.Channel.Value,
+                    state.Index,
+                    fade.Seconds,
+                    fade.Curve.Wire,
+                    earlyFade,
+                    (byte)sync,
+                    (nint)(&result)
+                ),
+                "State follow-on failed"
+            );
             return NewPlayback(result);
         }
     }
@@ -74,15 +94,22 @@ public sealed partial class Animator3D
     public void Seek(
         AnimationState state,
         float normalizedTime,
-        AnimationSeekEvents events = AnimationSeekEvents.Silent)
+        AnimationSeekEvents events = AnimationSeekEvents.Silent
+    )
     {
         RequireState(state, nameof(state));
         AnimationGraph.RequireFinite(normalizedTime, nameof(normalizedTime));
         EnumGuards.ThrowIfUndefined(events, nameof(events));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_seek_state(
-                Entity.Inner, state.Channel.Value, state.Index, normalizedTime, (byte)events),
-            "State seek failed");
+                Entity.Inner,
+                state.Channel.Value,
+                state.Index,
+                normalizedTime,
+                (byte)events
+            ),
+            "State seek failed"
+        );
     }
 
     private AnimationPlayback NewPlayback(FfiPlaybackHandle result)
@@ -106,7 +133,10 @@ public sealed partial class Animator3D
         AnimationGraph.RequireNonNegative(fade.Seconds, argumentName);
         if (!fade.Curve.IsValid)
             throw new ArgumentOutOfRangeException(
-                argumentName, fade.Curve, $"{argumentName} contains invalid Ease parameters.");
+                argumentName,
+                fade.Curve,
+                $"{argumentName} contains invalid Ease parameters."
+            );
     }
 
     // -----------------------------------------------------------------------
@@ -127,7 +157,8 @@ public sealed partial class Animator3D
         SlotReplacement replacement,
         float speed = 1f,
         PlaybackOwner owner = default,
-        PlaybackStop onOwnerExit = PlaybackStop.BlendOut)
+        PlaybackStop onOwnerExit = PlaybackStop.BlendOut
+    )
     {
         ArgumentNullException.ThrowIfNull(montage);
         EnumGuards.ThrowIfUndefined(replacement, nameof(replacement));
@@ -142,8 +173,16 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_montage(
-                    Entity.Inner, handle, speed, owner.Value, (byte)replacement, (byte)onOwnerExit, (nint)(&result)),
-                "Montage play failed");
+                    Entity.Inner,
+                    handle,
+                    speed,
+                    owner.Value,
+                    (byte)replacement,
+                    (byte)onOwnerExit,
+                    (nint)(&result)
+                ),
+                "Montage play failed"
+            );
             return MontagePlayback(result);
         }
     }
@@ -160,7 +199,8 @@ public sealed partial class Animator3D
     public AnimationPlayback PlayMontage(
         AssetHandle<MontageAsset> montage,
         float speed = 1f,
-        PlaybackOwner owner = default)
+        PlaybackOwner owner = default
+    )
     {
         ArgumentNullException.ThrowIfNull(montage);
         AnimationGraph.RequireFinite(speed, nameof(speed));
@@ -173,8 +213,14 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_montage_authored(
-                    Entity.Inner, handle, speed, owner.Value, (nint)(&result)),
-                "Montage play failed");
+                    Entity.Inner,
+                    handle,
+                    speed,
+                    owner.Value,
+                    (nint)(&result)
+                ),
+                "Montage play failed"
+            );
             return MontagePlayback(result);
         }
     }
@@ -203,8 +249,14 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_is_montage_active(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Montage active query failed");
+                    NativeMethods.acacia_animator3d_is_montage_active(
+                        Entity.Inner,
+                        (nint)ptr,
+                        bytes.Length,
+                        (nint)(&result)
+                    ),
+                    "Montage active query failed"
+                );
             }
             return ReadBoolByte(result, nameof(IsMontageActive));
         }
@@ -225,7 +277,8 @@ public sealed partial class Animator3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_montage_jump(Entity.Inner, Ffi(handle), (nint)ptr, bytes.Length),
-                    "Montage section jump failed");
+                    "Montage section jump failed"
+                );
             }
         }
     }
@@ -247,7 +300,8 @@ public sealed partial class Animator3D
             FfiPlaybackStatus result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_query_playback(Entity.Inner, Ffi(handle), (nint)(&result)),
-                "Playback query failed");
+                "Playback query failed"
+            );
             var playbackResult = (PlaybackResult)result.Result;
             var contribution = (PlaybackContribution)result.Contribution;
             EnumGuards.ThrowIfUndefined(playbackResult, nameof(PlaybackStatus.Result));
@@ -267,7 +321,8 @@ public sealed partial class Animator3D
         EnumGuards.ThrowIfUndefined(stop, nameof(stop));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_stop_playback(Entity.Inner, Ffi(handle), (byte)stop),
-            "Playback stop failed");
+            "Playback stop failed"
+        );
     }
 
     /// <summary>
@@ -279,7 +334,8 @@ public sealed partial class Animator3D
         RequireHandle(handle, nameof(handle));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_release_playback(Entity.Inner, Ffi(handle)),
-            "Playback release failed");
+            "Playback release failed"
+        );
     }
 
     /// <summary>
@@ -291,7 +347,8 @@ public sealed partial class Animator3D
         RequireOwner(owner, nameof(owner));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_release_playback_owner(Entity.Inner, owner.Value),
-            "Playback owner release failed");
+            "Playback owner release failed"
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -339,8 +396,15 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_float(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value),
-                    $"Animation parameter '{name}' override failed");
+                    NativeMethods.acacia_animator3d_set_owned_float(
+                        Entity.Inner,
+                        owner.Value,
+                        (nint)ptr,
+                        bytes.Length,
+                        value
+                    ),
+                    $"Animation parameter '{name}' override failed"
+                );
             }
         }
     }
@@ -354,8 +418,15 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_bool(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
-                    $"Animation parameter '{name}' override failed");
+                    NativeMethods.acacia_animator3d_set_owned_bool(
+                        Entity.Inner,
+                        owner.Value,
+                        (nint)ptr,
+                        bytes.Length,
+                        value ? (byte)1 : (byte)0
+                    ),
+                    $"Animation parameter '{name}' override failed"
+                );
             }
         }
     }
@@ -369,8 +440,15 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_int(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value),
-                    $"Animation parameter '{name}' override failed");
+                    NativeMethods.acacia_animator3d_set_owned_int(
+                        Entity.Inner,
+                        owner.Value,
+                        (nint)ptr,
+                        bytes.Length,
+                        value
+                    ),
+                    $"Animation parameter '{name}' override failed"
+                );
             }
         }
     }
@@ -380,14 +458,26 @@ public sealed partial class Animator3D
         RequireOwner(owner, nameof(owner));
         AnimationGraph.RequireFinite(value, nameof(value));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        var native = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
+        var native = new Vec3
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_vec3(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, (nint)(&native)),
-                    $"Animation parameter '{name}' override failed");
+                    NativeMethods.acacia_animator3d_set_owned_vec3(
+                        Entity.Inner,
+                        owner.Value,
+                        (nint)ptr,
+                        bytes.Length,
+                        (nint)(&native)
+                    ),
+                    $"Animation parameter '{name}' override failed"
+                );
             }
         }
     }
@@ -406,7 +496,12 @@ public sealed partial class Animator3D
             StatusCode status;
             fixed (byte* ptr = bytes)
             {
-                status = NativeMethods.acacia_animator3d_parameter_kind(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&native));
+                status = NativeMethods.acacia_animator3d_parameter_kind(
+                    Entity.Inner,
+                    (nint)ptr,
+                    bytes.Length,
+                    (nint)(&native)
+                );
             }
 
             switch (status)

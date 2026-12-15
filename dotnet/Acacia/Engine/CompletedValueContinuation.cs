@@ -10,6 +10,8 @@ internal sealed class CompletedValueContinuation<T> : IResultContinuation<T>
     }
 
     public bool IsCompleted => true;
+
     public void Register(Action continuation) => continuation();
+
     public T GetResult() => _value;
 }

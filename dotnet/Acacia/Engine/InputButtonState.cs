@@ -32,10 +32,14 @@ public readonly struct InputButtonState : IEquatable<InputButtonState>
     /// <summary>A state from a native fixed sample's flags and press count.</summary>
     internal InputButtonState(byte nativeFlags, uint pressCount)
     {
-        if ((nativeFlags & ~(PressedFlag | WasPressedFlag | WasReleasedFlag)) != 0 ||
-            ((nativeFlags & WasPressedFlag) != 0) != (pressCount > 0))
+        if (
+            (nativeFlags & ~(PressedFlag | WasPressedFlag | WasReleasedFlag)) != 0
+            || ((nativeFlags & WasPressedFlag) != 0) != (pressCount > 0)
+        )
         {
-            throw new InvalidOperationException($"Native fixed input sample has inconsistent button flags {nativeFlags}.");
+            throw new InvalidOperationException(
+                $"Native fixed input sample has inconsistent button flags {nativeFlags}."
+            );
         }
         _flags = (byte)(nativeFlags & (PressedFlag | WasReleasedFlag));
         _pressCount = (int)Math.Min(pressCount, int.MaxValue);

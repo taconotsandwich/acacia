@@ -24,7 +24,8 @@ public sealed partial class Animator2D
         AssetRef<SpriteAnimationClipAsset> clip,
         SpriteReplacement replacement,
         float speed = 1f,
-        PlaybackOwner owner = default)
+        PlaybackOwner owner = default
+    )
     {
         if (clip.IsEmpty)
             throw new ArgumentException("Clip reference is empty.", nameof(clip));
@@ -37,7 +38,14 @@ public sealed partial class Animator2D
         FfiPlaybackHandle result;
         ThrowIfFailed(
             NativeMethods.acacia_animator2d_play_owned(
-                Entity.Inner, (IntPtr)idBytes, speed, owner.Value, (byte)replacement, (nint)(&result)));
+                Entity.Inner,
+                (IntPtr)idBytes,
+                speed,
+                owner.Value,
+                (byte)replacement,
+                (nint)(&result)
+            )
+        );
         var playback = new PlaybackHandle(result.Id);
         if (!playback.IsValid)
             throw new InvalidOperationException("Sprite play returned an invalid handle.");
@@ -55,8 +63,7 @@ public sealed partial class Animator2D
         unsafe
         {
             FfiPlaybackStatus result;
-            ThrowIfFailed(
-                NativeMethods.acacia_animator2d_query_playback(Entity.Inner, Ffi(handle), (nint)(&result)));
+            ThrowIfFailed(NativeMethods.acacia_animator2d_query_playback(Entity.Inner, Ffi(handle), (nint)(&result)));
             var playbackResult = (PlaybackResult)result.Result;
             var contribution = (PlaybackContribution)result.Contribution;
             EnumGuards.ThrowIfUndefined(playbackResult, nameof(PlaybackStatus.Result));

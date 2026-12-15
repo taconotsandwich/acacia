@@ -9,7 +9,8 @@ public sealed partial class EditorApiSurfaceTests
     {
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
             Array.Empty<string>(),
-            enginePackages: ["acacia-terrain2d"]);
+            enginePackages: ["acacia-terrain2d"]
+        );
 
         Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
@@ -17,7 +18,8 @@ public sealed partial class EditorApiSurfaceTests
         var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
         Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
-            creation.Components.Any(component => component.StableId == "UIElement"));
+            creation.Components.Any(component => component.StableId == "UIElement")
+        );
         var shape = Assert.Single(declarations.Tools, tool => tool.Id == "acacia.terrain2d.shape");
         Assert.True(shape.Engine);
         Assert.Equal("builtin:shape-edit", shape.Icon);
@@ -29,7 +31,8 @@ public sealed partial class EditorApiSurfaceTests
     {
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
             Array.Empty<string>(),
-            enginePackages: ["acacia-terrain2d"]);
+            enginePackages: ["acacia-terrain2d"]
+        );
 
         Assert.Contains(declarations.Overlays, overlay => overlay.Id == TerrainOverlay);
         Assert.Contains(declarations.Tools, tool => tool.Id == TerrainTool);

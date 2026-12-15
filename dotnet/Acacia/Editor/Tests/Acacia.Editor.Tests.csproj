@@ -20,9 +20,11 @@
     <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
     <!-- The generator lists this assembly's editor declarations, the table the
          plugin tests load it through. -->
-    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference
+      Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+    />
   </ItemGroup>
   <!--
     Stage the native editor library and import worker into the test output dir
@@ -35,34 +37,45 @@
     target/acacia-dev/import-fixture-worker/debug.
   -->
   <PropertyGroup>
-    <AcaciaEditorNativeTargetDir Condition="'$(AcaciaEditorNativeTargetDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/managed-editor-ffi'))</AcaciaEditorNativeTargetDir>
-    <AcaciaImportWorkerDir Condition="'$(AcaciaImportWorkerDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/import-fixture-worker/debug'))</AcaciaImportWorkerDir>
-    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_editor.dll</AcaciaEditorNativeLibraryName>
-    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_editor.dylib</AcaciaEditorNativeLibraryName>
-    <AcaciaEditorNativeLibraryName Condition="'$(AcaciaEditorNativeLibraryName)' == ''">libacacia_editor.so</AcaciaEditorNativeLibraryName>
-    <AcaciaImportWorkerName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia-import-worker.exe</AcaciaImportWorkerName>
+    <AcaciaEditorNativeTargetDir Condition="'$(AcaciaEditorNativeTargetDir)' == ''"
+      >$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/managed-editor-ffi'))</AcaciaEditorNativeTargetDir>
+    <AcaciaImportWorkerDir Condition="'$(AcaciaImportWorkerDir)' == ''"
+      >$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/import-fixture-worker/debug'))</AcaciaImportWorkerDir>
+    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('Windows'))"
+      >acacia_editor.dll</AcaciaEditorNativeLibraryName>
+    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('OSX'))"
+      >libacacia_editor.dylib</AcaciaEditorNativeLibraryName>
+    <AcaciaEditorNativeLibraryName Condition="'$(AcaciaEditorNativeLibraryName)' == ''"
+      >libacacia_editor.so</AcaciaEditorNativeLibraryName>
+    <AcaciaImportWorkerName Condition="$([MSBuild]::IsOSPlatform('Windows'))"
+      >acacia-import-worker.exe</AcaciaImportWorkerName>
     <AcaciaImportWorkerName Condition="'$(AcaciaImportWorkerName)' == ''">acacia-import-worker</AcaciaImportWorkerName>
     <AcaciaEditorNativeLibraryPath>$(AcaciaEditorNativeTargetDir)/$(AcaciaEditorNativeLibraryName)</AcaciaEditorNativeLibraryPath>
     <AcaciaImportWorkerPath>$(AcaciaImportWorkerDir)/$(AcaciaImportWorkerName)</AcaciaImportWorkerPath>
     <AcaciaEditorNativeStagingHint>Run `.config/just/managed-editor-ffi` first (or the verifier step fast.managed-editor-ffi) to stage the native editor library into target/acacia-dev/managed-editor-ffi.</AcaciaEditorNativeStagingHint>
     <AcaciaImportWorkerStagingHint>Run `cargo run -p acacia-dev-fixtures --locked -- fixture import-worker` first (or the verifier step import.fixture-worker) to stage acacia-import-worker into target/acacia-dev/import-fixture-worker/debug.</AcaciaImportWorkerStagingHint>
     <AcaciaEditorNativeRunSettings>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'acacia-editor-native.runsettings'))</AcaciaEditorNativeRunSettings>
-    <RunSettingsFilePath Condition="'$(RunSettingsFilePath)' == ''">$(AcaciaEditorNativeRunSettings)</RunSettingsFilePath>
+    <RunSettingsFilePath Condition="'$(RunSettingsFilePath)' == ''"
+      >$(AcaciaEditorNativeRunSettings)</RunSettingsFilePath>
   </PropertyGroup>
   <Target Name="CheckStagedEditorNativeArtifacts" BeforeTargets="PrepareForBuild">
-    <Error Condition="!Exists('$(AcaciaEditorNativeLibraryPath)')"
-           Text="Required acacia-editor native library was not found at $(AcaciaEditorNativeLibraryPath). $(AcaciaEditorNativeStagingHint)" />
-    <Error Condition="!Exists('$(AcaciaImportWorkerPath)')"
-           Text="Required acacia-import-worker executable was not found at $(AcaciaImportWorkerPath). $(AcaciaImportWorkerStagingHint)" />
+    <Error
+      Condition="!Exists('$(AcaciaEditorNativeLibraryPath)')"
+      Text="Required acacia-editor native library was not found at $(AcaciaEditorNativeLibraryPath). $(AcaciaEditorNativeStagingHint)"
+    />
+    <Error
+      Condition="!Exists('$(AcaciaImportWorkerPath)')"
+      Text="Required acacia-import-worker executable was not found at $(AcaciaImportWorkerPath). $(AcaciaImportWorkerStagingHint)"
+    />
   </Target>
-  <Target Name="StageAcaciaEditorNativeLibrary"
-          AfterTargets="CopyFilesToOutputDirectory">
-    <Copy SourceFiles="$(AcaciaEditorNativeLibraryPath);$(AcaciaImportWorkerPath)"
-          DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true" />
+  <Target Name="StageAcaciaEditorNativeLibrary" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy
+      SourceFiles="$(AcaciaEditorNativeLibraryPath);$(AcaciaImportWorkerPath)"
+      DestinationFolder="$(OutputPath)"
+      SkipUnchangedFiles="true"
+    />
   </Target>
-  <Target Name="WriteAcaciaEditorNativeRunSettings"
-          BeforeTargets="VSTest">
+  <Target Name="WriteAcaciaEditorNativeRunSettings" BeforeTargets="VSTest">
     <ItemGroup>
       <_AcaciaEditorNativeRunSettingsLine Include="&lt;RunSettings&gt;" />
       <_AcaciaEditorNativeRunSettingsLine Include="  &lt;RunConfiguration&gt;" />
@@ -72,9 +85,11 @@
       <_AcaciaEditorNativeRunSettingsLine Include="  &lt;/RunConfiguration&gt;" />
       <_AcaciaEditorNativeRunSettingsLine Include="&lt;/RunSettings&gt;" />
     </ItemGroup>
-    <WriteLinesToFile File="$(AcaciaEditorNativeRunSettings)"
-                      Lines="@(_AcaciaEditorNativeRunSettingsLine)"
-                      Overwrite="true"
-                      Encoding="UTF-8" />
+    <WriteLinesToFile
+      File="$(AcaciaEditorNativeRunSettings)"
+      Lines="@(_AcaciaEditorNativeRunSettingsLine)"
+      Overwrite="true"
+      Encoding="UTF-8"
+    />
   </Target>
 </Project>

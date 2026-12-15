@@ -27,26 +27,35 @@ public static class TimelineKeyReader
     /// A member name reads as an asset reference (an asset id or a string containing <c>://</c>);
     /// in a property track's keys only asset references may look like one.
     /// </exception>
-    public static TimelineKeyReader<TEnum> ForEnum<TEnum>() where TEnum : struct, Enum
+    public static TimelineKeyReader<TEnum> ForEnum<TEnum>()
+        where TEnum : struct, Enum
     {
         foreach (string name in Enum.GetNames<TEnum>())
         {
             if (AssetId.TryParse(name, out _) || name.Contains("://", StringComparison.Ordinal))
                 throw new ArgumentException(
                     $"'{typeof(TEnum)}' member '{name}' reads as an asset reference and cannot be a timeline key.",
-                    nameof(TEnum));
+                    nameof(TEnum)
+                );
         }
-        return new(static (entry, key) =>
-        {
-            string name = TimelineTomlReaders.ReadString(entry, key);
-            return DataValueReader.TryParseEnum(name, out TEnum value)
-                ? value
-                : throw new FormatException(
-                    $"timeline TOML: '{key}' must name a declared {typeof(TEnum).Name} member (got '{name}')");
-        });
+        return new(
+            static (entry, key) =>
+            {
+                string name = TimelineTomlReaders.ReadString(entry, key);
+                return DataValueReader.TryParseEnum(name, out TEnum value)
+                    ? value
+                    : throw new FormatException(
+                        $"timeline TOML: '{key}' must name a declared {typeof(TEnum).Name} member (got '{name}')"
+                    );
+            }
+        );
     }
 
     /// <summary>Read asset reference keys: an asset id, or an empty string for no asset.</summary>
-    public static TimelineKeyReader<AssetRef<TAsset>> ForAsset<TAsset>() where TAsset : Asset =>
-        new(static (entry, key) => TimelineTomlLoader.ParseAssetRef<TAsset>(TimelineTomlReaders.ReadString(entry, key), key));
+    public static TimelineKeyReader<AssetRef<TAsset>> ForAsset<TAsset>()
+        where TAsset : Asset =>
+        new(
+            static (entry, key) =>
+                TimelineTomlLoader.ParseAssetRef<TAsset>(TimelineTomlReaders.ReadString(entry, key), key)
+        );
 }

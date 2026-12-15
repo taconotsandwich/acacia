@@ -26,7 +26,8 @@ public static class Events
         if (!target.IsAlive)
             throw new InvalidEntityException(
                 (uint)(target.Inner.Bits & 0xFFFF_FFFF),
-                "Cannot send an event to a destroyed node.");
+                "Cannot send an event to a destroyed node."
+            );
 
         RegisterType<T>();
         EventBus<T>.SendTo(target, value);
@@ -83,14 +84,11 @@ public static class Events
         {
             if (weakScript.TryGetTarget(out var script))
             {
-                RunAsScript<IHandle<T>, IReadOnlyList<T>>(
-                    script,
-                    events,
-                    static (handler, list) =>
-                    {
-                        foreach (var value in list)
-                            handler.Handle(value);
-                    });
+                RunAsScript<IHandle<T>, IReadOnlyList<T>>(script, events, static (handler, list) =>
+                {
+                    foreach (var value in list)
+                        handler.Handle(value);
+                });
             }
         }
     }
@@ -98,7 +96,8 @@ public static class Events
     internal static void RunAsScript<THandler, TState>(
         AcaciaScript script,
         TState state,
-        Action<THandler, TState> action)
+        Action<THandler, TState> action
+    )
         where THandler : class
     {
         if (!script.Enabled || script is not THandler handler)
@@ -116,8 +115,7 @@ public static class Events
         }
     }
 
-    internal static void ClearForTests()
-        => Clear();
+    internal static void ClearForTests() => Clear();
 
     internal static void Clear()
     {

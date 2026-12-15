@@ -8,7 +8,10 @@ public static partial class AudioMixer
         AudioRecordingOptions resolved = options ?? new AudioRecordingOptions();
         resolved.Validate();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_recording(bus.Value, resolved.MaxFrames, (IntPtr)(&handle)), "Bus recording failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_mixer_start_recording(bus.Value, resolved.MaxFrames, (IntPtr)(&handle)),
+            "Bus recording failed"
+        );
         return new AudioRecording(handle);
     }
 }

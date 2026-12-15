@@ -18,8 +18,10 @@ internal sealed partial class ComponentEditorRegistry
     /// <exception cref="ArgumentException">A section does not list its node first.</exception>
     public IReadOnlyList<ComponentEditorGuiLayout> Show(IReadOnlyList<ComponentEditorSection> sections)
     {
-        if (sections.FirstOrDefault(section => section.Nodes is not [var first, ..] || first != section.Node)
-            is { } unlisted)
+        if (
+            sections.FirstOrDefault(section => section.Nodes is not [var first, ..] || first != section.Node) is
+            { } unlisted
+        )
         {
             throw new ArgumentException($"Inspector section '{unlisted.Id}' must list its node first.");
         }
@@ -49,16 +51,19 @@ internal sealed partial class ComponentEditorRegistry
                 shown[section.Id] = open;
             }
 
-            layouts.Add(new ComponentEditorGuiLayout(
-                section.Id,
-                open.Gui.DocumentPath,
-                (open.Gui as InspectorGui)?.DefaultFields switch
-                {
-                    InspectorDefaultFields.BeforeDocument => ComponentEditorGuiLayout.BeforeDocument,
-                    InspectorDefaultFields.AfterDocument => ComponentEditorGuiLayout.AfterDocument,
-                    _ => null,
-                },
-                open.Instance));
+            layouts.Add(
+                new ComponentEditorGuiLayout(
+                    section.Id,
+                    open.Gui.DocumentPath,
+                    (open.Gui as InspectorGui)?.DefaultFields switch
+                    {
+                        InspectorDefaultFields.BeforeDocument => ComponentEditorGuiLayout.BeforeDocument,
+                        InspectorDefaultFields.AfterDocument => ComponentEditorGuiLayout.AfterDocument,
+                        _ => null,
+                    },
+                    open.Instance
+                )
+            );
         }
 
         return layouts;
@@ -82,7 +87,8 @@ internal sealed partial class ComponentEditorRegistry
                 canvas,
                 $"The inspector GUI of '{id}'",
                 $"The inspector GUI of '{id}' failed to present",
-                () => shown.TryGetValue(id, out var current) && ReferenceEquals(current, open));
+                () => shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+            );
         }
     }
 
@@ -143,14 +149,16 @@ internal sealed partial class ComponentEditorRegistry
                 new ComponentTypeRef(section.ComponentType, section.ComponentType),
                 new PropertyPath(field.Path),
                 field.Label,
-                field.Arguments);
+                field.Arguments
+            );
             Drawer(field.Attribute).CreateFieldGUI(gui, handle);
             return new ShownSection(section, gui, null);
         }
         catch (Exception error)
         {
             EditorReports.Error(
-                $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}");
+                $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}"
+            );
             return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll), null);
         }
     }

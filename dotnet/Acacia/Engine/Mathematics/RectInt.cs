@@ -12,6 +12,7 @@ public readonly struct RectInt : IEquatable<RectInt>
 {
     /// <summary>Min cell, the same as <see cref="Min"/>.</summary>
     public Vector2Int Position { get; }
+
     /// <summary>Cell count on each axis.</summary>
     public Vector2Int Size { get; }
 
@@ -38,12 +39,17 @@ public readonly struct RectInt : IEquatable<RectInt>
         TryFromMinMax(min, maxExclusive, out RectInt rect)
             ? rect
             : throw new ArgumentOutOfRangeException(
-                nameof(maxExclusive), maxExclusive, $"Not a rectangle from min {min}.");
+                nameof(maxExclusive),
+                maxExclusive,
+                $"Not a rectangle from min {min}."
+            );
 
     /// <summary>Min cell, the same as <see cref="Position"/>.</summary>
     public Vector2Int Min => Position;
+
     /// <summary>Exclusive max corner, <c>Position + Size</c>.</summary>
     public Vector2Int Max => Position + Size;
+
     /// <summary>Whether the rectangle holds no cell (a zero size on either axis).</summary>
     public bool IsEmpty => Size.X == 0 || Size.Y == 0;
 
@@ -60,7 +66,11 @@ public readonly struct RectInt : IEquatable<RectInt>
     public RectInt Encapsulate(Vector2Int cell)
     {
         if (cell.X == int.MaxValue || cell.Y == int.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(cell), cell, "A cell at int.MaxValue has no exclusive max corner.");
+            throw new ArgumentOutOfRangeException(
+                nameof(cell),
+                cell,
+                "A cell at int.MaxValue has no exclusive max corner."
+            );
         Vector2Int end = new(cell.X + 1, cell.Y + 1);
         Vector2Int min = IsEmpty ? cell : new(Math.Min(Position.X, cell.X), Math.Min(Position.Y, cell.Y));
         Vector2Int max = IsEmpty ? end : new(Math.Max(Max.X, end.X), Math.Max(Max.Y, end.Y));
@@ -90,8 +100,8 @@ public readonly struct RectInt : IEquatable<RectInt>
     private static IEnumerable<Vector2Int> EnumerateCells(Vector2Int min, Vector2Int max)
     {
         for (int y = min.Y; y < max.Y; y++)
-            for (int x = min.X; x < max.X; x++)
-                yield return new Vector2Int(x, y);
+        for (int x = min.X; x < max.X; x++)
+            yield return new Vector2Int(x, y);
     }
 
     private static bool TryFromMinMax(Vector2Int min, Vector2Int max, out RectInt rect)
@@ -108,9 +118,14 @@ public readonly struct RectInt : IEquatable<RectInt>
     }
 
     public bool Equals(RectInt other) => Position == other.Position && Size == other.Size;
+
     public override bool Equals(object? obj) => obj is RectInt r && Equals(r);
+
     public override int GetHashCode() => HashCode.Combine(Position, Size);
+
     public static bool operator ==(RectInt a, RectInt b) => a.Equals(b);
+
     public static bool operator !=(RectInt a, RectInt b) => !a.Equals(b);
+
     public override string ToString() => $"RectInt({Position.X}, {Position.Y}, {Size.X}, {Size.Y})";
 }

@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-
 using Acacia.Engine.Collections;
 using Acacia.Engine.Mathematics;
 using Xunit;
@@ -80,16 +79,18 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void Aabb3D_RejectsInvalidGeometry()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Aabb3D.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One));
-        Assert.Throws<ArgumentException>(
-            () => Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Aabb3D.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One)
+        );
+        Assert.Throws<ArgumentException>(() => Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f))
+        );
 
         var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => unit.ContainsPoint(new Vector3(0f, float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            unit.ContainsPoint(new Vector3(0f, float.PositiveInfinity, 0f))
+        );
     }
 
     [Fact]
@@ -153,10 +154,8 @@ public class CollectionsSpatialMapTests
         var map = SpatialMap<int>.WrapBorrowed(123UL);
         int[] results = new int[1];
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => map.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, results));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => map.QuerySphere(Vector3.Zero, -0.01f, Array.Empty<int>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.QuerySphere(Vector3.Zero, -0.01f, Array.Empty<int>()));
     }
 
     [Fact]
@@ -165,7 +164,10 @@ public class CollectionsSpatialMapTests
         Assert.Equal((byte)0x12, ValueMarshal.UnpackValue<byte>(ValueMarshal.PackValue<byte>(0x12)));
         Assert.Equal((ushort)0x1234, ValueMarshal.UnpackValue<ushort>(ValueMarshal.PackValue<ushort>(0x1234)));
         Assert.Equal(0x12345678u, ValueMarshal.UnpackValue<uint>(ValueMarshal.PackValue<uint>(0x12345678u)));
-        Assert.Equal(0x0123456789abcdefUL, ValueMarshal.UnpackValue<ulong>(ValueMarshal.PackValue<ulong>(0x0123456789abcdefUL)));
+        Assert.Equal(
+            0x0123456789abcdefUL,
+            ValueMarshal.UnpackValue<ulong>(ValueMarshal.PackValue<ulong>(0x0123456789abcdefUL))
+        );
         Assert.Equal(-42L, ValueMarshal.UnpackValue<long>(ValueMarshal.PackValue<long>(-42L)));
     }
 
@@ -176,7 +178,8 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void RoundTrip_InsertQueryDispose()
     {
-        if (!CollectionsFfiAvailability.SpatialMapIsAvailable) return;
+        if (!CollectionsFfiAvailability.SpatialMapIsAvailable)
+            return;
 
         var map = new SpatialMap<long>(Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)));
         try

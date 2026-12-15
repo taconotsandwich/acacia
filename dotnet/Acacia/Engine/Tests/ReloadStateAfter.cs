@@ -10,9 +10,17 @@ public sealed class ReloadStateAfter
 {
     public int Kept;
     public string Retyped = "initial";
-    [FormerlyNamed("Stamina")] public int Endurance = 1;
+
+    [FormerlyNamed("Stamina")]
+    public int Endurance = 1;
     public ReloadGaitAfter Gait = ReloadGaitAfter.Dash;
-    [Reference] public IReloadPerk? Perk = new ReloadKeptPerk();
-    [Reference] public ITreeAbility? First;
-    [Reference] public ITreeAbility? Second;
+
+    [Reference]
+    public IReloadPerk? Perk = new ReloadKeptPerk();
+
+    [Reference]
+    public ITreeAbility? First;
+
+    [Reference]
+    public ITreeAbility? Second;
 }

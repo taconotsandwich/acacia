@@ -22,7 +22,12 @@ public partial class TreeSerializerTests
     [Fact]
     public void FormerNames_TheCurrentKeyWinsAndTheOldOnesAreDropped()
     {
-        var table = new Dictionary<string, object> { ["coins"] = 7L, ["gold"] = 5L, ["money"] = "not read" };
+        var table = new Dictionary<string, object>
+        {
+            ["coins"] = 7L,
+            ["gold"] = 5L,
+            ["money"] = "not read",
+        };
 
         TreeRenamed renamed = Read<TreeRenamed>(table, TreeLoadMode.Strict);
 
@@ -32,7 +37,9 @@ public partial class TreeSerializerTests
     [Fact]
     public void FormerNames_AWriteUsesTheCurrentNames()
     {
-        Dictionary<string, object> table = TreeSerializer.WriteTable(new TreeRenamed { coins = 3, weather = TreeWeather.Rain });
+        Dictionary<string, object> table = TreeSerializer.WriteTable(
+            new TreeRenamed { coins = 3, weather = TreeWeather.Rain }
+        );
 
         Assert.Equal((3L, "Rain"), (table["coins"], table["weather"]));
         Assert.False(table.ContainsKey("gold"));
@@ -43,8 +50,16 @@ public partial class TreeSerializerTests
     {
         var table = new Dictionary<string, object>
         {
-            ["spell"] = new Dictionary<string, object> { ["$type"] = "Acacia.Engine.Tests.TreeFireball", ["power"] = 4L },
-            ["charm"] = new Dictionary<string, object> { ["$type"] = "Acacia.Engine.Tests.TreeShine<System.Int32>", ["strength"] = 2L },
+            ["spell"] = new Dictionary<string, object>
+            {
+                ["$type"] = "Acacia.Engine.Tests.TreeFireball",
+                ["power"] = 4L,
+            },
+            ["charm"] = new Dictionary<string, object>
+            {
+                ["$type"] = "Acacia.Engine.Tests.TreeShine<System.Int32>",
+                ["strength"] = 2L,
+            },
         };
 
         TreeRenamed renamed = Read<TreeRenamed>(table, TreeLoadMode.Strict);
@@ -73,8 +88,9 @@ public partial class TreeSerializerTests
     [Fact]
     public void FormerNames_AnUnknownEnumNameIsStillAnError()
     {
-        var error = Assert.Throws<TreeValueException>(
-            () => Read<TreeRenamed>(new Dictionary<string, object> { ["weather"] = "Hail" }, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeValueException>(() =>
+            Read<TreeRenamed>(new Dictionary<string, object> { ["weather"] = "Hail" }, TreeLoadMode.Strict)
+        );
 
         Assert.Equal(("weather", "'Hail' is not a TreeWeather member."), (error.Path, error.Detail));
     }

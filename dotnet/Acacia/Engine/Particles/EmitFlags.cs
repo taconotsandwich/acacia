@@ -21,7 +21,8 @@ internal static class EmitFlags
         float? rotation,
         float? angularVelocity,
         ref FfiParticleEmitParams data,
-        ref uint flags)
+        ref uint flags
+    )
     {
         if (lifetime is float seconds)
         {
@@ -53,7 +54,8 @@ internal static class EmitFlags
         float lifetime,
         float size,
         float rotation,
-        float angularVelocity)
+        float angularVelocity
+    )
     {
         RuntimeReferenceGuards.RequireFinite(position, "Position");
         RuntimeReferenceGuards.RequireFinite(velocity, "Velocity");
@@ -65,9 +67,25 @@ internal static class EmitFlags
         RuntimeReferenceGuards.RequireFinite(angularVelocity, "AngularVelocity");
         return new FfiParticle
         {
-            Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
-            Velocity = new Vec3 { X = velocity.X, Y = velocity.Y, Z = velocity.Z },
-            Color = new FfiColor { R = color.X, G = color.Y, B = color.Z, A = color.W },
+            Position = new Vec3
+            {
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
+            },
+            Velocity = new Vec3
+            {
+                X = velocity.X,
+                Y = velocity.Y,
+                Z = velocity.Z,
+            },
+            Color = new FfiColor
+            {
+                R = color.X,
+                G = color.Y,
+                B = color.Z,
+                A = color.W,
+            },
             Age = age,
             Lifetime = lifetime,
             Size = size,
@@ -84,30 +102,53 @@ internal static class EmitFlags
         float? rotation,
         float? angularVelocity,
         Vector4? color,
-        bool applyShapeToPosition)
+        bool applyShapeToPosition
+    )
     {
         FfiParticleEmitParams data = new()
         {
-            Color = new FfiColor { R = 1f, G = 1f, B = 1f, A = 1f },
+            Color = new FfiColor
+            {
+                R = 1f,
+                G = 1f,
+                B = 1f,
+                A = 1f,
+            },
         };
         uint flags = 0;
         if (position is Vector3 pos)
         {
             RuntimeReferenceGuards.RequireFinite(pos, "Position");
-            data.Position = new Vec3 { X = pos.X, Y = pos.Y, Z = pos.Z };
+            data.Position = new Vec3
+            {
+                X = pos.X,
+                Y = pos.Y,
+                Z = pos.Z,
+            };
             flags |= Position;
         }
         if (velocity is Vector3 vel)
         {
             RuntimeReferenceGuards.RequireFinite(vel, "Velocity");
-            data.Velocity = new Vec3 { X = vel.X, Y = vel.Y, Z = vel.Z };
+            data.Velocity = new Vec3
+            {
+                X = vel.X,
+                Y = vel.Y,
+                Z = vel.Z,
+            };
             flags |= Velocity;
         }
         Scalars(lifetime, size, rotation, angularVelocity, ref data, ref flags);
         if (color is Vector4 col)
         {
             RuntimeReferenceGuards.RequireFinite(col, "Color");
-            data.Color = new FfiColor { R = col.X, G = col.Y, B = col.Z, A = col.W };
+            data.Color = new FfiColor
+            {
+                R = col.X,
+                G = col.Y,
+                B = col.Z,
+                A = col.W,
+            };
             flags |= Color;
         }
         if (applyShapeToPosition)

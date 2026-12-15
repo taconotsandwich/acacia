@@ -47,13 +47,15 @@ public class SaveReferenceOrderTests
     public void Upgrade_ReadsRemovedFieldsAsTheInstanceTheSaveShares()
     {
         var wolf = new SlayQuest { target = "wolf" };
-        byte[] written = SaveSystem.Encode(new PinnedSaveV1
-        {
-            pinned = wolf,
-            quests = { wolf },
-            recent = wolf,
-            spare = new DeliverQuest { item = "pelt" },
-        });
+        byte[] written = SaveSystem.Encode(
+            new PinnedSaveV1
+            {
+                pinned = wolf,
+                quests = { wolf },
+                recent = wolf,
+                spare = new DeliverQuest { item = "pelt" },
+            }
+        );
 
         PinnedSave save = SaveSystem.Decode<PinnedSave>(written);
 
@@ -81,7 +83,11 @@ public class SaveReferenceOrderTests
         return new TargetSaveV1
         {
             aTarget = wolf,
-            quests = { wolf, new DeliverQuest { item = "pelt", unlocks = wolf } },
+            quests =
+            {
+                wolf,
+                new DeliverQuest { item = "pelt", unlocks = wolf },
+            },
         };
     }
 }

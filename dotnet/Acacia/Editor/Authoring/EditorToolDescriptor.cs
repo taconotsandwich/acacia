@@ -20,7 +20,8 @@ public sealed record EditorToolDescriptor(
     EditorTargetDimensions Dimensions,
     string Icon,
     int Order,
-    string? ComponentTarget = null)
+    string? ComponentTarget = null
+)
 {
     internal bool Engine { get; init; }
 }

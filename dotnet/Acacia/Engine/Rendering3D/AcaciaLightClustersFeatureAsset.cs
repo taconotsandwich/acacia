@@ -10,19 +10,33 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRendererFeature3DAss
     [InspectorName("Tile Size")]
     [InspectorOrder(10)]
     internal int tile_size = 16;
+
     [SerializeField]
     [InspectorName("Z Clusters")]
     [InspectorOrder(11)]
     internal int cluster_count_z = 24;
+
     [SerializeField]
     [InspectorName("Max Lights Per Cluster")]
     [InspectorOrder(12)]
     [EndGroup]
     internal int max_lights_per_cluster = 64;
 
-    public int TileSize { get => tile_size; set => tile_size = value; }
-    public int ClusterCountZ { get => cluster_count_z; set => cluster_count_z = value; }
-    public int MaxLightsPerCluster { get => max_lights_per_cluster; set => max_lights_per_cluster = value; }
+    public int TileSize
+    {
+        get => tile_size;
+        set => tile_size = value;
+    }
+    public int ClusterCountZ
+    {
+        get => cluster_count_z;
+        set => cluster_count_z = value;
+    }
+    public int MaxLightsPerCluster
+    {
+        get => max_lights_per_cluster;
+        set => max_lights_per_cluster = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
     public override string DisplayName => "Light Clusters";
@@ -35,9 +49,7 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRendererFeature3DAss
             Setting(nameof(max_lights_per_cluster), MaxLightsPerCluster),
         };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (TileSize < 1)
             AddInvalidSetting(assetId, diagnostics, nameof(tile_size), "must be at least 1.");

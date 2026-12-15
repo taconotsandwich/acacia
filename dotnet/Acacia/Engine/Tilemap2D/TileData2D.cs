@@ -18,9 +18,7 @@ public sealed class TileData2D : IDisposable
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned no handle.</exception>
     public TileData2D()
-        : this(NativeMethods.acacia_tilemap2d_tile_data_new())
-    {
-    }
+        : this(NativeMethods.acacia_tilemap2d_tile_data_new()) { }
 
     private TileData2D(ulong handle)
     {
@@ -49,8 +47,9 @@ public sealed class TileData2D : IDisposable
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];
         fixed (byte* ptr = bytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_encode(
-                _handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap2d_tile_data_encode(_handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length))
+            );
         return bytes;
     }
 
@@ -65,8 +64,15 @@ public sealed class TileData2D : IDisposable
         {
             ThrowIfDisposed();
             int* bounds = stackalloc int[4];
-            ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_get_cell_bounds(
-                _handle, (IntPtr)bounds, (IntPtr)(bounds + 1), (IntPtr)(bounds + 2), (IntPtr)(bounds + 3)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap2d_tile_data_get_cell_bounds(
+                    _handle,
+                    (IntPtr)bounds,
+                    (IntPtr)(bounds + 1),
+                    (IntPtr)(bounds + 2),
+                    (IntPtr)(bounds + 3)
+                )
+            );
             return new RectInt(new Vector2Int(bounds[0], bounds[1]), new Vector2Int(bounds[2], bounds[3]));
         }
     }
@@ -76,8 +82,15 @@ public sealed class TileData2D : IDisposable
     public void ResizeBounds(RectInt bounds)
     {
         ThrowIfDisposed();
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_resize_bounds(
-            _handle, bounds.Position.X, bounds.Position.Y, bounds.Size.X, bounds.Size.Y));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_tile_data_resize_bounds(
+                _handle,
+                bounds.Position.X,
+                bounds.Position.Y,
+                bounds.Size.X,
+                bounds.Size.Y
+            )
+        );
     }
 
     /// <summary>Shrinks <see cref="CellBounds"/> to the smallest rectangle
@@ -108,7 +121,10 @@ public sealed class TileData2D : IDisposable
     {
         if (tileId < -1)
             throw new ArgumentOutOfRangeException(
-                nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
+                nameof(tileId),
+                tileId,
+                "Tile id must be -1 (empty) or a tileset index."
+            );
         ThrowIfDisposed();
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_set_tile(_handle, cell.X, cell.Y, tileId));
     }

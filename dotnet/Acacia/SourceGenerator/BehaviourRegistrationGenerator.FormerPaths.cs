@@ -15,8 +15,7 @@ namespace Acacia.SourceGenerator
         /// would read as a deeper path.
         /// </summary>
         private static IReadOnlyList<string> FormerPaths(IReadOnlyList<IFieldSymbol> segments) =>
-            FormerPaths(segments.Select(segment =>
-                new PathSegment(segment.Name, GeneratorTypes.FormerNames(segment))));
+            FormerPaths(segments.Select(segment => new PathSegment(segment.Name, GeneratorTypes.FormerNames(segment))));
 
         private static IReadOnlyList<string> FormerPaths(IEnumerable<PathSegment> segments)
         {
@@ -81,9 +80,9 @@ namespace Acacia.SourceGenerator
             }
 
             private static bool PathsCollide(string left, string right) =>
-                string.Equals(left, right, StringComparison.Ordinal) ||
-                left.StartsWith(right + ".", StringComparison.Ordinal) ||
-                right.StartsWith(left + ".", StringComparison.Ordinal);
+                string.Equals(left, right, StringComparison.Ordinal)
+                || left.StartsWith(right + ".", StringComparison.Ordinal)
+                || right.StartsWith(left + ".", StringComparison.Ordinal);
         }
     }
 }

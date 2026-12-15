@@ -16,8 +16,10 @@ public class ReflectionProbeTests
         Assert.Equal(2u, data.MipCount);
         Assert.Equal(expected, data.Rgba16Float);
         var node = Guid.Parse("d30d537a-dc23-42ba-a417-063c6158d05a");
-        Assert.Equal(Path.Combine("scenes", $"room.lighting-reflection-{node:D}.acaciadata"),
-            ReflectionProbeDataAsset.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+        Assert.Equal(
+            Path.Combine("scenes", $"room.lighting-reflection-{node:D}.acaciadata"),
+            ReflectionProbeDataAsset.BakedPath(Path.Combine("scenes", "room.acacia"), node)
+        );
         channels[0] ^= 255;
         ushort[] returned = data.Rgba16Float;
         returned[0] ^= 255;

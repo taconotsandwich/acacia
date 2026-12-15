@@ -8,17 +8,15 @@ public static partial class SaveSystem
         int slotIndex,
         byte[] encoded,
         SaveMetadata? metadata,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await StartWriteNativeOperation(slotIndex, encoded, metadata)
             .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
-    private static unsafe void WriteEncoded(
-        int slotIndex,
-        byte[] encoded,
-        SaveMetadata? metadata)
+    private static unsafe void WriteEncoded(int slotIndex, byte[] encoded, SaveMetadata? metadata)
     {
         using var nativeMetadata = new NativeMetadata(metadata?.ToNativeDictionary());
 
@@ -30,7 +28,8 @@ public static partial class SaveSystem
                 (uint)encoded.Length,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count);
+                nativeMetadata.Count
+            );
             ThrowIfFailed(status, "Failed to write save slot");
         }
     }
@@ -68,7 +67,8 @@ public static partial class SaveSystem
             IntPtr.Zero,
             0,
             (nint)(&required),
-            (nint)(&schemaVersion));
+            (nint)(&schemaVersion)
+        );
 
         if (status == StatusCode.ComponentNotFound)
         {
@@ -79,11 +79,7 @@ public static partial class SaveSystem
 
         if (required == 0)
         {
-            return new NativeSaveResult(
-                true,
-                Array.Empty<byte>(),
-                checked((int)schemaVersion),
-                false);
+            return new NativeSaveResult(true, Array.Empty<byte>(), checked((int)schemaVersion), false);
         }
 
         byte[] bytes;
@@ -98,7 +94,8 @@ public static partial class SaveSystem
                     (IntPtr)ptr,
                     capacity,
                     (nint)(&required),
-                    (nint)(&schemaVersion));
+                    (nint)(&schemaVersion)
+                );
             }
 
             if (status == StatusCode.ComponentNotFound)
@@ -115,11 +112,7 @@ public static partial class SaveSystem
         if (required < bytes.Length)
             Array.Resize(ref bytes, checked((int)required));
 
-        return new NativeSaveResult(
-            true,
-            bytes,
-            checked((int)schemaVersion),
-            false);
+        return new NativeSaveResult(true, bytes, checked((int)schemaVersion), false);
     }
 
     private static unsafe byte[] ListSlotsNative()
@@ -128,7 +121,8 @@ public static partial class SaveSystem
         StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_list_slots(
             IntPtr.Zero,
             0,
-            (nint)(&required));
+            (nint)(&required)
+        );
         ThrowIfFailed(status, "Failed to list save slots");
         if (required == 0)
             return Array.Empty<byte>();
@@ -143,7 +137,8 @@ public static partial class SaveSystem
                 status = global::Acacia.Engine.NativeMethods.acacia_save_list_slots(
                     (IntPtr)ptr,
                     capacity,
-                    (nint)(&required));
+                    (nint)(&required)
+                );
             }
             ThrowIfFailed(status, "Failed to list save slots");
 
@@ -159,11 +154,10 @@ public static partial class SaveSystem
 
     private static async ValueTask<SaveMetadata?> MetadataForSlotAsync(
         int slotIndex,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        NativeSaveResult result = await StartListNativeOperation()
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        NativeSaveResult result = await StartListNativeOperation().WaitAsync(cancellationToken).ConfigureAwait(false);
         byte[] bytes = result.Bytes;
         if (bytes.Length == 0)
             return null;
@@ -190,7 +184,8 @@ public static partial class SaveSystem
         int slotIndex,
         byte[] encoded,
         SaveMetadata? metadata,
-        Action? onFinished = null)
+        Action? onFinished = null
+    )
     {
         using var nativeMetadata = new NativeMetadata(metadata?.ToNativeDictionary());
 
@@ -202,7 +197,8 @@ public static partial class SaveSystem
                 (uint)encoded.Length,
                 nativeMetadata.Keys,
                 nativeMetadata.Values,
-                nativeMetadata.Count);
+                nativeMetadata.Count
+            );
             return TrackNativeOperation(handle, "Failed to start async save slot write", onFinished);
         }
     }
@@ -231,10 +227,7 @@ public static partial class SaveSystem
         return TrackNativeOperation(handle, "Failed to start async save slot deletion");
     }
 
-    private static NativeSaveOperation TrackNativeOperation(
-        ulong handle,
-        string message,
-        Action? onFinished = null)
+    private static NativeSaveOperation TrackNativeOperation(ulong handle, string message, Action? onFinished = null)
     {
         if (handle == 0)
             throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message));
@@ -253,30 +246,26 @@ public static partial class SaveSystem
     {
         if (storedSchemaVersion != SaveSchema)
             throw new InvalidOperationException(
-                $"Save data: unsupported version {storedSchemaVersion}; expected {SaveSchema}.");
+                $"Save data: unsupported version {storedSchemaVersion}; expected {SaveSchema}."
+            );
     }
 
     private static NativeSaveSlotInfo[] DecodeNativeSlotInfos(byte[] bytes)
     {
-        return JsonSerializer.Deserialize<NativeSaveSlotInfo[]>(bytes)
-            ?? Array.Empty<NativeSaveSlotInfo>();
+        return JsonSerializer.Deserialize<NativeSaveSlotInfo[]>(bytes) ?? Array.Empty<NativeSaveSlotInfo>();
     }
 
-    private readonly record struct NativeSaveResult(
-        bool Exists,
-        byte[] Bytes,
-        int SchemaVersion,
-        bool BoolValue)
+    private readonly record struct NativeSaveResult(bool Exists, byte[] Bytes, int SchemaVersion, bool BoolValue)
     {
-        public static NativeSaveResult Missing { get; } =
-            new(false, Array.Empty<byte>(), 0, false);
+        public static NativeSaveResult Missing { get; } = new(false, Array.Empty<byte>(), 0, false);
     }
 
     private sealed class NativeSaveOperation
     {
         private readonly object _gate = new();
-        private readonly TaskCompletionSource<NativeSaveResult> _completion =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<NativeSaveResult> _completion = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private Action? _onFinished;
         private bool _terminal;
         private bool _abandoned;
@@ -321,9 +310,12 @@ public static partial class SaveSystem
                 if (_terminal || _abandoned)
                     return;
             }
-            if (!ReadNativeBoolByte(
+            if (
+                !ReadNativeBoolByte(
                     global::Acacia.Engine.NativeMethods.acacia_save_async_is_complete(Handle),
-                    "save async completion"))
+                    "save async completion"
+                )
+            )
             {
                 return;
             }
@@ -372,7 +364,8 @@ public static partial class SaveSystem
                 static task => _ = task.Exception,
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
         }
 
         private unsafe NativeSaveResult TakeResult()
@@ -386,7 +379,8 @@ public static partial class SaveSystem
                 0,
                 (IntPtr)(&required),
                 (IntPtr)(&schemaVersion),
-                (IntPtr)(&boolValue));
+                (IntPtr)(&boolValue)
+            );
 
             if (status == StatusCode.ComponentNotFound)
             {
@@ -395,7 +389,8 @@ public static partial class SaveSystem
             }
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status));
+                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
+                );
 
             if (required == 0)
             {
@@ -403,7 +398,8 @@ public static partial class SaveSystem
                     true,
                     Array.Empty<byte>(),
                     checked((int)schemaVersion),
-                    ReadNativeBoolByte(boolValue, "save async result"));
+                    ReadNativeBoolByte(boolValue, "save async result")
+                );
             }
 
             var bytes = new byte[required];
@@ -415,7 +411,8 @@ public static partial class SaveSystem
                     required,
                     (IntPtr)(&required),
                     (IntPtr)(&schemaVersion),
-                    (IntPtr)(&boolValue));
+                    (IntPtr)(&boolValue)
+                );
             }
 
             if (status == StatusCode.ComponentNotFound)
@@ -425,7 +422,8 @@ public static partial class SaveSystem
             }
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status));
+                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
+                );
 
             if (required < bytes.Length)
                 Array.Resize(ref bytes, checked((int)required));
@@ -434,7 +432,8 @@ public static partial class SaveSystem
                 true,
                 bytes,
                 checked((int)schemaVersion),
-                ReadNativeBoolByte(boolValue, "save async result"));
+                ReadNativeBoolByte(boolValue, "save async result")
+            );
         }
     }
 }

@@ -12,12 +12,14 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRendererFeature3DAsset
     [Range(1.0f, 128.0f)]
     [EndGroup]
     internal int aerial_slices = 32;
+
     [SerializeField]
     [Group("Environment")]
     [InspectorName("Update")]
     [InspectorOrder(20)]
     [EndGroup]
     internal SkyEnvironmentUpdate environment_update = SkyEnvironmentUpdate.OnChange;
+
     [SerializeField]
     [Group("Clouds")]
     [InspectorName("Quality")]
@@ -39,24 +41,33 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRendererFeature3DAsset
     public SkyEnvironmentUpdate EnvironmentUpdate
     {
         get => environment_update;
-        set { EnumGuards.ThrowIfUndefined(value, nameof(value)); environment_update = value; }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            environment_update = value;
+        }
     }
 
     public CloudQuality CloudsQuality
     {
         get => clouds_quality;
-        set { EnumGuards.ThrowIfUndefined(value, nameof(value)); clouds_quality = value; }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            clouds_quality = value;
+        }
     }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sky;
     public override string DisplayName => "Sky";
 
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() => new[]
-    {
-        Setting(nameof(aerial_slices), AerialSlices),
-        Setting(nameof(environment_update), (int)EnvironmentUpdate),
-        Setting(nameof(clouds_quality), (int)CloudsQuality),
-    };
+    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
+        new[]
+        {
+            Setting(nameof(aerial_slices), AerialSlices),
+            Setting(nameof(environment_update), (int)EnvironmentUpdate),
+            Setting(nameof(clouds_quality), (int)CloudsQuality),
+        };
 
     public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {

@@ -23,22 +23,21 @@ namespace Acacia.SourceGenerator
             messageFormat: "{0}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<TweenBindingViolation?> violationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<TweenBindingViolation?> violationProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is InvocationExpressionSyntax,
-                    transform: static (ctx, _) => InspectInvocation(ctx))
+                    transform: static (ctx, _) => InspectInvocation(ctx)
+                )
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(violationProvider, static (spc, violation) =>
             {
-                spc.ReportDiagnostic(Diagnostic.Create(
-                    SelectorTypeRule,
-                    violation!.Location,
-                    violation.Message));
+                spc.ReportDiagnostic(Diagnostic.Create(SelectorTypeRule, violation!.Location, violation.Message));
             });
         }
 
@@ -106,15 +105,15 @@ namespace Acacia.SourceGenerator
             if (field == null)
                 return null;
 
-            string ownerTypeName = method.TypeArguments.Length == 1
-                ? method.TypeArguments[0].Name
-                : (field.ContainingType?.Name ?? "<unknown>");
+            string ownerTypeName =
+                method.TypeArguments.Length == 1
+                    ? method.TypeArguments[0].Name
+                    : (field.ContainingType?.Name ?? "<unknown>");
 
             bool expectFloat = methodName == OfMethodName;
             bool isFloat = field.Type.SpecialType == SpecialType.System_Single;
             bool isVector4 =
-                field.Type.Name == "Vector4" &&
-                field.Type.ContainingNamespace?.ToDisplayString() == "System.Numerics";
+                field.Type.Name == "Vector4" && field.Type.ContainingNamespace?.ToDisplayString() == "System.Numerics";
 
             string actualTypeName = field.Type.ToDisplayString();
 

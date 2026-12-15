@@ -12,51 +12,56 @@ namespace Acacia.Engine.Cameras3D;
 
 public sealed partial class Camera3D : Component3D
 {
-    internal Camera3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
-
-    private static FfiCamera3D DefaultCameraData => new()
+    internal Camera3D(EntityRef entity)
     {
-        Fov = System.MathF.PI / 3.0f,
-        Aspect = 16.0f / 9.0f,
-        OrthographicSize = 20.0f,
-        Near = 0.1f,
-        Far = 1000.0f,
-        ClearColorR = 0.0f,
-        ClearColorG = 0.0f,
-        ClearColorB = 0.0f,
-        ClearColorA = 1.0f,
-        ViewportX = 0.0f,
-        ViewportY = 0.0f,
-        ViewportWidth = 1.0f,
-        ViewportHeight = 1.0f,
-        ExposureEv100 = 15.0f,
-        ExposureCompensation = 0.0f,
-        ExposureMinEv100 = -4.0f,
-        ExposureMaxEv100 = 18.0f,
-        ExposureDarkToLightSpeed = 3.0f,
-        ExposureLightToDarkSpeed = 1.0f,
-        ExposureLowPercent = 10.0f,
-        ExposureHighPercent = 90.0f,
-        LensSensorHeight = 24.0f,
-        LensAperture = 2.8f,
-        LensFocusDistance = 10.0f,
-        LensBladeCount = 5,
-        LensBladeRotation = 0.0f,
-        ShutterTime = 1.0f / 50.0f,
-        Iso = 100.0f,
-        Priority = 0,
-        TargetTexture = 0,
-        CullingMask = uint.MaxValue,
-        ZoneLayers = uint.MaxValue,
-        ProjectionType = ProjectionType.Perspective,
-        ClearMode = CameraClearMode.Sky,
-        EnvironmentEffects = (byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All,
-        RenderType = CameraRenderType.Base,
-        ExposureMode = global::Acacia.Engine.ExposureMode.Fixed,
-        HasExposureMode = 0,
-        ExposureMetering = ExposureMetering.Average,
-        Effects = 0,
-    };
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    private static FfiCamera3D DefaultCameraData =>
+        new()
+        {
+            Fov = System.MathF.PI / 3.0f,
+            Aspect = 16.0f / 9.0f,
+            OrthographicSize = 20.0f,
+            Near = 0.1f,
+            Far = 1000.0f,
+            ClearColorR = 0.0f,
+            ClearColorG = 0.0f,
+            ClearColorB = 0.0f,
+            ClearColorA = 1.0f,
+            ViewportX = 0.0f,
+            ViewportY = 0.0f,
+            ViewportWidth = 1.0f,
+            ViewportHeight = 1.0f,
+            ExposureEv100 = 15.0f,
+            ExposureCompensation = 0.0f,
+            ExposureMinEv100 = -4.0f,
+            ExposureMaxEv100 = 18.0f,
+            ExposureDarkToLightSpeed = 3.0f,
+            ExposureLightToDarkSpeed = 1.0f,
+            ExposureLowPercent = 10.0f,
+            ExposureHighPercent = 90.0f,
+            LensSensorHeight = 24.0f,
+            LensAperture = 2.8f,
+            LensFocusDistance = 10.0f,
+            LensBladeCount = 5,
+            LensBladeRotation = 0.0f,
+            ShutterTime = 1.0f / 50.0f,
+            Iso = 100.0f,
+            Priority = 0,
+            TargetTexture = 0,
+            CullingMask = uint.MaxValue,
+            ZoneLayers = uint.MaxValue,
+            ProjectionType = ProjectionType.Perspective,
+            ClearMode = CameraClearMode.Sky,
+            EnvironmentEffects = (byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All,
+            RenderType = CameraRenderType.Base,
+            ExposureMode = global::Acacia.Engine.ExposureMode.Fixed,
+            HasExposureMode = 0,
+            ExposureMetering = ExposureMetering.Average,
+            Effects = 0,
+        };
 
     private unsafe FfiCamera3D ReadNativeCamera()
     {
@@ -81,37 +86,76 @@ public sealed partial class Camera3D : Component3D
 
     public float Fov
     {
-        get { unsafe { return ReadNativeCamera().Fov; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Fov;
+            }
+        }
         set
         {
             RequireFovRadians(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.Fov = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.Fov = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     public float Aspect
     {
-        get { unsafe { return ReadNativeCamera().Aspect; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Aspect;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.Aspect = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.Aspect = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     public float OrthographicSize
     {
-        get { unsafe { return ReadNativeCamera().OrthographicSize; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().OrthographicSize;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.OrthographicSize = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.OrthographicSize = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     public float Near
     {
-        get { unsafe { return ReadNativeCamera().Near; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Near;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
@@ -128,7 +172,13 @@ public sealed partial class Camera3D : Component3D
 
     public float Far
     {
-        get { unsafe { return ReadNativeCamera().Far; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Far;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
@@ -146,11 +196,22 @@ public sealed partial class Camera3D : Component3D
     /// <summary>The physical lens: sensor, aperture, focus and aperture blades.</summary>
     public CameraLens Lens
     {
-        get { unsafe { return CameraLens.FromNative(ReadNativeCamera()); } }
+        get
+        {
+            unsafe
+            {
+                return CameraLens.FromNative(ReadNativeCamera());
+            }
+        }
         set
         {
             value.Validate(nameof(value));
-            unsafe { var data = ReadNativeCamera(); value.WriteTo(ref data); WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                value.WriteTo(ref data);
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -189,22 +250,44 @@ public sealed partial class Camera3D : Component3D
     /// </summary>
     public float ShutterTime
     {
-        get { unsafe { return ReadNativeCamera().ShutterTime; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ShutterTime;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ShutterTime = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ShutterTime = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="global::Acacia.Engine.ExposureMode.Physical"/>.</summary>
     public float Iso
     {
-        get { unsafe { return ReadNativeCamera().Iso; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Iso;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequirePositive(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.Iso = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.Iso = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -214,62 +297,130 @@ public sealed partial class Camera3D : Component3D
     /// </summary>
     public CameraEffects Effects
     {
-        get { unsafe { return (CameraEffects)ReadNativeCamera().Effects; } }
+        get
+        {
+            unsafe
+            {
+                return (CameraEffects)ReadNativeCamera().Effects;
+            }
+        }
         set
         {
             if ((value & ~(CameraEffects.DepthOfField | CameraEffects.MotionBlur)) != 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown CameraEffects flag value.");
-            unsafe { var data = ReadNativeCamera(); data.Effects = (byte)value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.Effects = (byte)value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     public int Priority
     {
-        get { unsafe { return ReadNativeCamera().Priority; } }
-        set { unsafe { var data = ReadNativeCamera(); data.Priority = value; WriteNativeCamera(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().Priority;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.Priority = value;
+                WriteNativeCamera(data);
+            }
+        }
     }
-
 
     public ProjectionType ProjectionType
     {
-        get { unsafe { return ReadNativeCamera().ProjectionType; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ProjectionType;
+            }
+        }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ProjectionType = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     public EnvironmentEffects EnvironmentEffects
     {
-        get { unsafe { return (EnvironmentEffects)ReadNativeCamera().EnvironmentEffects; } }
+        get
+        {
+            unsafe
+            {
+                return (EnvironmentEffects)ReadNativeCamera().EnvironmentEffects;
+            }
+        }
         set
         {
             if (((byte)value & ~(byte)global::Acacia.Engine.Cameras3D.EnvironmentEffects.All) != 0)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.EnvironmentEffects = (byte)value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.EnvironmentEffects = (byte)value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>How this camera clears its target before rendering.</summary>
     public CameraClearMode ClearMode
     {
-        get { unsafe { return ReadNativeCamera().ClearMode; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ClearMode;
+            }
+        }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ClearMode = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ClearMode = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>Whether this camera is a base camera or an overlay camera in a camera stack.</summary>
     public CameraRenderType RenderType
     {
-        get { unsafe { return ReadNativeCamera().RenderType; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().RenderType;
+            }
+        }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.RenderType = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.RenderType = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -383,7 +534,12 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 var data = ReadNativeCamera();
-                return new System.Numerics.Vector4(data.ClearColorR, data.ClearColorG, data.ClearColorB, data.ClearColorA);
+                return new System.Numerics.Vector4(
+                    data.ClearColorR,
+                    data.ClearColorG,
+                    data.ClearColorB,
+                    data.ClearColorA
+                );
             }
         }
         set
@@ -427,19 +583,32 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
     public RenderLayerMask CullingMask
     {
-        get { unsafe { return ReadNativeCamera().CullingMask; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().CullingMask;
+            }
+        }
         set
         {
             EnsureAlive();
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
-                "failed to set Camera3D culling mask");
+                "failed to set Camera3D culling mask"
+            );
         }
     }
 
     public ZoneLayerMask ZoneLayers
     {
-        get { unsafe { return ReadNativeCamera().ZoneLayers; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ZoneLayers;
+            }
+        }
         set
         {
             unsafe
@@ -467,7 +636,9 @@ public sealed partial class Camera3D : Component3D
             unsafe
             {
                 if (value is { CanUseAsCameraTarget: false })
-                    throw new InvalidOperationException("R32Float RenderTexture cannot be used as a camera color target.");
+                    throw new InvalidOperationException(
+                        "R32Float RenderTexture cannot be used as a camera color target."
+                    );
 
                 var data = ReadNativeCamera();
                 data.TargetTexture = value?.Handle ?? 0;
@@ -511,7 +682,9 @@ public sealed partial class Camera3D : Component3D
             {
                 var data = ReadNativeCamera();
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
-                return id == Guid.Empty ? AssetRef<AcaciaRenderer3DAsset>.Empty : AssetRef<AcaciaRenderer3DAsset>.From(id);
+                return id == Guid.Empty
+                    ? AssetRef<AcaciaRenderer3DAsset>.Empty
+                    : AssetRef<AcaciaRenderer3DAsset>.From(id);
             }
         }
         set
@@ -545,7 +718,11 @@ public sealed partial class Camera3D : Component3D
     /// camera's forward axis, positive in front of the camera. Round-trips with
     /// <see cref="ScreenToWorldPoint"/>.
     /// </summary>
-    public System.Numerics.Vector3 WorldToScreenPoint(System.Numerics.Vector3 worldPoint, float viewportWidth, float viewportHeight)
+    public System.Numerics.Vector3 WorldToScreenPoint(
+        System.Numerics.Vector3 worldPoint,
+        float viewportWidth,
+        float viewportHeight
+    )
     {
         RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
@@ -553,11 +730,23 @@ public sealed partial class Camera3D : Component3D
         EnsureAlive();
         unsafe
         {
-            var _worldPoint = new Vec3 { X = worldPoint.X, Y = worldPoint.Y, Z = worldPoint.Z };
+            var _worldPoint = new Vec3
+            {
+                X = worldPoint.X,
+                Y = worldPoint.Y,
+                Z = worldPoint.Z,
+            };
             Vec3 _result;
             ThrowIfFailed(
-                NativeMethods.acacia_camera3d_world_to_screen(Entity.Inner, (nint)(&_worldPoint), viewportWidth, viewportHeight, (nint)(&_result)),
-                "failed to project Camera3D world point");
+                NativeMethods.acacia_camera3d_world_to_screen(
+                    Entity.Inner,
+                    (nint)(&_worldPoint),
+                    viewportWidth,
+                    viewportHeight,
+                    (nint)(&_result)
+                ),
+                "failed to project Camera3D world point"
+            );
             return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
         }
     }
@@ -569,7 +758,11 @@ public sealed partial class Camera3D : Component3D
     /// camera's forward axis (Z = 0 is the camera plane). For a picking ray, prefer
     /// <see cref="ScreenPointToRay"/>.
     /// </summary>
-    public System.Numerics.Vector3 ScreenToWorldPoint(System.Numerics.Vector3 screenPoint, float viewportWidth, float viewportHeight)
+    public System.Numerics.Vector3 ScreenToWorldPoint(
+        System.Numerics.Vector3 screenPoint,
+        float viewportWidth,
+        float viewportHeight
+    )
     {
         RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
@@ -577,11 +770,23 @@ public sealed partial class Camera3D : Component3D
         EnsureAlive();
         unsafe
         {
-            var _screenPoint = new Vec3 { X = screenPoint.X, Y = screenPoint.Y, Z = screenPoint.Z };
+            var _screenPoint = new Vec3
+            {
+                X = screenPoint.X,
+                Y = screenPoint.Y,
+                Z = screenPoint.Z,
+            };
             Vec3 _result;
             ThrowIfFailed(
-                NativeMethods.acacia_camera3d_screen_to_world(Entity.Inner, (nint)(&_screenPoint), viewportWidth, viewportHeight, (nint)(&_result)),
-                "failed to unproject Camera3D screen point");
+                NativeMethods.acacia_camera3d_screen_to_world(
+                    Entity.Inner,
+                    (nint)(&_screenPoint),
+                    viewportWidth,
+                    viewportHeight,
+                    (nint)(&_result)
+                ),
+                "failed to unproject Camera3D screen point"
+            );
             return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
         }
     }
@@ -602,11 +807,21 @@ public sealed partial class Camera3D : Component3D
             Vec3 _origin;
             Vec3 _direction;
             ThrowIfFailed(
-                NativeMethods.acacia_camera3d_screen_point_to_ray(Entity.Inner, screenPoint.X, screenPoint.Y, viewportWidth, viewportHeight, (nint)(&_origin), (nint)(&_direction)),
-                "failed to build Camera3D picking ray");
+                NativeMethods.acacia_camera3d_screen_point_to_ray(
+                    Entity.Inner,
+                    screenPoint.X,
+                    screenPoint.Y,
+                    viewportWidth,
+                    viewportHeight,
+                    (nint)(&_origin),
+                    (nint)(&_direction)
+                ),
+                "failed to build Camera3D picking ray"
+            );
             return new Ray(
                 new System.Numerics.Vector3(_origin.X, _origin.Y, _origin.Z),
-                new System.Numerics.Vector3(_direction.X, _direction.Y, _direction.Z));
+                new System.Numerics.Vector3(_direction.X, _direction.Y, _direction.Z)
+            );
         }
     }
 

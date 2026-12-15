@@ -2,12 +2,14 @@ namespace Acacia.Engine;
 
 public static partial class ScriptRuntime
 {
-    private static readonly Dictionary<string, ScriptMethodTable> s_methodTablesByFullName =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ScriptMethodTable> s_methodTablesByFullName = new(
+        StringComparer.Ordinal
+    );
 
     // A null value marks a simple name two script types share; only their full names resolve.
-    private static readonly Dictionary<string, ScriptMethodTable?> s_methodTablesBySimpleName =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ScriptMethodTable?> s_methodTablesBySimpleName = new(
+        StringComparer.Ordinal
+    );
 
     private sealed class ScriptMethodTable<T>(string fullName, Func<string, Action<T>?> methods)
         : ScriptMethodTable(fullName)
@@ -35,8 +37,8 @@ public static partial class ScriptRuntime
         var table = new ScriptMethodTable<T>(fullName, methods);
         s_methodTablesByFullName[fullName] = table;
         s_methodTablesBySimpleName[name] =
-            s_methodTablesBySimpleName.TryGetValue(name, out ScriptMethodTable? existing) &&
-            existing?.FullName != fullName
+            s_methodTablesBySimpleName.TryGetValue(name, out ScriptMethodTable? existing)
+            && existing?.FullName != fullName
                 ? null
                 : table;
     }

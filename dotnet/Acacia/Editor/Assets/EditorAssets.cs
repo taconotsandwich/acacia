@@ -6,10 +6,16 @@ namespace Acacia.Editor.Assets;
 public static class EditorAssets
 {
     public static IReadOnlyList<AssetFolderInfo> GetFolders(string path) =>
-        EditorApi.Invoke<IReadOnlyList<AssetFolderInfo>>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_FOLDERS, EditorApi.Arg("path", path));
+        EditorApi.Invoke<IReadOnlyList<AssetFolderInfo>>(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_GET_FOLDERS,
+            EditorApi.Arg("path", path)
+        );
 
     public static IReadOnlyList<AssetInfo> GetAssets(string folder) =>
-        EditorApi.Invoke<IReadOnlyList<AssetInfo>>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_ASSETS, EditorApi.Arg("folder", folder));
+        EditorApi.Invoke<IReadOnlyList<AssetInfo>>(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_GET_ASSETS,
+            EditorApi.Arg("folder", folder)
+        );
 
     public static AssetInfo GetAsset(AssetId id) =>
         EditorApi.Invoke<AssetInfo>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_ASSET, EditorApi.Arg("id", id));
@@ -27,7 +33,10 @@ public static class EditorAssets
         EditorApi.Invoke<AssetPreview>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_PREVIEW, EditorApi.Arg("id", id));
 
     public static AssetDependencyInfo GetDependencies(AssetId id) =>
-        EditorApi.Invoke<AssetDependencyInfo>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES, EditorApi.Arg("id", id));
+        EditorApi.Invoke<AssetDependencyInfo>(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES,
+            EditorApi.Arg("id", id)
+        );
 
     /// <summary>
     /// Start importing one project asset. Read its id with
@@ -37,10 +46,14 @@ public static class EditorAssets
         EditorApi.Invoke<EditorJobStart>(
             EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT,
             EditorApi.Arg("path", path),
-            EditorApi.Arg("options", options));
+            EditorApi.Arg("options", options)
+        );
 
     public static AssetRefreshResult Refresh(AssetRefreshOptions options) =>
-        EditorApi.Invoke<AssetRefreshResult>(EditorRoutes.ASSETS_EDITOR_ASSETS_REFRESH, EditorApi.Arg("options", options));
+        EditorApi.Invoke<AssetRefreshResult>(
+            EditorRoutes.ASSETS_EDITOR_ASSETS_REFRESH,
+            EditorApi.Arg("options", options)
+        );
 
     public static EditorJobStart Reimport(AssetId id) =>
         EditorApi.Invoke<EditorJobStart>(EditorRoutes.ASSETS_EDITOR_ASSETS_REIMPORT, EditorApi.Arg("id", id));
@@ -49,13 +62,15 @@ public static class EditorAssets
         EditorApi.Invoke(
             EditorRoutes.ASSETS_EDITOR_ASSETS_RENAME,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("newName", newName));
+            EditorApi.Arg("newName", newName)
+        );
 
     public static void Move(AssetId id, string targetFolder) =>
         EditorApi.Invoke(
             EditorRoutes.ASSETS_EDITOR_ASSETS_MOVE,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("targetFolder", targetFolder));
+            EditorApi.Arg("targetFolder", targetFolder)
+        );
 
     public static void Delete(AssetId id) =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_DELETE, EditorApi.Arg("id", id));
@@ -64,7 +79,8 @@ public static class EditorAssets
         EditorApi.Invoke(
             EditorRoutes.ASSETS_EDITOR_ASSETS_CREATE_FOLDER,
             EditorApi.Arg("parent", parent),
-            EditorApi.Arg("name", name));
+            EditorApi.Arg("name", name)
+        );
 
     public static void DeleteFolder(string path) =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_DELETE_FOLDER, EditorApi.Arg("path", path));
@@ -76,18 +92,21 @@ public static class EditorAssets
         EditorApi.Invoke(
             EditorRoutes.ASSETS_EDITOR_ASSETS_SET_LABELS,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("labels", labels));
+            EditorApi.Arg("labels", labels)
+        );
 
     public static byte[] ReadBytes(AssetId id) =>
         Convert.FromBase64String(
-            EditorApi.Invoke<string>(EditorRoutes.ASSETS_EDITOR_ASSETS_READ_BYTES, EditorApi.Arg("id", id)));
+            EditorApi.Invoke<string>(EditorRoutes.ASSETS_EDITOR_ASSETS_READ_BYTES, EditorApi.Arg("id", id))
+        );
 
     public static AssetId WriteBytes(string projectPath, ReadOnlyMemory<byte> bytes, string undoLabel) =>
         EditorApi.Invoke<AssetId>(
             EditorRoutes.ASSETS_EDITOR_ASSETS_WRITE_BYTES,
             EditorApi.Arg("path", projectPath),
             EditorApi.Arg("bytes", Convert.ToBase64String(bytes.Span)),
-            EditorApi.Arg("undoLabel", undoLabel));
+            EditorApi.Arg("undoLabel", undoLabel)
+        );
 
     /// <summary>The revision of the asset's source file, to pass to <see cref="EditFields"/>.</summary>
     public static string GetSourceRevision(AssetId id) =>
@@ -101,17 +120,17 @@ public static class EditorAssets
         AssetId id,
         string? revision,
         string undoLabel,
-        IReadOnlyList<AssetFieldEdit> edits) =>
+        IReadOnlyList<AssetFieldEdit> edits
+    ) =>
         EditorApi.Invoke(
             EditorRoutes.ASSETS_EDITOR_ASSETS_EDIT_FIELDS,
             EditorApi.Arg("id", id),
             EditorApi.Arg("revision", revision),
             EditorApi.Arg("undoLabel", undoLabel),
-            EditorApi.Arg("edits", edits));
+            EditorApi.Arg("edits", edits)
+        );
 
-    public static void StartAssetEditing() =>
-        EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
+    public static void StartAssetEditing() => EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_START_ASSET_EDITING);
 
-    public static void StopAssetEditing() =>
-        EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING);
+    public static void StopAssetEditing() => EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING);
 }

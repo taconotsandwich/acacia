@@ -38,9 +38,7 @@ public static class ManagedBootstrapError
             // process and loses the original error. A managed-only host has
             // no native library and reads the message through Take.
         }
-        catch (EntryPointNotFoundException)
-        {
-        }
+        catch (EntryPointNotFoundException) { }
 #endif
     }
 

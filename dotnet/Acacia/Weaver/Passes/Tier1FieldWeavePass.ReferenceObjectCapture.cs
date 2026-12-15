@@ -1,6 +1,6 @@
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 
@@ -14,7 +14,8 @@ public sealed partial class Tier1FieldWeavePass
         FieldDefinition attachmentField,
         MethodReference isDetached,
         MethodReference beginAggregateWrite,
-        MethodReference commitAggregateWrite)
+        MethodReference commitAggregateWrite
+    )
     {
         setter.Body.InitLocals = true;
         var root = new VariableDefinition(module.ImportReference(woven.Field.FieldType));
@@ -38,18 +39,11 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Stloc, root);
         if (!IsValueType(woven.Field.FieldType))
         {
-            EmitNormalizeAndRejectAggregateClass(
-                module,
-                il,
-                root,
-                woven.Field.FieldType,
-                woven.Field.FullName);
+            EmitNormalizeAndRejectAggregateClass(module, il, root, woven.Field.FieldType, woven.Field.FullName);
         }
         foreach (AggregateNode node in woven.Nodes)
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateField(module, il, parent, node.Segment);
             il.Emit(OpCodes.Stloc, nodeLocals[node.Key]);
             if (!IsValueType(node.ValueType))
@@ -59,7 +53,8 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     nodeLocals[node.Key],
                     node.ValueType,
-                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.'));
+                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.')
+                );
             }
         }
 
@@ -84,17 +79,16 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference writeDynamicArray,
         MethodReference writeDynamicList,
         MethodReference writeDynamicDictionary,
-        MethodReference writeDynamicSet)
+        MethodReference writeDynamicSet
+    )
     {
         string safeName = SafeGeneratedIdentifier(woven.Field.Name);
         var method = new MethodDefinition(
             $"<{safeName}>k__CaptureReferenceAggregate",
             MethodAttributes.Family | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
-        method.Parameters.Add(new ParameterDefinition(
-            "writer",
-            ParameterAttributes.None,
-            payloadWriterType));
+            module.TypeSystem.Void
+        );
+        method.Parameters.Add(new ParameterDefinition("writer", ParameterAttributes.None, payloadWriterType));
         method.Body.InitLocals = true;
         var root = new VariableDefinition(module.ImportReference(woven.Field.FieldType));
         method.Body.Variables.Add(root);
@@ -105,18 +99,11 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Stloc, root);
         if (!IsValueType(woven.Field.FieldType))
         {
-            EmitNormalizeAndRejectAggregateClass(
-                module,
-                il,
-                root,
-                woven.Field.FieldType,
-                woven.Field.FullName);
+            EmitNormalizeAndRejectAggregateClass(module, il, root, woven.Field.FieldType, woven.Field.FullName);
         }
         foreach (AggregateNode node in woven.Nodes)
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateField(module, il, parent, node.Segment);
             il.Emit(OpCodes.Stloc, nodeLocals[node.Key]);
             if (!IsValueType(node.ValueType))
@@ -126,7 +113,8 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     nodeLocals[node.Key],
                     node.ValueType,
-                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.'));
+                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.')
+                );
             }
         }
 
@@ -152,9 +140,7 @@ public sealed partial class Tier1FieldWeavePass
                 else
                 {
                     il.Emit(OpCodes.Ldc_I4, (int)scalar.Tag);
-                    il.Emit(OpCodes.Callvirt, GenericMethodOver(
-                        writeFixedValue,
-                        leaf.ValueType));
+                    il.Emit(OpCodes.Callvirt, GenericMethodOver(writeFixedValue, leaf.ValueType));
                 }
                 continue;
             }
@@ -164,58 +150,33 @@ public sealed partial class Tier1FieldWeavePass
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
             if (leaf.Array is WovenArrayField array)
             {
-                EmitReferenceValueEncoderDelegate(
-                    module,
-                    il,
-                    leaf.CaptureElementEncoder!,
-                    array.ElementType);
-                il.Emit(OpCodes.Callvirt, GenericMethodOver(
-                    writeDynamicArray,
-                    array.ElementType));
+                EmitReferenceValueEncoderDelegate(module, il, leaf.CaptureElementEncoder!, array.ElementType);
+                il.Emit(OpCodes.Callvirt, GenericMethodOver(writeDynamicArray, array.ElementType));
             }
             else if (leaf.List is WovenListField list)
             {
-                EmitReferenceValueEncoderDelegate(
-                    module,
-                    il,
-                    leaf.CaptureElementEncoder!,
-                    list.ElementType);
-                il.Emit(OpCodes.Callvirt, GenericMethodOver(
-                    writeDynamicList,
-                    list.ElementType));
+                EmitReferenceValueEncoderDelegate(module, il, leaf.CaptureElementEncoder!, list.ElementType);
+                il.Emit(OpCodes.Callvirt, GenericMethodOver(writeDynamicList, list.ElementType));
             }
             else if (leaf.Dictionary is WovenDictionaryField dictionary)
             {
-                EmitReferenceValueEncoderDelegate(
-                    module,
-                    il,
-                    leaf.CaptureKeyEncoder!,
-                    dictionary.KeyType);
-                EmitReferenceValueEncoderDelegate(
-                    module,
-                    il,
-                    leaf.CaptureValueEncoder!,
-                    dictionary.ValueType);
-                il.Emit(OpCodes.Callvirt, GenericMethodOver(
-                    writeDynamicDictionary,
-                    dictionary.KeyType,
-                    dictionary.ValueType));
+                EmitReferenceValueEncoderDelegate(module, il, leaf.CaptureKeyEncoder!, dictionary.KeyType);
+                EmitReferenceValueEncoderDelegate(module, il, leaf.CaptureValueEncoder!, dictionary.ValueType);
+                il.Emit(
+                    OpCodes.Callvirt,
+                    GenericMethodOver(writeDynamicDictionary, dictionary.KeyType, dictionary.ValueType)
+                );
             }
             else if (leaf.Set is WovenSetField set)
             {
-                EmitReferenceValueEncoderDelegate(
-                    module,
-                    il,
-                    leaf.CaptureElementEncoder!,
-                    set.ElementType);
-                il.Emit(OpCodes.Callvirt, GenericMethodOver(
-                    writeDynamicSet,
-                    set.ElementType));
+                EmitReferenceValueEncoderDelegate(module, il, leaf.CaptureElementEncoder!, set.ElementType);
+                il.Emit(OpCodes.Callvirt, GenericMethodOver(writeDynamicSet, set.ElementType));
             }
             else
             {
                 throw new WeaverException(
-                    $"reference aggregate leaf '{leaf.StorageName}' has no capture classification.");
+                    $"reference aggregate leaf '{leaf.StorageName}' has no capture classification."
+                );
             }
         }
         il.Emit(OpCodes.Ret);
@@ -225,58 +186,39 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceAggregateRuntimeApi
     {
-        internal ReferenceAggregateRuntimeApi(
-            ModuleDefinition module,
-            TypeDefinition runtimeDefinition)
+        internal ReferenceAggregateRuntimeApi(ModuleDefinition module, TypeDefinition runtimeDefinition)
         {
             ReadFixedValue = Find(module, runtimeDefinition, "ReadFixedValue", 4);
             ReadReference = Find(module, runtimeDefinition, "ReadReferenceField", 4);
-            ReadDynamicString = Find(
-                module,
-                runtimeDefinition,
-                "ReadReferenceObjectDynamicString",
-                3,
-                generic: false);
-            ReadArraySnapshot = Find(
-                module,
-                runtimeDefinition,
-                "ReadReferenceObjectArraySnapshot",
-                6);
+            ReadDynamicString = Find(module, runtimeDefinition, "ReadReferenceObjectDynamicString", 3, generic: false);
+            ReadArraySnapshot = Find(module, runtimeDefinition, "ReadReferenceObjectArraySnapshot", 6);
             ReadReferenceAggregateArraySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateArraySnapshot",
-                5);
-            ReadListSnapshot = Find(
-                module,
-                runtimeDefinition,
-                "ReadReferenceObjectListSnapshot",
-                6);
+                5
+            );
+            ReadListSnapshot = Find(module, runtimeDefinition, "ReadReferenceObjectListSnapshot", 6);
             ReadReferenceAggregateListSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateListSnapshot",
-                5);
-            ReadDictionarySnapshot = Find(
-                module,
-                runtimeDefinition,
-                "ReadReferenceObjectDictionarySnapshot",
-                9);
+                5
+            );
+            ReadDictionarySnapshot = Find(module, runtimeDefinition, "ReadReferenceObjectDictionarySnapshot", 9);
             ReadReferenceAggregateDictionarySnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateDictionaryValueSnapshot",
-                8);
-            ReadSetSnapshot = Find(
-                module,
-                runtimeDefinition,
-                "ReadReferenceObjectHashSetSnapshot",
-                6);
+                8
+            );
+            ReadSetSnapshot = Find(module, runtimeDefinition, "ReadReferenceObjectHashSetSnapshot", 6);
             ReadReferenceAggregateSetSnapshot = Find(
                 module,
                 runtimeDefinition,
                 "ReadReferenceObjectReferenceAggregateHashSetSnapshot",
-                5);
+                5
+            );
         }
 
         internal MethodReference ReadFixedValue { get; }
@@ -296,21 +238,26 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition runtimeDefinition,
             string name,
             int parameterCount,
-            bool generic = true) => module.ImportReference(
+            bool generic = true
+        ) =>
+            module.ImportReference(
                 runtimeDefinition.Methods.Single(method =>
-                    method.Name == name &&
-                    method.HasGenericParameters == generic &&
-                    method.Parameters.Count == parameterCount));
+                    method.Name == name
+                    && method.HasGenericParameters == generic
+                    && method.Parameters.Count == parameterCount
+                )
+            );
     }
 
     private static WeaverException UnsupportedReferenceCollectionRole(
         CanonicalTypeMetadata owner,
         CanonicalDynamicField field,
-        string expected)
-        => new(
-            $"reference implementation dynamic field '{owner.FullName}.{field.Name}' uses kind " +
-            $"{field.Kind}, element tag {field.ElementTag}, key tag {field.KeyTag}, and value tag " +
-            $"{field.ValueTag}. Reference-object mini-layouts require {expected}; the manifest and " +
-            "compiled field shape are not supported as an exact top-level dynamic role.");
-
+        string expected
+    ) =>
+        new(
+            $"reference implementation dynamic field '{owner.FullName}.{field.Name}' uses kind "
+                + $"{field.Kind}, element tag {field.ElementTag}, key tag {field.KeyTag}, and value tag "
+                + $"{field.ValueTag}. Reference-object mini-layouts require {expected}; the manifest and "
+                + "compiled field shape are not supported as an exact top-level dynamic role."
+        );
 }

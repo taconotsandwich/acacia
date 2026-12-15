@@ -53,35 +53,43 @@ public sealed class TestRegistrationGeneratorTests
                 Assert.Equal("passed", execution.Status);
             }
         }
-        finally { loadContext.Unload(); }
+        finally
+        {
+            loadContext.Unload();
+        }
     }
 
     [Fact]
     public void AsyncVoidTestsAreRejectedBeforeTheyCanLoseFailures()
     {
-        var (_, diagnostics) = Generate("""
+        var (_, diagnostics) = Generate(
+            """
             using Acacia.Testing;
             public static class BrokenTests {
                 [AcaciaTest] public static async void LosesErrors() { await System.Threading.Tasks.Task.Yield(); }
             }
-            """);
+            """
+        );
         Assert.Contains(diagnostics, item => item.Id == "ACACIA601" && item.GetMessage().Contains("async void"));
     }
 
     [Fact]
     public void TestClassWithProtectedInternalConstructorIsAccepted()
     {
-        var (compilation, diagnostics) = Generate("""
+        var (compilation, diagnostics) = Generate(
+            """
             using System.Threading.Tasks;
             using Acacia.Testing;
             public sealed class ProtectedCtorTests {
                 protected internal ProtectedCtorTests() { }
                 [AcaciaTest] public Task Runs(TestContext context) => Task.CompletedTask;
             }
-            """);
+            """
+        );
         Assert.DoesNotContain(diagnostics, item => item.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(compilation.GetDiagnostics(Xunit.TestContext.Current.CancellationToken),
-            item => item.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(compilation.GetDiagnostics(Xunit.TestContext.Current.CancellationToken), item =>
+            item.Severity == DiagnosticSeverity.Error
+        );
     }
 
     private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Generate(string source)
@@ -92,12 +100,16 @@ public sealed class TestRegistrationGeneratorTests
             MetadataReference.CreateFromFile(typeof(TestContext).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Engine.World).Assembly.Location),
         ];
-        var compilation = CSharpCompilation.Create("GeneratedTests_" + Guid.NewGuid().ToString("N"),
-            [CSharpSyntaxTree.ParseText(source, path: "tests/CounterTests.cs")], references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+        var compilation = CSharpCompilation.Create(
+            "GeneratedTests_" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(source, path: "tests/CounterTests.cs")],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new TestRegistrationGenerator().AsSourceGenerator()],
-            optionsProvider: new TestOptionsProvider());
+            optionsProvider: new TestOptionsProvider()
+        );
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
         return (output, diagnostics);
     }
@@ -105,7 +117,9 @@ public sealed class TestRegistrationGeneratorTests
     private sealed class TestOptionsProvider : AnalyzerConfigOptionsProvider
     {
         public override AnalyzerConfigOptions GlobalOptions { get; } = new Options();
+
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
     }
 

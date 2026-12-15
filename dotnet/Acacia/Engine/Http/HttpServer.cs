@@ -27,9 +27,7 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
     private bool _managedPlayClosing;
 
     public HttpServer()
-        : this(HttpBackendProvider.Create)
-    {
-    }
+        : this(HttpBackendProvider.Create) { }
 
     internal HttpServer(Func<IHttpServerBackend> backendFactory)
     {
@@ -90,62 +88,43 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
         return this;
     }
 
-    public HttpRoute Map(
-        string method,
-        string pattern,
-        Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute Map(string method, string pattern, Func<HttpContext, HttpResult> handler) =>
         Routes.Map(method, pattern, handler);
 
     public HttpRoute Map(
         string method,
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Routes.Map(method, pattern, handler);
+        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler
+    ) => Routes.Map(method, pattern, handler);
 
-    public HttpRoute MapWorld(
-        string method,
-        string pattern,
-        Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapWorld(string method, string pattern, Func<HttpContext, HttpResult> handler) =>
         Routes.MapWorld(method, pattern, handler);
 
-    public HttpRoute MapGet(string pattern, Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapGet(string pattern, Func<HttpContext, HttpResult> handler) => Routes.MapGet(pattern, handler);
+
+    public HttpRoute MapGet(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Routes.MapGet(pattern, handler);
 
-    public HttpRoute MapGet(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Routes.MapGet(pattern, handler);
+    public HttpRoute MapPost(string pattern, Func<HttpContext, HttpResult> handler) => Routes.MapPost(pattern, handler);
 
-    public HttpRoute MapPost(string pattern, Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapPost(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Routes.MapPost(pattern, handler);
 
-    public HttpRoute MapPost(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Routes.MapPost(pattern, handler);
+    public HttpRoute MapPut(string pattern, Func<HttpContext, HttpResult> handler) => Routes.MapPut(pattern, handler);
 
-    public HttpRoute MapPut(string pattern, Func<HttpContext, HttpResult> handler) =>
-        Routes.MapPut(pattern, handler);
-
-    public HttpRoute MapPut(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
+    public HttpRoute MapPut(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Routes.MapPut(pattern, handler);
 
     public HttpRoute MapPatch(string pattern, Func<HttpContext, HttpResult> handler) =>
         Routes.MapPatch(pattern, handler);
 
-    public HttpRoute MapPatch(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
+    public HttpRoute MapPatch(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Routes.MapPatch(pattern, handler);
 
     public HttpRoute MapDelete(string pattern, Func<HttpContext, HttpResult> handler) =>
         Routes.MapDelete(pattern, handler);
 
-    public HttpRoute MapDelete(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
+    public HttpRoute MapDelete(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Routes.MapDelete(pattern, handler);
 
     public HttpRoute MapWorldGet(string pattern, Func<HttpContext, HttpResult> handler) =>
@@ -159,72 +138,58 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
 
     public HttpRoute MapGet<TResponse>(
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler) =>
-        Routes.MapGet(pattern, handler);
+        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    ) => Routes.MapGet(pattern, handler);
 
-    public HttpRoute MapPost<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler) =>
+    public HttpRoute MapPost<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler) =>
         Routes.MapPost(pattern, handler);
 
     public HttpRoute MapPost<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler) =>
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    ) => Routes.MapPost(pattern, handler);
+
+    public HttpRoute MapPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler) =>
         Routes.MapPost(pattern, handler);
 
     public HttpRoute MapPost<TRequest>(
         string pattern,
-        Func<TRequest, HttpContext, HttpResult> handler) =>
-        Routes.MapPost(pattern, handler);
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<HttpResult>> handler
+    ) => Routes.MapPost(pattern, handler);
 
-    public HttpRoute MapPost<TRequest>(
-        string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Routes.MapPost(pattern, handler);
-
-    public HttpRoute MapPut<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler) =>
+    public HttpRoute MapPut<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler) =>
         Routes.MapPut(pattern, handler);
 
     public HttpRoute MapPut<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler) =>
-        Routes.MapPut(pattern, handler);
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    ) => Routes.MapPut(pattern, handler);
 
-    public HttpRoute MapPatch<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler) =>
+    public HttpRoute MapPatch<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler) =>
         Routes.MapPatch(pattern, handler);
 
     public HttpRoute MapPatch<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler) =>
-        Routes.MapPatch(pattern, handler);
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    ) => Routes.MapPatch(pattern, handler);
 
-    public HttpRoute MapDelete<TResponse>(
-        string pattern,
-        Func<HttpContext, TResponse> handler) =>
+    public HttpRoute MapDelete<TResponse>(string pattern, Func<HttpContext, TResponse> handler) =>
         Routes.MapDelete(pattern, handler);
 
     public HttpRoute MapDelete<TResponse>(
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler) =>
-        Routes.MapDelete(pattern, handler);
+        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    ) => Routes.MapDelete(pattern, handler);
 
-    public HttpRoute MapWorldGet<TResponse>(
-        string pattern,
-        Func<HttpContext, TResponse> handler) =>
+    public HttpRoute MapWorldGet<TResponse>(string pattern, Func<HttpContext, TResponse> handler) =>
         Routes.MapWorldGet(pattern, handler);
 
     public HttpRoute MapWorldPost<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, TResponse> handler) =>
-        Routes.MapWorldPost(pattern, handler);
+        Func<TRequest, HttpContext, TResponse> handler
+    ) => Routes.MapWorldPost(pattern, handler);
 
-    public HttpRoute MapWorldPost<TRequest>(
-        string pattern,
-        Func<TRequest, HttpContext, HttpResult> handler) =>
+    public HttpRoute MapWorldPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler) =>
         Routes.MapWorldPost(pattern, handler);
 
     public void Start(HttpServerOptions? options = null)
@@ -251,13 +216,12 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
         }
     }
 
-    public async ValueTask StartAsync(
-        HttpServerOptions? options = null,
-        CancellationToken cancellationToken = default)
+    public async ValueTask StartAsync(HttpServerOptions? options = null, CancellationToken cancellationToken = default)
     {
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException(
-            "Browser builds cannot start an HTTP server. Deploy an acacia build --server binary for server HTTP routes.");
+            "Browser builds cannot start an HTTP server. Deploy an acacia build --server binary for server HTTP routes."
+        );
 #else
         using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpHandlerExecutionScope.ThrowIfActive();
@@ -290,12 +254,15 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
                 backend = _backendFactory()
                     ?? throw new InvalidOperationException("HTTP backend factory returned null.");
                 run = new HttpServerRun(routes, options);
-                HttpBackendBinding binding = await backend.StartAsync(
-                    options,
-                    CreateBackendRoutes(routes),
-                    run.DispatchAsync,
-                    run.PumpWorldRequests,
-                    cancellationToken).ConfigureAwait(false);
+                HttpBackendBinding binding = await backend
+                    .StartAsync(
+                        options,
+                        CreateBackendRoutes(routes),
+                        run.DispatchAsync,
+                        run.PumpWorldRequests,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
 
                 lock (_sync)
                 {
@@ -319,17 +286,13 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
                         {
                             backend.ReportFatalStartupFailure(exception.Message);
                         }
-                        catch
-                        {
-                        }
+                        catch { }
                     }
                     try
                     {
                         await backend.DisposeAsync().ConfigureAwait(false);
                     }
-                    catch
-                    {
-                    }
+                    catch { }
                 }
                 lock (_sync)
                 {
@@ -390,8 +353,7 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
                 return ValueTask.CompletedTask;
 
             _lifetimeState = HttpServerLifetimeState.DisposeRequested;
-            completion = new TaskCompletionSource<object?>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            completion = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             disposeTask = completion.Task;
         }

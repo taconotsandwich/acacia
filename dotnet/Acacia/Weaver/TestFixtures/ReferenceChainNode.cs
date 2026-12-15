@@ -23,11 +23,9 @@ public sealed class ReferenceChainNode : IReferencePayload
     public bool LinkedAnd(ReferenceChainNode child, bool first, bool second, bool last) =>
         first && second && Chain![0].Target == child && last;
 
-    public bool LinkedOr(ReferenceChainNode child, bool first) =>
-        first || Chain![0].Target == child;
+    public bool LinkedOr(ReferenceChainNode child, bool first) => first || Chain![0].Target == child;
 
-    public int LinkedChoice(ReferenceChainNode child) =>
-        Chain![0].Target == child ? 1 : 2;
+    public int LinkedChoice(ReferenceChainNode child) => Chain![0].Target == child ? 1 : 2;
 
     public int LinkedIf(ReferenceChainNode child)
     {
@@ -43,6 +41,5 @@ public sealed class ReferenceChainNode : IReferencePayload
 
     public void BumpLinkedCount() => Chain![0].Target!.Count++;
 
-    public bool HeadAnd(ReferenceChainNode child, bool first, bool last) =>
-        first && Head.Target == child && last;
+    public bool HeadAnd(ReferenceChainNode child, bool first, bool last) => first && Head.Target == child && last;
 }

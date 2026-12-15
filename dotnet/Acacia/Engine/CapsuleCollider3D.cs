@@ -2,7 +2,8 @@ namespace Acacia.Engine;
 
 public sealed partial class CapsuleCollider3D : Collider3D
 {
-    internal CapsuleCollider3D(EntityRef entity) : base(entity) { }
+    internal CapsuleCollider3D(EntityRef entity)
+        : base(entity) { }
 
     public float HalfHeight
     {
@@ -33,7 +34,8 @@ public sealed partial class CapsuleCollider3D : Collider3D
         FfiCapsuleCollider data;
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_capsule_collider3d_get(Entity.Inner, (nint)(&data)),
-            "Failed to read CapsuleCollider3D");
+            "Failed to read CapsuleCollider3D"
+        );
         return data;
     }
 
@@ -41,6 +43,7 @@ public sealed partial class CapsuleCollider3D : Collider3D
     {
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_capsule_collider3d_set(Entity.Inner, (nint)(&data)),
-            "Failed to write CapsuleCollider3D");
+            "Failed to write CapsuleCollider3D"
+        );
     }
 }

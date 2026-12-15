@@ -28,8 +28,7 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ulong handle = NativeMethods.acacia_nav3d_builder_create();
         if (handle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to allocate native NavMeshBuilder3D"));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate native NavMeshBuilder3D"));
         _handle = handle;
     }
 
@@ -58,10 +57,12 @@ public sealed class NavMeshBuilder3D : IDisposable
                     (uint)ffiVerts.Length,
                     (IntPtr)iPtr,
                     (uint)indices.Length,
-                    nativeAreaId);
+                    nativeAreaId
+                );
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(AddSurface)))
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("acacia_nav3d_builder_add_surface failed"));
+                        NativeErrors.Describe("acacia_nav3d_builder_add_surface failed")
+                    );
             }
         }
     }
@@ -71,9 +72,8 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ThrowIfDisposed();
         obstacle.Validate(nameof(obstacle));
-        Vector3 halfExtents = obstacle.Shape.Kind == ObstacleShape3DKind.Box
-            ? obstacle.Shape.HalfExtents
-            : Vector3.Zero;
+        Vector3 halfExtents =
+            obstacle.Shape.Kind == ObstacleShape3DKind.Box ? obstacle.Shape.HalfExtents : Vector3.Zero;
         float radius = obstacle.Shape.Kind == ObstacleShape3DKind.Cylinder ? obstacle.Shape.Radius : 0f;
         float height = obstacle.Shape.Kind == ObstacleShape3DKind.Cylinder ? obstacle.Shape.Height : 0f;
         byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle(
@@ -83,10 +83,10 @@ public sealed class NavMeshBuilder3D : IDisposable
             radius,
             height,
             ToVec3(obstacle.Position),
-            ToQuat(obstacle.Rotation));
+            ToQuat(obstacle.Rotation)
+        );
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacle)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_add_obstacle failed"));
+            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_add_obstacle failed"));
     }
 
     /// <summary>Append a bake-time area modifier volume.</summary>
@@ -94,9 +94,8 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ThrowIfDisposed();
         modifier.Validate(nameof(modifier));
-        Vector3 halfExtents = modifier.Shape.Kind == AreaModifierShapeKind.Box
-            ? modifier.Shape.HalfExtents
-            : Vector3.Zero;
+        Vector3 halfExtents =
+            modifier.Shape.Kind == AreaModifierShapeKind.Box ? modifier.Shape.HalfExtents : Vector3.Zero;
         float radius = modifier.Shape.Kind == AreaModifierShapeKind.Sphere ? modifier.Shape.Radius : 0f;
         byte ok = NativeMethods.acacia_nav3d_builder_add_area_modifier(
             _handle,
@@ -105,10 +104,10 @@ public sealed class NavMeshBuilder3D : IDisposable
             ToVec3(halfExtents),
             radius,
             ToVec3(modifier.TransformPos),
-            ToQuat(modifier.TransformRot));
+            ToQuat(modifier.TransformRot)
+        );
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_add_area_modifier failed"));
+            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_add_area_modifier failed"));
     }
 
     /// <summary>Append an off-mesh link to the builder.</summary>
@@ -133,10 +132,12 @@ public sealed class NavMeshBuilder3D : IDisposable
                     link.Bidirectional ? (byte)1 : (byte)0,
                     link.Area,
                     (IntPtr)tagPtr,
-                    (uint)tagBytes.Length);
+                    (uint)tagBytes.Length
+                );
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(AddOffMeshLink)))
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("acacia_nav3d_builder_add_off_mesh_link failed"));
+                        NativeErrors.Describe("acacia_nav3d_builder_add_off_mesh_link failed")
+                    );
             }
         }
     }
@@ -147,8 +148,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         ThrowIfDisposed();
         byte ok = NativeMethods.acacia_nav3d_builder_clear(_handle);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(Clear)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_clear failed"));
+            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_clear failed"));
     }
 
     /// <summary>
@@ -174,12 +174,14 @@ public sealed class NavMeshBuilder3D : IDisposable
                     _handle,
                     (IntPtr)invoke,
                     (IntPtr)release,
-                    RuntimeGCHandle.ToIntPtr(context));
+                    RuntimeGCHandle.ToIntPtr(context)
+                );
                 installed = NavigationGuards.ReadBoolByte(ok, nameof(WithProgressCallback));
             }
             if (!installed)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe("acacia_nav3d_builder_set_progress_callback failed"));
+                    NativeErrors.Describe("acacia_nav3d_builder_set_progress_callback failed")
+                );
             return this;
         }
         catch
@@ -200,7 +202,8 @@ public sealed class NavMeshBuilder3D : IDisposable
         RequireBakeSettings(settings, nameof(settings));
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId),
-            $"NavMeshBuilder3D.{nameof(Bake)} failed");
+            $"NavMeshBuilder3D.{nameof(Bake)} failed"
+        );
     }
 
     /// <summary>
@@ -212,17 +215,14 @@ public sealed class NavMeshBuilder3D : IDisposable
     public Task BakeAsync(
         uint agentTypeId,
         NavMeshBakeSettings3D settings,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ThrowIfDisposed();
         RequireBakeSettings(settings, nameof(settings));
-        ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(
-            _handle,
-            settings.ToNative(),
-            agentTypeId);
+        ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(_handle, settings.ToNative(), agentTypeId);
         if (bakeHandle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
+            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
 
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = new PendingContinuation(
@@ -236,10 +236,12 @@ public sealed class NavMeshBuilder3D : IDisposable
                 }
                 return NavigationGuards.ReadBoolByte(
                     NativeMethods.acacia_nav3d_bake_handle_is_complete(bakeHandle),
-                    nameof(NativeMethods.acacia_nav3d_bake_handle_is_complete));
+                    nameof(NativeMethods.acacia_nav3d_bake_handle_is_complete)
+                );
             },
             entityBits: 0,
-            ct: cancellationToken);
+            ct: cancellationToken
+        );
         pending.Register(() =>
         {
             if (tcs.Task.IsCompleted)
@@ -285,9 +287,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             if (context != IntPtr.Zero)
                 RuntimeGCHandle.FromIntPtr(context).Free();
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     /// <summary>
@@ -308,18 +308,17 @@ public sealed class NavMeshBuilder3D : IDisposable
                 settings.ToNative(),
                 agentTypeId,
                 ToVec3(dirtyBounds.Min),
-                ToVec3(dirtyBounds.Max)),
-            $"NavMeshBuilder3D.{nameof(RebakeRegion)} failed");
+                ToVec3(dirtyBounds.Max)
+            ),
+            $"NavMeshBuilder3D.{nameof(RebakeRegion)} failed"
+        );
     }
 
     /// <summary>
     /// Bake this builder's staged input into a tile-aware navmesh. The caller
     /// owns the returned mesh and must dispose it.
     /// </summary>
-    public TiledNavMesh BakeTiled(
-        float tileSize,
-        uint agentTypeId,
-        NavMeshBakeSettings3D settings)
+    public TiledNavMesh BakeTiled(float tileSize, uint agentTypeId, NavMeshBakeSettings3D settings)
     {
         ThrowIfDisposed();
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
@@ -329,10 +328,10 @@ public sealed class NavMeshBuilder3D : IDisposable
             _handle,
             settings.ToNative(),
             tileSize,
-            agentTypeId);
+            agentTypeId
+        );
         if (iterHandle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));
+            throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));
 
         TiledNavMesh? mesh = null;
         try
@@ -340,7 +339,8 @@ public sealed class NavMeshBuilder3D : IDisposable
             int count = NativeMethods.acacia_nav3d_bake_tiled_count(iterHandle);
             if (count < 0)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"acacia_nav3d_bake_tiled_count returned {count}"));
+                    NativeErrors.Describe($"acacia_nav3d_bake_tiled_count returned {count}")
+                );
 
             mesh = new TiledNavMesh(tileSize, agentTypeId);
             for (uint i = 0; i < (uint)count; i++)
@@ -356,11 +356,13 @@ public sealed class NavMeshBuilder3D : IDisposable
                         i,
                         (IntPtr)(&x),
                         (IntPtr)(&z),
-                        (IntPtr)(&byteLen));
+                        (IntPtr)(&byteLen)
+                    );
                 }
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav3d_bake_tiled_get_tile)))
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"acacia_nav3d_bake_tiled_get_tile failed at index {i}"));
+                        NativeErrors.Describe($"acacia_nav3d_bake_tiled_get_tile failed at index {i}")
+                    );
 
                 var buffer = new byte[byteLen];
                 int written;
@@ -372,13 +374,14 @@ public sealed class NavMeshBuilder3D : IDisposable
                             iterHandle,
                             i,
                             (IntPtr)bufPtr,
-                            byteLen);
+                            byteLen
+                        );
                     }
                 }
                 if (written < 0 || (uint)written != byteLen)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe(
-                            $"acacia_nav3d_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
+                        NativeErrors.Describe($"acacia_nav3d_bake_tiled_copy_bytes failed at index {i} (rc={written})")
+                    );
 
                 using var tile = NavMeshTile.FromBytes(buffer);
                 mesh.LoadTile(tile);
@@ -426,9 +429,22 @@ public sealed class NavMeshBuilder3D : IDisposable
             throw new ObjectDisposedException(nameof(NavMeshBuilder3D));
     }
 
-    private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
+    private static Vec3 ToVec3(Vector3 v) =>
+        new()
+        {
+            X = v.X,
+            Y = v.Y,
+            Z = v.Z,
+        };
 
-    private static Quat ToQuat(Quaternion q) => new() { X = q.X, Y = q.Y, Z = q.Z, W = q.W };
+    private static Quat ToQuat(Quaternion q) =>
+        new()
+        {
+            X = q.X,
+            Y = q.Y,
+            Z = q.Z,
+            W = q.W,
+        };
 
     internal static void RequireBakeSettings(NavMeshBakeSettings3D settings, string name)
     {
@@ -440,7 +456,8 @@ public sealed class NavMeshBuilder3D : IDisposable
             throw new ArgumentOutOfRangeException(
                 name,
                 settings.MaxVertsPerPoly,
-                "MaxVertsPerPoly must be between 3 and 6.");
+                "MaxVertsPerPoly must be between 3 and 6."
+            );
         NavigationGuards.RequireNonNegative(settings.DetailSampleDistance, name);
         NavigationGuards.RequireNonNegative(settings.DetailSampleMaxError, name);
     }

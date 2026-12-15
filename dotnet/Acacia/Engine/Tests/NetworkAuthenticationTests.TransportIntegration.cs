@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Acacia.Engine.Networking;
 using Xunit;
 
@@ -7,7 +7,6 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class NetworkAuthenticationTests
 {
-
     [Fact]
     public async Task WebSocket_ConnectedIsPublishedOnlyAfterAuthenticationAndIdentity()
     {
@@ -15,9 +14,7 @@ public sealed partial class NetworkAuthenticationTests
         byte[] secret = Enumerable.Repeat((byte)0x31, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
         using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
-            key,
-            ValidationOptions(Audience));
+        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
         using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials credentials = ticket.CreateCredentials();
         using var server = new NativeNetworkHarness();
@@ -25,13 +22,14 @@ public sealed partial class NetworkAuthenticationTests
         ClientId identityInsideCallback = ClientId.None;
         client.ClientConnected += _ => identityInsideCallback = client.LocalClientId;
 
-        server.StartServer(NetworkServerOptions.WebSocket(
-            (ushort)port,
-            authenticator));
-        client.StartClient(NetworkClientOptions.WebSocket(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-            credentials,
-            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, authenticator));
+        client.StartClient(
+            NetworkClientOptions.WebSocket(
+                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+                credentials,
+                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+            )
+        );
 
         for (int i = 0; i < 300 && !identityInsideCallback.IsValid; i++)
         {
@@ -57,7 +55,8 @@ public sealed partial class NetworkAuthenticationTests
         using JoinTicketSigningKey wrongKey = JoinTicketSigningKey.FromBytes(1, wrongSecret);
         using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
             serverKey,
-            ValidationOptions(Audience));
+            ValidationOptions(Audience)
+        );
         using JoinTicketIssuer wrongIssuer = JoinTicketIssuer.Create(wrongKey, Audience);
         using IssuedJoinTicket wrongTicket = wrongIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         using NetworkCredentials wrongCredentials = wrongTicket.CreateCredentials();
@@ -66,13 +65,14 @@ public sealed partial class NetworkAuthenticationTests
         DisconnectReason? rejectedReason = null;
         rejectedClient.ClientDisconnected += (_, reason) => rejectedReason = reason;
 
-        server.StartServer(NetworkServerOptions.WebSocket(
-            (ushort)port,
-            authenticator));
-        rejectedClient.StartClient(NetworkClientOptions.WebSocket(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-            wrongCredentials,
-            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, authenticator));
+        rejectedClient.StartClient(
+            NetworkClientOptions.WebSocket(
+                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+                wrongCredentials,
+                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+            )
+        );
         for (int i = 0; i < 300 && rejectedReason is null; i++)
         {
             server.Tick();
@@ -89,10 +89,13 @@ public sealed partial class NetworkAuthenticationTests
         using NetworkCredentials replayedCredentials = validTicket.CreateCredentials();
         using (var firstClient = NetSession.Create())
         {
-            firstClient.StartClient(NetworkClientOptions.WebSocket(
-                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-                replayedCredentials,
-                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+            firstClient.StartClient(
+                NetworkClientOptions.WebSocket(
+                    NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+                    replayedCredentials,
+                    NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+                )
+            );
             for (int i = 0; i < 300 && firstClient.Connections.Count == 0; i++)
             {
                 server.Tick();
@@ -111,10 +114,13 @@ public sealed partial class NetworkAuthenticationTests
         using var replayClient = NetSession.Create();
         DisconnectReason? replayReason = null;
         replayClient.ClientDisconnected += (_, reason) => replayReason = reason;
-        replayClient.StartClient(NetworkClientOptions.WebSocket(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-            replayedCredentials,
-            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+        replayClient.StartClient(
+            NetworkClientOptions.WebSocket(
+                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+                replayedCredentials,
+                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+            )
+        );
         for (int i = 0; i < 300 && replayReason is null; i++)
         {
             server.Tick();
@@ -135,37 +141,38 @@ public sealed partial class NetworkAuthenticationTests
         int port = PickFreePort();
         byte[] secret = Enumerable.Repeat((byte)0x51, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
-            key,
-            ValidationOptions(Audience));
+        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
         using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
         Guid subject = Guid.NewGuid();
         byte[] claims = [0x10, 0x20, 0x30, 0x40];
         using IssuedJoinTicket ticket = issuer.Issue(subject, TimeSpan.FromSeconds(30), claims);
         using NetworkCredentials credentials = ticket.CreateCredentials();
-        NetworkServerOptions server = NetworkServerOptions.WebSocket(
-            (ushort)port,
-            authenticator);
+        NetworkServerOptions server = NetworkServerOptions.WebSocket((ushort)port, authenticator);
         NetworkClientOptions localClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-            credentials);
+            credentials
+        );
         NetworkClientOptions remoteClient = NetworkClientOptions.WebSocket(
             NetworkEndpoint.WebSocket("game.example", (ushort)port),
-            credentials);
+            credentials
+        );
 
         Assert.Equal(0u, server.Listeners[0].WebSocketSecurity!.Mode);
         Assert.Equal(
             NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
-            localClient.CredentialTransportPolicy);
-        Assert.Equal(
-            NetworkCredentialTransportPolicy.RequireEncryption,
-            remoteClient.CredentialTransportPolicy);
+            localClient.CredentialTransportPolicy
+        );
+        Assert.Equal(NetworkCredentialTransportPolicy.RequireEncryption, remoteClient.CredentialTransportPolicy);
         using NetSession remoteSession = NetSession.Create();
-        Assert.Throws<ArgumentException>(() => remoteSession.StartClient(
-            NetworkClientOptions.WebSocket(
-                NetworkEndpoint.WebSocket("game.example", (ushort)port),
-                credentials,
-                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment)));
+        Assert.Throws<ArgumentException>(() =>
+            remoteSession.StartClient(
+                NetworkClientOptions.WebSocket(
+                    NetworkEndpoint.WebSocket("game.example", (ushort)port),
+                    credentials,
+                    NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+                )
+            )
+        );
         CryptographicOperations.ZeroMemory(secret);
     }
 
@@ -175,16 +182,11 @@ public sealed partial class NetworkAuthenticationTests
         int port = PickFreeUdpPort();
         byte[] secret = Enumerable.Repeat((byte)0x71, JoinTicketSigningKey.SecretSize).ToArray();
         using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(1, secret);
-        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
-            key,
-            ValidationOptions(Audience));
+        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, ValidationOptions(Audience));
         using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience);
         Guid subject = Guid.NewGuid();
         byte[] claims = [0x10, 0x20, 0x30, 0x40];
-        using IssuedJoinTicket ticket = issuer.Issue(
-            subject,
-            TimeSpan.FromSeconds(30),
-            claims);
+        using IssuedJoinTicket ticket = issuer.Issue(subject, TimeSpan.FromSeconds(30), claims);
         using NetworkCredentials credentials = ticket.CreateCredentials();
         using QuicLocalDevelopmentIdentity identity = QuicLocalDevelopmentIdentity.Generate();
         var failures = new ConcurrentQueue<Exception>();
@@ -213,7 +215,8 @@ public sealed partial class NetworkAuthenticationTests
                     (ushort)port,
                     identity.ServerIdentity,
                     authenticator,
-                    "127.0.0.1");
+                    "127.0.0.1"
+                );
                 server.StartServer(options);
                 ready.Set();
                 while (!restartRequested.IsSet)
@@ -222,9 +225,7 @@ public sealed partial class NetworkAuthenticationTests
                     Thread.Sleep(2);
                 }
                 server.Stop();
-                identityClearedOnStop = !server.TryGetAuthenticatedIdentity(
-                    acceptedClient,
-                    out _);
+                identityClearedOnStop = !server.TryGetAuthenticatedIdentity(acceptedClient, out _);
                 server.StartServer(options);
                 restarted.Set();
                 while (!stopRequested.IsSet)
@@ -247,11 +248,7 @@ public sealed partial class NetworkAuthenticationTests
             Assert.True(ready.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
             ThrowThreadFailure(failures);
 
-            QuicClientOutcome first = RunQuicClient(
-                port,
-                identity.ClientTrust,
-                credentials,
-                failures);
+            QuicClientOutcome first = RunQuicClient(port, identity.ClientTrust, credentials, failures);
             Assert.True(first.Connected);
             Assert.False(first.Errored);
             Assert.True(firstAccepted.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
@@ -265,11 +262,7 @@ public sealed partial class NetworkAuthenticationTests
             ThrowThreadFailure(failures);
             Assert.True(identityClearedOnStop);
 
-            QuicClientOutcome replay = RunQuicClient(
-                port,
-                identity.ClientTrust,
-                credentials,
-                failures);
+            QuicClientOutcome replay = RunQuicClient(port, identity.ClientTrust, credentials, failures);
             Assert.False(replay.Connected);
             Assert.True(replay.Errored);
             ThrowThreadFailure(failures);
@@ -283,19 +276,18 @@ public sealed partial class NetworkAuthenticationTests
         }
     }
 
-    private static JoinTicketValidationOptions ValidationOptions(string audience) => new()
-    {
-        Audience = audience,
-        ClockSkew = TimeSpan.Zero,
-        MaxLifetime = TimeSpan.FromMinutes(5),
-        ReplayCapacity = 16,
-    };
+    private static JoinTicketValidationOptions ValidationOptions(string audience) =>
+        new()
+        {
+            Audience = audience,
+            ClockSkew = TimeSpan.Zero,
+            MaxLifetime = TimeSpan.FromMinutes(5),
+            ReplayCapacity = 16,
+        };
 
     private static int PickFreePort()
     {
-        var listener = new System.Net.Sockets.TcpListener(
-            System.Net.IPAddress.Loopback,
-            0);
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         listener.Start();
         int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
@@ -312,7 +304,8 @@ public sealed partial class NetworkAuthenticationTests
         int port,
         QuicClientTrust trust,
         NetworkCredentials credentials,
-        ConcurrentQueue<Exception> failures)
+        ConcurrentQueue<Exception> failures
+    )
     {
         bool connected = false;
         bool errored = false;
@@ -323,12 +316,10 @@ public sealed partial class NetworkAuthenticationTests
                 using NetSession client = NetSession.CreateStandalone();
                 client.ClientConnected += _ => connected = true;
                 client.ConnectionError += (_, _) => errored = true;
-                client.ClientDisconnected += (_, reason) =>
-                    errored |= reason == DisconnectReason.AuthRejected;
-                client.StartClient(NetworkClientOptions.Quic(
-                    NetworkEndpoint.Quic("127.0.0.1", (ushort)port),
-                    trust,
-                    credentials));
+                client.ClientDisconnected += (_, reason) => errored |= reason == DisconnectReason.AuthRejected;
+                client.StartClient(
+                    NetworkClientOptions.Quic(NetworkEndpoint.Quic("127.0.0.1", (ushort)port), trust, credentials)
+                );
                 DateTime deadline = DateTime.UtcNow.AddSeconds(10);
                 while (!connected && !errored && DateTime.UtcNow < deadline)
                 {

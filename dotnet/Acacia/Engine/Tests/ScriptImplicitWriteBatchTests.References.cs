@@ -1,8 +1,9 @@
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptImplicitWriteBatchTests {
 
+public sealed partial class ScriptImplicitWriteBatchTests
+{
     private sealed class ResolutionTestReference : IAcaciaReferenceObject
     {
         private ReferenceAttachment _attachment;
@@ -13,37 +14,25 @@ public sealed partial class ScriptImplicitWriteBatchTests {
 
         public ulong AcaciaReferenceLayoutId => 0x700;
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-            => throw new NotSupportedException();
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
+            throw new NotSupportedException();
 
-        public void ClearAcaciaReferenceScratch()
-        {
-        }
+        public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
-            => _attachment = _attachment.Bind(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            ulong layoutId
+        ) => _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
 
         public void InvalidateAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
-            => _attachment = _attachment.Invalidate(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            ulong layoutId
+        ) => _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
     }
 }

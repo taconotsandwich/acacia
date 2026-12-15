@@ -29,29 +29,63 @@ internal static class TestCommandJson
     {
         switch (value)
         {
-            case null: writer.WriteNullValue(); break;
-            case JsonElement element: element.WriteTo(writer); break;
-            case string text: writer.WriteStringValue(text); break;
-            case char character: writer.WriteStringValue(character.ToString()); break;
-            case Enum enumeration: writer.WriteStringValue(enumeration.ToString()); break;
-            case bool boolean: writer.WriteBooleanValue(boolean); break;
-            case byte number: writer.WriteNumberValue(number); break;
-            case sbyte number: writer.WriteNumberValue(number); break;
-            case short number: writer.WriteNumberValue(number); break;
-            case ushort number: writer.WriteNumberValue(number); break;
-            case int number: writer.WriteNumberValue(number); break;
-            case uint number: writer.WriteNumberValue(number); break;
-            case long number: writer.WriteNumberValue(number); break;
-            case ulong number: writer.WriteNumberValue(number); break;
+            case null:
+                writer.WriteNullValue();
+                break;
+            case JsonElement element:
+                element.WriteTo(writer);
+                break;
+            case string text:
+                writer.WriteStringValue(text);
+                break;
+            case char character:
+                writer.WriteStringValue(character.ToString());
+                break;
+            case Enum enumeration:
+                writer.WriteStringValue(enumeration.ToString());
+                break;
+            case bool boolean:
+                writer.WriteBooleanValue(boolean);
+                break;
+            case byte number:
+                writer.WriteNumberValue(number);
+                break;
+            case sbyte number:
+                writer.WriteNumberValue(number);
+                break;
+            case short number:
+                writer.WriteNumberValue(number);
+                break;
+            case ushort number:
+                writer.WriteNumberValue(number);
+                break;
+            case int number:
+                writer.WriteNumberValue(number);
+                break;
+            case uint number:
+                writer.WriteNumberValue(number);
+                break;
+            case long number:
+                writer.WriteNumberValue(number);
+                break;
+            case ulong number:
+                writer.WriteNumberValue(number);
+                break;
             case float number when nonFiniteAsNames && !float.IsFinite(number):
                 writer.WriteStringValue(NonFiniteName(number));
                 break;
-            case float number: writer.WriteNumberValue(number); break;
+            case float number:
+                writer.WriteNumberValue(number);
+                break;
             case double number when nonFiniteAsNames && !double.IsFinite(number):
                 writer.WriteStringValue(NonFiniteName(number));
                 break;
-            case double number: writer.WriteNumberValue(number); break;
-            case decimal number: writer.WriteNumberValue(number); break;
+            case double number:
+                writer.WriteNumberValue(number);
+                break;
+            case decimal number:
+                writer.WriteNumberValue(number);
+                break;
             case System.Collections.IDictionary dictionary:
                 writer.WriteStartObject();
                 foreach (System.Collections.DictionaryEntry item in dictionary)
@@ -69,7 +103,10 @@ internal static class TestCommandJson
                     WriteValue(writer, item, nonFiniteAsNames);
                 writer.WriteEndArray();
                 break;
-            default: throw new ArgumentException("Use an overload accepting generated JsonTypeInfo for custom structured test values.");
+            default:
+                throw new ArgumentException(
+                    "Use an overload accepting generated JsonTypeInfo for custom structured test values."
+                );
         }
     }
 
@@ -77,5 +114,7 @@ internal static class TestCommandJson
     /// strings `NaN`, `Infinity` and `-Infinity`, the spelling System.Text.Json
     /// uses for named floating-point literals.
     private static string NonFiniteName(double value) =>
-        double.IsNaN(value) ? "NaN" : value > 0 ? "Infinity" : "-Infinity";
+        double.IsNaN(value) ? "NaN"
+        : value > 0 ? "Infinity"
+        : "-Infinity";
 }

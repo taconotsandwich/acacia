@@ -36,5 +36,6 @@ public readonly struct BvhHandle : IEquatable<BvhHandle>
     public override string ToString() => $"BvhHandle(index={Index}, gen={Generation})";
 
     public static bool operator ==(BvhHandle left, BvhHandle right) => left.Equals(right);
+
     public static bool operator !=(BvhHandle left, BvhHandle right) => !left.Equals(right);
 }

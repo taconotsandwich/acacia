@@ -9,11 +9,11 @@ namespace Acacia.Tooling
 namespace Acacia.Engine
 #endif
 {
-    #if ACACIA_EDITOR_ICONS_TOOLING && !ACACIA_ENGINE_PACKAGE_FILTERED
+#if ACACIA_EDITOR_ICONS_TOOLING && !ACACIA_ENGINE_PACKAGE_FILTERED
     internal static class EditorIcons
-    #else
+#else
     public static class EditorIcons
-    #endif
+#endif
     {
         public const string Camera = "editor:camera";
         public const string Photo = "editor:photo";
@@ -48,41 +48,44 @@ namespace Acacia.Engine
         public const string PencilSquare = "editor:pencil-square";
         public const string Link = "editor:link";
 
-        public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(new[]
-        {
-            Camera,
-            Photo,
-            Cube,
-            CircleStack,
-            LightBulb,
-            Sun,
-            Moon,
-            MusicalNote,
-            SpeakerWave,
-            Film,
-            Sparkles,
-            Map,
-            MapPin,
-            Flag,
-            RectangleGroup,
-            Squares2x2,
-            Square2Stack,
-            ArrowsPointingOut,
-            Identification,
-            ShieldCheck,
-            Tag,
-            Swatch,
-            Document,
-            DocumentText,
-            Script,
-            NoSymbol,
-            BarsArrowDown,
-            AdjustmentsHorizontal,
-            Share,
-            Signal,
-            PencilSquare,
-            Link,
-        });
+        public static IReadOnlyList<string> All { get; } =
+            Array.AsReadOnly(
+                new[]
+                {
+                    Camera,
+                    Photo,
+                    Cube,
+                    CircleStack,
+                    LightBulb,
+                    Sun,
+                    Moon,
+                    MusicalNote,
+                    SpeakerWave,
+                    Film,
+                    Sparkles,
+                    Map,
+                    MapPin,
+                    Flag,
+                    RectangleGroup,
+                    Squares2x2,
+                    Square2Stack,
+                    ArrowsPointingOut,
+                    Identification,
+                    ShieldCheck,
+                    Tag,
+                    Swatch,
+                    Document,
+                    DocumentText,
+                    Script,
+                    NoSymbol,
+                    BarsArrowDown,
+                    AdjustmentsHorizontal,
+                    Share,
+                    Signal,
+                    PencilSquare,
+                    Link,
+                }
+            );
 
         public static string? Name(string icon)
         {

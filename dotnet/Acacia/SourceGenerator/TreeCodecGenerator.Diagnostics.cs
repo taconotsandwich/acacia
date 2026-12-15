@@ -26,11 +26,16 @@ namespace Acacia.SourceGenerator
             objects
                 .Where(model => model.Owned && model.Version < GeneratorTypes.DefaultTreeVersion)
                 .OrderBy(model => model.Canonical, StringComparer.Ordinal)
-                .Select(model => Diagnostic.Create(
-                    SerializationDiagnostics.UnstorableTypeRule,
-                    model.Symbol.Locations.FirstOrDefault() ?? Location.None,
-                    model.Symbol.ToDisplayString(),
-                    model.DataAsset ? "a data asset" : IsWindow(model.Symbol) ? "editor window state" : "a value tree",
-                    "the type's [Version] must be non-negative"));
+                .Select(model =>
+                    Diagnostic.Create(
+                        SerializationDiagnostics.UnstorableTypeRule,
+                        model.Symbol.Locations.FirstOrDefault() ?? Location.None,
+                        model.Symbol.ToDisplayString(),
+                        model.DataAsset ? "a data asset"
+                            : IsWindow(model.Symbol) ? "editor window state"
+                            : "a value tree",
+                        "the type's [Version] must be non-negative"
+                    )
+                );
     }
 }

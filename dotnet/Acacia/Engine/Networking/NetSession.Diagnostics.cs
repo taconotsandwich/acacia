@@ -11,8 +11,8 @@ using System.Collections.ObjectModel;
 
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
+public sealed partial class NetSession
+{
     private NetStats _stats;
 
     /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
@@ -20,7 +20,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _lastErrorDetailTruncated;
+            lock (_stateLock)
+                return _lastErrorDetailTruncated;
         }
     }
 
@@ -29,7 +30,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _engineEventsDropped;
+            lock (_stateLock)
+                return _engineEventsDropped;
         }
     }
 
@@ -38,7 +40,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _managedEventsDropped;
+            lock (_stateLock)
+                return _managedEventsDropped;
         }
     }
 
@@ -47,7 +50,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _stats;
+            lock (_stateLock)
+                return _stats;
         }
     }
 
@@ -55,7 +59,8 @@ public sealed partial class NetSession {
     {
         if (_backend is not NativeNetBackend)
         {
-            lock (_stateLock) _stats = default;
+            lock (_stateLock)
+                _stats = default;
             return;
         }
 
@@ -100,7 +105,8 @@ public sealed partial class NetSession {
                 stats.TypedInboxBytesDropped,
                 stats.TypedDecodeErrors,
                 stats.TapMessagesDropped,
-                stats.TapBytesDropped);
+                stats.TapBytesDropped
+            );
         }
     }
 
@@ -122,9 +128,7 @@ public sealed partial class NetSession {
     /// client connection. The identity is available before
     /// <see cref="ClientConnected"/> runs and disappears on disconnect.
     /// </summary>
-    public bool TryGetAuthenticatedIdentity(
-        ClientId client,
-        out JoinTicketIdentity? identity)
+    public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
     {
         ThrowIfDisposed();
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
@@ -217,11 +221,13 @@ public sealed partial class NetSession {
                     break;
                 case SendTarget.AllExceptOwner:
                     throw new InvalidOperationException(
-                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static message API.");
+                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static message API."
+                    );
                 case SendTarget.Single:
                     throw new ArgumentException(
                         "SendTarget.Single requires the overload that takes a ClientId.",
-                        nameof(target));
+                        nameof(target)
+                    );
                 default:
                     throw new ArgumentOutOfRangeException(nameof(target));
             }
@@ -234,8 +240,7 @@ public sealed partial class NetSession {
 
     /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
     public void Send<T>(in T message, SendTarget target)
-        where T : struct, INetMessage
-        => Send(in message, target, NetTypeRegistry.GetChannel<T>());
+        where T : struct, INetMessage => Send(in message, target, NetTypeRegistry.GetChannel<T>());
 
     /// <summary>Send a typed message to a single connection.</summary>
     public void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
@@ -259,8 +264,7 @@ public sealed partial class NetSession {
 
     /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
     public void Send<T>(in T message, ClientId targetClient)
-        where T : struct, INetMessage
-        => Send(in message, targetClient, NetTypeRegistry.GetChannel<T>());
+        where T : struct, INetMessage => Send(in message, targetClient, NetTypeRegistry.GetChannel<T>());
 
     /// <summary>Broadcast a typed message to every connected peer.</summary>
     public void Broadcast<T>(in T message, ChannelKind channel)
@@ -284,8 +288,7 @@ public sealed partial class NetSession {
 
     /// <summary>Broadcast a typed message using the message type's default channel.</summary>
     public void Broadcast<T>(in T message)
-        where T : struct, INetMessage
-        => Broadcast(in message, NetTypeRegistry.GetChannel<T>());
+        where T : struct, INetMessage => Broadcast(in message, NetTypeRegistry.GetChannel<T>());
 
     // -----------------------------------------------------------------------
     // Typed subscribe.
@@ -345,8 +348,7 @@ public sealed partial class NetSession {
                 written = managedEvents.DrainEvents(small);
                 DispatchManagedEvents(small[..written]);
                 total += written;
-            }
-            while (written == small.Length && total < 4096);
+            } while (written == small.Length && total < 4096);
         }
         ObserveSessionStatus();
         ObserveNetStats();

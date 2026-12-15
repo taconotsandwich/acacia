@@ -5,7 +5,9 @@ namespace Acacia.Engine.Tests;
 public struct TreeTally : ISerializationCallbacks
 {
     public int count;
-    [NonSerialized] public bool loaded;
+
+    [NonSerialized]
+    public bool loaded;
 
     public void OnBeforeSave() => count = Math.Max(count, 1);
 

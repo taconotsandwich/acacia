@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 /// <summary>
@@ -6,8 +5,4 @@ namespace Acacia.Engine;
 /// Valid while the slot header generation still matches <see cref="Generation"/>.
 /// A zero generation carries no blob.
 /// </summary>
-internal readonly record struct ScriptFixedBlob(
-    ushort Page,
-    ushort WordOffset,
-    uint Length,
-    uint Generation);
+internal readonly record struct ScriptFixedBlob(ushort Page, ushort WordOffset, uint Length, uint Generation);

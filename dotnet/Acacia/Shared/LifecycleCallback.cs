@@ -8,7 +8,8 @@ namespace Acacia.Shared
             string interfaceSimpleName,
             string methodName,
             ushort callbackBit,
-            bool requiresExclusiveRuntime)
+            bool requiresExclusiveRuntime
+        )
         {
             InterfaceSimpleName = interfaceSimpleName;
             InterfaceFullName = LifecycleCallbackContract.EngineInterfacePrefix + interfaceSimpleName;

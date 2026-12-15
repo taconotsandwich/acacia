@@ -23,7 +23,8 @@ public static class EditorTools
     {
         var attribute = typeof(TTool).GetCustomAttribute<EditorToolAttribute>()
             ?? throw new ArgumentException(
-                $"'{typeof(TTool).FullName}' has no [EditorTool] attribute, so it is not a declared tool.");
+                $"'{typeof(TTool).FullName}' has no [EditorTool] attribute, so it is not a declared tool."
+            );
         SetActive(new ViewportTool(attribute.Id));
     }
 

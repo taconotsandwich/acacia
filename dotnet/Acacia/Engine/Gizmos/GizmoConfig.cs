@@ -14,7 +14,8 @@ public static class GizmoConfig
                 byte value = 0;
                 NativeErrors.ThrowIfFailed(
                     NativeMethods.acacia_gizmos_get_enabled((IntPtr)(&value)),
-                    "GizmoConfig.Enabled get failed");
+                    "GizmoConfig.Enabled get failed"
+                );
                 return RuntimeReferenceGuards.ReadBoolByte(value, nameof(Enabled));
             }
         }
@@ -22,7 +23,8 @@ public static class GizmoConfig
         {
             NativeErrors.ThrowIfFailed(
                 NativeMethods.acacia_gizmos_set_enabled(value ? (byte)1 : (byte)0),
-                "GizmoConfig.Enabled set failed");
+                "GizmoConfig.Enabled set failed"
+            );
         }
     }
 
@@ -30,7 +32,8 @@ public static class GizmoConfig
     {
         NativeErrors.ThrowIfFailed(
             NativeMethods.acacia_gizmos_set_group_enabled(group.Value, enabled ? (byte)1 : (byte)0),
-            "GizmoConfig.SetGroupEnabled failed");
+            "GizmoConfig.SetGroupEnabled failed"
+        );
     }
 
     public static bool IsGroupEnabled(GizmoGroup group)
@@ -40,7 +43,8 @@ public static class GizmoConfig
             byte value = 0;
             NativeErrors.ThrowIfFailed(
                 NativeMethods.acacia_gizmos_get_group_enabled(group.Value, (IntPtr)(&value)),
-                "GizmoConfig.IsGroupEnabled failed");
+                "GizmoConfig.IsGroupEnabled failed"
+            );
             return RuntimeReferenceGuards.ReadBoolByte(value, nameof(IsGroupEnabled));
         }
     }
@@ -50,7 +54,8 @@ public static class GizmoConfig
         float lineWidthScale,
         float opacity,
         GizmoDepthMode? depthOverride = null,
-        float occludedAlpha = 0.25f)
+        float occludedAlpha = 0.25f
+    )
     {
         RuntimeReferenceGuards.RequirePositive(lineWidthScale, nameof(lineWidthScale));
         GizmoValidation.RequireUnitInterval(opacity, nameof(opacity));
@@ -62,9 +67,9 @@ public static class GizmoConfig
             rawDepth = (int)depthOverride.Value;
         }
         NativeErrors.ThrowIfFailed(
-            NativeMethods.acacia_gizmos_set_group_style(
-                group.Value, lineWidthScale, opacity, rawDepth, occludedAlpha),
-            "GizmoConfig.SetGroupStyle failed");
+            NativeMethods.acacia_gizmos_set_group_style(group.Value, lineWidthScale, opacity, rawDepth, occludedAlpha),
+            "GizmoConfig.SetGroupStyle failed"
+        );
     }
 
     public static void Clear()

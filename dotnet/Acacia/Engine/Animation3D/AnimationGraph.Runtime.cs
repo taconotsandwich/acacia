@@ -102,7 +102,8 @@ public sealed class AnimationGraph
         AnimationPose basePose,
         AnimationPose overlay,
         AnimationFloat alpha,
-        AnimationBoneMask? mask = null)
+        AnimationBoneMask? mask = null
+    )
     {
         RequirePose(basePose, nameof(basePose));
         RequirePose(overlay, nameof(overlay));
@@ -134,10 +135,9 @@ public sealed class AnimationGraph
             throw new ArgumentException("Select requires at least one branch.", nameof(branches));
         foreach (var branch in branches)
             RequirePose(branch, nameof(branches));
-        return AddNode(new AnimationSelectNodeDescriptor(
-            NextNode(),
-            parameter.Id,
-            branches.Select(branch => branch.Id).ToArray()));
+        return AddNode(
+            new AnimationSelectNodeDescriptor(NextNode(), parameter.Id, branches.Select(branch => branch.Id).ToArray())
+        );
     }
 
     public AnimationPose Mirror(AnimationPose input, AssetRef<MirrorMappingAsset> mirrorMap)
@@ -161,13 +161,16 @@ public sealed class AnimationGraph
         BoneIndex tip,
         AnimationVector3 target,
         AnimationVector3 pole,
-        AnimationFloat weight)
+        AnimationFloat weight
+    )
     {
         RequirePose(input, nameof(input));
         RequireParameter(target.Id, nameof(target));
         RequireParameter(pole.Id, nameof(pole));
         RequireParameter(weight.Id, nameof(weight));
-        return AddNode(new AnimationIKTwoBoneNodeDescriptor(NextNode(), input.Id, root, mid, tip, target.Id, pole.Id, weight.Id));
+        return AddNode(
+            new AnimationIKTwoBoneNodeDescriptor(NextNode(), input.Id, root, mid, tip, target.Id, pole.Id, weight.Id)
+        );
     }
 
     public AnimationPose IKChain(
@@ -179,7 +182,8 @@ public sealed class AnimationGraph
         byte maxIterations = 10,
         float convergenceThreshold = 0.001f,
         AnimationVector3? pole = null,
-        float softReach = 0f)
+        float softReach = 0f
+    )
     {
         ArgumentNullException.ThrowIfNull(chain);
         RequirePose(input, nameof(input));
@@ -191,20 +195,27 @@ public sealed class AnimationGraph
         if (chain.Count < 2)
             throw new ArgumentException("IK chain requires at least two bones.", nameof(chain));
         if (maxIterations == 0)
-            throw new ArgumentOutOfRangeException(nameof(maxIterations), maxIterations, "IK max iterations must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(maxIterations),
+                maxIterations,
+                "IK max iterations must be greater than zero."
+            );
         RequireNonNegative(convergenceThreshold, nameof(convergenceThreshold));
         RequireWeight(softReach, nameof(softReach));
-        return AddNode(new AnimationIKChainNodeDescriptor(
-            NextNode(),
-            input.Id,
-            chain.ToArray(),
-            target.Id,
-            pole?.Id,
-            weight.Id,
-            solver,
-            maxIterations,
-            convergenceThreshold,
-            softReach));
+        return AddNode(
+            new AnimationIKChainNodeDescriptor(
+                NextNode(),
+                input.Id,
+                chain.ToArray(),
+                target.Id,
+                pole?.Id,
+                weight.Id,
+                solver,
+                maxIterations,
+                convergenceThreshold,
+                softReach
+            )
+        );
     }
 
     public AnimationPose LookAt(
@@ -214,7 +225,8 @@ public sealed class AnimationGraph
         IReadOnlyList<float>? chainWeights = null,
         float clampHorizontal = 90f,
         float clampVertical = 60f,
-        float speed = 10f)
+        float speed = 10f
+    )
     {
         ArgumentNullException.ThrowIfNull(chain);
         RequirePose(input, nameof(input));
@@ -229,15 +241,18 @@ public sealed class AnimationGraph
         RequireNonNegative(clampHorizontal, nameof(clampHorizontal));
         RequireNonNegative(clampVertical, nameof(clampVertical));
         RequireNonNegative(speed, nameof(speed));
-        return AddNode(new AnimationLookAtNodeDescriptor(
-            NextNode(),
-            input.Id,
-            chain.ToArray(),
-            weights,
-            target.Id,
-            clampHorizontal,
-            clampVertical,
-            speed));
+        return AddNode(
+            new AnimationLookAtNodeDescriptor(
+                NextNode(),
+                input.Id,
+                chain.ToArray(),
+                weights,
+                target.Id,
+                clampHorizontal,
+                clampVertical,
+                speed
+            )
+        );
     }
 
     public AnimationPose FootPlacement(
@@ -247,22 +262,26 @@ public sealed class AnimationGraph
         IReadOnlyList<BoneIndex> leftIkChain,
         IReadOnlyList<BoneIndex> rightIkChain,
         BoneIndex hip,
-        AnimationFootPlacementSettings? settings = null)
+        AnimationFootPlacementSettings? settings = null
+    )
     {
         RequirePose(input, nameof(input));
         var leftChain = RequireChain3(leftIkChain, nameof(leftIkChain));
         var rightChain = RequireChain3(rightIkChain, nameof(rightIkChain));
         var resolvedSettings = settings ?? new AnimationFootPlacementSettings();
         RequireFootPlacementSettings(resolvedSettings, nameof(settings));
-        return AddNode(new AnimationFootPlacementNodeDescriptor(
-            NextNode(),
-            input.Id,
-            leftFoot,
-            rightFoot,
-            leftChain,
-            rightChain,
-            hip,
-            resolvedSettings));
+        return AddNode(
+            new AnimationFootPlacementNodeDescriptor(
+                NextNode(),
+                input.Id,
+                leftFoot,
+                rightFoot,
+                leftChain,
+                rightChain,
+                hip,
+                resolvedSettings
+            )
+        );
     }
 
     public AnimationFullBodyIKEffector FullBodyIKEffector(
@@ -272,7 +291,8 @@ public sealed class AnimationGraph
         float positionAlpha = 1f,
         float rotationAlpha = 1f,
         float strength = 1f,
-        ushort chainDepth = 4)
+        ushort chainDepth = 4
+    )
     {
         RequireParameter(targetPosition.Id, nameof(targetPosition));
         RequireParameter(targetRotation.Id, nameof(targetRotation));
@@ -280,22 +300,20 @@ public sealed class AnimationGraph
         RequireWeight(rotationAlpha, nameof(rotationAlpha));
         RequireWeight(strength, nameof(strength));
         if (chainDepth == 0)
-            throw new ArgumentOutOfRangeException(nameof(chainDepth), chainDepth, "FullBodyIK chain depth must be greater than zero.");
-        return new(
-            bone,
-            targetPosition.Id,
-            targetRotation.Id,
-            positionAlpha,
-            rotationAlpha,
-            strength,
-            chainDepth);
+            throw new ArgumentOutOfRangeException(
+                nameof(chainDepth),
+                chainDepth,
+                "FullBodyIK chain depth must be greater than zero."
+            );
+        return new(bone, targetPosition.Id, targetRotation.Id, positionAlpha, rotationAlpha, strength, chainDepth);
     }
 
     public AnimationPose FullBodyIK(
         AnimationPose input,
         IReadOnlyList<AnimationFullBodyIKEffector> effectors,
         IReadOnlyList<AnimationFullBodyIKBoneSetting>? boneSettings = null,
-        AnimationFullBodyIKSolverSettings? solver = null)
+        AnimationFullBodyIKSolverSettings? solver = null
+    )
     {
         ArgumentNullException.ThrowIfNull(effectors);
         RequirePose(input, nameof(input));
@@ -311,12 +329,15 @@ public sealed class AnimationGraph
 
         var resolvedSolver = solver ?? new AnimationFullBodyIKSolverSettings();
         RequireFullBodyIKSolver(resolvedSolver, nameof(solver));
-        return AddNode(new AnimationFullBodyIKNodeDescriptor(
-            NextNode(),
-            input.Id,
-            resolvedEffectors,
-            resolvedBoneSettings,
-            resolvedSolver));
+        return AddNode(
+            new AnimationFullBodyIKNodeDescriptor(
+                NextNode(),
+                input.Id,
+                resolvedEffectors,
+                resolvedBoneSettings,
+                resolvedSolver
+            )
+        );
     }
 
     public AnimationPose MotionMatch(
@@ -329,13 +350,18 @@ public sealed class AnimationGraph
         bool asyncQueries = false,
         AnimationVector3? desiredVelocity = null,
         AnimationVector3? desiredFacing = null,
-        float steeringHalfLife = 0.35f)
+        float steeringHalfLife = 0.35f
+    )
     {
         RequireAsset(database, nameof(database));
         RequireNonNegative(poseWeight, nameof(poseWeight));
         RequireNonNegative(trajectoryWeight, nameof(trajectoryWeight));
         if (queryRate == 0)
-            throw new ArgumentOutOfRangeException(nameof(queryRate), queryRate, "MotionMatch query rate must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(queryRate),
+                queryRate,
+                "MotionMatch query rate must be greater than zero."
+            );
         RequireNonNegative(inertializeDuration, nameof(inertializeDuration));
         RequireNonNegative(changeThreshold, nameof(changeThreshold));
         if (desiredVelocity.HasValue)
@@ -343,18 +369,21 @@ public sealed class AnimationGraph
         if (desiredFacing.HasValue)
             RequireParameter(desiredFacing.Value.Id, nameof(desiredFacing));
         RequirePositive(steeringHalfLife, nameof(steeringHalfLife));
-        return AddNode(new AnimationMotionMatchNodeDescriptor(
-            NextNode(),
-            database,
-            poseWeight,
-            trajectoryWeight,
-            queryRate,
-            inertializeDuration,
-            changeThreshold,
-            asyncQueries,
-            desiredVelocity?.Id,
-            desiredFacing?.Id,
-            steeringHalfLife));
+        return AddNode(
+            new AnimationMotionMatchNodeDescriptor(
+                NextNode(),
+                database,
+                poseWeight,
+                trajectoryWeight,
+                queryRate,
+                inertializeDuration,
+                changeThreshold,
+                asyncQueries,
+                desiredVelocity?.Id,
+                desiredFacing?.Id,
+                steeringHalfLife
+            )
+        );
     }
 
     public AnimationPose MontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask = null) =>
@@ -381,7 +410,11 @@ public sealed class AnimationGraph
         return AddNode(new AnimationBlendSpace1DNodeDescriptor(NextNode(), parameter.Id, entries.ToArray()));
     }
 
-    internal AnimationPose AddBlendSpace2D(AnimationFloat x, AnimationFloat y, IReadOnlyList<AnimationBlendSpace2DEntry> entries)
+    internal AnimationPose AddBlendSpace2D(
+        AnimationFloat x,
+        AnimationFloat y,
+        IReadOnlyList<AnimationBlendSpace2DEntry> entries
+    )
     {
         ArgumentNullException.ThrowIfNull(entries);
         if (entries.Count == 0)
@@ -425,7 +458,8 @@ public sealed class AnimationGraph
         return new AnimationPose(descriptor.Id);
     }
 
-    private static void RequireAsset<T>(AssetRef<T> asset, string name) where T : Asset
+    private static void RequireAsset<T>(AssetRef<T> asset, string name)
+        where T : Asset
     {
         if (asset.IsEmpty)
             throw new ArgumentException("Asset reference must not be empty.", name);
@@ -539,7 +573,11 @@ public sealed class AnimationGraph
         RequireWeight(effector.RotationAlpha, name);
         RequireWeight(effector.Strength, name);
         if (effector.ChainDepth == 0)
-            throw new ArgumentOutOfRangeException(name, effector.ChainDepth, "FullBodyIK chain depth must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                effector.ChainDepth,
+                "FullBodyIK chain depth must be greater than zero."
+            );
     }
 
     private static void RequireBoneSetting(AnimationFullBodyIKBoneSetting setting, string name)
@@ -557,7 +595,11 @@ public sealed class AnimationGraph
     {
         ArgumentNullException.ThrowIfNull(solver);
         if (solver.Iterations == 0)
-            throw new ArgumentOutOfRangeException(name, solver.Iterations, "FullBodyIK iterations must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                solver.Iterations,
+                "FullBodyIK iterations must be greater than zero."
+            );
         RequireNonNegative(solver.MassMultiplier, name);
         RequireNonNegative(solver.MaxAngle, name);
         RequireNonNegative(solver.OverRelaxation, name);

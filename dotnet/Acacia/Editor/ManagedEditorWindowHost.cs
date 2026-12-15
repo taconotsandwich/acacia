@@ -27,16 +27,24 @@ internal sealed partial class ManagedEditorWindowHost
             response = request.Api switch
             {
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => Register(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(GetRegisteredWindows()),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(
+                    GetRegisteredWindows()
+                ),
                 EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN => OpenType(request, createNew: false),
                 EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW => OpenType(request, createNew: true),
-                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(Find(request.RequiredArgument<Type>("windowType"))),
+                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(
+                    Find(request.RequiredArgument<Type>("windowType"))
+                ),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
-                _ => EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
-                    $"Editor window host does not handle route '{request.Api}'."),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(
+                    GetOpenWindows()
+                ),
+                _ => EditorHostResponse.Failure(
+                    EditorHostErrorKind.MissingRoute,
+                    $"Editor window host does not handle route '{request.Api}'."
+                ),
             };
         }
         catch (ArgumentException ex)
@@ -50,15 +58,16 @@ internal sealed partial class ManagedEditorWindowHost
             return true;
         }
 
-        return request.Api is EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
-            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN
-            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW
-            or EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
-            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
+        return request.Api
+            is EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER
+                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
+                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN
+                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW
+                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND
+                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
+                or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
+                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
+                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
     }
 
     /// <summary>What each open window presents: its document and how many repaints it asked for.</summary>
@@ -67,16 +76,34 @@ internal sealed partial class ManagedEditorWindowHost
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .ToDictionary(
                 entry => entry.Key,
-                entry => new EditorWindowContent(entry.Value.DeclarationId, entry.Value.Gui.DocumentPath, entry.Value.Repaints, entry.Value.Instance),
-                StringComparer.Ordinal);
+                entry => new EditorWindowContent(
+                    entry.Value.DeclarationId,
+                    entry.Value.Gui.DocumentPath,
+                    entry.Value.Repaints,
+                    entry.Value.Instance
+                ),
+                StringComparer.Ordinal
+            );
 
-    internal EditorWindowSnapshot Snapshot() => new(
-        GetRegisteredWindows().Select(descriptor => new EditorWindowDeclaration(
-            descriptor.Id, descriptor.Title, descriptor.Category,
-            descriptor.DefaultDockArea.ToString(), descriptor.Instances.ToString(), descriptor.Opens ?? [])).ToArray(),
-        GetOpenWindowContents(),
-        openWindows.Values.Select(open => open.PendingClose).OfType<EditorWindowClosePrompt>()
-            .OrderBy(prompt => prompt.Request).ToArray());
+    internal EditorWindowSnapshot Snapshot() =>
+        new(
+            GetRegisteredWindows()
+                .Select(descriptor => new EditorWindowDeclaration(
+                    descriptor.Id,
+                    descriptor.Title,
+                    descriptor.Category,
+                    descriptor.DefaultDockArea.ToString(),
+                    descriptor.Instances.ToString(),
+                    descriptor.Opens ?? []
+                ))
+                .ToArray(),
+            GetOpenWindowContents(),
+            openWindows
+                .Values.Select(open => open.PendingClose)
+                .OfType<EditorWindowClosePrompt>()
+                .OrderBy(prompt => prompt.Request)
+                .ToArray()
+        );
 
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
     public bool DispatchAction(string id, UIActionEvent action)
@@ -100,14 +127,14 @@ internal sealed partial class ManagedEditorWindowHost
                 canvas,
                 $"Acacia editor window '{id}'",
                 $"Acacia editor window '{id}' presentation failed",
-                () => openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open));
+                () => openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+            );
         }
     }
 
     private IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         registrations
-            .Values
-            .Select(registration => registration.Descriptor)
+            .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.Title, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
@@ -125,49 +152,56 @@ internal sealed partial class ManagedEditorWindowHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Editor window type '{windowType.FullName}' does not inherit EditorWindow.");
+                $"Editor window type '{windowType.FullName}' does not inherit EditorWindow."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Id))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                "Editor window descriptor id must not be empty.");
+                "Editor window descriptor id must not be empty."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(descriptor.Title))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Editor window '{descriptor.Id}' must have a title.");
+                $"Editor window '{descriptor.Id}' must have a title."
+            );
         }
 
         if (descriptor.Category is null)
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Editor window '{descriptor.Id}' must have a category.");
+                $"Editor window '{descriptor.Id}' must have a category."
+            );
         }
 
         if (!EnumGuards.IsDefined(descriptor.DefaultDockArea))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}.");
+                $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}."
+            );
         }
 
         if (!EnumGuards.IsDefined(descriptor.Instances))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Editor window '{descriptor.Id}' has an unknown instance policy {(int)descriptor.Instances}.");
+                $"Editor window '{descriptor.Id}' has an unknown instance policy {(int)descriptor.Instances}."
+            );
         }
 
         if (registrations.ContainsKey(descriptor.Id))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"An editor window is already registered with id '{descriptor.Id}'.");
+                $"An editor window is already registered with id '{descriptor.Id}'."
+            );
         }
 
         registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
@@ -191,19 +225,25 @@ internal sealed partial class ManagedEditorWindowHost
     /// </summary>
     internal IReadOnlyList<ClosedEditorWindow> CloseAll()
     {
-        var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
-            .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window)).ToArray();
-        foreach (var entry in closed) retirementWindows[entry.Id] = entry;
+        var closed = openWindows
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window))
+            .ToArray();
+        foreach (var entry in closed)
+            retirementWindows[entry.Id] = entry;
         var captured = retirementWindows.Values.OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
         retirementWindows.Clear();
-        var enabled = openWindows.Values.Where(open => open.Enabled).Select(open => open.Window)
+        var enabled = openWindows
+            .Values.Where(open => open.Enabled)
+            .Select(open => open.Window)
             .ToHashSet(ReferenceEqualityComparer.Instance);
         openWindows.Clear();
         updateOverrides.Clear();
         focusedWindow = null;
         foreach (var (id, _, window) in closed)
         {
-            if (!enabled.Contains(window)) continue;
+            if (!enabled.Contains(window))
+                continue;
             try
             {
                 window.OnDisable();
@@ -228,8 +268,16 @@ internal sealed partial class ManagedEditorWindowHost
         {
             return;
         }
-        if (initializing && (closedDuringInitialization.Contains(id) ||
-            (registration.Descriptor.Instances == EditorWindowInstances.Single && closedDuringInitialization.Contains(declarationId))))
+        if (
+            initializing
+            && (
+                closedDuringInitialization.Contains(id)
+                || (
+                    registration.Descriptor.Instances == EditorWindowInstances.Single
+                    && closedDuringInitialization.Contains(declarationId)
+                )
+            )
+        )
             return;
         if (registration.Descriptor.Instances == EditorWindowInstances.Single)
         {
@@ -240,7 +288,11 @@ internal sealed partial class ManagedEditorWindowHost
         if (openWindows.ContainsKey(id))
             return;
 
-        Show(id, declarationId, registration.WindowType.IsInstanceOfType(restored) ? restored! : CreateWindow(registration));
+        Show(
+            id,
+            declarationId,
+            registration.WindowType.IsInstanceOfType(restored) ? restored! : CreateWindow(registration)
+        );
     }
 
     internal EditorWindow OpenById(string id)
@@ -261,9 +313,13 @@ internal sealed partial class ManagedEditorWindowHost
     }
 
     private EditorWindow? Find(Type windowType) =>
-        openWindows.Values
-            .Where(open => registrations.TryGetValue(open.DeclarationId, out var registration) && registration.WindowType == windowType)
-            .MinBy(open => open.Instance)?.Window;
+        openWindows
+            .Values.Where(open =>
+                registrations.TryGetValue(open.DeclarationId, out var registration)
+                && registration.WindowType == windowType
+            )
+            .MinBy(open => open.Instance)
+            ?.Window;
 
     private EditorHostResponse OpenType(EditorHostRequest request, bool createNew)
     {
@@ -273,16 +329,22 @@ internal sealed partial class ManagedEditorWindowHost
             return EditorHostResponse.Success(RecordInitializationOpen(existing));
         var matching = registrations.Values.Where(entry => entry.WindowType == type).ToArray();
         if (matching.Length != 1)
-            throw new InvalidOperationException($"Editor window type '{type.FullName}' must have exactly one registration; found {matching.Length}.");
+            throw new InvalidOperationException(
+                $"Editor window type '{type.FullName}' must have exactly one registration; found {matching.Length}."
+            );
         var registration = matching[0];
         if (existing is not null && registration.Descriptor.Instances == EditorWindowInstances.Single)
-            throw new InvalidOperationException($"Editor window '{registration.Descriptor.Id}' allows only one open instance.");
+            throw new InvalidOperationException(
+                $"Editor window '{registration.Descriptor.Id}' allows only one open instance."
+            );
 
         var id = registration.Descriptor.Id;
         if (openWindows.ContainsKey(id))
         {
-            do { id = registration.Descriptor.Id + ":" + Guid.NewGuid().ToString("N"); }
-            while (openWindows.ContainsKey(id) || registrations.ContainsKey(id));
+            do
+            {
+                id = registration.Descriptor.Id + ":" + Guid.NewGuid().ToString("N");
+            } while (openWindows.ContainsKey(id) || registrations.ContainsKey(id));
         }
         var window = CreateWindow(registration);
         Show(id, registration.Descriptor.Id, window);
@@ -295,7 +357,8 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()));
         openWindows[id] = open;
-        if (!initializing) Enable(id, open);
+        if (!initializing)
+            Enable(id, open);
     }
 
     private void Enable(string id, OpenWindowState open)
@@ -313,8 +376,14 @@ internal sealed partial class ManagedEditorWindowHost
             if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
             {
                 openWindows.Remove(id);
-                try { window.OnDisable(); }
-                catch (Exception cleanup) { EditorReports.Error("Acacia editor window cleanup failed: " + cleanup); }
+                try
+                {
+                    window.OnDisable();
+                }
+                catch (Exception cleanup)
+                {
+                    EditorReports.Error("Acacia editor window cleanup failed: " + cleanup);
+                }
             }
             throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
         }
@@ -367,16 +436,25 @@ internal sealed partial class ManagedEditorWindowHost
             ? registrations[open.DeclarationId].Descriptor.Title
             : open.Window.Title;
         var message = open.Window.CloseMessage;
-        open.PendingClose = new EditorWindowClosePrompt(id, open.Instance,
-            (ulong)Interlocked.Increment(ref nextCloseRequest), title,
-            string.IsNullOrWhiteSpace(message) ? "Save your changes before closing?" : message);
+        open.PendingClose = new EditorWindowClosePrompt(
+            id,
+            open.Instance,
+            (ulong)Interlocked.Increment(ref nextCloseRequest),
+            title,
+            string.IsNullOrWhiteSpace(message) ? "Save your changes before closing?" : message
+        );
     }
 
     internal void CompleteClose(string id, ulong instance, ulong request, string decision)
     {
         if (decision is not ("save" or "discard" or "cancel"))
             throw new ArgumentException($"Unknown window close decision '{decision}'.");
-        if (retiring || !openWindows.TryGetValue(id, out var open) || open.Instance != instance || open.PendingClose?.Request != request)
+        if (
+            retiring
+            || !openWindows.TryGetValue(id, out var open)
+            || open.Instance != instance
+            || open.PendingClose?.Request != request
+        )
             return;
         if (decision == "cancel")
         {
@@ -385,8 +463,10 @@ internal sealed partial class ManagedEditorWindowHost
         }
         try
         {
-            if (decision == "save") open.Window.Save();
-            else open.Window.Discard();
+            if (decision == "save")
+                open.Window.Save();
+            else
+                open.Window.Discard();
         }
         catch
         {
@@ -407,8 +487,10 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!openWindows.Remove(id, out var open))
             return;
-        if (retiring) retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
-        if (initializing) closedDuringInitialization.Add(id);
+        if (retiring)
+            retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
+        if (initializing)
+            closedDuringInitialization.Add(id);
         if (focusedWindow == id)
         {
             focusedWindow = null;
@@ -416,7 +498,8 @@ internal sealed partial class ManagedEditorWindowHost
         }
         if (open.Visible)
             RunCallback(id, open.Window, window => window.BecameInvisible());
-        if (open.Enabled) RunCallback(id, open.Window, window => window.OnDisable());
+        if (open.Enabled)
+            RunCallback(id, open.Window, window => window.OnDisable());
         if (userClose)
             RunCallback(id, open.Window, window => window.Closed());
     }
@@ -424,10 +507,16 @@ internal sealed partial class ManagedEditorWindowHost
     private static EditorWindow CreateWindow(ManagedWindowRegistration registration)
     {
         EditorWindow? value;
-        try { value = registration.Factory(); }
+        try
+        {
+            value = registration.Factory();
+        }
         catch (Exception error)
         {
-            throw new InvalidOperationException($"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}", error);
+            throw new InvalidOperationException(
+                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}",
+                error
+            );
         }
         if (value is EditorWindow window && registration.WindowType.IsInstanceOfType(window))
         {
@@ -435,7 +524,8 @@ internal sealed partial class ManagedEditorWindowHost
         }
 
         throw new InvalidOperationException(
-            $"Editor window factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}.");
+            $"Editor window factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}."
+        );
     }
 
     private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate)
@@ -456,5 +546,6 @@ internal sealed partial class ManagedEditorWindowHost
     private sealed record ManagedWindowRegistration(
         Type WindowType,
         EditorWindowDescriptor Descriptor,
-        Func<EditorWindow> Factory);
+        Func<EditorWindow> Factory
+    );
 }

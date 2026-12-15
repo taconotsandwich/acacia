@@ -1,6 +1,6 @@
-using Acacia.Engine;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Acacia.Engine;
 
 namespace Acacia.Testing;
 
@@ -18,7 +18,8 @@ public sealed class TestContext
         Func<string, Node> resolveFixtureNode,
         Func<(ulong Frame, ulong FixedTick)> clock,
         CancellationToken cancellationToken = default,
-        Func<(float FrameDelta, float FixedDelta)>? runtimeClock = null)
+        Func<(float FrameDelta, float FixedDelta)>? runtimeClock = null
+    )
     {
         ArgumentNullException.ThrowIfNull(resolveFixtureNode);
         ArgumentNullException.ThrowIfNull(clock);
@@ -26,7 +27,13 @@ public sealed class TestContext
         _cancellationToken = cancellationToken;
         Fixture = new TestFixture(resolveFixtureNode, () => CancellationToken, RequireOwningThread);
         Wait = new TestWait(() => CancellationToken, RequireOwningThread);
-        Input = new TestInput(Enqueue, () => Frame, runtimeClock ?? ScriptBridge.ReadRuntimeClock, Wait, RequireOwningThread);
+        Input = new TestInput(
+            Enqueue,
+            () => Frame,
+            runtimeClock ?? ScriptBridge.ReadRuntimeClock,
+            Wait,
+            RequireOwningThread
+        );
         Logs = new TestLogs(Enqueue);
         Artifacts = new TestArtifacts(Enqueue);
         Snapshots = new TestSnapshots(Enqueue);
@@ -43,7 +50,9 @@ public sealed class TestContext
     public CancellationToken CancellationToken => _tearingDown ? default : _cancellationToken;
     public ulong Frame => _clock().Frame;
     public ulong FixedTick => _clock().FixedTick;
+
     internal void BeginTeardown() => _tearingDown = true;
+
     internal bool CancellationRequested => _cancellationToken.IsCancellationRequested;
 
     public EventProbe<T> WatchEvents<T>()
@@ -78,8 +87,13 @@ public sealed class TestContext
         Enqueue(TestCommandJson.Create("observe", ("name", name), ("value", value)));
 
     public void Observe<T>(string name, T value, JsonTypeInfo<T> typeInfo) =>
-        Enqueue(TestCommandJson.Create("observe", ("name", name),
-            ("value", JsonSerializer.SerializeToElement(value, typeInfo))));
+        Enqueue(
+            TestCommandJson.Create(
+                "observe",
+                ("name", name),
+                ("value", JsonSerializer.SerializeToElement(value, typeInfo))
+            )
+        );
 
     internal IEnumerable<JsonElement> DrainCommands()
     {
@@ -97,6 +111,8 @@ public sealed class TestContext
     private void RequireOwningThread()
     {
         if (Environment.CurrentManagedThreadId != _ownerThreadId)
-            throw new InvalidOperationException("Test runtime operations must be issued from an engine callback on the owning thread.");
+            throw new InvalidOperationException(
+                "Test runtime operations must be issued from an engine callback on the owning thread."
+            );
     }
 }

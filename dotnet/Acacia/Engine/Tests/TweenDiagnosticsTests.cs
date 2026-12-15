@@ -8,7 +8,14 @@ public sealed class TweenDiagnosticsTests
     [Fact]
     public void ScheduledDiagnosticsCopyFixedDomainOrderWithoutAllocating()
     {
-        if (!NativeFfiFixture.IsAvailable("scheduled tween diagnostics", "acacia_tween_copy_scheduled_diagnostics", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "scheduled tween diagnostics",
+                "acacia_tween_copy_scheduled_diagnostics",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -16,37 +23,61 @@ public sealed class TweenDiagnosticsTests
             var values = new TweenAdvanceDiagnostic[9];
             Assert.Equal(0, TweenPlugin.CopyScheduledDiagnostics([]));
             Assert.Equal(3, TweenPlugin.CopyScheduledDiagnostics(values.AsSpan(0, 3)));
-            for (int i = 0; i < 128; i++) TweenPlugin.CopyScheduledDiagnostics(values);
+            for (int i = 0; i < 128; i++)
+                TweenPlugin.CopyScheduledDiagnostics(values);
             long before = GC.GetAllocatedBytesForCurrentThread();
             int count = TweenPlugin.CopyScheduledDiagnostics(values);
             Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
             Assert.Equal(8, count);
             for (int i = 0; i < count; i++)
                 Assert.Equal(
-                    new TweenAdvanceDiagnostic(i % 2 == 0 ? TweenClock.Game : TweenClock.Real,
-                        (TweenUpdatePhase)(i / 2), null, 0, 0),
-                    values[i]);
+                    new TweenAdvanceDiagnostic(
+                        i % 2 == 0 ? TweenClock.Game : TweenClock.Real,
+                        (TweenUpdatePhase)(i / 2),
+                        null,
+                        0,
+                        0
+                    ),
+                    values[i]
+                );
             Assert.Equal(default, values[8]);
             TweenPlugin.Initialize();
             TweenPlugin.Reset();
             Assert.Equal(8, TweenPlugin.CopyScheduledDiagnostics(values));
         }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 
     [Fact]
     public void ManualAdvanceUpdatesEveryManualPhaseAndDefersUserCode()
     {
-        if (!NativeFfiFixture.IsAvailable("manual tween advancement", "acacia_tween_advance_manual", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "manual tween advancement",
+                "acacia_tween_advance_manual",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
         {
             int calls = 0;
             var scaled = TweenClip.Delay(1).Play();
-            var handles = Enum.GetValues<TweenUpdatePhase>().Select(phase => TweenClip.Delay(1)
-                .Append(TweenClip.Callback(() => calls++))
-                .With(new() { Clock = TweenClock.Manual, UpdatePhase = phase }).Play()).ToArray();
+            var handles = Enum.GetValues<TweenUpdatePhase>()
+                .Select(phase =>
+                    TweenClip
+                        .Delay(1)
+                        .Append(TweenClip.Callback(() => calls++))
+                        .With(new() { Clock = TweenClock.Manual, UpdatePhase = phase })
+                        .Play()
+                )
+                .ToArray();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(double.NaN));
             Assert.All(handles, handle => Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed));
             TweenPlugin.AdvanceManual(1);
@@ -56,20 +87,41 @@ public sealed class TweenDiagnosticsTests
             TweenPlugin.DrainCompletions();
             Assert.Equal(4, calls);
         }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 
     [Fact]
     public void SnapshotTracksPendingDelayPauseAndReverseLegs()
     {
-        if (!NativeFfiFixture.IsAvailable("tween diagnostics", "acacia_tween_copy_snapshots", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "tween diagnostics",
+                "acacia_tween_copy_snapshots",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
         {
             foreach (var repeat in new[] { TweenRepeat.Yoyo(2), TweenRepeat.Rewind(2) })
             {
-                var handle = TweenClip.Delay(1).With(new() { Delay = 0.5, Repeat = repeat, Clock = TweenClock.Manual }).Play();
+                var handle = TweenClip
+                    .Delay(1)
+                    .With(
+                        new()
+                        {
+                            Delay = 0.5,
+                            Repeat = repeat,
+                            Clock = TweenClock.Manual,
+                        }
+                    )
+                    .Play();
                 Assert.Equal(TweenPlaybackState.Pending, handle.GetSnapshot()!.Value.State);
                 handle.Pause();
                 TweenPlugin.Advance(10);
@@ -96,7 +148,10 @@ public sealed class TweenDiagnosticsTests
                 TweenPlugin.Advance(0);
                 Assert.False(handle.IsActive);
             }
-            var infinite = TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Forever(TweenCycleMode.Yoyo), Clock = TweenClock.Manual }).Play();
+            var infinite = TweenClip
+                .Delay(1)
+                .With(new() { Repeat = TweenRepeat.Forever(TweenCycleMode.Yoyo), Clock = TweenClock.Manual })
+                .Play();
             TweenPlugin.Advance(3.5);
             Assert.Null(infinite.GetSnapshot()!.Value.TotalProgress);
             Assert.Equal(0.5, infinite.GetSnapshot()!.Value.CycleProgress);
@@ -109,13 +164,24 @@ public sealed class TweenDiagnosticsTests
             zero.Complete();
             Assert.Equal(1ul, zeroWait.Settled().CompletedCycles);
         }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 
     [Fact]
     public void CopySnapshotsIncludesEveryLiveRootAcrossBatchesWithoutAllocating()
     {
-        if (!NativeFfiFixture.IsAvailable("tween diagnostics", "acacia_tween_copy_snapshots", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "tween diagnostics",
+                "acacia_tween_copy_snapshots",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -126,14 +192,17 @@ public sealed class TweenDiagnosticsTests
             var snapshots = new TweenSnapshot[135];
             Assert.Equal(0, TweenPlugin.CopySnapshots([]));
             Assert.Equal(1, TweenPlugin.CopySnapshots(snapshots.AsSpan(0, 1)));
-            for (int i = 0; i < 256; i++) TweenPlugin.CopySnapshots(snapshots);
+            for (int i = 0; i < 256; i++)
+                TweenPlugin.CopySnapshots(snapshots);
             long before = GC.GetAllocatedBytesForCurrentThread();
             int count = TweenPlugin.CopySnapshots(snapshots);
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.Equal(0, allocated);
             Assert.Equal(130, count);
-            Assert.Equal(handles.Select(h => h.Id).OrderBy(id => id.ToString()),
-                snapshots.Take(count).Select(s => s.Id).OrderBy(id => id.ToString()));
+            Assert.Equal(
+                handles.Select(h => h.Id).OrderBy(id => id.ToString()),
+                snapshots.Take(count).Select(s => s.Id).OrderBy(id => id.ToString())
+            );
             Assert.Equal(default, snapshots[130]);
             handles[0].Kill();
             Assert.Equal(129, TweenPlugin.CopySnapshots(snapshots));
@@ -141,6 +210,10 @@ public sealed class TweenDiagnosticsTests
             TweenPlugin.Reset();
             Assert.Equal(0, TweenPlugin.CopySnapshots(snapshots));
         }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

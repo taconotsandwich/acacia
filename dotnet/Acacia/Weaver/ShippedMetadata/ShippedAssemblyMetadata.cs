@@ -14,7 +14,8 @@ public sealed class ShippedAssemblyMetadata
         string dataManifestJson,
         string descriptorManifestJson,
         string behaviorTaskManifestJson,
-        string? zoneSchemaManifestJson = null)
+        string? zoneSchemaManifestJson = null
+    )
     {
         AssemblyIdentity = assemblyIdentity;
         ModuleVersionId = moduleVersionId;
@@ -26,19 +27,23 @@ public sealed class ShippedAssemblyMetadata
         DescriptorManifestJson = descriptorManifestJson;
         BehaviorTaskManifestJson = behaviorTaskManifestJson;
         ZoneSchemaManifestJson = zoneSchemaManifestJson ?? ShippedMetadataCompiler.EmptyZoneSchemaManifest;
-        TypeFingerprints = canonical.ScriptTypes
-            .Select(type => new ShippedMetadataTypeFingerprint(
+        TypeFingerprints = canonical
+            .ScriptTypes.Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,
                 type.TypeId,
                 type.LayoutFingerprint,
                 type.NetworkSchemaId,
-                false))
-            .Concat(canonical.ReferenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
-                type.FullName,
-                type.TypeId,
-                type.LayoutFingerprint,
-                type.NetworkSchemaId,
-                true)))
+                false
+            ))
+            .Concat(
+                canonical.ReferenceTypes.Select(type => new ShippedMetadataTypeFingerprint(
+                    type.FullName,
+                    type.TypeId,
+                    type.LayoutFingerprint,
+                    type.NetworkSchemaId,
+                    true
+                ))
+            )
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
     }

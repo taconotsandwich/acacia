@@ -30,6 +30,7 @@ public sealed class StoredValueReaders
         return TreeSerializer.CanSerialize<T>()
             ? TreeSerializer.ReadNode<T>
             : throw new InvalidOperationException(
-                $"No stored-field reader for '{typeof(T)}': TryGet reads the types a tree field can hold, named at the call.");
+                $"No stored-field reader for '{typeof(T)}': TryGet reads the types a tree field can hold, named at the call."
+            );
     }
 }

@@ -14,20 +14,17 @@ public static class Profiler
 
     private readonly struct BeginScopeCall : IUtf8NativeCall
     {
-        public StatusCode Invoke(IntPtr ptr, uint len) =>
-            NativeMethods.acacia_profiler_begin_scope(ptr, len);
+        public StatusCode Invoke(IntPtr ptr, uint len) => NativeMethods.acacia_profiler_begin_scope(ptr, len);
     }
 
     private readonly struct CounterCall(long delta) : IUtf8NativeCall
     {
-        public StatusCode Invoke(IntPtr ptr, uint len) =>
-            NativeMethods.acacia_profiler_counter(ptr, len, delta);
+        public StatusCode Invoke(IntPtr ptr, uint len) => NativeMethods.acacia_profiler_counter(ptr, len, delta);
     }
 
     private readonly struct GaugeCall(double value) : IUtf8NativeCall
     {
-        public StatusCode Invoke(IntPtr ptr, uint len) =>
-            NativeMethods.acacia_profiler_gauge(ptr, len, value);
+        public StatusCode Invoke(IntPtr ptr, uint len) => NativeMethods.acacia_profiler_gauge(ptr, len, value);
     }
 
     private static unsafe void InvokeWithUtf8Name<TCall>(string name, string errorPrefix, TCall call)

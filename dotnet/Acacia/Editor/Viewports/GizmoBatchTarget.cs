@@ -11,4 +11,5 @@ internal sealed record GizmoBatchTarget(
     float[] Position,
     float[] Rotation,
     float[] Scale,
-    JsonElement Fields);
+    JsonElement Fields
+);

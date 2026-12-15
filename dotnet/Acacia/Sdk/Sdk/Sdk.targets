@@ -6,7 +6,8 @@
     <AcaciaEntryAssembly>true</AcaciaEntryAssembly>
   </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaEntryAssembly)' == 'true'">
-    <GenerateRuntimeConfigurationFiles Condition="'$(GenerateRuntimeConfigurationFiles)' == ''">true</GenerateRuntimeConfigurationFiles>
+    <GenerateRuntimeConfigurationFiles Condition="'$(GenerateRuntimeConfigurationFiles)' == ''"
+      >true</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaEntryAssembly)' == 'true'">
     <AcaciaTestEntryAssembly>true</AcaciaTestEntryAssembly>
@@ -19,9 +20,11 @@
     <DebuggerSupport Condition="'$(DebuggerSupport)' == ''">false</DebuggerSupport>
     <UseSystemResourceKeys Condition="'$(UseSystemResourceKeys)' == ''">true</UseSystemResourceKeys>
     <EventSourceSupport Condition="'$(EventSourceSupport)' == ''">false</EventSourceSupport>
-    <EnableUnsafeBinaryFormatterSerialization Condition="'$(EnableUnsafeBinaryFormatterSerialization)' == ''">false</EnableUnsafeBinaryFormatterSerialization>
+    <EnableUnsafeBinaryFormatterSerialization Condition="'$(EnableUnsafeBinaryFormatterSerialization)' == ''"
+      >false</EnableUnsafeBinaryFormatterSerialization>
     <MetadataUpdaterSupport Condition="'$(MetadataUpdaterSupport)' == ''">false</MetadataUpdaterSupport>
-    <HttpActivityPropagationSupport Condition="'$(HttpActivityPropagationSupport)' == ''">false</HttpActivityPropagationSupport>
+    <HttpActivityPropagationSupport Condition="'$(HttpActivityPropagationSupport)' == ''"
+      >false</HttpActivityPropagationSupport>
     <AcaciaPublishReadyToRun Condition="'$(AcaciaPublishReadyToRun)' == ''">true</AcaciaPublishReadyToRun>
     <PublishReadyToRun>$(AcaciaPublishReadyToRun)</PublishReadyToRun>
   </PropertyGroup>
@@ -62,8 +65,7 @@
 
   <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true'">
     <TrimmerRootAssembly Include="$(AssemblyName)" />
-    <TrimmerRootAssembly Include="Acacia.Engine"
-                         Condition="'$(AcaciaRootEngineAssembly)' != 'false'" />
+    <TrimmerRootAssembly Include="Acacia.Engine" Condition="'$(AcaciaRootEngineAssembly)' != 'false'" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true' And '$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('linux-bionic'))">
     <LinkerArg Include="-Wl,--undefined-version" />
@@ -72,9 +74,12 @@
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
   <PropertyGroup>
-    <AcaciaSourceGeneratorPath Condition="'$(AcaciaSourceGeneratorPath)' == ''">$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'analyzers', 'Acacia.SourceGenerator.dll'))</AcaciaSourceGeneratorPath>
-    <AcaciaWeaverPath Condition="'$(AcaciaWeaverPath)' == ''">$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'tools', 'weaver', 'Acacia.Weaver.dll'))</AcaciaWeaverPath>
-    <AcaciaBuiltinLayoutsDir Condition="'$(AcaciaBuiltinLayoutsDir)' == ''">$([MSBuild]::NormalizeDirectory('$(AcaciaSdkRoot)', 'layouts'))</AcaciaBuiltinLayoutsDir>
+    <AcaciaSourceGeneratorPath Condition="'$(AcaciaSourceGeneratorPath)' == ''"
+      >$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'analyzers', 'Acacia.SourceGenerator.dll'))</AcaciaSourceGeneratorPath>
+    <AcaciaWeaverPath Condition="'$(AcaciaWeaverPath)' == ''"
+      >$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'tools', 'weaver', 'Acacia.Weaver.dll'))</AcaciaWeaverPath>
+    <AcaciaBuiltinLayoutsDir Condition="'$(AcaciaBuiltinLayoutsDir)' == ''"
+      >$([MSBuild]::NormalizeDirectory('$(AcaciaSdkRoot)', 'layouts'))</AcaciaBuiltinLayoutsDir>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' != 'Release'">
@@ -101,8 +106,10 @@
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <Using Include="System.Numerics" />
-    <Analyzer Include="$(AcaciaSourceGeneratorPath)"
-              Condition="'$(AcaciaSourceGeneratorPath)' != '' And Exists('$(AcaciaSourceGeneratorPath)')" />
+    <Analyzer
+      Include="$(AcaciaSourceGeneratorPath)"
+      Condition="'$(AcaciaSourceGeneratorPath)' != '' And Exists('$(AcaciaSourceGeneratorPath)')"
+    />
   </ItemGroup>
 
   <Target Name="AcaciaResolveDotNetHost">
@@ -110,19 +117,30 @@
       <AcaciaDotNetHostFileName>dotnet</AcaciaDotNetHostFileName>
       <AcaciaDotNetHostFileName Condition="'$(OS)' == 'Windows_NT'">dotnet.exe</AcaciaDotNetHostFileName>
       <AcaciaDotNetHostPath Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</AcaciaDotNetHostPath>
-      <AcaciaDotNetHostPath Condition="'$(AcaciaDotNetHostPath)' == ''">$([MSBuild]::NormalizePath('$(NetCoreRoot)', '$(AcaciaDotNetHostFileName)'))</AcaciaDotNetHostPath>
+      <AcaciaDotNetHostPath Condition="'$(AcaciaDotNetHostPath)' == ''"
+        >$([MSBuild]::NormalizePath('$(NetCoreRoot)', '$(AcaciaDotNetHostFileName)'))</AcaciaDotNetHostPath>
     </PropertyGroup>
-    <Error Condition="'$(AcaciaDotNetHostPath)' == '' Or !Exists('$(AcaciaDotNetHostPath)')"
-           Text="Acacia could not resolve the active dotnet host used to run the IL weaver." />
+    <Error
+      Condition="'$(AcaciaDotNetHostPath)' == '' Or !Exists('$(AcaciaDotNetHostPath)')"
+      Text="Acacia could not resolve the active dotnet host used to run the IL weaver."
+    />
   </Target>
 
   <Target Name="AcaciaResolveCli">
     <PropertyGroup>
       <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(ACACIA_CLI)' != ''">$(ACACIA_CLI)</AcaciaCliPath>
-      <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And '$(HOME)' != '' And Exists('$(HOME)/.local/bin/acacia')">$(HOME)/.local/bin/acacia</AcaciaCliPath>
-      <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And Exists('/Applications/acacia.app/Contents/MacOS/acacia')">/Applications/acacia.app/Contents/MacOS/acacia</AcaciaCliPath>
-      <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And '$(HOME)' != '' And Exists('$(HOME)/.local/share/acacia/application/bin/acacia')">$(HOME)/.local/share/acacia/application/bin/acacia</AcaciaCliPath>
-      <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' == 'Windows_NT' And '$(LOCALAPPDATA)' != '' And Exists('$(LOCALAPPDATA)\Acacia\bin\acacia.exe')">$(LOCALAPPDATA)\Acacia\bin\acacia.exe</AcaciaCliPath>
+      <AcaciaCliPath
+        Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And '$(HOME)' != '' And Exists('$(HOME)/.local/bin/acacia')"
+        >$(HOME)/.local/bin/acacia</AcaciaCliPath>
+      <AcaciaCliPath
+        Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And Exists('/Applications/acacia.app/Contents/MacOS/acacia')"
+        >/Applications/acacia.app/Contents/MacOS/acacia</AcaciaCliPath>
+      <AcaciaCliPath
+        Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT' And '$(HOME)' != '' And Exists('$(HOME)/.local/share/acacia/application/bin/acacia')"
+        >$(HOME)/.local/share/acacia/application/bin/acacia</AcaciaCliPath>
+      <AcaciaCliPath
+        Condition="'$(AcaciaCliPath)' == '' And '$(OS)' == 'Windows_NT' And '$(LOCALAPPDATA)' != '' And Exists('$(LOCALAPPDATA)\Acacia\bin\acacia.exe')"
+        >$(LOCALAPPDATA)\Acacia\bin\acacia.exe</AcaciaCliPath>
       <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' == 'Windows_NT'">acacia.exe</AcaciaCliPath>
       <AcaciaCliPath Condition="'$(AcaciaCliPath)' == '' And '$(OS)' != 'Windows_NT'">acacia</AcaciaCliPath>
     </PropertyGroup>
@@ -131,56 +149,78 @@
   <!-- Prepare the woven Acacia.Engine assembly on demand when a caller (such as
        plain `dotnet build` or an IDE) did not supply AcaciaEngineAssembly, then
        wire engine references and generator AdditionalFiles. -->
-  <Target Name="AcaciaPrepareEngine"
-          BeforeTargets="PrepareForBuild;ResolveAssemblyReferences;GenerateMSBuildEditorConfigFileCore;CoreCompile;GenerateBuildRuntimeConfigurationFiles"
-          DependsOnTargets="AcaciaResolveCli">
+  <Target
+    Name="AcaciaPrepareEngine"
+    BeforeTargets="PrepareForBuild;ResolveAssemblyReferences;GenerateMSBuildEditorConfigFileCore;CoreCompile;GenerateBuildRuntimeConfigurationFiles"
+    DependsOnTargets="AcaciaResolveCli"
+  >
     <PropertyGroup>
-      <_AcaciaNeedsPrepare Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')">true</_AcaciaNeedsPrepare>
+      <_AcaciaNeedsPrepare Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')"
+        >true</_AcaciaNeedsPrepare>
       <_AcaciaSdkStateDir>$([MSBuild]::NormalizeDirectory('$(IntermediateOutputPath)', 'acacia-sdk'))</_AcaciaSdkStateDir>
       <_AcaciaPrepareArgs>internal prepare-sdk --configuration &quot;$(Configuration)&quot; --state-dir &quot;$(_AcaciaSdkStateDir)&quot;</_AcaciaPrepareArgs>
-      <_AcaciaPrepareArgs Condition="'$(AcaciaProjectRoot)' != ''">$(_AcaciaPrepareArgs) --project &quot;$(AcaciaProjectRoot)&quot;</_AcaciaPrepareArgs>
-      <_AcaciaPrepareArgs Condition="'$(AcaciaProjectRoot)' == ''">$(_AcaciaPrepareArgs) --project &quot;$(MSBuildProjectDirectory)&quot; --standalone</_AcaciaPrepareArgs>
+      <_AcaciaPrepareArgs Condition="'$(AcaciaProjectRoot)' != ''"
+        >$(_AcaciaPrepareArgs) --project &quot;$(AcaciaProjectRoot)&quot;</_AcaciaPrepareArgs>
+      <_AcaciaPrepareArgs Condition="'$(AcaciaProjectRoot)' == ''"
+        >$(_AcaciaPrepareArgs) --project &quot;$(MSBuildProjectDirectory)&quot; --standalone</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaEditor)' == 'true'">$(_AcaciaPrepareArgs) --editor</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaBrowser)' == 'true'">$(_AcaciaPrepareArgs) --browser</_AcaciaPrepareArgs>
-      <_AcaciaPrepareArgs Condition="'$(AcaciaNativeAot)' == 'true'">$(_AcaciaPrepareArgs) --native-aot</_AcaciaPrepareArgs>
+      <_AcaciaPrepareArgs Condition="'$(AcaciaNativeAot)' == 'true'"
+        >$(_AcaciaPrepareArgs) --native-aot</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaServer)' == 'true'">$(_AcaciaPrepareArgs) --server</_AcaciaPrepareArgs>
-      <_AcaciaPrepareArgs Condition="'$(AcaciaTestAssembly)' == 'true'">$(_AcaciaPrepareArgs) --test-assembly</_AcaciaPrepareArgs>
+      <_AcaciaPrepareArgs Condition="'$(AcaciaTestAssembly)' == 'true'"
+        >$(_AcaciaPrepareArgs) --test-assembly</_AcaciaPrepareArgs>
     </PropertyGroup>
 
     <MakeDir Directories="$(_AcaciaSdkStateDir)" Condition="'$(_AcaciaNeedsPrepare)' == 'true'" />
-    <Exec Condition="'$(_AcaciaNeedsPrepare)' == 'true'"
-          Command="&quot;$(AcaciaCliPath)&quot; $(_AcaciaPrepareArgs)" />
+    <Exec Condition="'$(_AcaciaNeedsPrepare)' == 'true'" Command="&quot;$(AcaciaCliPath)&quot; $(_AcaciaPrepareArgs)" />
 
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)engine-assembly.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)engine-assembly.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)engine-assembly.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)engine-assembly.txt')"
+    >
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedEngineAssembly" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)editor-assembly.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)editor-assembly.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)editor-assembly.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)editor-assembly.txt')"
+    >
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedEditorAssembly" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)testing-assembly.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)testing-assembly.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)testing-assembly.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)testing-assembly.txt')"
+    >
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedTestingAssembly" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)package-defines.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)package-defines.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)package-defines.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)package-defines.txt')"
+    >
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedPackageDefines" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)entry-project.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)entry-project.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)entry-project.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)entry-project.txt')"
+    >
       <Output TaskParameter="Lines" PropertyName="_AcaciaPreparedEntryProject" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(_AcaciaSdkStateDir)provider-layouts.txt"
-                       Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)provider-layouts.txt')">
+    <ReadLinesFromFile
+      File="$(_AcaciaSdkStateDir)provider-layouts.txt"
+      Condition="'$(_AcaciaNeedsPrepare)' == 'true' And Exists('$(_AcaciaSdkStateDir)provider-layouts.txt')"
+    >
       <Output TaskParameter="Lines" ItemName="_AcaciaPreparedProviderLayout" />
     </ReadLinesFromFile>
 
     <PropertyGroup>
-      <AcaciaEngineAssembly Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')">$(_AcaciaPreparedEngineAssembly)</AcaciaEngineAssembly>
-      <AcaciaEditorAssembly Condition="'$(AcaciaEditorAssembly)' == ''">$(_AcaciaPreparedEditorAssembly)</AcaciaEditorAssembly>
-      <AcaciaTestingAssembly Condition="'$(AcaciaTestingAssembly)' == ''">$(_AcaciaPreparedTestingAssembly)</AcaciaTestingAssembly>
-      <AcaciaEnginePackageDefines Condition="'$(AcaciaEnginePackageDefines)' == ''">$(_AcaciaPreparedPackageDefines)</AcaciaEnginePackageDefines>
+      <AcaciaEngineAssembly Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')"
+        >$(_AcaciaPreparedEngineAssembly)</AcaciaEngineAssembly>
+      <AcaciaEditorAssembly Condition="'$(AcaciaEditorAssembly)' == ''"
+        >$(_AcaciaPreparedEditorAssembly)</AcaciaEditorAssembly>
+      <AcaciaTestingAssembly Condition="'$(AcaciaTestingAssembly)' == ''"
+        >$(_AcaciaPreparedTestingAssembly)</AcaciaTestingAssembly>
+      <AcaciaEnginePackageDefines Condition="'$(AcaciaEnginePackageDefines)' == ''"
+        >$(_AcaciaPreparedPackageDefines)</AcaciaEnginePackageDefines>
       <AcaciaEntryProject Condition="'$(AcaciaEntryProject)' == ''">$(_AcaciaPreparedEntryProject)</AcaciaEntryProject>
     </PropertyGroup>
 
@@ -191,24 +231,34 @@
 
     <PropertyGroup Condition="'$(AcaciaEntryAssembly)' == '' And '$(AcaciaEntryProject)' != '' And '$([MSBuild]::NormalizePath($(MSBuildProjectFullPath)))' == '$([MSBuild]::NormalizePath($(AcaciaEntryProject)))'">
       <AcaciaEntryAssembly>true</AcaciaEntryAssembly>
-      <GenerateRuntimeConfigurationFiles Condition="'$(GenerateRuntimeConfigurationFiles)' == ''">true</GenerateRuntimeConfigurationFiles>
+      <GenerateRuntimeConfigurationFiles Condition="'$(GenerateRuntimeConfigurationFiles)' == ''"
+        >true</GenerateRuntimeConfigurationFiles>
     </PropertyGroup>
     <PropertyGroup Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaEntryAssembly)' == 'true'">
       <AcaciaTestEntryAssembly>true</AcaciaTestEntryAssembly>
     </PropertyGroup>
 
-    <Error Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')"
-           Text="Acacia.Engine.dll could not be resolved (checked '$(AcaciaEngineAssembly)'). Install Acacia or set ACACIA_CLI / AcaciaEngineAssembly." />
+    <Error
+      Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')"
+      Text="Acacia.Engine.dll could not be resolved (checked '$(AcaciaEngineAssembly)'). Install Acacia or set ACACIA_CLI / AcaciaEngineAssembly."
+    />
 
     <PropertyGroup>
       <_AcaciaDefinesWrapped>;$(AcaciaEnginePackageDefines);</_AcaciaDefinesWrapped>
-      <_AcaciaHasPackageFilter Condition="$(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_FILTERED;'))">true</_AcaciaHasPackageFilter>
-      <_AcaciaHasInputPackage Condition="'$(_AcaciaHasPackageFilter)' != 'true' Or $(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))">true</_AcaciaHasInputPackage>
-      <_AcaciaHasAudioPackage Condition="'$(_AcaciaHasPackageFilter)' != 'true' Or $(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))">true</_AcaciaHasAudioPackage>
+      <_AcaciaHasPackageFilter Condition="$(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_FILTERED;'))"
+        >true</_AcaciaHasPackageFilter>
+      <_AcaciaHasInputPackage
+        Condition="'$(_AcaciaHasPackageFilter)' != 'true' Or $(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))"
+        >true</_AcaciaHasInputPackage>
+      <_AcaciaHasAudioPackage
+        Condition="'$(_AcaciaHasPackageFilter)' != 'true' Or $(_AcaciaDefinesWrapped.Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))"
+        >true</_AcaciaHasAudioPackage>
       <_AcaciaEditorReferencePrivate>false</_AcaciaEditorReferencePrivate>
       <_AcaciaEditorReferencePrivate Condition="'$(AcaciaTestAssembly)' == 'true'">true</_AcaciaEditorReferencePrivate>
-      <_AcaciaAudioMixerConfig Condition="'$(AcaciaProjectRoot)' != ''">$([MSBuild]::NormalizePath('$(AcaciaProjectRoot)', 'settings', 'project', 'audio_mixer.acaciadata'))</_AcaciaAudioMixerConfig>
-      <_AcaciaInputSettings Condition="'$(AcaciaProjectRoot)' != ''">$([MSBuild]::NormalizePath('$(AcaciaProjectRoot)', 'settings', 'project', 'input.acaciadata'))</_AcaciaInputSettings>
+      <_AcaciaAudioMixerConfig Condition="'$(AcaciaProjectRoot)' != ''"
+        >$([MSBuild]::NormalizePath('$(AcaciaProjectRoot)', 'settings', 'project', 'audio_mixer.acaciadata'))</_AcaciaAudioMixerConfig>
+      <_AcaciaInputSettings Condition="'$(AcaciaProjectRoot)' != ''"
+        >$([MSBuild]::NormalizePath('$(AcaciaProjectRoot)', 'settings', 'project', 'input.acaciadata'))</_AcaciaInputSettings>
     </PropertyGroup>
 
     <ItemGroup>
@@ -216,13 +266,25 @@
       <Reference Include="Acacia.Engine">
         <HintPath>$(AcaciaEngineAssembly)</HintPath>
       </Reference>
-      <Reference Remove="Acacia.Editor" Condition="'$(AcaciaEditor)' == 'true' And '$(AcaciaEditorAssembly)' != '' And Exists('$(AcaciaEditorAssembly)')" />
-      <Reference Include="Acacia.Editor" Condition="'$(AcaciaEditor)' == 'true' And '$(AcaciaEditorAssembly)' != '' And Exists('$(AcaciaEditorAssembly)')">
+      <Reference
+        Remove="Acacia.Editor"
+        Condition="'$(AcaciaEditor)' == 'true' And '$(AcaciaEditorAssembly)' != '' And Exists('$(AcaciaEditorAssembly)')"
+      />
+      <Reference
+        Include="Acacia.Editor"
+        Condition="'$(AcaciaEditor)' == 'true' And '$(AcaciaEditorAssembly)' != '' And Exists('$(AcaciaEditorAssembly)')"
+      >
         <HintPath>$(AcaciaEditorAssembly)</HintPath>
         <Private>$(_AcaciaEditorReferencePrivate)</Private>
       </Reference>
-      <Reference Remove="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')" />
-      <Reference Include="Acacia.Testing" Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')">
+      <Reference
+        Remove="Acacia.Testing"
+        Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')"
+      />
+      <Reference
+        Include="Acacia.Testing"
+        Condition="'$(AcaciaTestAssembly)' == 'true' And '$(AcaciaTestingAssembly)' != '' And Exists('$(AcaciaTestingAssembly)')"
+      >
         <HintPath>$(AcaciaTestingAssembly)</HintPath>
         <Private>true</Private>
       </Reference>
@@ -230,59 +292,86 @@
 
     <ItemGroup Condition="'$(AcaciaProjectRoot)' != ''">
       <AdditionalFiles Include="$(AcaciaProjectRoot)/assets/**/*.acaciadata" Exclude="@(AdditionalFiles)" />
-      <AdditionalFiles Include="$(AcaciaProjectRoot)/caches/bindings/morphs/**/*.acaciadata" Exclude="@(AdditionalFiles)" />
-      <AdditionalFiles Include="$(_AcaciaAudioMixerConfig)"
-                       Condition="'$(_AcaciaHasAudioPackage)' == 'true' And Exists('$(_AcaciaAudioMixerConfig)')"
-                       Exclude="@(AdditionalFiles)" />
-      <AdditionalFiles Include="$(_AcaciaInputSettings)"
-                       Condition="'$(_AcaciaHasInputPackage)' == 'true' And Exists('$(_AcaciaInputSettings)')"
-                       Exclude="@(AdditionalFiles)" />
+      <AdditionalFiles
+        Include="$(AcaciaProjectRoot)/caches/bindings/morphs/**/*.acaciadata"
+        Exclude="@(AdditionalFiles)"
+      />
+      <AdditionalFiles
+        Include="$(_AcaciaAudioMixerConfig)"
+        Condition="'$(_AcaciaHasAudioPackage)' == 'true' And Exists('$(_AcaciaAudioMixerConfig)')"
+        Exclude="@(AdditionalFiles)"
+      />
+      <AdditionalFiles
+        Include="$(_AcaciaInputSettings)"
+        Condition="'$(_AcaciaHasInputPackage)' == 'true' And Exists('$(_AcaciaInputSettings)')"
+        Exclude="@(AdditionalFiles)"
+      />
     </ItemGroup>
 
     <ItemGroup Condition="'$(_AcaciaHasInputPackage)' == 'true'">
       <AdditionalFiles Include="$(AcaciaBuiltinLayoutsDir)*.acaciadata" Exclude="@(AdditionalFiles)" />
       <AdditionalFiles Include="$(MSBuildProjectDirectory)/layouts/**/*.acaciadata" Exclude="@(AdditionalFiles)" />
-      <AdditionalFiles Include="@(_AcaciaPackageScriptProject->'%(RootDir)%(Directory)layouts/**/*.acaciadata')"
-                       Condition="'@(_AcaciaPackageScriptProject)' != ''"
-                       Exclude="@(AdditionalFiles)" />
-      <AdditionalFiles Include="@(_AcaciaPreparedProviderLayout)"
-                       Condition="'@(_AcaciaPreparedProviderLayout)' != ''"
-                       Exclude="@(AdditionalFiles)" />
+      <AdditionalFiles
+        Include="@(_AcaciaPackageScriptProject->'%(RootDir)%(Directory)layouts/**/*.acaciadata')"
+        Condition="'@(_AcaciaPackageScriptProject)' != ''"
+        Exclude="@(AdditionalFiles)"
+      />
+      <AdditionalFiles
+        Include="@(_AcaciaPreparedProviderLayout)"
+        Condition="'@(_AcaciaPreparedProviderLayout)' != ''"
+        Exclude="@(AdditionalFiles)"
+      />
     </ItemGroup>
   </Target>
 
   <!-- Import-weave prebuilt third-party game libraries at ResolveAssemblyReferences
        so the compiler, source generator and copy-local staging consume woven copies
        under obj/.../acacia-imported/ without mutating the originals. -->
-  <Target Name="AcaciaImportWeaveReferences"
-          Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(AcaciaWeaverPath)' != '' And Exists('$(AcaciaWeaverPath)')"
-          AfterTargets="ResolveAssemblyReferences"
-          DependsOnTargets="AcaciaResolveDotNetHost">
+  <Target
+    Name="AcaciaImportWeaveReferences"
+    Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(AcaciaWeaverPath)' != '' And Exists('$(AcaciaWeaverPath)')"
+    AfterTargets="ResolveAssemblyReferences"
+    DependsOnTargets="AcaciaResolveDotNetHost"
+  >
     <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt;$(IntermediateOutputPath)acacia-import-metadata.txt" />
     <ItemGroup>
-      <_AcaciaImportCandidate Include="@(ReferencePath)"
-          Condition="'%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+      <_AcaciaImportCandidate
+        Include="@(ReferencePath)"
+        Condition="'%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'"
+      />
     </ItemGroup>
-    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-candidates.txt"
-                      Lines="@(_AcaciaImportCandidate)"
-                      Overwrite="true"
-                      Condition="'@(_AcaciaImportCandidate)' != ''" />
-    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-refs.txt"
-                      Lines="@(ReferencePath)"
-                      Overwrite="true"
-                      Condition="'@(_AcaciaImportCandidate)' != ''" />
-    <Exec Condition="'@(_AcaciaImportCandidate)' != ''"
-          Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;$(AcaciaWeaverPath)&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
-    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-originals.txt"
-                       Condition="Exists('$(IntermediateOutputPath)acacia-import-originals.txt')">
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)acacia-import-candidates.txt"
+      Lines="@(_AcaciaImportCandidate)"
+      Overwrite="true"
+      Condition="'@(_AcaciaImportCandidate)' != ''"
+    />
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)acacia-import-refs.txt"
+      Lines="@(ReferencePath)"
+      Overwrite="true"
+      Condition="'@(_AcaciaImportCandidate)' != ''"
+    />
+    <Exec
+      Condition="'@(_AcaciaImportCandidate)' != ''"
+      Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;$(AcaciaWeaverPath)&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;"
+    />
+    <ReadLinesFromFile
+      File="$(IntermediateOutputPath)acacia-import-originals.txt"
+      Condition="Exists('$(IntermediateOutputPath)acacia-import-originals.txt')"
+    >
       <Output TaskParameter="Lines" ItemName="_AcaciaImportOriginal" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-wovens.txt"
-                       Condition="Exists('$(IntermediateOutputPath)acacia-import-wovens.txt')">
+    <ReadLinesFromFile
+      File="$(IntermediateOutputPath)acacia-import-wovens.txt"
+      Condition="Exists('$(IntermediateOutputPath)acacia-import-wovens.txt')"
+    >
       <Output TaskParameter="Lines" ItemName="_AcaciaImportWoven" />
     </ReadLinesFromFile>
-    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-metadata.txt"
-                       Condition="Exists('$(IntermediateOutputPath)acacia-import-metadata.txt')">
+    <ReadLinesFromFile
+      File="$(IntermediateOutputPath)acacia-import-metadata.txt"
+      Condition="Exists('$(IntermediateOutputPath)acacia-import-metadata.txt')"
+    >
       <Output TaskParameter="Lines" ItemName="_AcaciaImportMetadata" />
     </ReadLinesFromFile>
     <ItemGroup Condition="'@(_AcaciaImportWoven)' != ''">
@@ -296,48 +385,59 @@
 
   <!-- IL-weave the compiled game assembly after Compile before it is copied to
        bin or consumed by metadata extraction. -->
-  <Target Name="AcaciaWeaveAssembly"
-          Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(AcaciaWeaverPath)' != '' And Exists('$(AcaciaWeaverPath)')"
-          AfterTargets="Compile"
-          DependsOnTargets="AcaciaResolveDotNetHost"
-          Inputs="@(IntermediateAssembly);$(AcaciaWeaverPath)"
-          Outputs="@(IntermediateAssembly->'%(FullPath).acaciaweaved')">
-    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
-                      Lines="@(ReferencePath)"
-                      Overwrite="true" />
+  <Target
+    Name="AcaciaWeaveAssembly"
+    Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(AcaciaWeaverPath)' != '' And Exists('$(AcaciaWeaverPath)')"
+    AfterTargets="Compile"
+    DependsOnTargets="AcaciaResolveDotNetHost"
+    Inputs="@(IntermediateAssembly);$(AcaciaWeaverPath)"
+    Outputs="@(IntermediateAssembly->'%(FullPath).acaciaweaved')"
+  >
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
+      Lines="@(ReferencePath)"
+      Overwrite="true"
+    />
     <Exec Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;$(AcaciaWeaverPath)&quot; --assembly &quot;@(IntermediateAssembly->'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch Files="@(IntermediateAssembly->'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
   </Target>
 
-  <Target Name="AcaciaWriteMetadataAssemblyList"
-          Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
-          AfterTargets="Build">
+  <Target
+    Name="AcaciaWriteMetadataAssemblyList"
+    Condition="'$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaMetadataAssemblyList)' != ''"
+    AfterTargets="Build"
+  >
     <ItemGroup>
       <_AcaciaMetadataAssembly Include="$(TargetPath)" />
-      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
-          Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
-      <_AcaciaMetadataAssembly Include="@(ReferencePath)"
-          Condition="'%(ReferencePath.Filename)' == 'Acacia.Engine' And '%(ReferencePath.Extension)' == '.dll'" />
-      <_AcaciaMetadataAssembly Include="@(_AcaciaImportMetadata)"
-          Condition="'@(_AcaciaImportMetadata)' != ''" />
+      <_AcaciaMetadataAssembly
+        Include="@(ReferencePath)"
+        Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'"
+      />
+      <_AcaciaMetadataAssembly
+        Include="@(ReferencePath)"
+        Condition="'%(ReferencePath.Filename)' == 'Acacia.Engine' And '%(ReferencePath.Extension)' == '.dll'"
+      />
+      <_AcaciaMetadataAssembly Include="@(_AcaciaImportMetadata)" Condition="'@(_AcaciaImportMetadata)' != ''" />
     </ItemGroup>
-    <WriteLinesToFile File="$(AcaciaMetadataAssemblyList)"
-                      Lines="@(_AcaciaMetadataAssembly->'%(FullPath)')"
-                      Overwrite="true" />
+    <WriteLinesToFile
+      File="$(AcaciaMetadataAssemblyList)"
+      Lines="@(_AcaciaMetadataAssembly->'%(FullPath)')"
+      Overwrite="true"
+    />
   </Target>
 
   <!-- Record native libraries and Apple frameworks resolved by ILC on iOS
        static publishes so `acacia build` can pass them to Xcode's linker. -->
-  <Target Name="AcaciaWriteIosLinkManifest"
-          AfterTargets="IlcCompile;Publish"
-          Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('ios'))">
+  <Target
+    Name="AcaciaWriteIosLinkManifest"
+    AfterTargets="IlcCompile;Publish"
+    Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('ios'))"
+  >
     <ItemGroup>
       <AcaciaIosLinkLine Include="@(NativeLibrary->'LIB:%(Identity)')" />
       <AcaciaIosLinkLine Include="@(NativeFramework->'FRAMEWORK:%(Identity)')" />
       <AcaciaIosLinkLine Include="@(NativeSystemLibrary->'SYSLIB:%(Identity)')" />
     </ItemGroup>
-    <WriteLinesToFile File="$(PublishDir)aot-ios-link.manifest"
-                      Lines="@(AcaciaIosLinkLine)"
-                      Overwrite="true" />
+    <WriteLinesToFile File="$(PublishDir)aot-ios-link.manifest" Lines="@(AcaciaIosLinkLine)" Overwrite="true" />
   </Target>
 </Project>

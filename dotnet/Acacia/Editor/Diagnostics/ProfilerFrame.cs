@@ -9,4 +9,5 @@ public sealed record ProfilerFrame(
     IReadOnlyList<SpanRecord> Spans,
     IReadOnlyList<CounterRecord> Counters,
     IReadOnlyList<GaugeRecord> Gauges,
-    IReadOnlyList<GpuPassTiming> GpuPasses);
+    IReadOnlyList<GpuPassTiming> GpuPasses
+);

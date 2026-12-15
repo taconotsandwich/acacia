@@ -6,20 +6,22 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationCurveValidationTests
 {
-    public static TheoryData<float> NonFinite => new()
-    {
-        float.NaN,
-        BitConverter.Int32BitsToSingle(0x7FC0_0000),
-        float.NegativeInfinity,
-        float.PositiveInfinity,
-    };
+    public static TheoryData<float> NonFinite =>
+        new()
+        {
+            float.NaN,
+            BitConverter.Int32BitsToSingle(0x7FC0_0000),
+            float.NegativeInfinity,
+            float.PositiveInfinity,
+        };
 
     [Theory]
     [MemberData(nameof(NonFinite))]
     public void RejectsNonFiniteKeyTimesAndFloatingPointValues(float invalid)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Curve<int>(new[] { new CurveKey<int>(invalid, 1) }, CurveInterpolation.Step));
+            new Curve<int>(new[] { new CurveKey<int>(invalid, 1) }, CurveInterpolation.Step)
+        );
         RejectValue(invalid);
         RejectValue(new Vector2(1f, invalid));
         RejectValue(new Vector3(1f, invalid, 1f));
@@ -27,17 +29,22 @@ public class AnimationCurveValidationTests
         RejectValue(new Quaternion(invalid, 0f, 0f, 1f));
     }
 
-    private static void RejectValue<T>(T value) => Assert.Throws<ArgumentOutOfRangeException>(() =>
-        new Curve<T>(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Linear));
+    private static void RejectValue<T>(T value) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Curve<T>(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Linear)
+        );
 
     [Theory]
     [InlineData(1f, 1f)]
     [InlineData(0f, -0f)]
     public void RejectsDuplicateTimesEvenWhenSeparatedInInput(float first, float duplicate)
     {
-        Assert.Throws<ArgumentException>(() => new Curve<float>(
-            new[] { new CurveKey<float>(first, 1f), new(2f, 2f), new(duplicate, 3f) },
-            CurveInterpolation.Linear));
+        Assert.Throws<ArgumentException>(() =>
+            new Curve<float>(
+                new[] { new CurveKey<float>(first, 1f), new(2f, 2f), new(duplicate, 3f) },
+                CurveInterpolation.Linear
+            )
+        );
     }
 
     [Theory]
@@ -59,7 +66,9 @@ public class AnimationCurveValidationTests
     private static void RejectSample<T>(int count, float time, T value, Func<Curve<T>, float, T?> sample)
     {
         var curve = new Curve<T>(
-            Enumerable.Range(0, count).Select(i => new CurveKey<T>(i, value)), CurveInterpolation.Step);
+            Enumerable.Range(0, count).Select(i => new CurveKey<T>(i, value)),
+            CurveInterpolation.Step
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => sample(curve, time));
         Assert.Throws<ArgumentOutOfRangeException>(() => curve.FindSegment(time));
         Assert.Throws<ArgumentOutOfRangeException>(() => curve.SampleStep(time));
@@ -85,7 +94,8 @@ public class AnimationCurveValidationTests
     {
         var curve = new Curve<float>(
             new[] { new CurveKey<float>(0f, 0f), new(1f, 10f), new(2f, 10f), new(3f, 0f) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         Assert.Equal(expected, curve.Sample(time));
     }
 
@@ -94,7 +104,8 @@ public class AnimationCurveValidationTests
     {
         var curve = new Curve<float>(
             new[] { new CurveKey<float>(0f, 0f), new(1f, 1f), new(2f, 0f), new(3f, 0f) },
-            CurveInterpolation.CubicSpline);
+            CurveInterpolation.CubicSpline
+        );
         Assert.Equal(0.5625f, curve.Sample(1.5f));
         foreach (var key in curve.Keys)
             Assert.Equal(key.Value, curve.Sample(key.Time));
@@ -106,6 +117,7 @@ public class AnimationCurveValidationTests
     public void RejectsUnknownInterpolationMode()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Curve<float>(Array.Empty<CurveKey<float>>(), (CurveInterpolation)255));
+            new Curve<float>(Array.Empty<CurveKey<float>>(), (CurveInterpolation)255)
+        );
     }
 }

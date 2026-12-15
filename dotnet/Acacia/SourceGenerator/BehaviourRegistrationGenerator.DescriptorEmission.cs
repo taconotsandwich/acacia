@@ -20,39 +20,51 @@ namespace Acacia.SourceGenerator
                 case "enum":
                     return FieldTypeJson.ForEnum(
                         GeneratorStrings.JsonStringArray(field.EnumVariants.Select(member => member.Name)),
-                        "[" + string.Join(",", field.EnumVariants.Select(member => member.ValueJson)) + "]");
+                        "[" + string.Join(",", field.EnumVariants.Select(member => member.ValueJson)) + "]"
+                    );
                 case "array":
                 case "list":
                 case "hashSet":
-                    return FieldTypeJson.ForArray(GetDescriptorElementTypeJson(
-                        field.ElementCategory,
-                        field.ElementTypeName,
-                        field.ElementComponentTypeDescriptorKey,
-                        field.ElementEnumVariants,
-                        field.ElementSubFields,
-                        field.ReferenceContract));
+                    return FieldTypeJson.ForArray(
+                        GetDescriptorElementTypeJson(
+                            field.ElementCategory,
+                            field.ElementTypeName,
+                            field.ElementComponentTypeDescriptorKey,
+                            field.ElementEnumVariants,
+                            field.ElementSubFields,
+                            field.ReferenceContract
+                        )
+                    );
                 case "dictionary":
                     return GetDescriptorDictionaryTypeJson(field);
                 case "serializable":
                     return FieldTypeJson.ForTable(BuildNestedDescriptorFieldsJson(field.SubFields));
                 case "data":
                 case "assetRefBare":
-                    {
-                        string key = GeneratorNaming.SimpleName(field.TypeName);
-                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString) : FieldTypeJson.UntypedAssetRef;
-                    }
+                {
+                    string key = GeneratorNaming.SimpleName(field.TypeName);
+                    return key.Length > 0
+                        ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString)
+                        : FieldTypeJson.UntypedAssetRef;
+                }
                 case "assetRef":
-                    {
-                        string key = field.AssetTypeDisplayName ?? string.Empty;
-                        return key.Length > 0 ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString) : FieldTypeJson.UntypedAssetRef;
-                    }
+                {
+                    string key = field.AssetTypeDisplayName ?? string.Empty;
+                    return key.Length > 0
+                        ? FieldTypeJson.ForAssetRef(key, GeneratorStrings.JsonString)
+                        : FieldTypeJson.UntypedAssetRef;
+                }
                 case "nodeRef":
                     return "{\"kind\":\"entityRef\"}";
                 case "componentRef":
-                    return "{\"kind\":\"componentRef\",\"component_type\":" + DescriptorRefJson(
-                        field.ComponentTypeDescriptorKey
-                            ?? throw new InvalidOperationException(
-                                "Component reference is missing its descriptor key: " + field.TypeName)) + "}";
+                    return "{\"kind\":\"componentRef\",\"component_type\":"
+                        + DescriptorRefJson(
+                            field.ComponentTypeDescriptorKey
+                                ?? throw new InvalidOperationException(
+                                    "Component reference is missing its descriptor key: " + field.TypeName
+                                )
+                        )
+                        + "}";
                 case "reference":
                     return GetDescriptorReferenceTypeJson(field.ReferenceContract);
                 default:
@@ -66,7 +78,8 @@ namespace Acacia.SourceGenerator
             string? componentTypeDescriptorKey,
             IReadOnlyList<EnumMemberInfo>? enumVariants = null,
             List<SerializableFieldInfo>? subFields = null,
-            ReferenceContractInfo? referenceContract = null)
+            ReferenceContractInfo? referenceContract = null
+        )
         {
             SerializableFieldInfo pseudo = new SerializableFieldInfo(
                 "element",
@@ -75,32 +88,44 @@ namespace Acacia.SourceGenerator
                 enumVariants: enumVariants?.ToList(),
                 subFields: subFields,
                 componentTypeDescriptorKey: componentTypeDescriptorKey,
-                referenceContract: referenceContract);
+                referenceContract: referenceContract
+            );
             return GetDescriptorFieldTypeJson(pseudo);
         }
 
         private static string GetDescriptorDictionaryTypeJson(SerializableFieldInfo field)
         {
-            string visibility =
-                "{\"serializable\":true,\"editorVisible\":true,\"scriptVisible\":true}";
+            string visibility = "{\"serializable\":true,\"editorVisible\":true,\"scriptVisible\":true}";
             string keyType = GetDescriptorElementTypeJson(
                 field.KeyCategory,
                 field.KeyTypeName,
                 componentTypeDescriptorKey: null,
                 enumVariants: field.KeyEnumVariants,
-                subFields: field.KeySubFields);
+                subFields: field.KeySubFields
+            );
             string valueType = GetDescriptorElementTypeJson(
                 field.ValueCategory,
                 field.ValueTypeName,
                 field.ValueComponentTypeDescriptorKey,
                 field.ValueEnumVariants,
                 field.ValueSubFields,
-                field.ReferenceContract);
-            return FieldTypeJson.ForArray(FieldTypeJson.ForTable("[" +
-                "{\"name\":\"Key\",\"displayName\":\"Key\",\"ty\":" + keyType +
-                ",\"visibility\":" + visibility + "}," +
-                "{\"name\":\"Value\",\"displayName\":\"Value\",\"ty\":" + valueType +
-                ",\"visibility\":" + visibility + "}]"));
+                field.ReferenceContract
+            );
+            return FieldTypeJson.ForArray(
+                FieldTypeJson.ForTable(
+                    "["
+                        + "{\"name\":\"Key\",\"displayName\":\"Key\",\"ty\":"
+                        + keyType
+                        + ",\"visibility\":"
+                        + visibility
+                        + "},"
+                        + "{\"name\":\"Value\",\"displayName\":\"Value\",\"ty\":"
+                        + valueType
+                        + ",\"visibility\":"
+                        + visibility
+                        + "}]"
+                )
+            );
         }
 
         internal static string GetDescriptorReferenceTypeJson(ReferenceContractInfo? contract)
@@ -216,7 +241,10 @@ namespace Acacia.SourceGenerator
             sb.Append(']');
         }
 
-        private static void AppendRequiredDescriptorRefsJson(StringBuilder sb, List<RequiredComponentInfo> requiredComponents)
+        private static void AppendRequiredDescriptorRefsJson(
+            StringBuilder sb,
+            List<RequiredComponentInfo> requiredComponents
+        )
         {
             sb.Append('[');
             for (int i = 0; i < requiredComponents.Count; i++)
@@ -236,8 +264,11 @@ namespace Acacia.SourceGenerator
 
         private static string DescriptorRefJson(string key)
         {
-            return "{\"id\":" + GeneratorStrings.JsonString(DescriptorIdContract.DescriptorId(key)) +
-                ",\"key\":" + GeneratorStrings.JsonString(key) + "}";
+            return "{\"id\":"
+                + GeneratorStrings.JsonString(DescriptorIdContract.DescriptorId(key))
+                + ",\"key\":"
+                + GeneratorStrings.JsonString(key)
+                + "}";
         }
 
         private static void AppendStringArrayJson(StringBuilder sb, IReadOnlyList<string> values)

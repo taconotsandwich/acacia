@@ -13,15 +13,19 @@ public static class World
             unsafe
             {
                 int count = NativeMethods.acacia_node_get_root_count();
-                if (count < 0) throw new InvalidOperationException("Invalid or unregistered tag query.");
-            if (count == 0) return Array.Empty<Node>();
+                if (count < 0)
+                    throw new InvalidOperationException("Invalid or unregistered tag query.");
+                if (count == 0)
+                    return Array.Empty<Node>();
 
                 Entity[] entities = new Entity[count];
                 fixed (Entity* ptr = entities)
                 {
                     int written = NativeMethods.acacia_node_get_roots((IntPtr)ptr, count);
-                    if (written < 0 || written > entities.Length) throw new InvalidOperationException("Tag search changed during read.");
-                if (written == 0) return Array.Empty<Node>();
+                    if (written < 0 || written > entities.Length)
+                        throw new InvalidOperationException("Tag search changed during read.");
+                    if (written == 0)
+                        return Array.Empty<Node>();
                     if (written < count)
                         count = written;
                 }
@@ -57,7 +61,8 @@ public static class World
     public static AcaciaAwaitable<Node> SpawnAsync(
         AssetRef<NodeAsset> asset,
         SpawnOptions options = default,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
         options.Parent?.EnsureAlive();
@@ -89,7 +94,8 @@ public static class World
     public static AcaciaAwaitable<Node> SpawnAsync(
         NodeAsset asset,
         SpawnOptions options = default,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         ArgumentNullException.ThrowIfNull(asset);
         return asset.SpawnAsync(options, ct);
@@ -156,7 +162,8 @@ public static class World
     public static Node? FindByName(string name, ActivityPolicy activity = ActivityPolicy.Active)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity))
+            throw new ArgumentOutOfRangeException(nameof(activity));
         unsafe
         {
             Entity entity;
@@ -203,17 +210,28 @@ public static class World
     public static IReadOnlyList<Node> FindTags(TagQuery query, ActivityPolicy activity)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity))
+            throw new ArgumentOutOfRangeException(nameof(activity));
         unsafe
         {
             byte[] tagBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(query.Encode() + "\0");
             int count;
             fixed (byte* tagPtr = tagBytes)
             {
-                count = NativeMethods.acacia_node_find_tags((IntPtr)tagPtr, tagBytes.Length - 1, (byte)query.Mode, (byte)query.Matching, (byte)activity, IntPtr.Zero, 0);
+                count = NativeMethods.acacia_node_find_tags(
+                    (IntPtr)tagPtr,
+                    tagBytes.Length - 1,
+                    (byte)query.Mode,
+                    (byte)query.Matching,
+                    (byte)activity,
+                    IntPtr.Zero,
+                    0
+                );
             }
-            if (count < 0) throw new InvalidOperationException("Invalid or unregistered tag query.");
-            if (count == 0) return Array.Empty<Node>();
+            if (count < 0)
+                throw new InvalidOperationException("Invalid or unregistered tag query.");
+            if (count == 0)
+                return Array.Empty<Node>();
 
             Entity[] entities = new Entity[count];
             fixed (byte* tagPtr = tagBytes)
@@ -222,11 +240,16 @@ public static class World
                 int written = NativeMethods.acacia_node_find_tags(
                     (IntPtr)tagPtr,
                     tagBytes.Length - 1,
-                    (byte)query.Mode, (byte)query.Matching, (byte)activity,
+                    (byte)query.Mode,
+                    (byte)query.Matching,
+                    (byte)activity,
                     (IntPtr)entPtr,
-                    count);
-                if (written < 0 || written > entities.Length) throw new InvalidOperationException("Tag search changed during read.");
-                if (written == 0) return Array.Empty<Node>();
+                    count
+                );
+                if (written < 0 || written > entities.Length)
+                    throw new InvalidOperationException("Tag search changed during read.");
+                if (written == 0)
+                    return Array.Empty<Node>();
                 if (written < count)
                     count = written;
             }
@@ -240,12 +263,15 @@ public static class World
 
     /// <summary>Find live nodes for several tags into fixed-stride output slots.</summary>
     internal static void FindTagsBatch(
-        ReadOnlySpan<string> tags, ActivityPolicy activity,
+        ReadOnlySpan<string> tags,
+        ActivityPolicy activity,
         Span<int> counts,
         Span<Node?> nodes,
-        int nodesPerTag)
+        int nodesPerTag
+    )
     {
-        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity))
+            throw new ArgumentOutOfRangeException(nameof(activity));
         int tagCount = tags.Length;
         if (counts.Length < tagCount)
             throw new ArgumentException("Destination count span is shorter than the tag batch.", nameof(counts));
@@ -274,11 +300,14 @@ public static class World
                     encoded.Bytes.Length,
                     (IntPtr)offsetPtr,
                     (IntPtr)lengthPtr,
-                    0, 0, (byte)activity,
+                    0,
+                    0,
+                    (byte)activity,
                     outputLength == 0 ? IntPtr.Zero : (IntPtr)nodePtr,
                     (IntPtr)countPtr,
                     nodesPerTag,
-                    (UIntPtr)tagCount);
+                    (UIntPtr)tagCount
+                );
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Node tag batch lookup failed", status));
             }
@@ -298,9 +327,8 @@ public static class World
         if (options.Parent != null)
             node.Reparent(
                 options.Parent,
-                options.KeepWorldPose || options.HasPlacement
-                    ? ReparentMode.KeepWorldPose
-                    : ReparentMode.KeepLocalPose);
+                options.KeepWorldPose || options.HasPlacement ? ReparentMode.KeepWorldPose : ReparentMode.KeepLocalPose
+            );
     }
 
     private static (byte[] Bytes, int[] Offsets, int[] Lengths) EncodeTagBatch(ReadOnlySpan<string> tags)
@@ -342,7 +370,8 @@ public static class World
         Span<int> counts,
         Span<Node?> nodes,
         int tagCount,
-        int nodesPerTag)
+        int nodesPerTag
+    )
     {
         for (int tagIndex = 0; tagIndex < tagCount; tagIndex++)
         {

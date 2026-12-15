@@ -33,7 +33,8 @@ public static class NativePluginSignatures
         Assembly assembly,
         string library,
         string plugin,
-        params (string Function, string Signature)[] signatures)
+        params (string Function, string Signature)[] signatures
+    )
     {
         lock (Gate)
         {
@@ -55,8 +56,8 @@ public static class NativePluginSignatures
     /// export the engine's symbols: the editor.
     /// </summary>
     internal static unsafe void BindHost(
-        delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check) =>
-        hostCheck = (IntPtr)check;
+        delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check
+    ) => hostCheck = (IntPtr)check;
 
     /// <summary>
     /// Throws unless the plugin behind <paramref name="library"/> exports every
@@ -68,8 +69,10 @@ public static class NativePluginSignatures
         Expected[] expected;
         lock (Gate)
         {
-            if (!Required.TryGetValue(assembly, out var libraries)
-                || !libraries.TryGetValue(library, out var registered))
+            if (
+                !Required.TryGetValue(assembly, out var libraries)
+                || !libraries.TryGetValue(library, out var registered)
+            )
             {
                 return;
             }
@@ -81,7 +84,8 @@ public static class NativePluginSignatures
         {
             throw new InvalidOperationException(
                 $"The bindings for native plugin `{library}` can't be checked against it: "
-                + "this process has no plugin host to ask for its signatures.");
+                    + "this process has no plugin host to ask for its signatures."
+            );
         }
         foreach (var entry in expected)
         {
@@ -89,7 +93,8 @@ public static class NativePluginSignatures
             {
                 throw new InvalidOperationException(
                     PluginError.ReadLastError()
-                    ?? $"Native plugin `{entry.Plugin}` doesn't export `{entry.Function}` as `{entry.Signature}`.");
+                        ?? $"Native plugin `{entry.Plugin}` doesn't export `{entry.Function}` as `{entry.Signature}`."
+                );
             }
         }
     }
@@ -99,8 +104,8 @@ public static class NativePluginSignatures
         if (hostCheck != IntPtr.Zero)
             return hostCheck;
         IntPtr engine = NativeLibraryResolver.EngineLibraryHandle();
-        return engine != IntPtr.Zero
-            && NativeLibrary.TryGetExport(engine, "acacia_plugin_check_export", out IntPtr export)
+        return
+            engine != IntPtr.Zero && NativeLibrary.TryGetExport(engine, "acacia_plugin_check_export", out IntPtr export)
             ? export
             : IntPtr.Zero;
     }
@@ -116,9 +121,13 @@ public static class NativePluginSignatures
         fixed (byte* signatureBytes = signature)
         {
             return call(
-                pluginBytes, (nuint)plugin.Length,
-                functionBytes, (nuint)function.Length,
-                signatureBytes, (nuint)signature.Length) == 0;
+                    pluginBytes,
+                    (nuint)plugin.Length,
+                    functionBytes,
+                    (nuint)function.Length,
+                    signatureBytes,
+                    (nuint)signature.Length
+                ) == 0;
         }
     }
 }

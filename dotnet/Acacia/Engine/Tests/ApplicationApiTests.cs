@@ -22,16 +22,16 @@ public class ApplicationApiTests
         Assert.True(renderMode.CanRead);
         Assert.True(renderMode.CanWrite);
 
-        foreach (string methodName in new[]
-                 {
-                     nameof(Application.RequestUpdate),
-                     nameof(Application.RequestRender),
-                     nameof(Application.RequestFrame),
-                 })
+        foreach (
+            string methodName in new[]
+            {
+                nameof(Application.RequestUpdate),
+                nameof(Application.RequestRender),
+                nameof(Application.RequestFrame),
+            }
+        )
         {
-            MethodInfo? method = typeof(Application).GetMethod(
-                methodName,
-                BindingFlags.Public | BindingFlags.Static);
+            MethodInfo? method = typeof(Application).GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
             Assert.NotNull(method);
             Assert.Equal(typeof(void), method!.ReturnType);
             Assert.Empty(method.GetParameters());
@@ -45,7 +45,8 @@ public class ApplicationApiTests
     {
         PropertyInfo? property = typeof(Application).GetProperty(
             propertyName,
-            BindingFlags.Public | BindingFlags.Static);
+            BindingFlags.Public | BindingFlags.Static
+        );
 
         Assert.NotNull(property);
         Assert.Equal(typeof(string), property!.PropertyType);
@@ -88,7 +89,8 @@ public class ApplicationApiTests
             "projects",
             "alias-key",
             "editor",
-            "play-native-payload");
+            "play-native-payload"
+        );
         Assert.False(Directory.Exists(expected));
 
         string actual = Application.ReadNativeDirectory(NativeString(expected));
@@ -112,8 +114,7 @@ public class ApplicationApiTests
     {
         byte[] invalidUtf8 = { 0xC3, 0x28 };
 
-        Assert.Throws<DecoderFallbackException>(() =>
-            Application.ReadNativeDirectory(NativeBytes(invalidUtf8)));
+        Assert.Throws<DecoderFallbackException>(() => Application.ReadNativeDirectory(NativeBytes(invalidUtf8)));
     }
 
     [Fact]
@@ -127,16 +128,17 @@ public class ApplicationApiTests
     [Fact]
     public void ReadNativeDirectory_RejectsNativeFailureAndContractMismatch()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            Application.ReadNativeDirectory(static (_, _) => int.MinValue));
+        Assert.Throws<InvalidOperationException>(() => Application.ReadNativeDirectory(static (_, _) => int.MinValue));
 
         int calls = 0;
         Assert.Throws<InvalidOperationException>(() =>
-            Application.ReadNativeDirectory((_, _) => ++calls == 1 ? -3 : 2));
+            Application.ReadNativeDirectory((_, _) => ++calls == 1 ? -3 : 2)
+        );
 
         calls = 0;
         Assert.Throws<InvalidOperationException>(() =>
-            Application.ReadNativeDirectory((_, _) => ++calls == 1 ? -3 : -3));
+            Application.ReadNativeDirectory((_, _) => ++calls == 1 ? -3 : -3)
+        );
     }
 
     [Fact]
@@ -150,7 +152,8 @@ public class ApplicationApiTests
     public void OpenUrl_ThrowsForRelativeUrl()
     {
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-            Application.OpenUrl("relative/path"));
+            Application.OpenUrl("relative/path")
+        );
         Assert.Equal("URL must be absolute.", ex.Message);
     }
 

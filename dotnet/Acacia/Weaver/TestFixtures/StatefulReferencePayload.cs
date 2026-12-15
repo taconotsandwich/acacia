@@ -37,15 +37,9 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public List<SampleRequiredComponent>? Components = new() { null! };
 
-    public List<ReferenceMapKey>? AggregateList = new()
-    {
-        new ReferenceMapKey { Id = 3 },
-    };
+    public List<ReferenceMapKey>? AggregateList = new() { new ReferenceMapKey { Id = 3 } };
 
-    public Dictionary<string, int>? Scores = new()
-    {
-        ["seed"] = 5,
-    };
+    public Dictionary<string, int>? Scores = new() { ["seed"] = 5 };
 
     public Dictionary<ReferenceMapKey, ReferenceMapKey>? AggregateMap = new()
     {
@@ -54,10 +48,7 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public HashSet<float>? Weights = new() { -0.0f, float.NaN };
 
-    public HashSet<ReferenceMapKey>? AggregateSet = new()
-    {
-        new ReferenceMapKey { Id = 11 },
-    };
+    public HashSet<ReferenceMapKey>? AggregateSet = new() { new ReferenceMapKey { Id = 11 } };
 
     public ReferenceHolder[]? AggregateReferenceArray = new ReferenceHolder[1];
 
@@ -116,8 +107,7 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public IReferencePayload ReadByKey(ReferenceMapKey key) => ByKey![key];
 
-    public void WriteByKeyWhole(
-        Dictionary<ReferenceMapKey, IReferencePayload>? value) => ByKey = value;
+    public void WriteByKeyWhole(Dictionary<ReferenceMapKey, IReferencePayload>? value) => ByKey = value;
 
     public string? ReadTitle() => Title;
 
@@ -149,8 +139,7 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public int ReadScore(string key) => Scores![key];
 
-    public void WriteAggregateMap(ReferenceMapKey key, ReferenceMapKey value) =>
-        AggregateMap![key] = value;
+    public void WriteAggregateMap(ReferenceMapKey key, ReferenceMapKey value) => AggregateMap![key] = value;
 
     public ReferenceMapKey ReadAggregateMap(ReferenceMapKey key) => AggregateMap![key];
 
@@ -160,14 +149,12 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     public bool AddAggregateSet(ReferenceMapKey value) => AggregateSet!.Add(value);
 
-    public ReferenceHolder ReadAggregateReferenceArray(int index) =>
-        AggregateReferenceArray![index];
+    public ReferenceHolder ReadAggregateReferenceArray(int index) => AggregateReferenceArray![index];
 
     public void WriteAggregateReferenceArray(int index, ReferenceHolder value) =>
         AggregateReferenceArray![index] = value;
 
-    public void WriteAggregateReferenceArrayWhole(ReferenceHolder[]? value) =>
-        AggregateReferenceArray = value;
+    public void WriteAggregateReferenceArrayWhole(ReferenceHolder[]? value) => AggregateReferenceArray = value;
 
     // A whole woven array handed on as IReadOnlyList<T>, the way a tree codec reads it.
     public int NumberSnapshotCount() => SnapshotCount(Numbers);
@@ -182,17 +169,13 @@ public sealed class StatefulReferencePayload : IReferencePayload
 
     private static int SnapshotCount(IReadOnlyList<ReferenceHolder>? values) => values?.Count ?? -1;
 
-    public void AddAggregateReferenceList(ReferenceHolder value) =>
-        AggregateReferenceList!.Add(value);
+    public void AddAggregateReferenceList(ReferenceHolder value) => AggregateReferenceList!.Add(value);
 
-    public void WriteAggregateReferenceMap(string key, ReferenceHolder value) =>
-        AggregateReferenceMap![key] = value;
+    public void WriteAggregateReferenceMap(string key, ReferenceHolder value) => AggregateReferenceMap![key] = value;
 
-    public bool AddAggregateReferenceSet(ReferenceHolder value) =>
-        AggregateReferenceSet!.Add(value);
+    public bool AddAggregateReferenceSet(ReferenceHolder value) => AggregateReferenceSet!.Add(value);
 
-    public bool ContainsAggregateReferenceSet(ReferenceHolder value) =>
-        AggregateReferenceSet!.Contains(value);
+    public bool ContainsAggregateReferenceSet(ReferenceHolder value) => AggregateReferenceSet!.Contains(value);
 
     public int ReadNestedCount() => Nested.Count;
 

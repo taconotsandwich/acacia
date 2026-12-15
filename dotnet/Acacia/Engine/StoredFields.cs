@@ -15,7 +15,12 @@ public readonly ref struct StoredFields
     private readonly StoredValueReaders _readers;
     private readonly bool _reference;
 
-    internal StoredFields(Dictionary<string, object> table, TreeReader reader, StoredValueReaders readers, bool reference)
+    internal StoredFields(
+        Dictionary<string, object> table,
+        TreeReader reader,
+        StoredValueReaders readers,
+        bool reference
+    )
     {
         _table = table;
         _reader = reader;
@@ -29,7 +34,9 @@ public readonly ref struct StoredFields
         get
         {
             bool dataReference = _reference && _reader.DataAsset;
-            return _table.Keys.Where(key => !key.StartsWith('$') && !(dataReference && key == TreeReader.DataTypeKey)).ToArray();
+            return _table
+                .Keys.Where(key => !key.StartsWith('$') && !(dataReference && key == TreeReader.DataTypeKey))
+                .ToArray();
         }
     }
 
@@ -46,8 +53,11 @@ public readonly ref struct StoredFields
     {
         Func<object, TreeReader, T> read = _readers.For<T>();
         value = default;
-        if (name.StartsWith('$') || !_table.TryGetValue(name, out object? node) ||
-            (_reference && _reader.DataAsset && name == TreeReader.DataTypeKey))
+        if (
+            name.StartsWith('$')
+            || !_table.TryGetValue(name, out object? node)
+            || (_reference && _reader.DataAsset && name == TreeReader.DataTypeKey)
+        )
         {
             return false;
         }

@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -124,8 +122,6 @@ public sealed class LeafTable
     public bool Contains(string name)
     {
         BehaviorGuards.RequireName(name, nameof(name));
-        return _conditions.ContainsKey(name)
-            || _tasks.ContainsKey(name)
-            || _actions.ContainsKey(name);
+        return _conditions.ContainsKey(name) || _tasks.ContainsKey(name) || _actions.ContainsKey(name);
     }
 }

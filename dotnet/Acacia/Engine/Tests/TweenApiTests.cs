@@ -1,7 +1,7 @@
 // Pure facade checks complement the real native-bridge playback tests.
 
-using Acacia.Engine.Tweening;
 using System.Numerics;
+using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -65,16 +65,36 @@ public class TweenApiTests : IDisposable
         Ease[] expected =
         [
             Ease.Linear,
-            Ease.InSine, Ease.OutSine, Ease.InOutSine,
-            Ease.InQuad, Ease.OutQuad, Ease.InOutQuad,
-            Ease.InCubic, Ease.OutCubic, Ease.InOutCubic,
-            Ease.InQuart, Ease.OutQuart, Ease.InOutQuart,
-            Ease.InQuint, Ease.OutQuint, Ease.InOutQuint,
-            Ease.InExpo, Ease.OutExpo, Ease.InOutExpo,
-            Ease.InCirc, Ease.OutCirc, Ease.InOutCirc,
-            Ease.InBack, Ease.OutBack, Ease.InOutBack,
-            Ease.InElastic, Ease.OutElastic, Ease.InOutElastic,
-            Ease.InBounce, Ease.OutBounce, Ease.InOutBounce,
+            Ease.InSine,
+            Ease.OutSine,
+            Ease.InOutSine,
+            Ease.InQuad,
+            Ease.OutQuad,
+            Ease.InOutQuad,
+            Ease.InCubic,
+            Ease.OutCubic,
+            Ease.InOutCubic,
+            Ease.InQuart,
+            Ease.OutQuart,
+            Ease.InOutQuart,
+            Ease.InQuint,
+            Ease.OutQuint,
+            Ease.InOutQuint,
+            Ease.InExpo,
+            Ease.OutExpo,
+            Ease.InOutExpo,
+            Ease.InCirc,
+            Ease.OutCirc,
+            Ease.InOutCirc,
+            Ease.InBack,
+            Ease.OutBack,
+            Ease.InOutBack,
+            Ease.InElastic,
+            Ease.OutElastic,
+            Ease.InOutElastic,
+            Ease.InBounce,
+            Ease.OutBounce,
+            Ease.InOutBounce,
             Ease.Spring,
         ];
         Assert.Equal(expected.Length, Ease.BuiltInAll.Count);
@@ -192,18 +212,14 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenCreation_RejectsInvalidInputsBeforeFfi()
     {
-        Assert.Throws<TweenException>(
-            () => Tween.Position(default, new Vector3(float.NaN, 0f, 0f), 1f));
-        Assert.Throws<TweenException>(
-            () => Tween.Position(default, Vector3.Zero, -1f));
-        Assert.Throws<TweenException>(
-            () => Tween.Position(default, Vector3.Zero, 1f));
-        Assert.Throws<TweenException>(
-            () => Tween.Rotation(default, default, 1f));
-        Assert.Throws<TweenException>(
-            () => Tween.Float(default, default, 1f, 1f));
-        Assert.Throws<TweenException>(
-            () => Tween.Color(default, default(TweenBinding<Vector4>), new Vector4(float.PositiveInfinity), 1f));
+        Assert.Throws<TweenException>(() => Tween.Position(default, new Vector3(float.NaN, 0f, 0f), 1f));
+        Assert.Throws<TweenException>(() => Tween.Position(default, Vector3.Zero, -1f));
+        Assert.Throws<TweenException>(() => Tween.Position(default, Vector3.Zero, 1f));
+        Assert.Throws<TweenException>(() => Tween.Rotation(default, default, 1f));
+        Assert.Throws<TweenException>(() => Tween.Float(default, default, 1f, 1f));
+        Assert.Throws<TweenException>(() =>
+            Tween.Color(default, default(TweenBinding<Vector4>), new Vector4(float.PositiveInfinity), 1f)
+        );
     }
 
     [Fact]
@@ -213,7 +229,8 @@ public class TweenApiTests : IDisposable
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
         Assert.Throws<TweenException>(() =>
-            TweenClip.Delay(1).With(new TweenSettings { Ease = new Ease(new FfiEase { Tag = 200 }) }));
+            TweenClip.Delay(1).With(new TweenSettings { Ease = new Ease(new FfiEase { Tag = 200 }) })
+        );
         Assert.Throws<TweenException>(() => handle.Seek(double.NaN));
         Assert.Throws<TweenException>(() => handle.SetProgress(-1));
         Assert.Throws<TweenException>(() => handle.SetTimeScale(float.PositiveInfinity));

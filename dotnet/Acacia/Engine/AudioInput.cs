@@ -4,8 +4,11 @@ public static unsafe partial class AudioInput
 {
     private const ushort MaxChannels = 64;
 
-    public static IDisposable OnDeviceLost(Action<AudioInputSessionId> callback) => AudioEventDispatcher.OnInputDeviceLost(callback);
-    public static IDisposable OnPermissionChanged(Action<AudioInputPermission> callback) => AudioEventDispatcher.OnInputPermissionChanged(callback);
+    public static IDisposable OnDeviceLost(Action<AudioInputSessionId> callback) =>
+        AudioEventDispatcher.OnInputDeviceLost(callback);
+
+    public static IDisposable OnPermissionChanged(Action<AudioInputPermission> callback) =>
+        AudioEventDispatcher.OnInputPermissionChanged(callback);
 
     /// <summary>Whether the app may open the microphone, as of this frame. Linux and Windows always grant it.</summary>
     public static AudioInputPermission Permission
@@ -25,26 +28,51 @@ public static unsafe partial class AudioInput
     /// grant it in the system settings.
     /// </summary>
     public static void RequestPermission() =>
-        AudioInterop.Check(NativeMethods.acacia_audio_input_request_permission(), "Audio input permission request failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_input_request_permission(),
+            "Audio input permission request failed"
+        );
 
     /// <summary>Open an independently owned capture session. Anything but a granted permission throws.</summary>
     public static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
     {
         if (options.Channels > MaxChannels)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 64.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioInputOptions.Channels)}",
+                options.Channels,
+                "Channels must be at most 64."
+            );
         if (options.SourceChannel >= MaxChannels)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.SourceChannel)}", options.SourceChannel, "SourceChannel must be below 64.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioInputOptions.SourceChannel)}",
+                options.SourceChannel,
+                "SourceChannel must be below 64."
+            );
         if (options.SampleRate == 0)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.SampleRate)}", options.SampleRate, "SampleRate must be above zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioInputOptions.SampleRate)}",
+                options.SampleRate,
+                "SampleRate must be above zero."
+            );
         if (options.LatencyMs == 0)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.LatencyMs)}", options.LatencyMs, "LatencyMs must be longer than zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{nameof(options)}.{nameof(AudioInputOptions.LatencyMs)}",
+                options.LatencyMs,
+                "LatencyMs must be longer than zero."
+            );
 
-        if (options.Processing.EchoCancellation > AudioInputProcessingMode.RequireDisabled ||
-            options.Processing.NoiseSuppression > AudioInputProcessingMode.RequireDisabled ||
-            options.Processing.AutomaticGainControl > AudioInputProcessingMode.RequireDisabled)
+        if (
+            options.Processing.EchoCancellation > AudioInputProcessingMode.RequireDisabled
+            || options.Processing.NoiseSuppression > AudioInputProcessingMode.RequireDisabled
+            || options.Processing.AutomaticGainControl > AudioInputProcessingMode.RequireDisabled
+        )
             throw new ArgumentOutOfRangeException(nameof(options), "Unknown input processing mode.");
-        byte[]? device = options.Device is null ? null
-            : RuntimeReferenceGuards.GetUtf8Bytes(options.Device, $"{nameof(options)}.{nameof(AudioInputOptions.Device)}");
+        byte[]? device = options.Device is null
+            ? null
+            : RuntimeReferenceGuards.GetUtf8Bytes(
+                options.Device,
+                $"{nameof(options)}.{nameof(AudioInputOptions.Device)}"
+            );
         ArgumentNullException.ThrowIfNull(memory);
         ulong memoryHandle = memory.RequireHandle();
         uint sampleRate = options.SampleRate ?? 0;
@@ -52,8 +80,22 @@ public static unsafe partial class AudioInput
         fixed (byte* data = device)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open(memoryHandle, (IntPtr)data, device?.Length ?? 0, options.Channels, options.SourceChannel is ushort channel ? channel : -1, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
-                "Audio input open failed");
+                NativeMethods.acacia_audio_input_open(
+                    memoryHandle,
+                    (IntPtr)data,
+                    device?.Length ?? 0,
+                    options.Channels,
+                    options.SourceChannel is ushort channel ? channel : -1,
+                    sampleRate,
+                    options.LatencyMs,
+                    options.BufferSize,
+                    (byte)options.Processing.EchoCancellation,
+                    (byte)options.Processing.NoiseSuppression,
+                    (byte)options.Processing.AutomaticGainControl,
+                    (IntPtr)(&session)
+                ),
+                "Audio input open failed"
+            );
         }
         return new AudioInputSession(session);
     }
@@ -63,7 +105,10 @@ public static unsafe partial class AudioInput
         get
         {
             FfiAudioInputProcessingCapabilities value;
-            AudioInterop.Check(NativeMethods.acacia_audio_input_get_processing_capabilities((IntPtr)(&value)), "Input processing capability query failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_input_get_processing_capabilities((IntPtr)(&value)),
+                "Input processing capability query failed"
+            );
             return new(value.EchoCancellation != 0, value.NoiseSuppression != 0, value.AutomaticGainControl != 0);
         }
     }
@@ -75,7 +120,9 @@ public static unsafe partial class AudioInput
     {
         get
         {
-            string error = AudioInterop.ReadText(0, (_, buffer, capacity) => NativeMethods.acacia_audio_input_get_permission_error(buffer, capacity));
+            string error = AudioInterop.ReadText(0, (_, buffer, capacity) =>
+                NativeMethods.acacia_audio_input_get_permission_error(buffer, capacity)
+            );
             return error.Length == 0 ? null : error;
         }
     }

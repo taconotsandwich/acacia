@@ -11,16 +11,17 @@ using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
-    private static DisconnectReason DecodeDisconnect(byte raw) => raw switch
-    {
-        0 => DisconnectReason.ClosedByPeer,     // LocalClose
-        1 => DisconnectReason.ClosedByPeer,     // RemoteClose
-        2 => DisconnectReason.Lost,
-        3 => DisconnectReason.AuthRejected,
-        _ => DisconnectReason.Error,
-    };
+public sealed partial class NetSession
+{
+    private static DisconnectReason DecodeDisconnect(byte raw) =>
+        raw switch
+        {
+            0 => DisconnectReason.ClosedByPeer, // LocalClose
+            1 => DisconnectReason.ClosedByPeer, // RemoteClose
+            2 => DisconnectReason.Lost,
+            3 => DisconnectReason.AuthRejected,
+            _ => DisconnectReason.Error,
+        };
 
     private void SendBytesToServer(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
@@ -39,7 +40,8 @@ public sealed partial class NetSession {
         if (!target.IsValid)
         {
             throw new InvalidOperationException(
-                $"Network.Send(SendTarget.Server) failed: no active server connection.");
+                $"Network.Send(SendTarget.Server) failed: no active server connection."
+            );
         }
         SendBytesUnit(target, typeId, channel, payload, len);
     }
@@ -65,13 +67,18 @@ public sealed partial class NetSession {
     private void QueueLocalDelivery(ulong typeId, ReadOnlySpan<byte> payload)
     {
         if (payload.Length > MaxLocalDeliveryBytes)
-            throw new NetException("Local network payload exceeds the application payload limit.", NetError.FrameTooLarge);
+            throw new NetException(
+                "Local network payload exceeds the application payload limit.",
+                NetError.FrameTooLarge
+            );
 
         byte[] owned = payload.ToArray();
         lock (_localDeliveryLock)
         {
-            if (_localDeliveries.Count >= MaxLocalDeliveryCount
-                || owned.Length > MaxLocalDeliveryBytes - _localDeliveryBytes)
+            if (
+                _localDeliveries.Count >= MaxLocalDeliveryCount
+                || owned.Length > MaxLocalDeliveryBytes - _localDeliveryBytes
+            )
             {
                 throw new NetException("Host-local network delivery queue is full.", NetError.Backpressure);
             }
@@ -129,7 +136,10 @@ public sealed partial class NetSession {
             if (_registeredSendTypes.TryGetValue(typeId, out ChannelKind existing))
             {
                 if (existing != channel)
-                    throw new NetException("Network message type is already registered with a different channel.", NetError.Conflict);
+                    throw new NetException(
+                        "Network message type is already registered with a different channel.",
+                        NetError.Conflict
+                    );
                 return;
             }
 
@@ -142,11 +152,15 @@ public sealed partial class NetSession {
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network transport must be explicit.", nameof(transport));
-        if ((transport == NetworkTransportKind.Quic || authority) && !_allowsNativeQuic
-            && _backend is ManagedWebSocketNetBackend)
+        if (
+            (transport == NetworkTransportKind.Quic || authority)
+            && !_allowsNativeQuic
+            && _backend is ManagedWebSocketNetBackend
+        )
         {
             throw new InvalidOperationException(
-                "Native networking belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
+                "Native networking belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness."
+            );
         }
 #if ACACIA_BROWSER
         if (transport == NetworkTransportKind.Quic)
@@ -157,9 +171,11 @@ public sealed partial class NetSession {
             native.Kind = transport;
             return;
         }
-        if (_backend.Kind == transport
+        if (
+            _backend.Kind == transport
             && (!authority || _backend is not ManagedWebSocketNetBackend)
-            && (_backend is not NativeNetBackend || authority || transport == NetworkTransportKind.Quic))
+            && (_backend is not NativeNetBackend || authority || transport == NetworkTransportKind.Quic)
+        )
             return;
 
         lock (_stateLock)
@@ -206,9 +222,7 @@ public sealed partial class NetSession {
         && _backend is not NativeNetBackend
         && IsRuntimeWorldBridgeOwner(_allowsNativeQuic, _standaloneHandle);
 
-    internal static bool IsRuntimeWorldBridgeOwner(
-        bool allowsNativeQuic,
-        ulong standaloneHandle) =>
+    internal static bool IsRuntimeWorldBridgeOwner(bool allowsNativeQuic, ulong standaloneHandle) =>
         allowsNativeQuic && standaloneHandle == 0;
 
     internal bool IsEcsIrBridgeActive => _ecsIrRole != EcsIrBridgeRole.Offline;
@@ -230,9 +244,7 @@ public sealed partial class NetSession {
 
     private void TryActivatePendingEcsIrBridge()
     {
-        if (!DrivesEcsIrBridge
-            || !_pendingEcsIrRole.HasValue
-            || !_ecsIrBridge!.IsWorldAvailable)
+        if (!DrivesEcsIrBridge || !_pendingEcsIrRole.HasValue || !_ecsIrBridge!.IsWorldAvailable)
         {
             return;
         }
@@ -286,13 +298,9 @@ public sealed partial class NetSession {
             _ecsIrMessageTypeId = _ecsIrBridge!.MessageTypeId;
             if (_ecsIrMessageTypeId == 0)
             {
-                throw new BadImageFormatException(
-                    "The ECS IR replication message type id must be non-zero.");
+                throw new BadImageFormatException("The ECS IR replication message type id must be non-zero.");
             }
-            _ecsIrInbox = new RawInbox(
-                this,
-                _ecsIrMessageTypeId,
-                ChannelKind.ReliableOrdered);
+            _ecsIrInbox = new RawInbox(this, _ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
         }
 
         EnsureSendRegistered(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
@@ -301,22 +309,20 @@ public sealed partial class NetSession {
 
     private void NotifyEcsIrPeerConnected(ClientId peer)
     {
-        if (!DrivesEcsIrBridge
-            || _ecsIrRole == EcsIrBridgeRole.Offline
-            || !peer.IsValid)
+        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
         {
             return;
         }
         uint status = _ecsIrBridge!.PeerConnected(
-            peer.Raw, _ecsIrRole == EcsIrBridgeRole.Client ? LocalClientId.Raw : 0);
+            peer.Raw,
+            _ecsIrRole == EcsIrBridgeRole.Client ? LocalClientId.Raw : 0
+        );
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_connected");
     }
 
     private void NotifyEcsIrPeerDisconnected(ClientId peer)
     {
-        if (!DrivesEcsIrBridge
-            || _ecsIrRole == EcsIrBridgeRole.Offline
-            || !peer.IsValid)
+        if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
         {
             return;
         }
@@ -335,9 +341,7 @@ public sealed partial class NetSession {
 
     private void DrainEcsIrInbound()
     {
-        if (_ecsIrInbox is null
-            || !DrivesEcsIrBridge
-            || _ecsIrRole == EcsIrBridgeRole.Offline)
+        if (_ecsIrInbox is null || !DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
         {
             return;
         }
@@ -346,14 +350,14 @@ public sealed partial class NetSession {
         {
             uint pendingStatus = PushEcsIrInbound(
                 _pendingEcsIrInbound.Peer,
-                _pendingEcsIrInbound.Payload.AsSpan(0, _pendingEcsIrInbound.Length));
+                _pendingEcsIrInbound.Payload.AsSpan(0, _pendingEcsIrInbound.Length)
+            );
             if (IsEcsIrIngressBackpressure(pendingStatus))
                 return;
             PendingEcsIrInbound pending = _pendingEcsIrInbound;
             _pendingEcsIrInbound = null;
             ArrayPool<byte>.Shared.Return(pending.Payload);
-            if (pendingStatus != (uint)NetError.None
-                && pendingStatus != (uint)NetError.NotConnected)
+            if (pendingStatus != (uint)NetError.None && pendingStatus != (uint)NetError.NotConnected)
             {
                 NetStatus.ThrowIfError(pendingStatus, "acacia_net_ecs_ir_push_inbound");
             }
@@ -388,8 +392,7 @@ public sealed partial class NetSession {
     }
 
     private static bool IsEcsIrIngressBackpressure(uint status) =>
-        status == (uint)NetError.Backpressure
-        || status == (uint)NetError.WorldUnavailable;
+        status == (uint)NetError.Backpressure || status == (uint)NetError.WorldUnavailable;
 
     private void ClearPendingEcsIrInbound()
     {
@@ -412,11 +415,11 @@ public sealed partial class NetSession {
             NetStatus.ThrowIfError(nextStatus, "acacia_net_ecs_ir_outbound_next_len");
             if (payloadLength == -1)
                 return;
-            if (payloadLength < 0
-                || payloadLength > NetworkPayloadLimits.MaxApplicationPayloadBytes)
+            if (payloadLength < 0 || payloadLength > NetworkPayloadLimits.MaxApplicationPayloadBytes)
             {
                 throw new BadImageFormatException(
-                    "The ECS IR replication bridge returned an invalid outbound payload length.");
+                    "The ECS IR replication bridge returned an invalid outbound payload length."
+                );
             }
 
             byte[] payload = ArrayPool<byte>.Shared.Rent(Math.Max(1, payloadLength));
@@ -425,16 +428,16 @@ public sealed partial class NetSession {
                 uint leaseStatus = _ecsIrBridge.LeaseOutbound(
                     payload,
                     payloadLength,
-                    out FfiReplicationBridgeLease lease);
+                    out FfiReplicationBridgeLease lease
+                );
                 NetStatus.ThrowIfError(leaseStatus, "acacia_net_ecs_ir_outbound_lease");
-                if (lease.LeaseId == 0
-                    || lease.PayloadLen != payloadLength
-                    || lease.Reserved != 0)
+                if (lease.LeaseId == 0 || lease.PayloadLen != payloadLength || lease.Reserved != 0)
                 {
                     if (lease.LeaseId != 0)
                         CompleteEcsIrOutbound(lease.LeaseId, accepted: false);
                     throw new BadImageFormatException(
-                        "The ECS IR replication bridge returned an invalid outbound lease.");
+                        "The ECS IR replication bridge returned an invalid outbound lease."
+                    );
                 }
 
                 if (lease.Peer == 0)
@@ -450,7 +453,8 @@ public sealed partial class NetSession {
                         new ClientId(lease.Peer),
                         _ecsIrMessageTypeId,
                         ChannelKind.ReliableOrdered,
-                        payload.AsSpan(0, payloadLength));
+                        payload.AsSpan(0, payloadLength)
+                    );
                 }
                 catch
                 {
@@ -473,8 +477,7 @@ public sealed partial class NetSession {
     {
         for (int request = 0; request < MaxEcsIrOutboundBatchesPerPump; request++)
         {
-            uint status = _ecsIrBridge!.LeaseDisconnect(
-                out FfiReplicationBridgeDisconnectLease lease);
+            uint status = _ecsIrBridge!.LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
             NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_disconnect_lease");
             if (lease.RequestId == 0 && lease.Peer == 0)
                 return;
@@ -483,7 +486,8 @@ public sealed partial class NetSession {
                 if (lease.RequestId != 0)
                     CompleteEcsIrDisconnect(lease.RequestId, accepted: false);
                 throw new BadImageFormatException(
-                    "The ECS IR replication bridge returned an invalid disconnect lease.");
+                    "The ECS IR replication bridge returned an invalid disconnect lease."
+                );
             }
 
             try
@@ -529,19 +533,19 @@ public sealed partial class NetSession {
             return (uint)NetError.NotConnected;
         using (admission)
         {
-        try
-        {
-            EnsureSendRegistered(typeId, channel);
-            if (!targetClient.IsValid && IsHost)
-                QueueLocalDelivery(typeId, payload);
-            else
-                _backend.SendBytes(targetClient, typeId, channel, payload);
-            return (uint)NetError.None;
-        }
-        catch (NetException ex)
-        {
-            return (uint)ex.Error;
-        }
+            try
+            {
+                EnsureSendRegistered(typeId, channel);
+                if (!targetClient.IsValid && IsHost)
+                    QueueLocalDelivery(typeId, payload);
+                else
+                    _backend.SendBytes(targetClient, typeId, channel, payload);
+                return (uint)NetError.None;
+            }
+            catch (NetException ex)
+            {
+                return (uint)ex.Error;
+            }
         }
     }
 
@@ -552,18 +556,18 @@ public sealed partial class NetSession {
             return (uint)NetError.NotConnected;
         using (admission)
         {
-        try
-        {
-            EnsureSendRegistered(typeId, channel);
-            _backend.BroadcastBytes(typeId, channel, payload);
-            if (IsHost)
-                QueueLocalDelivery(typeId, payload);
-            return (uint)NetError.None;
-        }
-        catch (NetException ex)
-        {
-            return (uint)ex.Error;
-        }
+            try
+            {
+                EnsureSendRegistered(typeId, channel);
+                _backend.BroadcastBytes(typeId, channel, payload);
+                if (IsHost)
+                    QueueLocalDelivery(typeId, payload);
+                return (uint)NetError.None;
+            }
+            catch (NetException ex)
+            {
+                return (uint)ex.Error;
+            }
         }
     }
 
@@ -574,51 +578,52 @@ public sealed partial class NetSession {
             return (uint)NetError.NotConnected;
         using (admission)
         {
-        try
-        {
-            bool isHost;
-            bool isClient;
-            ClientId serverConnection;
-            lock (_stateLock)
+            try
             {
-                isHost = _isHost;
-                isClient = _isClient;
-                serverConnection = _serverConnection;
-            }
+                bool isHost;
+                bool isClient;
+                ClientId serverConnection;
+                lock (_stateLock)
+                {
+                    isHost = _isHost;
+                    isClient = _isClient;
+                    serverConnection = _serverConnection;
+                }
 
-            switch (targetKind)
-            {
-                case 0: // FFI Single; also the generated ServerRpc route.
-                    if (targetConn == 0)
-                    {
-                        if (isHost)
+                switch (targetKind)
+                {
+                    case 0: // FFI Single; also the generated ServerRpc route.
+                        if (targetConn == 0)
                         {
-                            QueueLocalDelivery(typeId, payload);
-                            return (uint)NetError.None;
+                            if (isHost)
+                            {
+                                QueueLocalDelivery(typeId, payload);
+                                return (uint)NetError.None;
+                            }
+                            if (isClient && serverConnection.IsValid)
+                                targetConn = serverConnection.Raw;
                         }
-                        if (isClient && serverConnection.IsValid)
-                            targetConn = serverConnection.Raw;
-                    }
-                    return _backend.RpcSend(typeId, targetKind, targetConn, payload);
-                case 1: // FFI All.
-                    uint status = _backend.RpcSend(typeId, targetKind, targetConn, payload);
-                    if (status == 0 && isHost)
-                        QueueLocalDelivery(typeId, payload);
-                    return status;
-                default:
-                    return 4; // FFI InvalidArgument.
+                        return _backend.RpcSend(typeId, targetKind, targetConn, payload);
+                    case 1: // FFI All.
+                        uint status = _backend.RpcSend(typeId, targetKind, targetConn, payload);
+                        if (status == 0 && isHost)
+                            QueueLocalDelivery(typeId, payload);
+                        return status;
+                    default:
+                        return 4; // FFI InvalidArgument.
+                }
             }
-        }
-        catch (NetException ex)
-        {
-            return (uint)ex.Error;
-        }
+            catch (NetException ex)
+            {
+                return (uint)ex.Error;
+            }
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ThrowIfDisposed()
     {
-        if (_disposed) throw new ObjectDisposedException(nameof(NetSession));
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(NetSession));
     }
 }

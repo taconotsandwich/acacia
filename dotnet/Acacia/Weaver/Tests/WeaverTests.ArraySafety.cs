@@ -1,14 +1,12 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     [Fact]
     public void Tier46_rejects_array_replacement_during_index_evaluation()
     {
@@ -16,10 +14,10 @@ public sealed partial class WeaverTests
             withLdelema: false,
             stringElement: false,
             withElementRmw: true,
-            withIdentityReplacement: true);
+            withIdentityReplacement: true
+        );
 
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("may replace array field", ex.Message);
         Assert.Contains(ArrayScriptFqn + ".Numbers", ex.Message);
         Assert.Null(Weaver.Inspect(dll));
@@ -32,10 +30,10 @@ public sealed partial class WeaverTests
             withLdelema: false,
             stringElement: false,
             withElementRmw: true,
-            withUnprovenExternalCall: true);
+            withUnprovenExternalCall: true
+        );
 
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unproven external call", ex.Message);
         Assert.Contains(ArrayScriptFqn + ".Numbers", ex.Message);
         Assert.Null(Weaver.Inspect(dll));
@@ -48,10 +46,10 @@ public sealed partial class WeaverTests
             withLdelema: false,
             stringElement: false,
             withElementRmw: true,
-            withUninspectableSameModuleCall: true);
+            withUninspectableSameModuleCall: true
+        );
 
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("may replace array field", ex.Message);
         Assert.Contains("BodylessIndex", ex.Message);
         Assert.Null(Weaver.Inspect(dll));
@@ -67,17 +65,13 @@ public sealed partial class WeaverTests
             return;
         }
 
-        foreach (var dll in new[]
-                 {
-                     BuildTier4ArrayFixtureAssembly(
-                         withLdelema: false,
-                         stringElement: false,
-                         withElementRmw: true),
-                     BuildTier4ArrayFixtureAssembly(
-                         withLdelema: false,
-                         stringElement: false,
-                         withReadonlyElementRead: true),
-                 })
+        foreach (
+            var dll in new[]
+            {
+                BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, withElementRmw: true),
+                BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, withReadonlyElementRead: true),
+            }
+        )
         {
             Weaver.Run(new WeaveOptions(dll, ReferencePaths));
             Assert.Empty(RunIlVerify(ilverify, dll));
@@ -87,20 +81,16 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier4_array_manifest_rejects_undefined_element_tag()
     {
-        var dll = BuildTier4ArrayFixtureAssembly(
-            withLdelema: false, stringElement: false, manifestElementTag: 23);
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, manifestElementTag: 23);
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unsupported element tag 23", ex.Message);
     }
 
     [Fact]
     public void Tier4_array_manifest_rejects_element_type_skew()
     {
-        var dll = BuildTier4ArrayFixtureAssembly(
-            withLdelema: false, stringElement: false, manifestElementTag: 13);
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, manifestElementTag: 13);
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", ex.Message);
         Assert.Contains("maps to tag 1", ex.Message);
     }
@@ -122,7 +112,8 @@ public sealed partial class WeaverTests
         bool withNoCheckAddress = false,
         bool withIdentityReplacement = false,
         bool withUnprovenExternalCall = false,
-        bool withUninspectableSameModuleCall = false)
+        bool withUninspectableSameModuleCall = false
+    )
     {
         var dir = ScratchDirectory.Create("acacia-weaver-tier4-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
@@ -132,22 +123,25 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var script = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedArrayScript",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(script);
 
         TypeReference elementType = stringElement ? module.TypeSystem.String : module.TypeSystem.Int32;
@@ -164,9 +158,12 @@ public sealed partial class WeaverTests
         // in the store-before-base-call order the C# compiler emits.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Ldc_I4_3);
@@ -242,8 +239,10 @@ public sealed partial class WeaverTests
             if (withIdentityReplacement)
             {
                 replaceAndGetIndex = new MethodDefinition(
-                    "ReplaceAndGetIndex", MethodAttributes.Private,
-                    module.TypeSystem.Int32);
+                    "ReplaceAndGetIndex",
+                    MethodAttributes.Private,
+                    module.TypeSystem.Int32
+                );
                 var replaceIndexIl = replaceAndGetIndex.Body.GetILProcessor();
                 replaceIndexIl.Emit(OpCodes.Ldarg_0);
                 replaceIndexIl.Emit(OpCodes.Ldc_I4_1);
@@ -259,24 +258,24 @@ public sealed partial class WeaverTests
             {
                 bodylessIndex = new MethodDefinition(
                     "BodylessIndex",
-                    MethodAttributes.Private | MethodAttributes.Static |
-                    MethodAttributes.PInvokeImpl,
-                    module.TypeSystem.Int32);
+                    MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.PInvokeImpl,
+                    module.TypeSystem.Int32
+                );
                 script.Methods.Add(bodylessIndex);
             }
 
             // Compiler-real `Numbers[0] += 1`: ldelema produces the bounded
             // element address, dup keeps it for the final stind, and the read
             // drives the arithmetic value.
-            var increment = new MethodDefinition(
-                "IncrementElement", MethodAttributes.Public, module.TypeSystem.Void);
+            var increment = new MethodDefinition("IncrementElement", MethodAttributes.Public, module.TypeSystem.Void);
             var incrementIl = increment.Body.GetILProcessor();
             incrementIl.Emit(OpCodes.Ldarg_0);
             incrementIl.Emit(OpCodes.Ldfld, field);
             if (withUnprovenExternalCall)
             {
                 var keepAlive = module.ImportReference(
-                    typeof(GC).GetMethod(nameof(GC.KeepAlive), new[] { typeof(object) }));
+                    typeof(GC).GetMethod(nameof(GC.KeepAlive), new[] { typeof(object) })
+                );
                 incrementIl.Emit(OpCodes.Ldarg_0);
                 incrementIl.Emit(OpCodes.Call, keepAlive);
             }
@@ -305,8 +304,7 @@ public sealed partial class WeaverTests
 
         if (withReadonlyElementRead)
         {
-            var read = new MethodDefinition(
-                "ReadElementByAddress", MethodAttributes.Public, module.TypeSystem.Void);
+            var read = new MethodDefinition("ReadElementByAddress", MethodAttributes.Public, module.TypeSystem.Void);
             var readIl = read.Body.GetILProcessor();
             readIl.Emit(OpCodes.Ldarg_0);
             readIl.Emit(OpCodes.Ldfld, field);
@@ -321,8 +319,7 @@ public sealed partial class WeaverTests
 
         if (withNoCheckAddress)
         {
-            var read = new MethodDefinition(
-                "ReadElementWithoutCheck", MethodAttributes.Public, module.TypeSystem.Void);
+            var read = new MethodDefinition("ReadElementWithoutCheck", MethodAttributes.Public, module.TypeSystem.Void);
             var readIl = read.Body.GetILProcessor();
             readIl.Emit(OpCodes.Ldarg_0);
             readIl.Emit(OpCodes.Ldfld, field);
@@ -342,28 +339,35 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + ArrayScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
-                "\"dynamicFields\":[{\"name\":\"" + fieldName + "\",\"memberPath\":[\"" + fieldName + "\"],\"kind\":1,\"elementTag\":" +
-                (manifestElementTag ?? elementTag) +
-                ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]," +
-                "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + ArrayScriptFqn
+                + "\",\"typeId\":1,\"fixedFields\":[],"
+                + "\"dynamicFields\":[{\"name\":\""
+                + fieldName
+                + "\",\"memberPath\":[\""
+                + fieldName
+                + "\"],\"kind\":1,\"elementTag\":"
+                + (manifestElementTag ?? elementTag)
+                + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],"
+                + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 }

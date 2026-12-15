@@ -2,7 +2,8 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
 {
-    public AudioEffectPreset(string processor) : this(AudioEffectKind.Custom)
+    public AudioEffectPreset(string processor)
+        : this(AudioEffectKind.Custom)
     {
         Processor = processor;
     }
@@ -18,14 +19,26 @@ public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
         EnumGuards.ThrowIfUndefined(Kind, nameof(Kind));
         if (Kind == AudioEffectKind.Custom)
         {
-            if (string.IsNullOrWhiteSpace(Processor) || Processor.Contains('\0') || System.Text.Encoding.UTF8.GetByteCount(Processor) > 256)
-                throw new ArgumentException("Custom presets require a processor name of 1..256 UTF-8 bytes without NUL.", nameof(Processor));
+            if (
+                string.IsNullOrWhiteSpace(Processor)
+                || Processor.Contains('\0')
+                || System.Text.Encoding.UTF8.GetByteCount(Processor) > 256
+            )
+                throw new ArgumentException(
+                    "Custom presets require a processor name of 1..256 UTF-8 bytes without NUL.",
+                    nameof(Processor)
+                );
         }
         else if (!string.IsNullOrEmpty(Processor))
             throw new ArgumentException("Only custom presets accept a processor name.", nameof(Processor));
-        if (ImpulseResponse is { Length: > 0 } impulse &&
-            (Kind != AudioEffectKind.ConvolutionReverb || System.Text.Encoding.UTF8.GetByteCount(impulse) > 4096))
-            throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(ImpulseResponse));
+        if (
+            ImpulseResponse is { Length: > 0 } impulse
+            && (Kind != AudioEffectKind.ConvolutionReverb || System.Text.Encoding.UTF8.GetByteCount(impulse) > 4096)
+        )
+            throw new ArgumentException(
+                "Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.",
+                nameof(ImpulseResponse)
+            );
         if (Sidechain.HasValue && Kind != AudioEffectKind.MultibandDynamics)
             throw new ArgumentException("External detectors require multiband dynamics.", nameof(Sidechain));
         if (Parameters is null)

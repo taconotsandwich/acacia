@@ -19,8 +19,10 @@ public sealed class ScriptReferenceGraphCaptureTests
         first.First = second;
         second.First = first;
 
-        ScriptReferenceCapturedGraph graph =
-            new ScriptReferenceGraphCapture(EntityBits, requiredTableOwnerId: 0).Capture(first);
+        ScriptReferenceCapturedGraph graph = new ScriptReferenceGraphCapture(
+            EntityBits,
+            requiredTableOwnerId: 0
+        ).Capture(first);
 
         Assert.Equal(1UL, graph.EncodedRoot);
         Assert.Equal(2, graph.Nodes.Length);
@@ -38,8 +40,10 @@ public sealed class ScriptReferenceGraphCaptureTests
         root.First = shared;
         root.Second = shared;
 
-        ScriptReferenceCapturedGraph graph =
-            new ScriptReferenceGraphCapture(EntityBits, requiredTableOwnerId: 0).Capture(root);
+        ScriptReferenceCapturedGraph graph = new ScriptReferenceGraphCapture(
+            EntityBits,
+            requiredTableOwnerId: 0
+        ).Capture(root);
 
         Assert.Equal(2, graph.Nodes.Length);
         Assert.Equal(2UL, ReadRid(graph.Nodes[0].FixedBlob, 8));
@@ -54,18 +58,17 @@ public sealed class ScriptReferenceGraphCaptureTests
         attached.BindAcaciaReference(EntityBits, TableOwnerId, 19, TypeId + 1, LayoutId);
         root.First = attached;
 
-        ScriptReferenceCapturedGraph graph =
-            new ScriptReferenceGraphCapture(EntityBits, TableOwnerId).Capture(root);
+        ScriptReferenceCapturedGraph graph = new ScriptReferenceGraphCapture(EntityBits, TableOwnerId).Capture(root);
 
         Assert.Equal(TableOwnerId, graph.ExternalTableOwnerId);
-        Assert.Equal(
-            ScriptReferenceGraphCapture.AttachedReferenceMarker | 19,
-            ReadRid(graph.Nodes[0].FixedBlob, 8));
+        Assert.Equal(ScriptReferenceGraphCapture.AttachedReferenceMarker | 19, ReadRid(graph.Nodes[0].FixedBlob, 8));
 
         Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits, TableOwnerId + 1).Capture(root));
+            new ScriptReferenceGraphCapture(EntityBits, TableOwnerId + 1).Capture(root)
+        );
         Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits + 1, TableOwnerId).Capture(root));
+            new ScriptReferenceGraphCapture(EntityBits + 1, TableOwnerId).Capture(root)
+        );
     }
 
     [Fact]
@@ -78,7 +81,8 @@ public sealed class ScriptReferenceGraphCaptureTests
         root.First = collected;
 
         Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits, TableOwnerId).Capture(root));
+            new ScriptReferenceGraphCapture(EntityBits, TableOwnerId).Capture(root)
+        );
     }
 
     [Fact]
@@ -96,10 +100,10 @@ public sealed class ScriptReferenceGraphCaptureTests
         second.MapValues.Add(9, 90);
         second.MapValues.Add(1, 10);
 
-        ScriptReferenceCapturedNode firstNode =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(first).Nodes[0];
-        ScriptReferenceCapturedNode secondNode =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(second).Nodes[0];
+        ScriptReferenceCapturedNode firstNode = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(first).Nodes[0];
+        ScriptReferenceCapturedNode secondNode = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(second).Nodes[
+            0
+        ];
 
         Assert.Equal(new uint[] { 4, 5, 6 }, firstNode.DynamicFields.Select(static field => field.FieldId));
         Assert.Equal(firstNode.DynamicFields[0].Data, secondNode.DynamicFields[0].Data);
@@ -116,44 +120,33 @@ public sealed class ScriptReferenceGraphCaptureTests
         second.Values.Add(1, new GraphReference(TypeId + 1));
         second.Values.Add(9, new GraphReference(TypeId + 2));
 
-        ScriptReferenceCapturedGraph firstGraph =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(first);
-        ScriptReferenceCapturedGraph secondGraph =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(second);
+        ScriptReferenceCapturedGraph firstGraph = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(first);
+        ScriptReferenceCapturedGraph secondGraph = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(second);
 
         Assert.Equal(
             new[] { TypeId, TypeId + 1, TypeId + 2 },
-            firstGraph.Nodes.Select(static node => node.ConcreteTypeId));
+            firstGraph.Nodes.Select(static node => node.ConcreteTypeId)
+        );
         Assert.Equal(
             firstGraph.Nodes.Select(static node => node.ConcreteTypeId),
-            secondGraph.Nodes.Select(static node => node.ConcreteTypeId));
-        Assert.Equal(
-            firstGraph.Nodes[0].DynamicFields[0].Data,
-            secondGraph.Nodes[0].DynamicFields[0].Data);
+            secondGraph.Nodes.Select(static node => node.ConcreteTypeId)
+        );
+        Assert.Equal(firstGraph.Nodes[0].DynamicFields[0].Data, secondGraph.Nodes[0].DynamicFields[0].Data);
     }
 
     [Fact]
     public void Capture_PreservesNegativeZeroAndDistinctNanPayloadBits()
     {
-        var negativeZero = new GraphReference(TypeId)
-        {
-            Scalar = BitConverter.UInt32BitsToSingle(0x8000_0000),
-        };
-        var firstNan = new GraphReference(TypeId)
-        {
-            Scalar = BitConverter.UInt32BitsToSingle(0x7FC0_0001),
-        };
-        var secondNan = new GraphReference(TypeId)
-        {
-            Scalar = BitConverter.UInt32BitsToSingle(0x7FC0_0002),
-        };
+        var negativeZero = new GraphReference(TypeId) { Scalar = BitConverter.UInt32BitsToSingle(0x8000_0000) };
+        var firstNan = new GraphReference(TypeId) { Scalar = BitConverter.UInt32BitsToSingle(0x7FC0_0001) };
+        var secondNan = new GraphReference(TypeId) { Scalar = BitConverter.UInt32BitsToSingle(0x7FC0_0002) };
 
-        byte[] negativeZeroBlob =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(negativeZero).Nodes[0].FixedBlob;
-        byte[] firstNanBlob =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(firstNan).Nodes[0].FixedBlob;
-        byte[] secondNanBlob =
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(secondNan).Nodes[0].FixedBlob;
+        byte[] negativeZeroBlob = new ScriptReferenceGraphCapture(EntityBits, 0)
+            .Capture(negativeZero)
+            .Nodes[0]
+            .FixedBlob;
+        byte[] firstNanBlob = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(firstNan).Nodes[0].FixedBlob;
+        byte[] secondNanBlob = new ScriptReferenceGraphCapture(EntityBits, 0).Capture(secondNan).Nodes[0].FixedBlob;
 
         Assert.Equal(0x8000_0000U, BinaryPrimitives.ReadUInt32LittleEndian(negativeZeroBlob));
         Assert.Equal(0x7FC0_0001U, BinaryPrimitives.ReadUInt32LittleEndian(firstNanBlob));
@@ -215,14 +208,17 @@ public sealed class ScriptReferenceGraphCaptureTests
         Assert.Equal(
             firstMutation.Patches.Select(static patch => patch.DetachedReplacement.ToArray()),
             secondMutation.Patches.Select(static patch => patch.DetachedReplacement.ToArray()),
-            ByteArrayEqualityComparer.Instance);
+            ByteArrayEqualityComparer.Instance
+        );
         Assert.Equal(
             firstMutation.Nodes.Select(static node => node.ConcreteTypeId),
-            secondMutation.Nodes.Select(static node => node.ConcreteTypeId));
+            secondMutation.Nodes.Select(static node => node.ConcreteTypeId)
+        );
         Assert.Equal(
             firstMutation.Nodes.Select(static node => node.FixedBlob.ToArray()),
             secondMutation.Nodes.Select(static node => node.FixedBlob.ToArray()),
-            ByteArrayEqualityComparer.Instance);
+            ByteArrayEqualityComparer.Instance
+        );
     }
 
     [Fact]
@@ -241,15 +237,11 @@ public sealed class ScriptReferenceGraphCaptureTests
         Assert.Equal(0UL, ReadRid(mutation.Patches[0].DetachedReplacement));
         Assert.Equal(
             ScriptReferenceGraphCapture.AttachedReferenceMarker | 19,
-            ReadRid(mutation.Patches[1].DetachedReplacement));
+            ReadRid(mutation.Patches[1].DetachedReplacement)
+        );
 
         var nullOnlyWriter = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
-        nullOnlyWriter.AddReferencePatch(
-            1,
-            "Only",
-            -1,
-            expectedPreviousReferenceId: 0,
-            replacement: null);
+        nullOnlyWriter.AddReferencePatch(1, "Only", -1, expectedPreviousReferenceId: 0, replacement: null);
         ScriptReferenceCapturedMutation nullOnly = nullOnlyWriter.Finish();
         Assert.Empty(nullOnly.Nodes);
         Assert.Equal(0UL, nullOnly.ExternalTableOwnerId);
@@ -280,33 +272,22 @@ public sealed class ScriptReferenceGraphCaptureTests
     {
         byte[] expected = [1, 2, 3, 4];
         var writer = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
-        writer.AddPatch(
-            1,
-            "Value",
-            expected,
-            static valueWriter =>
-                valueWriter.WriteUnmanaged(29, ScriptReferenceWireEncoding.FixedTagI32));
+        writer.AddPatch(1, "Value", expected, static valueWriter =>
+            valueWriter.WriteUnmanaged(29, ScriptReferenceWireEncoding.FixedTagI32)
+        );
         expected[0] = 99;
 
         Assert.Throws<InvalidOperationException>(() =>
-            writer.AddReferencePatch(
-                1,
-                "Value",
-                -1,
-                expectedPreviousReferenceId: 0,
-                replacement: null));
+            writer.AddReferencePatch(1, "Value", -1, expectedPreviousReferenceId: 0, replacement: null)
+        );
 
         ScriptReferenceCapturedMutation mutation = writer.Finish();
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, mutation.Patches[0].ExpectedPrevious.ToArray());
         Assert.Equal(29, BinaryPrimitives.ReadInt32LittleEndian(mutation.Patches[0].DetachedReplacement.AsSpan()));
         Assert.Throws<InvalidOperationException>(() => writer.Finish());
         Assert.Throws<InvalidOperationException>(() =>
-            writer.AddReferencePatch(
-                2,
-                "Another",
-                -1,
-                expectedPreviousReferenceId: 0,
-                replacement: null));
+            writer.AddReferencePatch(2, "Another", -1, expectedPreviousReferenceId: 0, replacement: null)
+        );
 
         var empty = new ScriptReferenceMutationWriter(EntityBits, requiredTableOwnerId: 0);
         Assert.Throws<InvalidOperationException>(() => empty.Finish());
@@ -326,15 +307,13 @@ public sealed class ScriptReferenceGraphCaptureTests
             writer.WriteFixedValue(0, 1, ScriptReferenceWireEncoding.FixedTagI32);
             writer.WriteFixedValue(0, 2, ScriptReferenceWireEncoding.FixedTagI32);
         });
-        var missing = new InvalidCaptureReference(static writer =>
-            writer.BeginPayload(TypeId, 0, [1], ["Name"]));
+        var missing = new InvalidCaptureReference(static writer => writer.BeginPayload(TypeId, 0, [1], ["Name"]));
 
         Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(duplicateBegin));
-        Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(overlap));
-        Assert.Throws<InvalidOperationException>(() =>
-            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(missing));
+            new ScriptReferenceGraphCapture(EntityBits, 0).Capture(duplicateBegin)
+        );
+        Assert.Throws<InvalidOperationException>(() => new ScriptReferenceGraphCapture(EntityBits, 0).Capture(overlap));
+        Assert.Throws<InvalidOperationException>(() => new ScriptReferenceGraphCapture(EntityBits, 0).Capture(missing));
     }
 
     private static ulong ReadRid(byte[] blob, int offset) =>
@@ -343,9 +322,7 @@ public sealed class ScriptReferenceGraphCaptureTests
     private static ulong ReadRid(System.Collections.Immutable.ImmutableArray<byte> bytes) =>
         BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan());
 
-    private static ulong ReadRid(
-        System.Collections.Immutable.ImmutableArray<byte> bytes,
-        int offset) =>
+    private static ulong ReadRid(System.Collections.Immutable.ImmutableArray<byte> bytes, int offset) =>
         BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset, sizeof(ulong)));
 
     private class GraphReference : IAcaciaReferenceObject
@@ -383,13 +360,11 @@ public sealed class ScriptReferenceGraphCaptureTests
                 static (valueWriter, value) =>
                     valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32),
                 static (valueWriter, value) =>
-                    valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32));
-            writer.WriteDynamicSet(
-                5,
-                "Set",
-                SetValues,
-                static (valueWriter, value) =>
-                    valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32));
+                    valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32)
+            );
+            writer.WriteDynamicSet(5, "Set", SetValues, static (valueWriter, value) =>
+                valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32)
+            );
             writer.WriteDynamicString(6, "Text", null);
         }
 
@@ -406,7 +381,8 @@ public sealed class ScriptReferenceGraphCaptureTests
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
+            ulong layoutId
+        )
         {
             _attachment = _attachment.Bind(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         }
@@ -416,7 +392,8 @@ public sealed class ScriptReferenceGraphCaptureTests
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
+            ulong layoutId
+        )
         {
             _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         }
@@ -432,8 +409,7 @@ public sealed class ScriptReferenceGraphCaptureTests
             _capture = capture;
         }
 
-        public override void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
-            _capture(writer);
+        public override void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) => _capture(writer);
     }
 
     private sealed class DictionaryGraphReference : GraphReference
@@ -457,7 +433,8 @@ public sealed class ScriptReferenceGraphCaptureTests
                 Values,
                 static (valueWriter, value) =>
                     valueWriter.WriteUnmanaged(value, ScriptReferenceWireEncoding.FixedTagI32),
-                static (valueWriter, value) => valueWriter.WriteReference(value));
+                static (valueWriter, value) => valueWriter.WriteReference(value)
+            );
         }
     }
 

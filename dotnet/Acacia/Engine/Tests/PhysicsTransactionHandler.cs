@@ -1,14 +1,13 @@
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class PhysicsTransactionHandler : AcaciaScript,
-    IHandle<CollisionEvent3D>,
-    IHandle<TriggerEvent3D>
+internal sealed partial class PhysicsTransactionHandler
+    : AcaciaScript,
+        IHandle<CollisionEvent3D>,
+        IHandle<TriggerEvent3D>
 {
     private readonly Action _execute = static () => { };
 
-    internal PhysicsTransactionHandler()
-    {
-    }
+    internal PhysicsTransactionHandler() { }
 
     internal PhysicsTransactionHandler(Action execute)
     {

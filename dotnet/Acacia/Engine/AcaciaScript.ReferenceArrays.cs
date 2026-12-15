@@ -3,8 +3,8 @@ using Acacia.Shared;
 
 namespace Acacia.Engine;
 
-public abstract partial class AcaciaScript {
-
+public abstract partial class AcaciaScript
+{
     /// <summary>Decode the length-prefixed string wire format; a <c>-1</c> prefix is null.</summary>
     private static string? DecodeStringPayload(byte[] payload)
     {
@@ -58,7 +58,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.</summary>
-    protected AssetRef<T> ReadArrayElementAssetRef<T>(uint fieldId, string name, int index) where T : Asset
+    protected AssetRef<T> ReadArrayElementAssetRef<T>(uint fieldId, string name, int index)
+        where T : Asset
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -68,11 +69,7 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Overwrite one <see cref="AssetRef{T}"/> element, restamping the field.</summary>
-    protected void WriteArrayElementAssetRef<T>(
-        uint fieldId,
-        string name,
-        int index,
-        AssetRef<T> value)
+    protected void WriteArrayElementAssetRef<T>(uint fieldId, string name, int index, AssetRef<T> value)
         where T : Asset
     {
         if (!ScriptThread.IsCurrent)
@@ -82,7 +79,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Read one node-reference element, resolving the live node; empty/dead/mismatch is <c>null</c>.</summary>
-    protected T? ReadArrayElementNode<T>(uint fieldId, string name, int index) where T : Node
+    protected T? ReadArrayElementNode<T>(uint fieldId, string name, int index)
+        where T : Node
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -100,11 +98,17 @@ public abstract partial class AcaciaScript {
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
-            fieldId, name, index, ArrayElementNodeRefTag, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+            fieldId,
+            name,
+            index,
+            ArrayElementNodeRefTag,
+            node is { IsAlive: true } ? node.Id.Value : Guid.Empty
+        );
     }
 
     /// <summary>Read one component-reference element via the owning node; empty/dead/missing is <c>null</c>.</summary>
-    protected T? ReadArrayElementComponent<T>(uint fieldId, string name, int index) where T : Component
+    protected T? ReadArrayElementComponent<T>(uint fieldId, string name, int index)
+        where T : Component
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -118,21 +122,23 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).</summary>
-    protected void WriteArrayElementComponentRef(
-        uint fieldId,
-        string name,
-        int index,
-        Component? component)
+    protected void WriteArrayElementComponentRef(uint fieldId, string name, int index, Component? component)
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
-            fieldId, name, index, ArrayElementNodeRefTag, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+            fieldId,
+            name,
+            index,
+            ArrayElementNodeRefTag,
+            component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty
+        );
     }
 
     /// <summary>Replace a whole <see cref="AssetRef{T}"/> array field, restamping the field.</summary>
-    protected void WriteArrayAssetRefValue<T>(uint fieldId, string name, AssetRef<T>[]? value) where T : Asset
+    protected void WriteArrayAssetRefValue<T>(uint fieldId, string name, AssetRef<T>[]? value)
+        where T : Asset
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -212,34 +218,33 @@ public abstract partial class AcaciaScript {
     /// instance (after an ALC hot-reload, or a clone) starts with a null cache and
     /// re-binds lazily, so the shim never outlives the instance it is bound to.
     /// </summary>
-    protected AcaciaScriptList<T> CreateListShim<T>(
-        uint fieldId,
-        string name,
-        byte elementTag,
-        bool isStringElement)
-        => new AcaciaScriptList<T>(this, fieldId, name, elementTag, isStringElement);
+    protected AcaciaScriptList<T> CreateListShim<T>(uint fieldId, string name, byte elementTag, bool isStringElement) =>
+        new AcaciaScriptList<T>(this, fieldId, name, elementTag, isStringElement);
 
     protected AcaciaScriptList<T> CreateAggregateListShim<T>(
         uint fieldId,
         string name,
         Func<T, byte[]> encode,
-        Func<byte[], T> decode)
-        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
+        Func<byte[], T> decode
+    ) => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
 
     protected AcaciaScriptList<T> CreateSerializedReferenceListShim<T>(uint fieldId, string name)
-        where T : class
-        => new(
+        where T : class =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            ScriptCollectionCodec<T>.CreateReferenceRid());
+            ScriptCollectionCodec<T>.CreateReferenceRid()
+        );
 
     protected void WriteWholeSerializedReferenceList<T>(
         uint fieldId,
         string name,
-        System.Collections.Generic.List<T>? value)
-        where T : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        System.Collections.Generic.List<T>? value
+    )
+        where T : class =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeList(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
     protected T? ReadSerializedReferenceArrayElement<T>(uint fieldId, string name, int index)
@@ -247,42 +252,33 @@ public abstract partial class AcaciaScript {
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
-        return ScriptReferenceCollectionStorageBackend.For(this)
-            .ReadReferenceArrayElement<T>(fieldId, name, index);
+        return ScriptReferenceCollectionStorageBackend.For(this).ReadReferenceArrayElement<T>(fieldId, name, index);
     }
 
-    protected void WriteSerializedReferenceArrayElement<T>(
-        uint fieldId,
-        string name,
-        int index,
-        T? value)
-        where T : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
-            .WriteReferenceArrayElement(fieldId, name, index, value);
+    protected void WriteSerializedReferenceArrayElement<T>(uint fieldId, string name, int index, T? value)
+        where T : class =>
+        ScriptReferenceCollectionStorageBackend.For(this).WriteReferenceArrayElement(fieldId, name, index, value);
 
     protected void WriteWholeSerializedReferenceArray<T>(uint fieldId, string name, T[]? value)
-        where T : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
-            .ReplaceWholeReferenceArray(fieldId, name, value);
+        where T : class =>
+        ScriptReferenceCollectionStorageBackend.For(this).ReplaceWholeReferenceArray(fieldId, name, value);
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateSerializedReferenceDictionaryValueShim<TKey, TValue>(
         uint fieldId,
         string name,
         byte keyTag,
         Func<TKey, byte[]>? encodeKey,
-        Func<byte[], TKey>? decodeKey)
+        Func<byte[], TKey>? decodeKey
+    )
         where TKey : notnull
-        where TValue : class
-        => new(
+        where TValue : class =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            CreateCollectionRoleCodec(
-                keyTag,
-                encodeKey,
-                decodeKey,
-                isHashRole: true),
-            ScriptCollectionCodec<TValue>.CreateReferenceRid());
+            CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+            ScriptCollectionCodec<TValue>.CreateReferenceRid()
+        );
 
     protected void WriteWholeSerializedReferenceDictionary<TKey, TValue>(
         uint fieldId,
@@ -290,66 +286,68 @@ public abstract partial class AcaciaScript {
         byte keyTag,
         Func<TKey, byte[]>? encodeKey,
         Func<byte[], TKey>? decodeKey,
-        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        System.Collections.Generic.Dictionary<TKey, TValue>? value
+    )
         where TKey : notnull
-        where TValue : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        where TValue : class =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeDictionary(
                 fieldId,
                 name,
                 value,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                ScriptCollectionCodec<TValue>.CreateReferenceRid());
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                ScriptCollectionCodec<TValue>.CreateReferenceRid()
+            );
 
     protected AcaciaScriptHashSet<T> CreateSerializedReferenceHashSetShim<T>(uint fieldId, string name)
-        where T : class
-        => new(
+        where T : class =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            ScriptCollectionCodec<T>.CreateReferenceRid());
+            ScriptCollectionCodec<T>.CreateReferenceRid()
+        );
 
     protected void WriteWholeSerializedReferenceHashSet<T>(
         uint fieldId,
         string name,
-        System.Collections.Generic.HashSet<T>? value)
-        where T : class
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        System.Collections.Generic.HashSet<T>? value
+    )
+        where T : class =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeSet(fieldId, name, value, ScriptCollectionCodec<T>.CreateReferenceRid());
 
     protected int ReadReferenceAggregateArrayLength<T>(
         uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReadArrayLength(
                 fieldId,
                 name,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: false));
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+            );
 
     protected T ReadReferenceAggregateArrayElement<T>(
         uint fieldId,
         string name,
         int index,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReadArrayElement(
                 fieldId,
                 name,
                 index,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: false));
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+            );
 
     protected void WriteReferenceAggregateArrayElement<T>(
         uint fieldId,
@@ -357,31 +355,31 @@ public abstract partial class AcaciaScript {
         int index,
         T value,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .WriteArrayElement(
                 fieldId,
                 name,
                 index,
                 value,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: false));
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+            );
 
     protected void WriteWholeReferenceAggregateArray<T>(
         uint fieldId,
         string name,
         T[]? value,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeArray(
                 fieldId,
                 name,
                 value,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: false));
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+            );
 }

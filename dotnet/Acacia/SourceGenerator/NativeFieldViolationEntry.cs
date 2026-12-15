@@ -16,7 +16,8 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(NativeFieldViolationEntry? other)
         {
-            if (other is null) return false;
+            if (other is null)
+                return false;
             return FieldName == other.FieldName && TypeName == other.TypeName;
         }
 

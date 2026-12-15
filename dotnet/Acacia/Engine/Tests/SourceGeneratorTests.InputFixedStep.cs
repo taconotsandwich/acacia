@@ -47,11 +47,13 @@ internal static class Consumer
 }
 """,
             out ImmutableArray<Diagnostic> diagnostics,
-            new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset));
+            new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset)
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA801");
         INamedTypeSymbol frame = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame")
+        );
         Assert.Equal(TypeKind.Struct, frame.TypeKind);
         Assert.True(frame.IsReadOnly);
         Assert.True(frame.IsUnmanagedType);
@@ -59,19 +61,25 @@ internal static class Consumer
         IMethodSymbol constructor = Assert.Single(frame.InstanceConstructors, c => c.Parameters.Length > 0);
         Assert.Equal(
             new[] { "tick uint", "fixed InputButtonState", "jump InputButtonState", "move Vector2", "throttle float" },
-            constructor.Parameters.Select(p => $"{p.Name} {p.Type.Name switch { "UInt32" => "uint", "Single" => "float", var name => name }}"));
+            constructor.Parameters.Select(p =>
+                $"{p.Name} {p.Type.Name switch { "UInt32" => "uint", "Single" => "float", var name => name }}"
+            )
+        );
         Assert.Equal(
             new[] { "Tick", "Fixed", "Jump", "Move", "Throttle" },
-            frame.GetMembers().OfType<IPropertySymbol>().Select(p => p.Name));
+            frame.GetMembers().OfType<IPropertySymbol>().Select(p => p.Name)
+        );
 
         INamedTypeSymbol handler = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrameHandler"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrameHandler")
+        );
         IParameterSymbol frameParameter = Assert.Single(handler.DelegateInvokeMethod!.Parameters);
         Assert.Equal(RefKind.In, frameParameter.RefKind);
         Assert.True(SymbolEqualityComparer.Default.Equals(frame, frameParameter.Type));
 
         INamedTypeSymbol actions = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions")
+        );
         IEventSymbol fixedStep = Assert.Single(actions.GetMembers("FixedStep").OfType<IEventSymbol>());
         Assert.True(SymbolEqualityComparer.Default.Equals(handler, fixedStep.Type));
         Assert.Equal(Accessibility.Public, fixedStep.DeclaredAccessibility);
@@ -84,26 +92,32 @@ internal static class Consumer
         string enginePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "InputOnly", "Acacia.Engine.dll");
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputOnlyFrameConsumer",
-            [CSharpSyntaxTree.ParseText("""
-                using Acacia.Engine;
-                using Demo;
+            [
+                CSharpSyntaxTree.ParseText(
+                    """
+                    using Acacia.Engine;
+                    using Demo;
 
-                public static class Consumer
-                {
-                    public static bool ReadFrame()
+                    public static class Consumer
                     {
-                        var frame = new PlayerControls.GameplayFrame(7u, default, new InputButtonState(true, 1, false),
-                            System.Numerics.Vector2.UnitX, 0.5f);
-                        return frame.Tick == 7u && frame.Jump.IsPressed && frame.Throttle == 0.5f;
-                    }
+                        public static bool ReadFrame()
+                        {
+                            var frame = new PlayerControls.GameplayFrame(7u, default, new InputButtonState(true, 1, false),
+                                System.Numerics.Vector2.UnitX, 0.5f);
+                            return frame.Tick == 7u && frame.Jump.IsPressed && frame.Throttle == 0.5f;
+                        }
 
-                    public static void Subscribe(
-                        PlayerControls controls, PlayerControls.GameplayFrameHandler handler) =>
-                        controls.Gameplay.FixedStep += handler;
-                }
-                """, cancellationToken: cancellationToken)],
+                        public static void Subscribe(
+                            PlayerControls controls, PlayerControls.GameplayFrameHandler handler) =>
+                            controls.Gameplay.FixedStep += handler;
+                    }
+                    """,
+                    cancellationToken: cancellationToken
+                ),
+            ],
             TrustedPlatformReferences.Framework.Append(MetadataReference.CreateFromFile(enginePath)),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         Assert.NotNull(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
         Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter"));
         Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardReader"));
@@ -115,15 +129,20 @@ internal static class Consumer
                 new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset),
                 new InMemoryAdditionalText("/engine/input/Keyboard.acaciadata", DiagnosticKeyboardLayout),
             ],
-            optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
-            {
-                ["build_property.RootNamespace"] = "Demo",
-            }));
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(
+                new Dictionary<string, string> { ["build_property.RootNamespace"] = "Demo" }
+            )
+        );
         driver.RunGeneratorsAndUpdateCompilation(
-            compilation, out Compilation output, out var diagnostics, cancellationToken);
+            compilation,
+            out Compilation output,
+            out var diagnostics,
+            cancellationToken
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         INamedTypeSymbol frame = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame")
+        );
         Assert.Empty(frame.GetMembers("WriteRpc"));
         Assert.Empty(frame.GetMembers("ReadRpc"));
 
@@ -149,7 +168,8 @@ internal static class Consumer
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MissingPackageConsumer",
             references: TrustedPlatformReferences.Framework,
-            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [
                 new InputActionsGenerator().AsSourceGenerator(),
@@ -160,17 +180,27 @@ internal static class Consumer
             [
                 new InMemoryAdditionalText("/project/PlayerControls.acaciadata", GameplayJumpAsset),
                 new InMemoryAdditionalText("/project/settings/project/input.acaciadata", "[input.schemes.Keyboard]"),
-                new InMemoryAdditionalText("/project/Surface.acaciadata",
-                    "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\""),
-                new InMemoryAdditionalText("/project/Face.acaciadata",
-                    "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\""),
-            ]);
+                new InMemoryAdditionalText(
+                    "/project/Surface.acaciadata",
+                    "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\""
+                ),
+                new InMemoryAdditionalText(
+                    "/project/Face.acaciadata",
+                    "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\""
+                ),
+            ]
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
-            compilation, out Compilation output, out var diagnostics, cancellationToken);
+            compilation,
+            out Compilation output,
+            out var diagnostics,
+            cancellationToken
+        );
 
         Assert.Empty(driver.GetRunResult().GeneratedTrees);
         Assert.DoesNotContain(output.GetDiagnostics(cancellationToken), d => d.Severity == DiagnosticSeverity.Error);
-        Assert.Collection(diagnostics.OrderBy(d => d.Id).ThenBy(d => d.GetMessage(), StringComparer.Ordinal),
+        Assert.Collection(
+            diagnostics.OrderBy(d => d.Id).ThenBy(d => d.GetMessage(), StringComparer.Ordinal),
             d => Assert.Contains("acacia-rendering3d", d.GetMessage()),
             d =>
             {
@@ -178,7 +208,8 @@ internal static class Consumer
                 Assert.Contains("acacia-rendering3d", d.GetMessage());
             },
             d => Assert.Contains("acacia-input", d.GetMessage()),
-            d => Assert.Contains("acacia-input", d.GetMessage()));
+            d => Assert.Contains("acacia-input", d.GetMessage())
+        );
     }
 
     [Theory]
@@ -192,7 +223,9 @@ internal static class Consumer
     [InlineData("jump", "Button", "constructor parameter 'jump'")]
     public void MapThatCannotFormAFrameHasNoFixedStepEventAndSaysWhy(string action, string type, string reason)
     {
-        string asset = GameplayJumpAsset + $"""
+        string asset =
+            GameplayJumpAsset
+            + $"""
 
 [maps.Gameplay.actions.{action}]
 type = "{type}"
@@ -205,10 +238,12 @@ type = "Button"
             "Demo",
             "internal static class Consumer { }",
             out ImmutableArray<Diagnostic> diagnostics,
-            new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", asset));
+            new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", asset)
+        );
 
         INamedTypeSymbol actions = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions")
+        );
         Assert.Empty(actions.GetMembers("FixedStep").OfType<IEventSymbol>());
         Assert.Null(output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrameHandler"));
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+MenuFrame"));

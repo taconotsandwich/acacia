@@ -11,7 +11,8 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool inheritedView = false)
+            bool inheritedView = false
+        )
         {
             // A base's fields come first, so every type deriving from it keeps them at the
             // offsets and field IDs the base's woven accessors bake. A base in another assembly
@@ -23,43 +24,48 @@ namespace Acacia.SourceGenerator
                     inherited.Property.Type,
                     inherited.Property.Name,
                     new[] { inherited.Property.Name },
-                    inherited.Default);
+                    inherited.Default
+                );
                 if (wovenField != null)
                     fixedNativeFields.Add(wovenField);
             }
             IAssemblySymbol consumer = compilation.Assembly;
             foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst: true, inheritedView))
             {
-                ReferenceContractInfo? referenceContract =
-                    referenceBuilder?.AnalyzeField(field);
+                ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
                     continue;
 
-                if (referenceContract == null &&
-                    field.Type is INamedTypeSymbol aggregateType &&
-                    IsSerializableAggregateType(field.Type))
+                if (
+                    referenceContract == null
+                    && field.Type is INamedTypeSymbol aggregateType
+                    && IsSerializableAggregateType(field.Type)
+                )
                 {
-                    if (TryAnalyzeAggregateType(
-                        consumer,
-                        aggregateType,
-                        collectionRole: false,
-                        field.Name,
-                        out List<AggregateLeafInfo> aggregateLeaves,
-                        out _,
-                        referenceBuilder))
+                    if (
+                        TryAnalyzeAggregateType(
+                            consumer,
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out List<AggregateLeafInfo> aggregateLeaves,
+                            out _,
+                            referenceBuilder
+                        )
+                    )
                     {
-                        IReadOnlyDictionary<string, FieldDefaultInfo> defaults =
-                            GetAggregateLeafDefaults(field, aggregateLeaves, compilation);
+                        IReadOnlyDictionary<string, FieldDefaultInfo> defaults = GetAggregateLeafDefaults(
+                            field,
+                            aggregateLeaves,
+                            compilation
+                        );
                         foreach (AggregateLeafInfo leaf in aggregateLeaves)
                         {
                             bool isDirectReferenceLeaf =
-                                leaf.FieldInfo.ReferenceContract != null &&
-                                IsDirectReferenceFieldType(leaf.Field.Type);
+                                leaf.FieldInfo.ReferenceContract != null && IsDirectReferenceFieldType(leaf.Field.Type);
                             if (!IsFixedNativeField(leaf.Field) && !isDirectReferenceLeaf)
                                 continue;
-                            string[] memberPath = new[] { field.Name }
-                                .Concat(leaf.RelativePath)
-                                .ToArray();
+                            string[] memberPath = new[] { field.Name }.Concat(leaf.RelativePath).ToArray();
                             string canonicalName = string.Join(".", memberPath);
                             FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
                             FixedNativeFieldInfo? flattened = CreateFixedNativeFieldInfo(
@@ -67,12 +73,13 @@ namespace Acacia.SourceGenerator
                                 canonicalName,
                                 memberPath,
                                 leafDefault,
-                                referenceContract: isDirectReferenceLeaf
-                                    ? leaf.FieldInfo.ReferenceContract
-                                    : null);
+                                referenceContract: isDirectReferenceLeaf ? leaf.FieldInfo.ReferenceContract : null
+                            );
                             if (flattened != null)
                             {
-                                flattened.SetFormerNames(FormerPaths(new[] { field }.Concat(leaf.PathFields).ToArray()));
+                                flattened.SetFormerNames(
+                                    FormerPaths(new[] { field }.Concat(leaf.PathFields).ToArray())
+                                );
                                 fixedNativeFields.Add(flattened);
                             }
                         }
@@ -83,15 +90,14 @@ namespace Acacia.SourceGenerator
                 FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
 
                 ReferenceContractInfo? fixedReferenceContract =
-                    referenceContract != null && IsDirectReferenceFieldType(field.Type)
-                        ? referenceContract
-                        : null;
+                    referenceContract != null && IsDirectReferenceFieldType(field.Type) ? referenceContract : null;
                 FixedNativeFieldInfo? directNative = CreateFixedNativeFieldInfo(
                     field.Type,
                     field.Name,
                     new[] { field.Name },
                     fieldDefault,
-                    fixedReferenceContract);
+                    fixedReferenceContract
+                );
                 if (directNative != null)
                 {
                     directNative.SetFormerNames(FormerPaths(new[] { field }));
@@ -110,7 +116,8 @@ namespace Acacia.SourceGenerator
             string name,
             IReadOnlyList<string> memberPath,
             FieldDefaultInfo fieldDefault,
-            ReferenceContractInfo? referenceContract = null)
+            ReferenceContractInfo? referenceContract = null
+        )
         {
             string codeTypeName = fieldType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullTypeName = fieldType.ClrName();
@@ -124,7 +131,8 @@ namespace Acacia.SourceGenerator
                     defaultValueJson: "null",
                     memberPath: memberPath,
                     referenceContract: referenceContract,
-                    referenceTypeName: codeTypeName);
+                    referenceTypeName: codeTypeName
+                );
             }
 
             if (TryGetAssetRefType(fieldType, out _, out _))
@@ -135,7 +143,8 @@ namespace Acacia.SourceGenerator
                     assetRefTypeName: codeTypeName,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
-                    memberPath: memberPath);
+                    memberPath: memberPath
+                );
             }
 
             if (IsNodeType(fieldType))
@@ -145,7 +154,8 @@ namespace Acacia.SourceGenerator
                     "nodeRef",
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
-                    memberPath: memberPath);
+                    memberPath: memberPath
+                );
             }
 
             if (fieldType is INamedTypeSymbol componentType && GeneratorTypes.InheritsFrom(componentType, "Component"))
@@ -156,14 +166,17 @@ namespace Acacia.SourceGenerator
                     refComponentTypeName: codeTypeName,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
-                    memberPath: memberPath);
+                    memberPath: memberPath
+                );
             }
 
-            if (fieldType.TypeKind == TypeKind.Enum && fieldType is INamedTypeSymbol enumType &&
-                enumType.EnumUnderlyingType != null)
+            if (
+                fieldType.TypeKind == TypeKind.Enum
+                && fieldType is INamedTypeSymbol enumType
+                && enumType.EnumUnderlyingType != null
+            )
             {
-                string underlyingName = enumType.EnumUnderlyingType
-                    .ClrName();
+                string underlyingName = enumType.EnumUnderlyingType.ClrName();
                 if (SupportedFixedNativeTypes.TryGetValue(underlyingName, out string? mappedName))
                 {
                     return new FixedNativeFieldInfo(
@@ -173,7 +186,8 @@ namespace Acacia.SourceGenerator
                         isEnum: true,
                         hasInitializer: fieldDefault.HasInitializer,
                         defaultValueJson: fieldDefault.DefaultValueJson,
-                        memberPath: memberPath);
+                        memberPath: memberPath
+                    );
                 }
             }
 
@@ -184,7 +198,8 @@ namespace Acacia.SourceGenerator
                     mapped,
                     hasInitializer: fieldDefault.HasInitializer,
                     defaultValueJson: fieldDefault.DefaultValueJson,
-                    memberPath: memberPath);
+                    memberPath: memberPath
+                );
             }
 
             return null;
@@ -194,42 +209,49 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool baseFirst = false)
+            bool baseFirst = false
+        )
         {
             List<SerializableFieldInfo> dynamicFields = new List<SerializableFieldInfo>();
             IAssemblySymbol consumer = compilation.Assembly;
             foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
             {
-                ReferenceContractInfo? referenceContract =
-                    referenceBuilder?.AnalyzeField(field);
+                ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
                     continue;
 
-                if (referenceContract == null &&
-                    field.Type is INamedTypeSymbol aggregateType &&
-                    IsSerializableAggregateType(field.Type))
+                if (
+                    referenceContract == null
+                    && field.Type is INamedTypeSymbol aggregateType
+                    && IsSerializableAggregateType(field.Type)
+                )
                 {
-                    if (TryAnalyzeAggregateType(
-                        consumer,
-                        aggregateType,
-                        collectionRole: false,
-                        field.Name,
-                        out List<AggregateLeafInfo> aggregateLeaves,
-                        out _,
-                        referenceBuilder))
+                    if (
+                        TryAnalyzeAggregateType(
+                            consumer,
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out List<AggregateLeafInfo> aggregateLeaves,
+                            out _,
+                            referenceBuilder
+                        )
+                    )
                     {
-                        IReadOnlyDictionary<string, FieldDefaultInfo> defaults =
-                            GetAggregateLeafDefaults(field, aggregateLeaves, compilation);
+                        IReadOnlyDictionary<string, FieldDefaultInfo> defaults = GetAggregateLeafDefaults(
+                            field,
+                            aggregateLeaves,
+                            compilation
+                        );
                         foreach (AggregateLeafInfo leaf in aggregateLeaves)
                         {
                             if (IsFixedNativeField(leaf.Field))
                                 continue;
-                            string[] memberPath = new[] { field.Name }
-                                .Concat(leaf.RelativePath)
-                                .ToArray();
+                            string[] memberPath = new[] { field.Name }.Concat(leaf.RelativePath).ToArray();
                             string canonicalName = string.Join(".", memberPath);
                             string leafCodeTypeName = leaf.Field.Type.ToDisplayString(
-                                SymbolDisplayFormat.FullyQualifiedFormat);
+                                SymbolDisplayFormat.FullyQualifiedFormat
+                            );
                             string leafFullTypeName = leaf.Field.Type.ClrName();
                             SerializableFieldInfo? flattened = ClassifySerializableField(
                                 consumer,
@@ -239,7 +261,8 @@ namespace Acacia.SourceGenerator
                                 leaf.Field.Type,
                                 depth: 0,
                                 referenceContract: leaf.FieldInfo.ReferenceContract,
-                                referenceBuilder: referenceBuilder);
+                                referenceBuilder: referenceBuilder
+                            );
                             if (flattened == null || !IsNativeBackedDynamicField(flattened))
                                 continue;
                             FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
@@ -248,7 +271,8 @@ namespace Acacia.SourceGenerator
                             flattened.SetDefaultValue(
                                 leafDefault.HasInitializer,
                                 leafDefault.DefaultValueJson,
-                                leafDefault.DescriptorDefaultValueJson);
+                                leafDefault.DescriptorDefaultValueJson
+                            );
                             dynamicFields.Add(flattened);
                         }
                     }
@@ -268,14 +292,16 @@ namespace Acacia.SourceGenerator
                     fullTypeName,
                     field.Type,
                     referenceContract: referenceContract,
-                    referenceBuilder: referenceBuilder);
+                    referenceBuilder: referenceBuilder
+                );
                 if (info != null && IsNativeBackedDynamicField(info))
                 {
                     FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
                     info.SetDefaultValue(
                         fieldDefault.HasInitializer,
                         fieldDefault.DefaultValueJson,
-                        fieldDefault.DescriptorDefaultValueJson);
+                        fieldDefault.DescriptorDefaultValueJson
+                    );
                     info.SetFormerNames(FormerPaths(new[] { field }));
                     dynamicFields.Add(info);
                 }
@@ -287,24 +313,28 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool baseFirst = false)
+            bool baseFirst = false
+        )
         {
             var aggregateFields = new List<AggregateFieldInfo>();
             var seenPaths = new HashSet<string>(StringComparer.Ordinal);
             IAssemblySymbol consumer = compilation.Assembly;
             foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
             {
-                if (HasReferenceAttribute(field) ||
-                    field.Type is not INamedTypeSymbol aggregateType ||
-                    !IsSerializableAggregateType(field.Type) ||
-                    !TryAnalyzeAggregateType(
+                if (
+                    HasReferenceAttribute(field)
+                    || field.Type is not INamedTypeSymbol aggregateType
+                    || !IsSerializableAggregateType(field.Type)
+                    || !TryAnalyzeAggregateType(
                         consumer,
                         aggregateType,
                         collectionRole: false,
                         field.Name,
                         out _,
                         out _,
-                        referenceBuilder))
+                        referenceBuilder
+                    )
+                )
                 {
                     continue;
                 }
@@ -315,7 +345,8 @@ namespace Acacia.SourceGenerator
                     seenPaths,
                     aggregateType,
                     new List<string> { field.Name },
-                    referenceBuilder);
+                    referenceBuilder
+                );
             }
             return aggregateFields;
         }
@@ -333,12 +364,14 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             IAssemblySymbol consumer,
             bool baseFirst = false,
-            bool inheritedView = false)
+            bool inheritedView = false
+        )
         {
             List<IFieldSymbol> fields = GeneratorFields.Collect(symbol, consumer, IsOwnerHierarchyRoot, baseFirst);
             fields.RemoveAll(field =>
-                !(inheritedView ? IsReachableFromDerived(field) : IsReachableFromOwner(symbol, field)) ||
-                GeneratorFields.FindHidingField(symbol, field) != null);
+                !(inheritedView ? IsReachableFromDerived(field) : IsReachableFromOwner(symbol, field))
+                || GeneratorFields.FindHidingField(symbol, field) != null
+            );
             return fields;
         }
 
@@ -356,7 +389,11 @@ namespace Acacia.SourceGenerator
 
         private static IEnumerable<INamedTypeSymbol> SerializableOwnerHierarchy(INamedTypeSymbol symbol)
         {
-            for (INamedTypeSymbol? current = symbol; current != null && !IsOwnerHierarchyRoot(current); current = current.BaseType)
+            for (
+                INamedTypeSymbol? current = symbol;
+                current != null && !IsOwnerHierarchyRoot(current);
+                current = current.BaseType
+            )
                 yield return current;
         }
 
@@ -366,37 +403,36 @@ namespace Acacia.SourceGenerator
             HashSet<string> seenPaths,
             INamedTypeSymbol aggregateType,
             List<string> memberPath,
-            ReferenceModelBuilder? referenceBuilder)
+            ReferenceModelBuilder? referenceBuilder
+        )
         {
             string canonicalName = string.Join(".", memberPath);
             if (seenPaths.Add(canonicalName))
             {
-                aggregateFields.Add(new AggregateFieldInfo(
-                    canonicalName,
-                    memberPath.ToArray(),
-                    aggregateType.ClrName(),
-                    aggregateType.IsValueType));
+                aggregateFields.Add(
+                    new AggregateFieldInfo(
+                        canonicalName,
+                        memberPath.ToArray(),
+                        aggregateType.ClrName(),
+                        aggregateType.IsValueType
+                    )
+                );
             }
 
             foreach (IFieldSymbol field in GetSerializableAggregateFields(consumer, aggregateType))
             {
-                if (HasReferenceAttribute(field) ||
-                    field.Type is not INamedTypeSymbol nestedType ||
-                    !IsSerializableAggregateType(field.Type))
+                if (
+                    HasReferenceAttribute(field)
+                    || field.Type is not INamedTypeSymbol nestedType
+                    || !IsSerializableAggregateType(field.Type)
+                )
                 {
                     continue;
                 }
                 memberPath.Add(field.Name);
-                AddAggregateFieldInfos(
-                    consumer,
-                    aggregateFields,
-                    seenPaths,
-                    nestedType,
-                    memberPath,
-                    referenceBuilder);
+                AddAggregateFieldInfos(consumer, aggregateFields, seenPaths, nestedType, memberPath, referenceBuilder);
                 memberPath.RemoveAt(memberPath.Count - 1);
             }
         }
-
     }
 }

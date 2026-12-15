@@ -10,23 +10,22 @@ public static partial class ScriptReferenceRuntime
     public static string? ReadReferenceObjectDynamicString(
         IAcaciaReferenceObject source,
         uint fieldId,
-        string fieldName)
-        => ScriptReferenceCollectionStorageBackend.For(source).ReadDynamicValue(
-            fieldId,
-            fieldName,
-            ScriptCollectionCodec<string>.CreateValue(13));
+        string fieldName
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
+            .ReadDynamicValue(fieldId, fieldName, ScriptCollectionCodec<string>.CreateValue(13));
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectDynamicString(
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,
-        string? value)
-        => ScriptReferenceCollectionStorageBackend.For(source).WriteDynamicValue(
-            fieldId,
-            fieldName,
-            value!,
-            ScriptCollectionCodec<string>.CreateValue(13));
+        string? value
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
+            .WriteDynamicValue(fieldId, fieldName, value!, ScriptCollectionCodec<string>.CreateValue(13));
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static int ReadReferenceObjectArrayLength<T>(
@@ -35,13 +34,15 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadArrayLength(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    elementTag, encodeElement, decodeElement, isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static T ReadReferenceObjectArrayElement<T>(
@@ -51,14 +52,16 @@ public static partial class ScriptReferenceRuntime
         int index,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadArrayElement(
                 fieldId,
                 fieldName,
                 index,
-                CreateCollectionRoleCodec(
-                    elementTag, encodeElement, decodeElement, isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectArrayElement<T>(
@@ -69,15 +72,17 @@ public static partial class ScriptReferenceRuntime
         T value,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .WriteArrayElement(
                 fieldId,
                 fieldName,
                 index,
                 value,
-                CreateCollectionRoleCodec(
-                    elementTag, encodeElement, decodeElement, isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectArray<T>(
@@ -87,14 +92,16 @@ public static partial class ScriptReferenceRuntime
         T[]? value,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeArray(
                 fieldId,
                 fieldName,
                 value,
-                CreateCollectionRoleCodec(
-                    elementTag, encodeElement, decodeElement, isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static T[]? ReadReferenceObjectArraySnapshot<T>(
@@ -103,16 +110,15 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeArray(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    elementTag,
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static List<T>? ReadReferenceObjectListSnapshot<T>(
@@ -121,44 +127,37 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeList(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    elementTag,
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static Dictionary<TKey, TValue>?
-        ReadReferenceObjectDictionarySnapshot<TKey, TValue>(
-            IAcaciaReferenceObject source,
-            uint fieldId,
-            string fieldName,
-            byte keyTag,
-            byte valueTag,
-            Func<TKey, byte[]>? encodeKey,
-            Func<byte[], TKey>? decodeKey,
-            Func<TValue, byte[]>? encodeValue,
-            Func<byte[], TValue>? decodeValue)
-        where TKey : notnull
-        => ScriptReferenceCollectionStorageBackend.For(source)
+    public static Dictionary<TKey, TValue>? ReadReferenceObjectDictionarySnapshot<TKey, TValue>(
+        IAcaciaReferenceObject source,
+        uint fieldId,
+        string fieldName,
+        byte keyTag,
+        byte valueTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        Func<TValue, byte[]>? encodeValue,
+        Func<byte[], TValue>? decodeValue
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeDictionary(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                CreateCollectionRoleCodec(
-                    valueTag,
-                    encodeValue,
-                    decodeValue,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                CreateCollectionRoleCodec(valueTag, encodeValue, decodeValue, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static HashSet<T>? ReadReferenceObjectHashSetSnapshot<T>(
@@ -167,16 +166,15 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeSet(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    elementTag,
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: true));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: true)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectList<T>(
@@ -186,17 +184,16 @@ public static partial class ScriptReferenceRuntime
         List<T>? value,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeList(
                 fieldId,
                 fieldName,
                 value,
-                CreateCollectionRoleCodec(
-                    elementTag,
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectDictionary<TKey, TValue>(
@@ -209,23 +206,18 @@ public static partial class ScriptReferenceRuntime
         Func<TKey, byte[]>? encodeKey,
         Func<byte[], TKey>? decodeKey,
         Func<TValue, byte[]>? encodeValue,
-        Func<byte[], TValue>? decodeValue)
-        where TKey : notnull
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], TValue>? decodeValue
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeDictionary(
                 fieldId,
                 fieldName,
                 value,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                CreateCollectionRoleCodec(
-                    valueTag,
-                    encodeValue,
-                    decodeValue,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                CreateCollectionRoleCodec(valueTag, encodeValue, decodeValue, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectHashSet<T>(
@@ -235,17 +227,16 @@ public static partial class ScriptReferenceRuntime
         HashSet<T>? value,
         byte elementTag,
         Func<T, byte[]>? encodeElement,
-        Func<byte[], T>? decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        Func<byte[], T>? decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeSet(
                 fieldId,
                 fieldName,
                 value,
-                CreateCollectionRoleCodec(
-                    elementTag,
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: true));
+                CreateCollectionRoleCodec(elementTag, encodeElement, decodeElement, isHashRole: true)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static int ReadReferenceObjectReferenceAggregateArrayLength<T>(
@@ -253,15 +244,19 @@ public static partial class ScriptReferenceRuntime
         uint fieldId,
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadArrayLength(
                 fieldId,
                 fieldName,
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static T ReadReferenceObjectReferenceAggregateArrayElement<T>(
@@ -270,8 +265,10 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         int index,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadArrayElement(
                 fieldId,
                 fieldName,
@@ -279,7 +276,9 @@ public static partial class ScriptReferenceRuntime
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectReferenceAggregateArrayElement<T>(
@@ -289,8 +288,10 @@ public static partial class ScriptReferenceRuntime
         int index,
         T value,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .WriteArrayElement(
                 fieldId,
                 fieldName,
@@ -299,7 +300,9 @@ public static partial class ScriptReferenceRuntime
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectReferenceAggregateArray<T>(
@@ -308,8 +311,10 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         T[]? value,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeArray(
                 fieldId,
                 fieldName,
@@ -317,5 +322,7 @@ public static partial class ScriptReferenceRuntime
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 }

@@ -8,8 +8,7 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationPlaybackTests
 {
-    private static Animator3D Animator =>
-        new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+    private static Animator3D Animator => new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
 
     [Fact]
     public void EnumValuesMatchTheNativeContract()
@@ -18,21 +17,29 @@ public class AnimationPlaybackTests
             new byte[] { 0, 1, 2, 3, 4, 5, 6 },
             new[]
             {
-                PlaybackResult.Unknown, PlaybackResult.Active, PlaybackResult.Completed,
-                PlaybackResult.Interrupted, PlaybackResult.Cancelled, PlaybackResult.TargetLost,
+                PlaybackResult.Unknown,
+                PlaybackResult.Active,
+                PlaybackResult.Completed,
+                PlaybackResult.Interrupted,
+                PlaybackResult.Cancelled,
+                PlaybackResult.TargetLost,
                 PlaybackResult.Rejected,
-            }.Select(value => (byte)value));
+            }.Select(value => (byte)value)
+        );
         Assert.Equal(
             new byte[] { 0, 1, 2 },
-            new[] { PlaybackContribution.None, PlaybackContribution.Active, PlaybackContribution.Outgoing }
-                .Select(value => (byte)value));
+            new[] { PlaybackContribution.None, PlaybackContribution.Active, PlaybackContribution.Outgoing }.Select(
+                value => (byte)value
+            )
+        );
         Assert.Equal(
             new byte[] { 0, 1 },
-            new[] { PlaybackStop.BlendOut, PlaybackStop.Immediate }.Select(value => (byte)value));
+            new[] { PlaybackStop.BlendOut, PlaybackStop.Immediate }.Select(value => (byte)value)
+        );
         Assert.Equal(
             new byte[] { 0, 1, 2 },
-            new[] { SlotReplacement.Reject, SlotReplacement.BlendOut, SlotReplacement.Cut }
-                .Select(value => (byte)value));
+            new[] { SlotReplacement.Reject, SlotReplacement.BlendOut, SlotReplacement.Cut }.Select(value => (byte)value)
+        );
     }
 
     [Fact]
@@ -94,19 +101,20 @@ public class AnimationPlaybackTests
     {
         Assert.Equal(
             new uint[] { 0, 4, 5, 6 },
-            new[]
-            {
-                Ease.Linear, Ease.InQuad, Ease.OutQuad, Ease.InOutQuad,
-            }.Select(value => value.Wire.Tag));
+            new[] { Ease.Linear, Ease.InQuad, Ease.OutQuad, Ease.InOutQuad }.Select(value => value.Wire.Tag)
+        );
         Assert.Equal(
             new byte[] { 0, 1 },
-            new[] { AnimationRestart.Restart, AnimationRestart.Continue }.Select(value => (byte)value));
+            new[] { AnimationRestart.Restart, AnimationRestart.Continue }.Select(value => (byte)value)
+        );
         Assert.Equal(
             new byte[] { 0, 1 },
-            new[] { AnimationSync.None, AnimationSync.NormalizedTime }.Select(value => (byte)value));
+            new[] { AnimationSync.None, AnimationSync.NormalizedTime }.Select(value => (byte)value)
+        );
         Assert.Equal(
             new byte[] { 0, 1 },
-            new[] { AnimationSeekEvents.Silent, AnimationSeekEvents.ResolveRanges }.Select(value => (byte)value));
+            new[] { AnimationSeekEvents.Silent, AnimationSeekEvents.ResolveRanges }.Select(value => (byte)value)
+        );
     }
 
     [Fact]
@@ -114,7 +122,9 @@ public class AnimationPlaybackTests
     {
         var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
         var graph = AnimationGraph.Create(
-            "Played", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
+            "Played",
+            AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"))
+        );
         var pose = graph.Clip(clip);
         var builder = graph.PlaybackChannel();
 
@@ -124,7 +134,8 @@ public class AnimationPlaybackTests
         var land = builder.AddState("Land", pose);
         graph.Output(builder.Build());
         var channel = Assert.IsType<AnimationPlaybackChannelNodeDescriptor>(
-            graph.Build().Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel));
+            graph.Build().Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel)
+        );
 
         Assert.Equal(channel.Id, idle.Channel);
         Assert.Equal(channel.Id, land.Channel);
@@ -140,7 +151,9 @@ public class AnimationPlaybackTests
         {
             var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:idle"));
             var graph = AnimationGraph.Create(
-                "Ids", AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero")));
+                "Ids",
+                AssetRef<SkeletonAsset>.From(AssetId.FromStableName("skeleton:hero"))
+            );
             var pose = graph.Clip(clip);
             var builder = graph.PlaybackChannel();
             if (addState)
@@ -153,7 +166,8 @@ public class AnimationPlaybackTests
 
         Assert.Equal(
             Build(addState: false).Nodes.Select(node => node.Id),
-            Build(addState: true).Nodes.Select(node => node.Id));
+            Build(addState: true).Nodes.Select(node => node.Id)
+        );
     }
 
     [Fact]
@@ -174,7 +188,9 @@ public class AnimationPlaybackTests
         Assert.Throws<ArgumentException>(() => animator.Play(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(-1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(float.NaN)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 }))));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            animator.Play(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 })))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, restart: (AnimationRestart)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, sync: (AnimationSync)9));
         Assert.Throws<ArgumentException>(() => animator.Seek(empty, 0.5f));

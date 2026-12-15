@@ -58,7 +58,8 @@ namespace Acacia.Engine.Networking
         {
             if (++_depth > MaxRecursionDepth)
                 throw new InvalidOperationException(
-                    "PostcardReader: '" + typeName + "' nests deeper than " + MaxRecursionDepth + " levels");
+                    "PostcardReader: '" + typeName + "' nests deeper than " + MaxRecursionDepth + " levels"
+                );
         }
 
         /// <summary>Leaves the level <see cref="EnterRecursive"/> entered.</summary>
@@ -72,7 +73,8 @@ namespace Acacia.Engine.Networking
         {
             if (Remaining < count)
                 throw new InvalidOperationException(
-                    "PostcardReader: short buffer, needed " + count + " bytes, have " + Remaining);
+                    "PostcardReader: short buffer, needed " + count + " bytes, have " + Remaining
+                );
         }
 
         public byte ReadU8()
@@ -102,10 +104,12 @@ namespace Acacia.Engine.Networking
                 {
                     if ((current & 0x80) != 0)
                         throw new InvalidOperationException(
-                            "PostcardReader: " + typeName + " varint exceeds the " + maxBytes + "-byte limit");
+                            "PostcardReader: " + typeName + " varint exceeds the " + maxBytes + "-byte limit"
+                        );
                     if (current > maxLastByte)
                         throw new InvalidOperationException(
-                            "PostcardReader: " + typeName + " varint overflows its width");
+                            "PostcardReader: " + typeName + " varint overflows its width"
+                        );
                 }
 
                 value |= (ulong)(current & 0x7F) << (index * 7);
@@ -114,7 +118,8 @@ namespace Acacia.Engine.Networking
             }
 
             throw new InvalidOperationException(
-                "PostcardReader: " + typeName + " varint exceeds the " + maxBytes + "-byte limit");
+                "PostcardReader: " + typeName + " varint exceeds the " + maxBytes + "-byte limit"
+            );
         }
 
         public ushort ReadU16() => (ushort)ReadVarUInt(3, 0x03, "u16");
@@ -161,8 +166,7 @@ namespace Acacia.Engine.Networking
         {
             ulong length = ReadU64();
             if (length > int.MaxValue)
-                throw new InvalidOperationException(
-                    "PostcardReader: string length overflows int: " + length);
+                throw new InvalidOperationException("PostcardReader: string length overflows int: " + length);
             int byteLen = (int)length;
             RequireRemaining(byteLen);
             string value = RuntimeReferenceGuards.StrictUtf8.GetString(_buffer.Slice(_position, byteLen));
@@ -174,8 +178,7 @@ namespace Acacia.Engine.Networking
         {
             ulong length = ReadU64();
             if (length > int.MaxValue)
-                throw new InvalidOperationException(
-                    "PostcardReader: byte-slice length overflows int: " + length);
+                throw new InvalidOperationException("PostcardReader: byte-slice length overflows int: " + length);
             int byteLen = (int)length;
             RequireRemaining(byteLen);
             byte[] value = new byte[byteLen];
@@ -192,8 +195,7 @@ namespace Acacia.Engine.Networking
         {
             ulong length = ReadU64();
             if (length > int.MaxValue)
-                throw new InvalidOperationException(
-                    "PostcardReader: sequence length overflows int: " + length);
+                throw new InvalidOperationException("PostcardReader: sequence length overflows int: " + length);
             return (int)length;
         }
 
@@ -207,12 +209,12 @@ namespace Acacia.Engine.Networking
         public int ReadSeqLen(int minElementBytes)
         {
             int length = ReadSeqLen();
-            long room = minElementBytes > 0
-                ? Remaining / minElementBytes
-                : (long)Remaining + MaxEmptyElements - _emptyElements;
+            long room =
+                minElementBytes > 0 ? Remaining / minElementBytes : (long)Remaining + MaxEmptyElements - _emptyElements;
             if (length > room)
                 throw new InvalidOperationException(
-                    "PostcardReader: sequence of " + length + " elements exceeds the remaining payload");
+                    "PostcardReader: sequence of " + length + " elements exceeds the remaining payload"
+                );
             return length;
         }
 
@@ -225,7 +227,8 @@ namespace Acacia.Engine.Networking
         {
             if (_position == start && ++_emptyElements > MaxEmptyElements)
                 throw new InvalidOperationException(
-                    "PostcardReader: more than " + MaxEmptyElements + " sequence elements take no bytes");
+                    "PostcardReader: more than " + MaxEmptyElements + " sequence elements take no bytes"
+                );
         }
 
         /// <summary>
@@ -235,8 +238,7 @@ namespace Acacia.Engine.Networking
         {
             byte tag = ReadU8();
             if (tag > 1)
-                throw new InvalidOperationException(
-                    "PostcardReader: invalid Option tag " + tag);
+                throw new InvalidOperationException("PostcardReader: invalid Option tag " + tag);
             return tag == 1;
         }
 

@@ -18,6 +18,9 @@ public sealed partial class TimelineCheckpoint
             RestoreState();
             return new TimelineReplay(_players.Select(state => state.Player).ToArray(), policy);
         }
-        finally { t_busy = false; }
+        finally
+        {
+            t_busy = false;
+        }
     }
 }

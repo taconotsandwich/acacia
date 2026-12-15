@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
@@ -11,7 +10,8 @@ public sealed class TimelineControlClip : TimelineClip
         float startTime,
         float duration,
         TimelineBindingId controlledBindingId,
-        TimelineControlMode mode)
+        TimelineControlMode mode
+    )
         : base(id, startTime, duration)
     {
         ControlledBindingId = controlledBindingId;

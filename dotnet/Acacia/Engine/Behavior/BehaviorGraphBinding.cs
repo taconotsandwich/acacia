@@ -1,6 +1,5 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 internal sealed class BehaviorGraphBinding
@@ -10,7 +9,8 @@ internal sealed class BehaviorGraphBinding
         LeafTable sourceLeaves,
         byte[] graphBytes,
         BehaviorLeafBinding[] leaves,
-        ulong revision)
+        ulong revision
+    )
     {
         Descriptor = descriptor;
         SourceLeaves = sourceLeaves;
@@ -33,7 +33,8 @@ internal sealed class BehaviorGraphBinding
         BehaviorGraphAsset asset,
         LeafTable leaves,
         ulong revision,
-        Type ownerType)
+        Type ownerType
+    )
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(leaves);
@@ -49,17 +50,15 @@ internal sealed class BehaviorGraphBinding
             leaves,
             asset.ToRuntimeBytes(),
             BindLeaves(asset, leaves, ownerType),
-            revision);
+            revision
+        );
     }
 
     /// <summary>
     /// Resolves every leaf the graph requires. All failures are reported together, before the graph
     /// runs: a graph that binds has nothing left to discover at execution time.
     /// </summary>
-    internal static BehaviorLeafBinding[] BindLeaves(
-        BehaviorGraphAsset asset,
-        LeafTable leaves,
-        Type ownerType)
+    internal static BehaviorLeafBinding[] BindLeaves(BehaviorGraphAsset asset, LeafTable leaves, Type ownerType)
     {
         var problems = new List<BehaviorBindingProblem>();
         var bindings = new BehaviorLeafBinding[asset.RequiredLeaves.Count];
@@ -80,16 +79,16 @@ internal sealed class BehaviorGraphBinding
     {
         if (index >= (uint)Leaves.Length)
         {
-            throw new InvalidOperationException(
-                $"Native behavior requested unknown leaf ordinal {index}.");
+            throw new InvalidOperationException($"Native behavior requested unknown leaf ordinal {index}.");
         }
 
         BehaviorLeafBinding binding = Leaves[index];
         if (nativeKind != (byte)binding.Requirement.Kind)
         {
             throw new InvalidOperationException(
-                $"Native behavior leaf ordinal {index} reported kind {nativeKind}, " +
-                $"but the active graph requires {binding.Requirement.Kind}.");
+                $"Native behavior leaf ordinal {index} reported kind {nativeKind}, "
+                    + $"but the active graph requires {binding.Requirement.Kind}."
+            );
         }
 
         return binding;
@@ -99,8 +98,7 @@ internal sealed class BehaviorGraphBinding
     {
         if (index >= (uint)Descriptor.Regions.Count)
         {
-            throw new InvalidOperationException(
-                $"Native behavior reported unknown region ordinal {index}.");
+            throw new InvalidOperationException($"Native behavior reported unknown region ordinal {index}.");
         }
 
         return Descriptor.Regions[(int)index];
@@ -115,16 +113,18 @@ internal sealed class BehaviorGraphBinding
 
         if (index < -1)
         {
-            throw new InvalidOperationException(
-                $"Native behavior {field} state index {index} is invalid.");
+            throw new InvalidOperationException($"Native behavior {field} state index {index} is invalid.");
         }
 
-        if (!Descriptor.TryGetRegion(Descriptor.RootRegion, out RegionDescriptor root) ||
-            root.Kind != RegionKind.Fsm ||
-            index >= root.States.Count)
+        if (
+            !Descriptor.TryGetRegion(Descriptor.RootRegion, out RegionDescriptor root)
+            || root.Kind != RegionKind.Fsm
+            || index >= root.States.Count
+        )
         {
             throw new InvalidOperationException(
-                $"Native behavior {field} state index {index} does not exist in the root FSM.");
+                $"Native behavior {field} state index {index} does not exist in the root FSM."
+            );
         }
 
         return root.States[index].Name;
@@ -135,7 +135,8 @@ internal sealed class BehaviorGraphBinding
         if (region.Kind != RegionKind.Fsm || index < 0 || index >= region.States.Count)
         {
             throw new InvalidOperationException(
-                $"Native behavior {field} state index {index} does not exist in region '{region.Name}'.");
+                $"Native behavior {field} state index {index} does not exist in region '{region.Name}'."
+            );
         }
 
         return region.States[index].Name;

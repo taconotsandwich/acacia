@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation3D;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -99,7 +98,8 @@ public class NavMeshStressTests
     public void OffMeshLink_Null_Tag_Is_Not_Allowed()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: null!));
+            new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: null!)
+        );
     }
 
     [Fact]
@@ -115,24 +115,19 @@ public class NavMeshStressTests
     [Fact]
     public void OffMeshLink_With_Invalid_Inputs_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
-            new Vector3(float.NaN, 0f, 0f),
-            Vector3.Zero,
-            bidirectional: false,
-            tag: "weird"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
-            Vector3.Zero,
-            new Vector3(float.PositiveInfinity, 0f, 0f),
-            bidirectional: false,
-            tag: "weird"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
-            Vector3.Zero,
-            Vector3.One,
-            width: 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
-            Vector3.Zero,
-            Vector3.One,
-            area: 64));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new OffMeshLink(new Vector3(float.NaN, 0f, 0f), Vector3.Zero, bidirectional: false, tag: "weird")
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new OffMeshLink(
+                Vector3.Zero,
+                new Vector3(float.PositiveInfinity, 0f, 0f),
+                bidirectional: false,
+                tag: "weird"
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(Vector3.Zero, Vector3.One, width: 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(Vector3.Zero, Vector3.One, area: 64));
     }
 
     // ---------------------------------------------------------------------
@@ -143,14 +138,14 @@ public class NavMeshStressTests
     public void NavMeshHit3D_With_NaN_Distance_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, 0));
+            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, 0)
+        );
     }
 
     [Fact]
     public void NavMeshHit3D_Negative_Area_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, 0u, -7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, 0u, -7));
     }
 
     // ---------------------------------------------------------------------
@@ -160,12 +155,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavPath3D_From_Constructor_Round_Trips_Properties()
     {
-        var waypoints = new[]
-        {
-            new Vector3(0, 0, 0),
-            new Vector3(1, 0, 0),
-            new Vector3(1, 0, 1),
-        };
+        var waypoints = new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(1, 0, 1) };
         var path = new NavPath3D(waypoints, isComplete: true, totalLength: 2f);
         Assert.False(path.IsEmpty);
         Assert.True(path.IsComplete);
@@ -177,7 +167,9 @@ public class NavMeshStressTests
     public void NavPath3D_With_Invalid_Data_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => new NavPath3D(null!, isComplete: false, totalLength: 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath3D(new[] { new Vector3(float.NaN, 0f, 0f) }, false, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NavPath3D(new[] { new Vector3(float.NaN, 0f, 0f) }, false, 0f)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath3D(new[] { Vector3.Zero }, false, -1f));
     }
 
@@ -202,30 +194,21 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent3D_Speed_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef())
-        {
-            Speed = 7.25f,
-        };
+        var agent = new NavMeshAgent3D(new EntityRef()) { Speed = 7.25f };
         Assert.Equal(7.25f, agent.Speed);
     }
 
     [Fact]
     public void NavMeshAgent3D_AvoidancePriority_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef())
-        {
-            AvoidancePriority = 5,
-        };
+        var agent = new NavMeshAgent3D(new EntityRef()) { AvoidancePriority = 5 };
         Assert.Equal(5, agent.AvoidancePriority);
     }
 
     [Fact]
     public void NavMeshAgent3D_AgentTypeId_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef())
-        {
-            AgentTypeId = 42u,
-        };
+        var agent = new NavMeshAgent3D(new EntityRef()) { AgentTypeId = 42u };
         Assert.Equal(42u, agent.AgentTypeId);
     }
 
@@ -271,7 +254,10 @@ public class NavMeshStressTests
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally
         // collide with.
-        Assert.True(NavigationGuards.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
+        Assert.True(
+            NavigationGuards.TruncatedCode < 0,
+            "TruncatedCode must be negative so write < 0 is an error sentinel."
+        );
     }
 
     [Fact]

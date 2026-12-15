@@ -18,7 +18,9 @@ public class TimelineClipBuilderRegistryTests
     {
         public readonly List<Vector3> Applies = new();
         public string PropertyPath => "Custom.Vec3";
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, Vector3 value) => Applies.Add(value);
     }
 
@@ -32,23 +34,24 @@ public class TimelineClipBuilderRegistryTests
             "MyVec3Track",
             CustomVec3TrackId,
             static (id, start, duration, trackEntry, clipEntry) =>
-        {
-            Assert.Equal("custom data", trackEntry["custom_setting"]);
-            var interp = TimelineTomlReaders.ReadInterpolationMode(clipEntry);
-            var keyframes = TimelineTomlReaders.ReadTableList(clipEntry, "keyframes");
-            var typed = new List<CurveKey<Vector3>>();
-            foreach (var k in keyframes)
             {
-                float t = TimelineTomlReaders.ReadFloat(k, "time");
-                var v = TimelineTomlReaders.ReadVector3(k, "value");
-                typed.Add(new CurveKey<Vector3>(t, v));
+                Assert.Equal("custom data", trackEntry["custom_setting"]);
+                var interp = TimelineTomlReaders.ReadInterpolationMode(clipEntry);
+                var keyframes = TimelineTomlReaders.ReadTableList(clipEntry, "keyframes");
+                var typed = new List<CurveKey<Vector3>>();
+                foreach (var k in keyframes)
+                {
+                    float t = TimelineTomlReaders.ReadFloat(k, "time");
+                    var v = TimelineTomlReaders.ReadVector3(k, "value");
+                    typed.Add(new CurveKey<Vector3>(t, v));
+                }
+                return new TimelineCurveClip<Vector3>(id, start, duration, new Curve<Vector3>(typed, interp));
             }
-            return new TimelineCurveClip<Vector3>(
-                id, start, duration, new Curve<Vector3>(typed, interp));
-        });
+        );
         TimelineRegistry.Register("MyVec3Track", CustomVec3TrackId, () => binder);
 
-        var asset = TimelineTomlText.LoadAsset("""
+        var asset = TimelineTomlText.LoadAsset(
+            """
             [timeline]
             schema = "acacia.timeline"
             duration = 1.0
@@ -78,7 +81,8 @@ public class TimelineClipBuilderRegistryTests
             [[timeline.tracks.clips.keyframes]]
             time = 1.0
             value = [4.0, 5.0, 6.0]
-            """);
+            """
+        );
 
         var clip = Assert.IsType<TimelineCurveClip<Vector3>>(asset.Tracks[0].Clips[0]);
         Assert.Equal(CustomVec3TrackId, asset.Tracks[0].TypeId);
@@ -102,10 +106,8 @@ public class TimelineClipBuilderRegistryTests
     {
         TimelineRegistry.Reset();
         Assert.Throws<ArgumentNullException>(() =>
-            TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>(
-                "MyTrack",
-                CustomVec3TrackId,
-                null!));
+            TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>("MyTrack", CustomVec3TrackId, null!)
+        );
     }
 
     [Fact]
@@ -116,7 +118,9 @@ public class TimelineClipBuilderRegistryTests
             TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>(
                 "Transform3DPosition",
                 CustomVec3TrackId,
-                static (id, start, duration, _, _) => new TimelineClip(id, start, duration)));
+                static (id, start, duration, _, _) => new TimelineClip(id, start, duration)
+            )
+        );
     }
 
     [Fact]
@@ -125,7 +129,8 @@ public class TimelineClipBuilderRegistryTests
         TimelineRegistry.Reset();
 
         // No builder registered for "Transform3DPosition"; the built-in switch handles it.
-        var asset = TimelineTomlText.LoadAsset("""
+        var asset = TimelineTomlText.LoadAsset(
+            """
             [timeline]
             schema = "acacia.timeline"
             duration = 1.0
@@ -153,7 +158,8 @@ public class TimelineClipBuilderRegistryTests
             [[timeline.tracks.clips.keyframes]]
             time = 1.0
             value = [1.0, 1.0, 1.0]
-            """);
+            """
+        );
         Assert.IsType<TimelineCurveClip<Vector3>>(asset.Tracks[0].Clips[0]);
     }
 }

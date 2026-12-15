@@ -21,20 +21,20 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
     protected override bool IsRenderer2D => true;
-    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds => new[]
-    {
-        AcaciaRenderFeatureIds.Sprites,
-        AcaciaRenderFeatureIds.Composite,
-    };
+    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
+        new[] { AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.Composite };
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!float.IsFinite(isometric_angle) || isometric_angle < 0.0f || isometric_angle > 90.0f)
         {
-            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                RenderPipelineDiagnosticSeverity.Error,
-                "ACRP110",
-                $"Renderer isometric_angle must be finite and within [0, 90] degrees; got {isometric_angle}."));
+            diagnostics.Add(
+                new AcaciaRenderPipelineDiagnostic(
+                    RenderPipelineDiagnosticSeverity.Error,
+                    "ACRP110",
+                    $"Renderer isometric_angle must be finite and within [0, 90] degrees; got {isometric_angle}."
+                )
+            );
         }
     }
 

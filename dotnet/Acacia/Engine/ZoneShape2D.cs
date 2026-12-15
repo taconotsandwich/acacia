@@ -103,15 +103,16 @@ public abstract class ZoneShape2D : IEquatable<ZoneShape2D>
     public static bool operator !=(ZoneShape2D? left, ZoneShape2D? right) => !Equals(left, right);
 
     /// <summary>Return an independent copy owning its own copied point array.</summary>
-    public ZoneShape2D Clone() => this switch
-    {
-        Global => new Global(),
-        Rect rect => new Rect(rect.Size),
-        Circle circle => new Circle(circle.Radius),
-        Capsule capsule => new Capsule(capsule.Radius, capsule.HalfHeight),
-        Polygon polygon => new Polygon(polygon.PointSpan.ToArray()),
-        _ => throw new InvalidOperationException(),
-    };
+    public ZoneShape2D Clone() =>
+        this switch
+        {
+            Global => new Global(),
+            Rect rect => new Rect(rect.Size),
+            Circle circle => new Circle(circle.Radius),
+            Capsule capsule => new Capsule(capsule.Radius, capsule.HalfHeight),
+            Polygon polygon => new Polygon(polygon.PointSpan.ToArray()),
+            _ => throw new InvalidOperationException(),
+        };
 
     /// <summary>Validate intrinsic authored dimensions and boundary geometry.</summary>
     public void Validate() => ZoneShapeValidation.Validate2D(this);

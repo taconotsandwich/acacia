@@ -15,6 +15,10 @@
   </ItemGroup>
   <Target Name="CopyContractAnalyzers" AfterTargets="Build">
     <Copy SourceFiles="@(Analyzer)" DestinationFolder="$(TargetDir)contract-analyzers" SkipUnchangedFiles="true" />
-    <WriteLinesToFile File="$(TargetDir)contract-analyzers.txt" Lines="@(Analyzer->'%(Filename)%(Extension)')" Overwrite="true" />
+    <WriteLinesToFile
+      File="$(TargetDir)contract-analyzers.txt"
+      Lines="@(Analyzer->'%(Filename)%(Extension)')"
+      Overwrite="true"
+    />
   </Target>
 </Project>

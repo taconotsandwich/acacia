@@ -37,19 +37,36 @@ public sealed class ZoneSnapshot2D : IDisposable
         return new ZoneSnapshot2D(handle);
     }
 
-    public ulong Revision { get { RequireLive(); return _revision; } }
+    public ulong Revision
+    {
+        get
+        {
+            RequireLive();
+            return _revision;
+        }
+    }
 
-    public int ZoneCount { get { RequireLive(); return _zoneCount; } }
+    public int ZoneCount
+    {
+        get
+        {
+            RequireLive();
+            return _zoneCount;
+        }
+    }
 
     public unsafe ZoneQuery2D Query(Vector2 point, ZoneLayerMask layers)
     {
         RequireLive();
         ulong handle = 0;
-        ZoneNative.Check(NativeMethods.acacia_zone_snapshot2d_query(
-            _handle,
-            new Vec2 { X = point.X, Y = point.Y },
-            layers.Value,
-            (IntPtr)(&handle)));
+        ZoneNative.Check(
+            NativeMethods.acacia_zone_snapshot2d_query(
+                _handle,
+                new Vec2 { X = point.X, Y = point.Y },
+                layers.Value,
+                (IntPtr)(&handle)
+            )
+        );
         return new ZoneQuery2D(handle, null);
     }
 
@@ -61,12 +78,15 @@ public sealed class ZoneSnapshot2D : IDisposable
         ulong handle = 0;
         try
         {
-            ZoneNative.Check(NativeMethods.acacia_zone_snapshot2d_query_into(
-                _handle,
-                new Vec2 { X = point.X, Y = point.Y },
-                layers.Value,
-                bufHandle,
-                (IntPtr)(&handle)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_snapshot2d_query_into(
+                    _handle,
+                    new Vec2 { X = point.X, Y = point.Y },
+                    layers.Value,
+                    bufHandle,
+                    (IntPtr)(&handle)
+                )
+            );
         }
         catch
         {
@@ -84,7 +104,8 @@ public sealed class ZoneSnapshot2D : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         ulong handle = _handle;
         _handle = 0;

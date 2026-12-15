@@ -26,9 +26,7 @@ public static class AnimationTaskBlackboard
     /// another playback starts under the key.
     /// </summary>
     public static PlaybackResult LastPlaybackResult(this Blackboard blackboard, PlaybackKey key) =>
-        blackboard.Tasks().Playbacks.TryGetValue(key, out KeyedPlayback? state)
-            ? state.Read()
-            : PlaybackResult.Unknown;
+        blackboard.Tasks().Playbacks.TryGetValue(key, out KeyedPlayback? state) ? state.Read() : PlaybackResult.Unknown;
 
     /// <summary>The latest failure an animation task reported on this blackboard.</summary>
     public static AnimationTaskFailure? LastAnimationFailure(this Blackboard blackboard) =>

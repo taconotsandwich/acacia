@@ -9,8 +9,4 @@ using Acacia.Engine;
 
 namespace Acacia.Editor;
 
-internal sealed record EditorHookDeclaration(
-    string Kind,
-    string TypeName,
-    string Method,
-    int Order);
+internal sealed record EditorHookDeclaration(string Kind, string TypeName, string Method, int Order);

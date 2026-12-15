@@ -2,8 +2,14 @@ namespace Acacia.Testing;
 
 public sealed class TestFailure : Exception
 {
-    public TestFailure(string message, string? expected = null, string? actual = null,
-        string sourceFile = "", int sourceLine = 0) : base(message)
+    public TestFailure(
+        string message,
+        string? expected = null,
+        string? actual = null,
+        string sourceFile = "",
+        int sourceLine = 0
+    )
+        : base(message)
     {
         Expected = expected;
         Actual = actual;

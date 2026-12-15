@@ -7,7 +7,8 @@ public static partial class Input
         get
         {
             int count = NativeMethods.acacia_input_user_indices(IntPtr.Zero, 0);
-            if (count <= 0) return Array.Empty<InputUser>();
+            if (count <= 0)
+                return Array.Empty<InputUser>();
             int[] indices = new int[count];
             fixed (int* ptr = indices)
             {

@@ -7,7 +7,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void WindowUpdates_RecordInheritedOverridesAndPrivateRuntimeTypesOnly()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor.Windows;
 
             public abstract class UpdatingBase : EditorWindow
@@ -33,22 +34,23 @@ public partial class SourceGeneratorTests
             {
                 private sealed class Hidden : UpdatingBase { }
             }
-            """);
+            """
+        );
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(new[]
-        {
-            "updates Generic`1",
-            "updates Inherited",
-            "updates Runtime+Hidden",
-            "updates Updating",
-        }, declared.Entries.Where(entry => entry.StartsWith("updates ", StringComparison.Ordinal))));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[] { "updates Generic`1", "updates Inherited", "updates Runtime+Hidden", "updates Updating" },
+                declared.Entries.Where(entry => entry.StartsWith("updates ", StringComparison.Ordinal))
+            )
+        );
     }
 
     [Fact]
     public void EditorWindowAttribute_DeclaresTheWindowWithoutRunningItsConstructor()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor;
             using Acacia.Editor.Windows;
 
@@ -62,38 +64,51 @@ public partial class SourceGeneratorTests
             public class Notes : EditorWindow { }
 
             public sealed class RuntimeNotes : Notes { }
-            """);
+            """
+        );
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(new[]
-        {
-            "window Notes creatable",
-            "declared acme.notes|Notes|General|Right|Single",
-            "window Palette creatable",
-            "declared acme.palette|Palette|Tools|Left|Multiple",
-            "window RuntimeNotes creatable",
-        }, declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "window Notes creatable",
+                    "declared acme.notes|Notes|General|Right|Single",
+                    "window Palette creatable",
+                    "declared acme.palette|Palette|Tools|Left|Multiple",
+                    "window RuntimeNotes creatable",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
     public void EditorWindowAttribute_DeclaresTheAssetsItOpens()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor;
             using Acacia.Editor.Windows;
 
             [EditorWindow("acme.palette", Opens = new[] { "PaletteData|acaciadata|2", "SwatchData|swatch|-1" })]
             public sealed class Palette : EditorWindow { }
-            """);
+            """
+        );
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(new[]
-        {
-            "window Palette creatable",
-            "declared acme.palette|Palette|General|Right|Single",
-            "opens acme.palette|PaletteData|acaciadata|2",
-            "opens acme.palette|SwatchData|swatch|-1",
-        }, declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "window Palette creatable",
+                    "declared acme.palette|Palette|General|Right|Single",
+                    "opens acme.palette|PaletteData|acaciadata|2",
+                    "opens acme.palette|SwatchData|swatch|-1",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Theory]
@@ -106,13 +121,15 @@ public partial class SourceGeneratorTests
     [InlineData("PaletteData|acaciadata|first")]
     public void InvalidEditorWindowOpens_IsCompileError(string entry)
     {
-        EditorFixture fixture = RunEditorGenerator($$"""
+        EditorFixture fixture = RunEditorGenerator(
+            $$"""
             using Acacia.Editor;
             using Acacia.Editor.Windows;
 
             [EditorWindow("acme.palette", Opens = new[] { "{{entry}}" })]
             public sealed class Palette : EditorWindow { }
-            """);
+            """
+        );
 
         Assert.Single(fixture.Errors, error => error.Id == "ACACIA701" && error.GetMessage().Contains("Opens entry"));
     }
@@ -120,7 +137,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void InvalidEditorWindowAttribute_IsCompileError()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor;
             using Acacia.Editor.Windows;
 
@@ -132,7 +150,8 @@ public partial class SourceGeneratorTests
             [EditorWindow("same")] public sealed class Second : EditorWindow { }
             [EditorWindow("invalid.dock", Dock = (DockArea)99)] public sealed class BadDock : EditorWindow { }
             [EditorWindow("invalid.instances", Instances = (EditorWindowInstances)99)] public sealed class BadInstances : EditorWindow { }
-            """);
+            """
+        );
 
         Assert.Equal(7, fixture.Errors.Count(error => error.Id == "ACACIA701"));
     }

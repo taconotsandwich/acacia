@@ -6,7 +6,6 @@
 // world-pointer guard). The per-tick pumps drain raw inboxes and the event
 // stream from the same thread.
 
-
 namespace Acacia.Engine.Networking;
 
 /// <summary>
@@ -17,7 +16,6 @@ namespace Acacia.Engine.Networking;
 /// </summary>
 public sealed partial class NetSession : IDisposable
 {
-
     // -----------------------------------------------------------------------
     // State (per session). All FFI calls today share the singleton `Net`
     // resource installed by `NetPlugin::build`. The session abstraction
@@ -53,8 +51,8 @@ public sealed partial class NetSession : IDisposable
     private ulong _standaloneHandle;
     private int _standaloneOwnerThreadId;
 
-    internal bool CanPumpOnCurrentThread => _standaloneOwnerThreadId == 0
-        || _standaloneOwnerThreadId == System.Environment.CurrentManagedThreadId;
+    internal bool CanPumpOnCurrentThread =>
+        _standaloneOwnerThreadId == 0 || _standaloneOwnerThreadId == System.Environment.CurrentManagedThreadId;
 
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
@@ -175,9 +173,8 @@ public sealed partial class NetSession : IDisposable
         : this(
             CreateInitialBackend(allowsNativeQuic),
             allowsNativeQuic,
-            allowsNativeQuic ? NativeEcsIrBridge.Instance : null)
-    {
-    }
+            allowsNativeQuic ? NativeEcsIrBridge.Instance : null
+        ) { }
 
     private static INetBackend CreateInitialBackend(bool allowsNativeQuic)
     {
@@ -188,10 +185,7 @@ public sealed partial class NetSession : IDisposable
 #endif
     }
 
-    internal NetSession(
-        INetBackend backend,
-        bool allowsNativeQuic = false,
-        IEcsIrBridge? ecsIrBridge = null)
+    internal NetSession(INetBackend backend, bool allowsNativeQuic = false, IEcsIrBridge? ecsIrBridge = null)
     {
         ArgumentNullException.ThrowIfNull(backend);
         _allowsNativeQuic = allowsNativeQuic;
@@ -247,8 +241,7 @@ public sealed partial class NetSession : IDisposable
     public static NetSession CreateStandalone()
     {
 #if ACACIA_BROWSER
-        throw new PlatformNotSupportedException(
-            "Browser builds do not support standalone native network sessions.");
+        throw new PlatformNotSupportedException("Browser builds do not support standalone native network sessions.");
 #else
         using IDisposable admission = ManagedServiceStartGate.Enter();
         var session = new NetSession(allowsNativeQuic: true);
@@ -269,8 +262,7 @@ public sealed partial class NetSession : IDisposable
     public static NetSession CreateStandalone(NetworkServerOptions options)
     {
 #if ACACIA_BROWSER
-        throw new PlatformNotSupportedException(
-            "Browser builds do not support standalone native network sessions.");
+        throw new PlatformNotSupportedException("Browser builds do not support standalone native network sessions.");
 #else
         ArgumentNullException.ThrowIfNull(options);
         NetSession session = CreateStandalone();

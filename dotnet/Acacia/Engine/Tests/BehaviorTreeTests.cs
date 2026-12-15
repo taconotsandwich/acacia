@@ -37,7 +37,11 @@ public class BehaviorTreeTests
         var leaves = new LeafTable();
         int secondEvaluated = 0;
         leaves.Condition("False", () => false);
-        leaves.Condition("CountAndFail", () => { secondEvaluated++; return false; });
+        leaves.Condition("CountAndFail", () =>
+        {
+            secondEvaluated++;
+            return false;
+        });
         var runner = BuildBt(leaves, Sequence(Condition("False"), Condition("CountAndFail")));
 
         runner.Tick(0.1f);
@@ -72,7 +76,11 @@ public class BehaviorTreeTests
         var leaves = new LeafTable();
         int secondEvaluated = 0;
         leaves.Condition("True", () => true);
-        leaves.Condition("CountAndSucceed", () => { secondEvaluated++; return true; });
+        leaves.Condition("CountAndSucceed", () =>
+        {
+            secondEvaluated++;
+            return true;
+        });
         var runner = BuildBt(leaves, Selector(Condition("True"), Condition("CountAndSucceed")));
 
         runner.Tick(0.1f);
@@ -190,7 +198,11 @@ public class BehaviorTreeTests
     {
         var leaves = new LeafTable();
         int runs = 0;
-        leaves.Condition("CountSucceed", () => { runs++; return true; });
+        leaves.Condition("CountSucceed", () =>
+        {
+            runs++;
+            return true;
+        });
         var runner = BuildBt(leaves, Repeat(Condition("CountSucceed"), count: 3));
 
         // Each completion is followed by a Running report; the 3rd completion yields Success.
@@ -224,7 +236,11 @@ public class BehaviorTreeTests
     {
         var leaves = new LeafTable();
         int runs = 0;
-        leaves.Condition("CountSucceed", () => { runs++; return true; });
+        leaves.Condition("CountSucceed", () =>
+        {
+            runs++;
+            return true;
+        });
         var runner = BuildBt(leaves, Cooldown(0.5f, Condition("CountSucceed")));
 
         // First tick: child runs and succeeds, cooldown primes.
@@ -357,13 +373,16 @@ public class BehaviorTreeTests
         var aborted = new List<string>();
         var leaves = new LeafTable();
         leaves.Condition("HighPriorityReady", () => highPriorityReady);
-        leaves.Task("HighTask", () => { highTaskTicks++; return LayerStatus.Success; });
+        leaves.Task("HighTask", () =>
+        {
+            highTaskTicks++;
+            return LayerStatus.Success;
+        });
         leaves.Task("LowTask", () => LayerStatus.Running);
         var runner = BuildBt(
             leaves,
-            Selector(
-                Guard("HighPriorityReady", Task("HighTask"), abort: AbortPolicy.LowerPriority),
-                Task("LowTask")));
+            Selector(Guard("HighPriorityReady", Task("HighTask"), abort: AbortPolicy.LowerPriority), Task("LowTask"))
+        );
         runner.CollectAborts(aborted);
 
         runner.Tick(0.1f);

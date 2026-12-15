@@ -3,45 +3,48 @@ using System.Collections.Immutable;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptReferenceTransactionPacketTests {
 
+public sealed partial class ScriptReferenceTransactionPacketTests
+{
     private static byte[] IntSequence(params int[] values)
     {
         byte[] payload = new byte[sizeof(int) + values.Length * sizeof(int)];
         BinaryPrimitives.WriteInt32LittleEndian(payload, values.Length);
         for (int index = 0; index < values.Length; index++)
         {
-            BinaryPrimitives.WriteInt32LittleEndian(
-                payload.AsSpan(sizeof(int) + index * sizeof(int)),
-                values[index]);
+            BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(sizeof(int) + index * sizeof(int)), values[index]);
         }
         return payload;
     }
 
-    private static ScriptReferenceCapturedMutation Mutation(
-        ulong entityBits,
-        IReadOnlyList<TestReference> nodes)
+    private static ScriptReferenceCapturedMutation Mutation(ulong entityBits, IReadOnlyList<TestReference> nodes)
     {
         var patch = new ScriptReferenceCapturedPatch(
             FieldId,
             "Edge",
             fixedOffset: -1,
             ImmutableArray.Create((byte)0x2a),
-            new byte[] { 0x2b });
+            new byte[] { 0x2b }
+        );
         ImmutableArray<ScriptReferenceCapturedMutationNode> capturedNodes = nodes
-            .Select((node, index) => new ScriptReferenceCapturedMutationNode(
-                index + 1,
-                node,
-                node.AcaciaReferenceTypeId,
-                ImmutableArray<byte>.Empty,
-                ImmutableArray<ScriptReferenceCapturedMutationField>.Empty))
+            .Select(
+                (node, index) =>
+                    new ScriptReferenceCapturedMutationNode(
+                        index + 1,
+                        node,
+                        node.AcaciaReferenceTypeId,
+                        ImmutableArray<byte>.Empty,
+                        ImmutableArray<ScriptReferenceCapturedMutationField>.Empty
+                    )
+            )
             .ToImmutableArray();
         return new ScriptReferenceCapturedMutation(
             entityBits,
             requiredTableOwnerId: 0,
             externalTableOwnerId: 0,
             ImmutableArray.Create(patch),
-            capturedNodes);
+            capturedNodes
+        );
     }
 
     private sealed class TestReference : IAcaciaReferenceObject
@@ -64,8 +67,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
 
         internal ulong BindReferenceIdOverride { get; set; }
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-            => throw new NotSupportedException();
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
+            throw new NotSupportedException();
 
         public void ClearAcaciaReferenceScratch() => ClearCount++;
 
@@ -74,26 +77,23 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
-            => _attachment = _attachment.Bind(
+            ulong layoutId
+        ) =>
+            _attachment = _attachment.Bind(
                 entityBits,
                 tableOwnerId,
                 BindReferenceIdOverride == 0 ? referenceId : BindReferenceIdOverride,
                 typeId,
-                layoutId);
+                layoutId
+            );
 
         public void InvalidateAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
-            => _attachment = _attachment.Invalidate(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            ulong layoutId
+        ) => _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
     }
 
     private sealed class CollectionRoutingExchange : IScriptPacketExchange
@@ -123,27 +123,26 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             {
                 ScriptPacketOpcode.Fetch => WriteFetch(packet, request),
                 ScriptPacketOpcode.PatchNonReference => WritePatch(packet, request),
-                _ => throw new InvalidOperationException(
-                    $"Unexpected collection-routing opcode {request.Opcode}."),
+                _ => throw new InvalidOperationException($"Unexpected collection-routing opcode {request.Opcode}."),
             };
         }
 
         private uint WriteFetch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(
-                packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptFetchQuery query = ScriptPacketWire.ReadFetchQuery(packet.Slice(ScriptPacketWire.HeaderSize));
             if (query.Owner != RoutingOwner || query.FieldCount != 1 || query.FieldIdsOffset == 0)
                 throw new InvalidOperationException("Unexpected collection-routing FETCH owner.");
             uint fieldId = BinaryPrimitives.ReadUInt32LittleEndian(
-                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint)));
+                packet.Slice(checked((int)query.FieldIdsOffset), sizeof(uint))
+            );
             if (!_fields.TryGetValue(fieldId, out RoutingField? field))
                 throw new InvalidOperationException("Unexpected collection-routing FETCH field.");
             Fetches.Add((fieldId, query.Flags));
 
             int dynamicOffset = ScriptPacketWire.Align8(
-                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
-            int dataOffset = ScriptPacketWire.Align8(
-                dynamicOffset + ScriptPacketWire.DynamicFieldSize);
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize
+            );
+            int dataOffset = ScriptPacketWire.Align8(dynamicOffset + ScriptPacketWire.DynamicFieldSize);
             int ownerNameOffset = ScriptPacketWire.Align8(dataOffset + field.Bytes.Length);
             ReadOnlySpan<byte> ownerName = "RoutingReference"u8;
             int usedBytes = ownerNameOffset + ownerName.Length;
@@ -162,7 +161,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     0,
                     0,
                     checked((uint)ownerNameOffset),
-                    checked((uint)ownerName.Length)));
+                    checked((uint)ownerName.Length)
+                )
+            );
             ScriptPacketWire.WriteDynamicField(
                 packet.Slice(dynamicOffset),
                 new ScriptDynamicFieldRecord(
@@ -171,7 +172,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     ScriptDynamicFieldFlags.None,
                     field.Revision,
                     checked((uint)dataOffset),
-                    checked((uint)field.Bytes.Length)));
+                    checked((uint)field.Bytes.Length)
+                )
+            );
             field.Bytes.CopyTo(packet[dataOffset..]);
             ownerName.CopyTo(packet[ownerNameOffset..]);
             return WriteResponse(
@@ -180,66 +183,60 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                 usedBytes,
                 ScriptPacketWire.HeaderSize,
                 dynamicOffset,
-                usedBytes - dynamicOffset);
+                usedBytes - dynamicOffset
+            );
         }
 
         private uint WritePatch(Span<byte> packet, ScriptPacketHeader request)
         {
-            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(
-                packet.Slice(ScriptPacketWire.HeaderSize));
-            if (owner.Owner != RoutingOwner || owner.PatchCount != 1 ||
-                owner.ExpectedOwnerRevision != _ownerRevision)
+            ScriptPatchOwnerRecord owner = ScriptPacketWire.ReadPatchOwner(packet.Slice(ScriptPacketWire.HeaderSize));
+            if (owner.Owner != RoutingOwner || owner.PatchCount != 1 || owner.ExpectedOwnerRevision != _ownerRevision)
             {
                 throw new InvalidOperationException("Unexpected collection-routing PATCH owner.");
             }
             ScriptMutationPatchRecord patch = ScriptPacketWire.ReadMutationPatch(
-                packet.Slice(checked((int)owner.PatchesOffset)));
-            if (!_fields.TryGetValue(patch.FieldId, out RoutingField? field) ||
-                patch.ExpectedFieldRevision != field.Revision ||
-                patch.Flags != ScriptMutationPatchFlags.None)
+                packet.Slice(checked((int)owner.PatchesOffset))
+            );
+            if (
+                !_fields.TryGetValue(patch.FieldId, out RoutingField? field)
+                || patch.ExpectedFieldRevision != field.Revision
+                || patch.Flags != ScriptMutationPatchFlags.None
+            )
             {
                 throw new InvalidOperationException("Unexpected collection-routing PATCH field.");
             }
 
-            byte[] replacement = packet.Slice(
-                checked((int)patch.ValueOffset),
-                checked((int)patch.ValueLength)).ToArray();
+            byte[] replacement = packet
+                .Slice(checked((int)patch.ValueOffset), checked((int)patch.ValueLength))
+                .ToArray();
             if (!field.Bytes.AsSpan().SequenceEqual(replacement))
             {
-                field = field with
-                {
-                    Bytes = replacement,
-                    Revision = checked(field.Revision + 1),
-                };
+                field = field with { Bytes = replacement, Revision = checked(field.Revision + 1) };
                 _fields[patch.FieldId] = field;
                 _ownerRevision = checked(_ownerRevision + 1);
                 _storageEpoch = checked(_storageEpoch + 1);
             }
             PatchedFieldIds.Add(patch.FieldId);
 
-            int resultsOffset = ScriptPacketWire.HeaderSize +
-                ScriptPacketWire.OwnerRevisionSize;
+            int resultsOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize;
             int usedBytes = resultsOffset + ScriptPacketWire.PatchResultSize;
             packet[..usedBytes].Clear();
             ScriptPacketWire.WriteOwnerRevision(
                 packet.Slice(ScriptPacketWire.HeaderSize),
-                new ScriptOwnerRevisionRecord(
-                    RoutingOwner,
-                    _ownerRevision,
-                    31,
-                    32,
-                    checked((uint)resultsOffset),
-                    1));
+                new ScriptOwnerRevisionRecord(RoutingOwner, _ownerRevision, 31, 32, checked((uint)resultsOffset), 1)
+            );
             ScriptPacketWire.WritePatchResult(
                 packet.Slice(resultsOffset),
-                new ScriptPatchResultRecord(patch.FieldId, field.Revision));
+                new ScriptPatchResultRecord(patch.FieldId, field.Revision)
+            );
             return WriteResponse(
                 packet,
                 request,
                 usedBytes,
                 ScriptPacketWire.HeaderSize,
                 resultsOffset,
-                ScriptPacketWire.PatchResultSize);
+                ScriptPacketWire.PatchResultSize
+            );
         }
 
         private uint WriteResponse(
@@ -248,7 +245,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
             int usedBytes,
             int recordsOffset,
             int payloadOffset,
-            int payloadLength)
+            int payloadLength
+        )
         {
             ScriptPacketWire.WriteHeader(
                 packet,
@@ -264,7 +262,9 @@ public sealed partial class ScriptReferenceTransactionPacketTests {
                     checked((uint)payloadLength),
                     request.RequestId,
                     0,
-                    _storageEpoch));
+                    _storageEpoch
+                )
+            );
             return (uint)ScriptPacketStatus.Ok;
         }
 

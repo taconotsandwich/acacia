@@ -3,8 +3,9 @@ using System.Reflection;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptDispatchPacketTests {
 
+public sealed partial class ScriptDispatchPacketTests
+{
     [Fact]
     public void ControlPacketRejectsTooManyEntriesInOneControl()
     {
@@ -23,19 +24,19 @@ public sealed partial class ScriptDispatchPacketTests {
                 32,
                 13,
                 0,
-                7));
+                7
+            )
+        );
         BinaryPrimitives.WriteUInt16LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
-            (ushort)ScriptDispatchControlKind.Awake);
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            packet.AsSpan(ScriptPacketWire.HeaderSize + 8),
-            96);
+            (ushort)ScriptDispatchControlKind.Awake
+        );
+        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(ScriptPacketWire.HeaderSize + 8), 96);
         BinaryPrimitives.WriteUInt32LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize + 12),
-            ScriptPacketWire.MaxPhaseEntries + 1U);
-        BinaryPrimitives.WriteUInt64LittleEndian(
-            packet.AsSpan(ScriptPacketWire.HeaderSize + 16),
-            1);
+            ScriptPacketWire.MaxPhaseEntries + 1U
+        );
+        BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(ScriptPacketWire.HeaderSize + 16), 1);
 
         AssertInvalidPacket(packet);
     }
@@ -62,29 +63,25 @@ public sealed partial class ScriptDispatchPacketTests {
                     48,
                     15,
                     0,
-                    7));
+                    7
+                )
+            );
             ScriptPacketWire.WriteDispatchControl(
                 packet.AsSpan(64),
-                new ScriptDispatchControlRecord(
-                    ScriptDispatchControlKind.Awake,
-                    128,
-                    1,
-                    1,
-                    0));
+                new ScriptDispatchControlRecord(ScriptDispatchControlKind.Awake, 128, 1, 1, 0)
+            );
             ScriptPacketWire.WriteDispatchControl(
                 packet.AsSpan(96),
-                new ScriptDispatchControlRecord(
-                    ScriptDispatchControlKind.Awake,
-                    152,
-                    1,
-                    1,
-                    0));
+                new ScriptDispatchControlRecord(ScriptDispatchControlKind.Awake, 152, 1, 1, 0)
+            );
             ScriptPacketWire.WriteDispatchLifecycleEntry(
                 packet.AsSpan(128),
-                new ScriptDispatchLifecycleEntry(handle, 1, 1));
+                new ScriptDispatchLifecycleEntry(handle, 1, 1)
+            );
             ScriptPacketWire.WriteDispatchLifecycleEntry(
                 packet.AsSpan(152),
-                new ScriptDispatchLifecycleEntry(handle, 1, 1));
+                new ScriptDispatchLifecycleEntry(handle, 1, 1)
+            );
             BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(152), 0);
 
             AssertInvalidPacket(packet);
@@ -114,23 +111,17 @@ public sealed partial class ScriptDispatchPacketTests {
                 0,
                 16,
                 0,
-                7));
+                7
+            )
+        );
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(64),
-            new ScriptDispatchControlRecord(
-                ScriptDispatchControlKind.BeginFrame,
-                0,
-                0,
-                1,
-                0));
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.BeginFrame, 0, 0, 1, 0)
+        );
         ScriptPacketWire.WriteDispatchControl(
             packet.AsSpan(96),
-            new ScriptDispatchControlRecord(
-                ScriptDispatchControlKind.EndFrame,
-                0,
-                0,
-                2,
-                0));
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.EndFrame, 0, 0, 2, 0)
+        );
 
         AssertInvalidPacket(packet);
     }
@@ -140,19 +131,17 @@ public sealed partial class ScriptDispatchPacketTests {
     {
         NativeComponentCache.ClearForTests();
         var entity = new Entity { Bits = 0x0000000100000001UL };
-        var cached = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
+        var cached = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
         byte[] packet = BuildEntityDestroyedControl(entity.Bits);
 
         Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
         Assert.Equal((0, 0), NativeComponentCache.CountsForTests());
 
-        var recreated = NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Rigidbody3D,
-            () => new Rigidbody3D(new EntityRef(entity)));
+        var recreated = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
+            new Rigidbody3D(new EntityRef(entity))
+        );
         Assert.NotSame(cached, recreated);
     }
 
@@ -160,9 +149,7 @@ public sealed partial class ScriptDispatchPacketTests {
     public void EntityDestroyedControlRejectsZeroEntityContext()
     {
         byte[] packet = BuildEntityDestroyedControl(1);
-        BinaryPrimitives.WriteUInt64LittleEndian(
-            packet.AsSpan(ScriptPacketWire.HeaderSize + 24),
-            0);
+        BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(ScriptPacketWire.HeaderSize + 24), 0);
 
         AssertInvalidPacket(packet);
     }
@@ -179,7 +166,8 @@ public sealed partial class ScriptDispatchPacketTests {
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
             BinaryPrimitives.WriteUInt64LittleEndian(malformed.AsSpan(56), 99);
             malformed[ScriptPacketWire.HeaderSize + 2] = 1;
 
@@ -190,12 +178,14 @@ public sealed partial class ScriptDispatchPacketTests {
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(valid));
 
             FieldInfo epochField = typeof(ScriptOwnerCache).GetField(
                 "s_storageEpoch",
-                BindingFlags.NonPublic | BindingFlags.Static)!;
+                BindingFlags.NonPublic | BindingFlags.Static
+            )!;
             Assert.Equal(7UL, Assert.IsType<ulong>(epochField.GetValue(null)));
         }
         finally
@@ -321,14 +311,10 @@ public sealed partial class ScriptDispatchPacketTests {
         ];
         try
         {
-            byte[] packet = BuildUpdatePhase(
-                handles,
-                ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke);
+            byte[] packet = BuildUpdatePhase(handles, ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke);
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
-            Assert.Equal(
-                ["A.Start", "B.Start", "A.Update", "B.Update"],
-                DispatchPacketStartUpdateOrderScript.Calls);
+            Assert.Equal(["A.Start", "B.Start", "A.Update", "B.Update"], DispatchPacketStartUpdateOrderScript.Calls);
         }
         finally
         {

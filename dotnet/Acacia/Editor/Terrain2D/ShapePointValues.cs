@@ -18,16 +18,22 @@ internal static class ShapePointValues
 
     internal static ShapePoint[] Read(NodeRef node) =>
         (Get(node, "Points").Items ?? throw new InvalidOperationException("Terrain points must be an array."))
-            .Select(ReadPoint).ToArray();
+            .Select(ReadPoint)
+            .ToArray();
 
     private static ShapePoint ReadPoint(PropertyValue value)
     {
         var fields = value.Fields ?? throw new InvalidOperationException("A terrain point must be a table.");
         Vector2 Vector(string name) => new((float)fields[name + "X"].FloatValue, (float)fields[name + "Y"].FloatValue);
-        var point = new ShapePoint(Vector("Position"), Vector("LeftTangent"), Vector("RightTangent"),
+        var point = new ShapePoint(
+            Vector("Position"),
+            Vector("LeftTangent"),
+            Vector("RightTangent"),
             DataValueReader.ParseEnum<ShapeTangentMode>(fields["Mode"].TextValue!, "Mode"),
-            (float)fields["Height"].FloatValue, checked((int)fields["SpriteVariant"].IntValue),
-            fields["Corner"].BoolValue);
+            (float)fields["Height"].FloatValue,
+            checked((int)fields["SpriteVariant"].IntValue),
+            fields["Corner"].BoolValue
+        );
         _ = point.ToNative();
         return point;
     }

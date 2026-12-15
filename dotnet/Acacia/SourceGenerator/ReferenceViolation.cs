@@ -16,7 +16,8 @@ namespace Acacia.SourceGenerator
             string fieldName,
             string detail,
             Location location,
-            string? implementationName = null)
+            string? implementationName = null
+        )
         {
             Kind = kind;
             FieldName = fieldName;

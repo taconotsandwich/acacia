@@ -12,8 +12,15 @@ public partial class TreeSerializerTests
         {
             scores = new[] { 5, -6 },
             names = new List<string?> { "x", null },
-            optional = new TreeAction?[] { null, new TreeAction { name = "kick", damageType = TreeDamage.Fire } },
-            actions = new List<TreeAction> { new() { name = "jab", power = 2 } },
+            optional = new TreeAction?[]
+            {
+                null,
+                new TreeAction { name = "kick", damageType = TreeDamage.Fire },
+            },
+            actions = new List<TreeAction>
+            {
+                new() { name = "jab", power = 2 },
+            },
             stats = new Dictionary<string, TreeStats> { ["boss"] = new() { health = 900 } },
             maybes = new List<int?> { 1, null },
         };
@@ -60,7 +67,10 @@ public partial class TreeSerializerTests
     public void Collections_ADuplicateSetElementIsAnError(string field, string path)
     {
         object element = field == "tags" ? "a" : 4L;
-        var table = new Dictionary<string, object> { [field] = new List<object> { element, element } };
+        var table = new Dictionary<string, object>
+        {
+            [field] = new List<object> { element, element },
+        };
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeCollections>(table, TreeLoadMode.Strict));
 
@@ -108,7 +118,10 @@ public partial class TreeSerializerTests
     [Fact]
     public void Lenient_ABadElementKeepsTheWholeCollection()
     {
-        var table = new Dictionary<string, object> { ["scores"] = new List<object> { 1L, "two" } };
+        var table = new Dictionary<string, object>
+        {
+            ["scores"] = new List<object> { 1L, "two" },
+        };
 
         TreeCollections collections = Read<TreeCollections>(table, TreeLoadMode.Lenient);
 
@@ -118,7 +131,13 @@ public partial class TreeSerializerTests
     [Fact]
     public void Collections_ANullCollectionIsTheNullTable()
     {
-        var source = new TreeCollections { scores = null!, names = null!, tags = null!, costs = null! };
+        var source = new TreeCollections
+        {
+            scores = null!,
+            names = null!,
+            tags = null!,
+            costs = null!,
+        };
 
         Dictionary<string, object> table = TreeSerializer.WriteTable(source);
         TreeCollections copy = Read<TreeCollections>(table, TreeLoadMode.Strict);
@@ -137,11 +156,35 @@ public partial class TreeSerializerTests
         ScriptThread.MarkCurrent();
         var owner = new DetachedReference();
         AcaciaScriptList<int> list = ScriptReferenceRuntime.CreateReferenceObjectListView<int>(
-            owner, 1, "List", IntTag, null, null, managedScratch: null);
+            owner,
+            1,
+            "List",
+            IntTag,
+            null,
+            null,
+            managedScratch: null
+        );
         AcaciaScriptHashSet<int> set = ScriptReferenceRuntime.CreateReferenceObjectHashSetView<int>(
-            owner, 2, "Set", IntTag, null, null, managedScratch: null);
+            owner,
+            2,
+            "Set",
+            IntTag,
+            null,
+            null,
+            managedScratch: null
+        );
         AcaciaScriptDictionary<int, int> map = ScriptReferenceRuntime.CreateReferenceObjectDictionaryView<int, int>(
-            owner, 3, "Map", IntTag, IntTag, null, null, null, null, managedScratch: null);
+            owner,
+            3,
+            "Map",
+            IntTag,
+            IntTag,
+            null,
+            null,
+            null,
+            null,
+            managedScratch: null
+        );
 
         Assert.True(TreeWriter.IsNull(null));
         Assert.False(TreeWriter.IsNull(new List<int>()));
@@ -149,7 +192,12 @@ public partial class TreeSerializerTests
 
         ScriptReferenceRuntime.WriteReferenceObjectListView(owner, "List", list, new List<int> { 4 });
         ScriptReferenceRuntime.WriteReferenceObjectHashSetView(owner, "Set", set, new HashSet<int>());
-        ScriptReferenceRuntime.WriteReferenceObjectDictionaryView(owner, "Map", map, new Dictionary<int, int> { [1] = 2 });
+        ScriptReferenceRuntime.WriteReferenceObjectDictionaryView(
+            owner,
+            "Map",
+            map,
+            new Dictionary<int, int> { [1] = 2 }
+        );
         Assert.Equal((false, false, false), (TreeWriter.IsNull(list), TreeWriter.IsNull(set), TreeWriter.IsNull(map)));
 
         ScriptReferenceRuntime.WriteReferenceObjectListView(owner, "List", list, null);
@@ -173,10 +221,20 @@ public partial class TreeSerializerTests
 
         public void ClearAcaciaReferenceScratch() => throw new NotSupportedException();
 
-        public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) =>
-            throw new NotSupportedException();
+        public void BindAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) => throw new NotSupportedException();
 
-        public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) =>
-            throw new NotSupportedException();
+        public void InvalidateAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) => throw new NotSupportedException();
     }
 }

@@ -21,18 +21,14 @@ public abstract partial class ComponentEditor
     /// per component type, so OnEnable and <see cref="OnDisable"/> alternate
     /// on the type's one editor.
     /// </summary>
-    protected virtual void OnEnable()
-    {
-    }
+    protected virtual void OnEnable() { }
 
     /// <summary>
     /// Runs when the component's section goes away, and before the editor
     /// code unloads. An OnEnable or <c>CreateInspectorGUI</c> that throws has
     /// it run at once, as cleanup.
     /// </summary>
-    protected virtual void OnDisable()
-    {
-    }
+    protected virtual void OnDisable() { }
 
     internal void Enable() => OnEnable();
 

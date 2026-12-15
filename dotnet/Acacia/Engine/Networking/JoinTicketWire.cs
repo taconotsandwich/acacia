@@ -26,19 +26,12 @@ internal static class JoinTicketWire
         long expiresAt,
         Guid subject,
         ReadOnlySpan<byte> audience,
-        ReadOnlySpan<byte> claims)
+        ReadOnlySpan<byte> claims
+    )
     {
         Span<byte> nonce = stackalloc byte[16];
         RandomNumberGenerator.Fill(nonce);
-        return Create(
-            keyId,
-            key,
-            issuedAt,
-            expiresAt,
-            nonce,
-            subject,
-            audience,
-            claims);
+        return Create(keyId, key, issuedAt, expiresAt, nonce, subject, audience, claims);
     }
 
     internal static byte[] Create(
@@ -49,7 +42,8 @@ internal static class JoinTicketWire
         ReadOnlySpan<byte> nonce,
         Guid subject,
         ReadOnlySpan<byte> audience,
-        ReadOnlySpan<byte> claims)
+        ReadOnlySpan<byte> claims
+    )
     {
         if (nonce.Length != 16)
             throw new ArgumentException("Join-ticket nonce must be exactly 16 bytes.", nameof(nonce));
@@ -71,8 +65,14 @@ internal static class JoinTicketWire
         try
         {
             using var hmac = new HMACSHA256(keyCopy);
-            if (!hmac.TryComputeHash(destination[..unsignedLength], destination.Slice(unsignedLength, TagSize), out int written)
-                || written != TagSize)
+            if (
+                !hmac.TryComputeHash(
+                    destination[..unsignedLength],
+                    destination.Slice(unsignedLength, TagSize),
+                    out int written
+                )
+                || written != TagSize
+            )
             {
                 CryptographicOperations.ZeroMemory(ticket);
                 throw new CryptographicException("Failed to sign join ticket.");
@@ -93,7 +93,8 @@ internal static class JoinTicketWire
         long now,
         long clockSkewSeconds,
         long maxLifetimeSeconds,
-        out ParsedJoinTicket parsed)
+        out ParsedJoinTicket parsed
+    )
     {
         parsed = default;
         if (ticket.Length is < MinimumTicketBytes or > MaxTicketBytes)
@@ -139,10 +140,12 @@ internal static class JoinTicketWire
             return false;
         long issuedAt = (long)issuedRaw;
         long expiresAt = (long)expiresRaw;
-        if (expiresAt < issuedAt
+        if (
+            expiresAt < issuedAt
             || expiresAt - issuedAt > maxLifetimeSeconds
             || issuedAt > now + clockSkewSeconds
-            || expiresAt < now - clockSkewSeconds)
+            || expiresAt < now - clockSkewSeconds
+        )
         {
             return false;
         }
@@ -156,18 +159,23 @@ internal static class JoinTicketWire
         parsed = new ParsedJoinTicket(
             new JoinTicketNonce(
                 BinaryPrimitives.ReadUInt64BigEndian(ticket.Slice(25, 8)),
-                BinaryPrimitives.ReadUInt64BigEndian(ticket.Slice(33, 8))),
+                BinaryPrimitives.ReadUInt64BigEndian(ticket.Slice(33, 8))
+            ),
             subject,
             issuedAt,
             expiresAt,
-            ticket.Slice(PrefixSize + audienceLength, claimsLength).ToArray());
+            ticket.Slice(PrefixSize + audienceLength, claimsLength).ToArray()
+        );
         return true;
     }
 
     public static void ValidateTicketSize(int length, string parameterName)
     {
         if (length is < MinimumTicketBytes or > MaxTicketBytes)
-            throw new ArgumentException($"Join ticket must be between {MinimumTicketBytes} and {MaxTicketBytes} bytes.", parameterName);
+            throw new ArgumentException(
+                $"Join ticket must be between {MinimumTicketBytes} and {MaxTicketBytes} bytes.",
+                parameterName
+            );
     }
 
     public static byte[] EncodeAudience(string audience, string parameterName)
@@ -178,7 +186,10 @@ internal static class JoinTicketWire
         if (bytes.Length is < 1 or > MaxAudienceBytes)
         {
             CryptographicOperations.ZeroMemory(bytes);
-            throw new ArgumentException($"Join-ticket audience must be at most {MaxAudienceBytes} UTF-8 bytes.", parameterName);
+            throw new ArgumentException(
+                $"Join-ticket audience must be at most {MaxAudienceBytes} UTF-8 bytes.",
+                parameterName
+            );
         }
         return bytes;
     }
@@ -186,14 +197,20 @@ internal static class JoinTicketWire
     public static long ValidateLifetime(TimeSpan lifetime, string parameterName)
     {
         if (lifetime <= TimeSpan.Zero || lifetime > TimeSpan.FromSeconds(MaxLifetimeSeconds))
-            throw new ArgumentOutOfRangeException(parameterName, $"Join-ticket lifetime must be positive and at most {MaxLifetimeSeconds} seconds.");
+            throw new ArgumentOutOfRangeException(
+                parameterName,
+                $"Join-ticket lifetime must be positive and at most {MaxLifetimeSeconds} seconds."
+            );
         return checked((long)Math.Ceiling(lifetime.TotalSeconds));
     }
 
     public static long ValidateClockSkew(TimeSpan clockSkew, string parameterName)
     {
         if (clockSkew < TimeSpan.Zero || clockSkew > TimeSpan.FromSeconds(MaxClockSkewSeconds))
-            throw new ArgumentOutOfRangeException(parameterName, $"Clock skew must be between zero and {MaxClockSkewSeconds} seconds.");
+            throw new ArgumentOutOfRangeException(
+                parameterName,
+                $"Clock skew must be between zero and {MaxClockSkewSeconds} seconds."
+            );
         return checked((long)Math.Ceiling(clockSkew.TotalSeconds));
     }
 }

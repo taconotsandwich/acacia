@@ -18,14 +18,20 @@ public class AnimationSoftReachTests
         var source = graph.Clip(AssetRef<AnimationClipAsset>.From(AssetId.New()));
         BoneIndex[] chain = [0, 1, 2];
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            graph.IKChain(source, chain, target, weight, softReach: fraction));
+            graph.IKChain(source, chain, target, weight, softReach: fraction)
+        );
         graph.Output(graph.IKChain(source, chain, target, weight));
         var descriptor = graph.Build();
         var node = Assert.IsType<AnimationIKChainNodeDescriptor>(descriptor.Nodes[1]);
         Assert.Equal(0f, node.SoftReach);
         var invalid = new AnimationGraphDescriptor(
-            descriptor.Name, descriptor.Skeleton, descriptor.Parameters, descriptor.Slots,
-            [descriptor.Nodes[0], node with { SoftReach = fraction }], descriptor.Output);
+            descriptor.Name,
+            descriptor.Skeleton,
+            descriptor.Parameters,
+            descriptor.Slots,
+            [descriptor.Nodes[0], node with { SoftReach = fraction }],
+            descriptor.Output
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(invalid));
     }
 }

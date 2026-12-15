@@ -19,10 +19,10 @@ namespace Acacia.SourceGenerator
         }
 
         public bool Equals(HiddenSerializedFieldSite? other) =>
-            other is not null &&
-            FieldName == other.FieldName &&
-            DeclaringType == other.DeclaringType &&
-            HidingType == other.HidingType;
+            other is not null
+            && FieldName == other.FieldName
+            && DeclaringType == other.DeclaringType
+            && HidingType == other.HidingType;
 
         public override bool Equals(object? obj) => Equals(obj as HiddenSerializedFieldSite);
 

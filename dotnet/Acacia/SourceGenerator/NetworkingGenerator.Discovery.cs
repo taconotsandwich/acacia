@@ -1,4 +1,3 @@
-using System.Linq;
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
@@ -27,16 +26,17 @@ using System.Linq;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Acacia.Shared;
 
 namespace Acacia.SourceGenerator
 {
-    public partial class NetworkingGenerator     {
-
+    public partial class NetworkingGenerator
+    {
         /// <summary>
         /// W8.5 A3: classify a `System.Numerics.Vector2/3/4` or
         /// `System.Numerics.Quaternion` so [NetMessage] fields and RPC
@@ -47,7 +47,10 @@ namespace Acacia.SourceGenerator
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {
             // The framework's own types only: a project type of the same name is a plain struct.
-            if (!(type is INamedTypeSymbol named) || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name))
+            if (
+                !(type is INamedTypeSymbol named)
+                || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name)
+            )
                 return null;
             return named.Name switch
             {
@@ -64,18 +67,30 @@ namespace Acacia.SourceGenerator
         {
             switch (type.SpecialType)
             {
-                case SpecialType.System_Byte: return NetFieldKind.U8;
-                case SpecialType.System_SByte: return NetFieldKind.I8;
-                case SpecialType.System_UInt16: return NetFieldKind.U16;
-                case SpecialType.System_Int16: return NetFieldKind.I16;
-                case SpecialType.System_UInt32: return NetFieldKind.U32;
-                case SpecialType.System_Int32: return NetFieldKind.I32;
-                case SpecialType.System_UInt64: return NetFieldKind.U64;
-                case SpecialType.System_Int64: return NetFieldKind.I64;
-                case SpecialType.System_Single: return NetFieldKind.F32;
-                case SpecialType.System_Double: return NetFieldKind.F64;
-                case SpecialType.System_Boolean: return NetFieldKind.Bool;
-                case SpecialType.System_String: return NetFieldKind.String;
+                case SpecialType.System_Byte:
+                    return NetFieldKind.U8;
+                case SpecialType.System_SByte:
+                    return NetFieldKind.I8;
+                case SpecialType.System_UInt16:
+                    return NetFieldKind.U16;
+                case SpecialType.System_Int16:
+                    return NetFieldKind.I16;
+                case SpecialType.System_UInt32:
+                    return NetFieldKind.U32;
+                case SpecialType.System_Int32:
+                    return NetFieldKind.I32;
+                case SpecialType.System_UInt64:
+                    return NetFieldKind.U64;
+                case SpecialType.System_Int64:
+                    return NetFieldKind.I64;
+                case SpecialType.System_Single:
+                    return NetFieldKind.F32;
+                case SpecialType.System_Double:
+                    return NetFieldKind.F64;
+                case SpecialType.System_Boolean:
+                    return NetFieldKind.Bool;
+                case SpecialType.System_String:
+                    return NetFieldKind.String;
             }
             return null;
         }
@@ -101,16 +116,24 @@ namespace Acacia.SourceGenerator
             {
                 if (IsEngineAttribute(attr, "NetworkContractAttribute"))
                 {
-                    if (attr.ConstructorArguments.Length == 1 &&
-                        attr.ConstructorArguments[0].Value is string contract &&
-                        !string.IsNullOrWhiteSpace(contract))
+                    if (
+                        attr.ConstructorArguments.Length == 1
+                        && attr.ConstructorArguments[0].Value is string contract
+                        && !string.IsNullOrWhiteSpace(contract)
+                    )
                         networkContract = contract;
                     else
-                        declarationViolations.Add(new RpcDeclarationViolation(
-                            "NetworkContract must be a nonempty common wire name.", decl.Identifier.GetLocation()));
+                        declarationViolations.Add(
+                            new RpcDeclarationViolation(
+                                "NetworkContract must be a nonempty common wire name.",
+                                decl.Identifier.GetLocation()
+                            )
+                        );
                 }
-                if (IsEngineAttribute(attr, "ServerOnlyAttribute")) isServerOnly = true;
-                if (IsEngineAttribute(attr, "ClientOnlyAttribute")) isClientOnly = true;
+                if (IsEngineAttribute(attr, "ServerOnlyAttribute"))
+                    isServerOnly = true;
+                if (IsEngineAttribute(attr, "ClientOnlyAttribute"))
+                    isClientOnly = true;
             }
 
             // Collect [ServerRpc] / [ClientRpc] / [Server] / [Client] methods.
@@ -120,9 +143,10 @@ namespace Acacia.SourceGenerator
             var classifier = new NetTypeClassifier(ctx.SemanticModel.Compilation);
             foreach (ISymbol member in symbol.GetMembers())
             {
-                if (member is not IMethodSymbol method) continue;
-                if (method.MethodKind != MethodKind.Ordinary) continue;
-
+                if (member is not IMethodSymbol method)
+                    continue;
+                if (method.MethodKind != MethodKind.Ordinary)
+                    continue;
 
                 bool isServerRpc = false;
                 bool isClientRpc = false;
@@ -161,36 +185,54 @@ namespace Acacia.SourceGenerator
                             rpcTargetExpr ??= FormatRpcTargetValue(attr.ConstructorArguments[0]);
                         }
                     }
-                    else if (IsEngineAttribute(attr, "ServerAttribute")) { isServer = true; }
-                    else if (IsEngineAttribute(attr, "ClientAttribute")) { isClient = true; }
+                    else if (IsEngineAttribute(attr, "ServerAttribute"))
+                    {
+                        isServer = true;
+                    }
+                    else if (IsEngineAttribute(attr, "ClientAttribute"))
+                    {
+                        isClient = true;
+                    }
                 }
 
                 if (isServerRpc || isClientRpc)
                 {
-                    if (!InheritsFromAcaciaScript(symbol) || symbol.IsAbstract ||
-                        symbol.IsGenericType || symbol.ContainingType != null ||
-                        !decl.Modifiers.Any(SyntaxKind.PartialKeyword) ||
-                        method.IsStatic || method.IsAsync || method.IsGenericMethod ||
-                        method.IsAbstract || method.IsVirtual || method.IsOverride ||
-                        method.Parameters.Any(p => p.RefKind != RefKind.None) ||
-                        symbol.GetMembers(method.Name).OfType<IMethodSymbol>().Count() != 1 ||
-                        symbol.GetMembers("Send" + method.Name).Length != 0 ||
-                        (isServerRpc && isClientRpc) || (predict && !requireOwner))
+                    if (
+                        !InheritsFromAcaciaScript(symbol)
+                        || symbol.IsAbstract
+                        || symbol.IsGenericType
+                        || symbol.ContainingType != null
+                        || !decl.Modifiers.Any(SyntaxKind.PartialKeyword)
+                        || method.IsStatic
+                        || method.IsAsync
+                        || method.IsGenericMethod
+                        || method.IsAbstract
+                        || method.IsVirtual
+                        || method.IsOverride
+                        || method.Parameters.Any(p => p.RefKind != RefKind.None)
+                        || symbol.GetMembers(method.Name).OfType<IMethodSymbol>().Count() != 1
+                        || symbol.GetMembers("Send" + method.Name).Length != 0
+                        || (isServerRpc && isClientRpc)
+                        || (predict && !requireOwner)
+                    )
                     {
-                        declarationViolations.Add(new RpcDeclarationViolation(
-                            $"RPC '{method.Name}' requires a non-generic top-level partial AcaciaScript and one synchronous instance method without overloads, virtual dispatch, ref parameters, or a conflicting Send{method.Name} member.",
-                            method.Locations[0]));
+                        declarationViolations.Add(
+                            new RpcDeclarationViolation(
+                                $"RPC '{method.Name}' requires a non-generic top-level partial AcaciaScript and one synchronous instance method without overloads, virtual dispatch, ref parameters, or a conflicting Send{method.Name} member.",
+                                method.Locations[0]
+                            )
+                        );
                         continue;
                     }
                     // Method must return void.
                     if (!method.ReturnsVoid)
                     {
-                        Location vloc = method.Locations.Length > 0
-                            ? method.Locations[0]
-                            : decl.Identifier.GetLocation();
+                        Location vloc =
+                            method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation();
                         string attrName = isServerRpc ? "[ServerRpc]" : "[ClientRpc]";
-                        rpcReturnViolations.Add(new RpcMethodViolation(
-                            method.Name, attrName, method.ReturnType.CanonicalName(), vloc));
+                        rpcReturnViolations.Add(
+                            new RpcMethodViolation(method.Name, attrName, method.ReturnType.CanonicalName(), vloc)
+                        );
                         continue;
                     }
 
@@ -203,47 +245,69 @@ namespace Acacia.SourceGenerator
                     bool hasContext = false;
                     foreach (IParameterSymbol p in method.Parameters)
                     {
-                        if (p.Ordinal == 0 && GeneratorTypes.IsEngineType(p.Type as INamedTypeSymbol, "Acacia.Engine.Networking", "RpcContext"))
+                        if (
+                            p.Ordinal == 0
+                            && GeneratorTypes.IsEngineType(
+                                p.Type as INamedTypeSymbol,
+                                "Acacia.Engine.Networking",
+                                "RpcContext"
+                            )
+                        )
                         {
                             hasContext = true;
                             continue;
                         }
-                        Location ploc = p.Locations.Length > 0
-                            ? p.Locations[0]
-                            : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
-                        TypeSyntax? typeSyntax = (p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax)?.Type;
+                        Location ploc =
+                            p.Locations.Length > 0
+                                ? p.Locations[0]
+                                : (method.Locations.Length > 0 ? method.Locations[0] : decl.Identifier.GetLocation());
+                        TypeSyntax? typeSyntax = (
+                            p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax
+                        )?.Type;
                         NetWireType? wire = classifier.ClassifyParameter(p.Type, out string reason);
-                        parameters.Add(new RpcParameterInfo(
-                            p.Name, p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), wire, reason, typeSyntax, ploc));
+                        parameters.Add(
+                            new RpcParameterInfo(
+                                p.Name,
+                                p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                                wire,
+                                reason,
+                                typeSyntax,
+                                ploc
+                            )
+                        );
                     }
 
                     // Path-hash the dispatch id: "{Namespace}::{Class}::{Method}".
                     string ns = symbol.ContainingNamespace.IsGlobalNamespace
                         ? string.Empty
                         : symbol.ContainingNamespace.ToDisplayString();
-                    string rpcPath = ns.Length > 0
-                        ? ns + "::" + symbol.Name + "::" + method.Name
-                        : symbol.Name + "::" + method.Name;
-                    if (networkContract != null) rpcPath = networkContract + "::" + method.Name;
+                    string rpcPath =
+                        ns.Length > 0 ? ns + "::" + symbol.Name + "::" + method.Name : symbol.Name + "::" + method.Name;
+                    if (networkContract != null)
+                        rpcPath = networkContract + "::" + method.Name;
                     ulong dispatchId = XxHash3.HashUtf8(rpcPath);
 
-                    rpcMethods.Add(new RpcMethodInfo(
-                        method.Name,
-                        isServerRpc ? RpcDirection.ServerRpc : RpcDirection.ClientRpc,
-                        rpcTargetExpr,
-                        parameters,
-                        rpcPath,
-                        dispatchId)
-                    {
-                        RequireOwner = isServerRpc && requireOwner,
-                        Predict = predict,
-                        HasContext = hasContext,
-                    });
+                    rpcMethods.Add(
+                        new RpcMethodInfo(
+                            method.Name,
+                            isServerRpc ? RpcDirection.ServerRpc : RpcDirection.ClientRpc,
+                            rpcTargetExpr,
+                            parameters,
+                            rpcPath,
+                            dispatchId
+                        )
+                        {
+                            RequireOwner = isServerRpc && requireOwner,
+                            Predict = predict,
+                            HasContext = hasContext,
+                        }
+                    );
                 }
                 else if (isServer || isClient)
                 {
-                    sideMethods.Add(new SideMethodInfo(
-                        method.Name, isServer ? NetworkSide.Server : NetworkSide.Client));
+                    sideMethods.Add(
+                        new SideMethodInfo(method.Name, isServer ? NetworkSide.Server : NetworkSide.Client)
+                    );
                 }
             }
 
@@ -252,22 +316,41 @@ namespace Acacia.SourceGenerator
             List<SideAttributeViolation> sideViolations = new List<SideAttributeViolation>();
             if ((isServerOnly || isClientOnly) && !inheritsAcaciaScript)
             {
-                sideViolations.Add(new SideAttributeViolation(
-                    isServerOnly ? "[ServerOnly]" : "[ClientOnly]",
-                    decl.Identifier.GetLocation()));
+                sideViolations.Add(
+                    new SideAttributeViolation(
+                        isServerOnly ? "[ServerOnly]" : "[ClientOnly]",
+                        decl.Identifier.GetLocation()
+                    )
+                );
             }
 
-            if (networkContract != null && (!inheritsAcaciaScript || symbol.IsAbstract ||
-                symbol.IsGenericType || symbol.ContainingType != null || symbol.IsFileLocal))
-                declarationViolations.Add(new RpcDeclarationViolation(
-                    "NetworkContract requires a concrete non-generic top-level AcaciaScript accessible from this assembly.", decl.Identifier.GetLocation()));
+            if (
+                networkContract != null
+                && (
+                    !inheritsAcaciaScript
+                    || symbol.IsAbstract
+                    || symbol.IsGenericType
+                    || symbol.ContainingType != null
+                    || symbol.IsFileLocal
+                )
+            )
+                declarationViolations.Add(
+                    new RpcDeclarationViolation(
+                        "NetworkContract requires a concrete non-generic top-level AcaciaScript accessible from this assembly.",
+                        decl.Identifier.GetLocation()
+                    )
+                );
 
-            if (networkContract == null && rpcMethods.Count == 0
+            if (
+                networkContract == null
+                && rpcMethods.Count == 0
                 && sideMethods.Count == 0
-                && !isServerOnly && !isClientOnly
+                && !isServerOnly
+                && !isClientOnly
                 && sideViolations.Count == 0
                 && rpcReturnViolations.Count == 0
-                && declarationViolations.Count == 0)
+                && declarationViolations.Count == 0
+            )
             {
                 return null;
             }
@@ -277,8 +360,10 @@ namespace Acacia.SourceGenerator
             ulong scriptTypeId = GeneratorTypes.TypeId(fullyQualifiedName);
 
             NetworkSide? sideRestriction = null;
-            if (isServerOnly) sideRestriction = NetworkSide.Server;
-            else if (isClientOnly) sideRestriction = NetworkSide.Client;
+            if (isServerOnly)
+                sideRestriction = NetworkSide.Server;
+            else if (isClientOnly)
+                sideRestriction = NetworkSide.Client;
 
             return new NetworkScriptInfo(
                 fullyQualifiedName,
@@ -290,10 +375,13 @@ namespace Acacia.SourceGenerator
                 sideMethods,
                 rpcReturnViolations,
                 sideViolations,
-                new List<RpcParamViolation>())
+                new List<RpcParamViolation>()
+            )
             {
                 NetworkTypeId = networkContract == null ? null : XxHash64.Hash(Encoding.UTF8.GetBytes(networkContract)),
-                Namespace = symbol.ContainingNamespace.IsGlobalNamespace ? string.Empty : symbol.ContainingNamespace.ToDisplayString(),
+                Namespace = symbol.ContainingNamespace.IsGlobalNamespace
+                    ? string.Empty
+                    : symbol.ContainingNamespace.ToDisplayString(),
                 ClassName = symbol.Name,
                 RpcDeclarationViolations = declarationViolations,
             };
@@ -309,7 +397,12 @@ namespace Acacia.SourceGenerator
                 {
                     foreach (ISymbol member in enumType.GetMembers())
                     {
-                        if (member is IFieldSymbol f && f.HasConstantValue && f.ConstantValue is int v && v == discriminant)
+                        if (
+                            member is IFieldSymbol f
+                            && f.HasConstantValue
+                            && f.ConstantValue is int v
+                            && v == discriminant
+                        )
                         {
                             return enumType.ToDisplayString() + "." + f.Name;
                         }
@@ -326,7 +419,9 @@ namespace Acacia.SourceGenerator
             GeneratorTypes.InheritsFrom(symbol, "AcaciaScript");
 
         private static bool ImplementsINetMessage(INamedTypeSymbol symbol) =>
-            symbol.AllInterfaces.Any(iface => GeneratorTypes.IsEngineType(iface, "Acacia.Engine.Networking", "INetMessage"));
+            symbol.AllInterfaces.Any(iface =>
+                GeneratorTypes.IsEngineType(iface, "Acacia.Engine.Networking", "INetMessage")
+            );
 
         private static byte GetChannelKindByte(AttributeData attr)
         {
@@ -344,9 +439,7 @@ namespace Acacia.SourceGenerator
         // NetworkRegistration.g.cs emitter
         // -----------------------------------------------------------------
 
-        private static string BuildNetworkRegistration(
-            List<NetMessageInfo> messages,
-            List<NetworkScriptInfo> scripts)
+        private static string BuildNetworkRegistration(List<NetMessageInfo> messages, List<NetworkScriptInfo> scripts)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("// <auto-generated/>");
@@ -368,10 +461,17 @@ namespace Acacia.SourceGenerator
                 EmitMessageHelper(sb, msg);
                 sb.AppendLine();
             }
-            EmitCodecs(sb, messages.SelectMany(message => message.Fields.Select(field => field.Type))
-                .Concat(scripts.SelectMany(script => script.RpcMethods)
-                    .SelectMany(method => method.Parameters)
-                    .Select(parameter => parameter.Classification!)));
+            EmitCodecs(
+                sb,
+                messages
+                    .SelectMany(message => message.Fields.Select(field => field.Type))
+                    .Concat(
+                        scripts
+                            .SelectMany(script => script.RpcMethods)
+                            .SelectMany(method => method.Parameters)
+                            .Select(parameter => parameter.Classification!)
+                    )
+            );
 
             // Central registration class.
             sb.AppendLine("    /// <summary>");

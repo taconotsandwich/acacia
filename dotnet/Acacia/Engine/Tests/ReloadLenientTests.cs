@@ -155,9 +155,11 @@ public class ReloadLenientTests
                 TState value = state;
                 TreeSerializer.ReadInto(ref value, table, mode);
             },
-            script => script is TMover ? MoverName : null);
+            script => script is TMover ? MoverName : null
+        );
 
-    private static T Bind<T>(T script) where T : AcaciaScript
+    private static T Bind<T>(T script)
+        where T : AcaciaScript
     {
         script.Entity = new EntityRef(new Entity { Bits = EntityBits });
         return script;

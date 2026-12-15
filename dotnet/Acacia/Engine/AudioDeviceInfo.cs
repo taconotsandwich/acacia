@@ -8,4 +8,5 @@ public readonly record struct AudioDeviceInfo(
     AudioDeviceKind Kind,
     bool IsDefault,
     ushort? Channels,
-    uint? SampleRate);
+    uint? SampleRate
+);

@@ -21,23 +21,17 @@ public abstract class EditorOverlay
     protected virtual bool Visible => true;
 
     /// <summary>Runs once, when <paramref name="viewport"/> creates this instance.</summary>
-    protected virtual void OnCreated(Viewport viewport)
-    {
-    }
+    protected virtual void OnCreated(Viewport viewport) { }
 
     /// <summary>
     /// Runs once, after <see cref="OnCreated"/>, to build what the overlay's
     /// panel in the viewport shows. The document <paramref name="gui"/> loads
     /// is drawn inside the panel and takes the pointer only there.
     /// </summary>
-    protected virtual void CreatePanelContent(EditorGui gui)
-    {
-    }
+    protected virtual void CreatePanelContent(EditorGui gui) { }
 
     /// <summary>Runs once, before the viewport drops this instance.</summary>
-    protected virtual void OnWillBeDestroyed()
-    {
-    }
+    protected virtual void OnWillBeDestroyed() { }
 
     internal bool IsVisible => Visible;
 

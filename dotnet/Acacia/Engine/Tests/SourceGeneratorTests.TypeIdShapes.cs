@@ -97,49 +97,71 @@ public partial class SourceGeneratorTests
         JsonElement ecs = EcsManifest(TypeIdShapesSource);
         Assert.Equal(
             new[] { "ShapeScript", "Shapes.class" },
-            NamesAndIds(ecs.GetProperty("types")).Select(entry => entry.Name));
+            NamesAndIds(ecs.GetProperty("types")).Select(entry => entry.Name)
+        );
         Assert.Equal(
-            new[]
-            {
-                "ShapeAbility",
-                "Shapes.Outer.Ability",
-                "Shapes.Pair<System.Int32,System.String>",
-                "Shapes.event",
-            },
-            NamesAndIds(ecs.GetProperty("referenceTypes")).Select(entry => entry.Name));
+            new[] { "ShapeAbility", "Shapes.Outer.Ability", "Shapes.Pair<System.Int32,System.String>", "Shapes.event" },
+            NamesAndIds(ecs.GetProperty("referenceTypes")).Select(entry => entry.Name)
+        );
 
-        GeneratorRunResult data = RunDataAssetGenerator(TypeIdShapesSource, out _, out ImmutableArray<Diagnostic> dataDiagnostics);
+        GeneratorRunResult data = RunDataAssetGenerator(
+            TypeIdShapesSource,
+            out _,
+            out ImmutableArray<Diagnostic> dataDiagnostics
+        );
         Assert.DoesNotContain(dataDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        string dataManifest = Assert.Single(data.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        string dataManifest = Assert
+            .Single(data.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
         using (JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(dataManifest, "Json")))
         {
             Assert.Equal(
                 new[] { "ShapeData", "Shapes.Outer.Data", "Shapes.string" },
-                NamesAndIds(document.RootElement.GetProperty("types")).Select(entry => entry.Name));
+                NamesAndIds(document.RootElement.GetProperty("types")).Select(entry => entry.Name)
+            );
         }
 
-        GeneratorRunResult net = RunNetworkingGenerator(TypeIdShapesSource, out _, out ImmutableArray<Diagnostic> netDiagnostics);
+        GeneratorRunResult net = RunNetworkingGenerator(
+            TypeIdShapesSource,
+            out _,
+            out ImmutableArray<Diagnostic> netDiagnostics
+        );
         Assert.DoesNotContain(netDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string netSource = string.Join("\n", net.GeneratedSources.Select(g => g.SourceText.ToString()));
         Assert.Equal(
             new[] { "ShapeMessage", "Shapes.Outer.Message", "Shapes.struct" },
-            Regex.Matches(netSource, "new MessageEntry\\(0x([0-9A-F]{16})UL, \"([^\"]+)\"")
+            Regex
+                .Matches(netSource, "new MessageEntry\\(0x([0-9A-F]{16})UL, \"([^\"]+)\"")
                 .Select(match => CheckedName(match.Groups[2].Value, match.Groups[1].Value))
-                .Order(StringComparer.Ordinal));
+                .Order(StringComparer.Ordinal)
+        );
         Assert.Equal(
             new[] { XxHash64.HashUtf8("ShapeScript"), XxHash64.HashUtf8("Shapes.class") }.Order(),
-            Regex.Matches(netSource, "case 0x([0-9A-F]{16})UL: return 0;")
-                .Select(match => ulong.Parse(match.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture))
-                .Order());
+            Regex
+                .Matches(netSource, "case 0x([0-9A-F]{16})UL: return 0;")
+                .Select(match =>
+                    ulong.Parse(match.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                )
+                .Order()
+        );
 
-        GeneratorRunResult persistence = RunPersistenceGenerator(TypeIdShapesSource, out _, out ImmutableArray<Diagnostic> persistenceDiagnostics);
+        GeneratorRunResult persistence = RunPersistenceGenerator(
+            TypeIdShapesSource,
+            out _,
+            out ImmutableArray<Diagnostic> persistenceDiagnostics
+        );
         Assert.DoesNotContain(persistenceDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string persistenceSource = string.Join("\n", persistence.GeneratedSources.Select(g => g.SourceText.ToString()));
         Assert.Equal(
             new[] { ("ShapeOptions", "ShapeOptions"), ("Shapes.public", "public") },
-            Regex.Matches(persistenceSource, "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,")
+            Regex
+                .Matches(
+                    persistenceSource,
+                    "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,"
+                )
                 .Select(match => (CheckedName(match.Groups[1].Value, match.Groups[3].Value), match.Groups[2].Value))
-                .Order());
+                .Order()
+        );
     }
 
     /// <summary><paramref name="name"/>, after checking <paramref name="hexId"/> is its type id.</summary>

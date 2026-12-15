@@ -19,7 +19,8 @@ public partial class SourceGeneratorTests
         Assert.True(
             errors.Length == 0,
             $"source-generator diagnostic catalog drift:{System.Environment.NewLine}"
-            + string.Join(System.Environment.NewLine, errors));
+                + string.Join(System.Environment.NewLine, errors)
+        );
     }
 
     [Fact]
@@ -31,28 +32,30 @@ public partial class SourceGeneratorTests
             "test",
             "Acacia.Test",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
         ReleaseRule correct = new("ACACIA_TEST_001", "Acacia.Test", "Error");
 
         Assert.Equal(
             ["descriptor ACACIA_TEST_001 is absent from the analyzer release catalog"],
-            CompareDescriptorCatalog([descriptor], []));
+            CompareDescriptorCatalog([descriptor], [])
+        );
         Assert.Equal(
             ["analyzer release catalog contains duplicate rule ACACIA_TEST_001"],
-            CompareDescriptorCatalog([descriptor], [correct, correct]));
+            CompareDescriptorCatalog([descriptor], [correct, correct])
+        );
         Assert.Equal(
             ["ACACIA_TEST_001 severity differs: descriptor Error, catalog Warning"],
-            CompareDescriptorCatalog(
-                [descriptor],
-                [correct with { Severity = "Warning" }]));
+            CompareDescriptorCatalog([descriptor], [correct with { Severity = "Warning" }])
+        );
         Assert.Equal(
             ["ACACIA_TEST_001 category differs: descriptor Acacia.Test, catalog Other"],
-            CompareDescriptorCatalog(
-                [descriptor],
-                [correct with { Category = "Other" }]));
+            CompareDescriptorCatalog([descriptor], [correct with { Category = "Other" }])
+        );
         Assert.Equal(
             ["descriptor contains duplicate rule ACACIA_TEST_001"],
-            CompareDescriptorCatalog([descriptor, descriptor], [correct]));
+            CompareDescriptorCatalog([descriptor, descriptor], [correct])
+        );
     }
 
     private static IReadOnlyList<DiagnosticDescriptor> CollectDescriptors(Assembly assembly)
@@ -61,19 +64,15 @@ public partial class SourceGeneratorTests
         foreach (Type type in assembly.GetTypes().OrderBy(type => type.FullName, StringComparer.Ordinal))
         {
             IEnumerable<FieldInfo> fields = type.GetFields(
-                BindingFlags.Public
-                | BindingFlags.NonPublic
-                | BindingFlags.Static
-                | BindingFlags.DeclaredOnly);
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly
+            );
             foreach (FieldInfo field in fields.OrderBy(field => field.Name, StringComparer.Ordinal))
             {
                 if (field.FieldType != typeof(DiagnosticDescriptor))
                 {
                     continue;
                 }
-                descriptors.Add(
-                    Assert.IsType<DiagnosticDescriptor>(
-                        field.GetValue(null)));
+                descriptors.Add(Assert.IsType<DiagnosticDescriptor>(field.GetValue(null)));
             }
         }
         Assert.NotEmpty(descriptors);
@@ -83,18 +82,12 @@ public partial class SourceGeneratorTests
     private static IReadOnlyList<ReleaseRule> LoadReleaseRules(Assembly assembly)
     {
         var active = new Dictionary<string, ReleaseRule>(StringComparer.Ordinal);
-        foreach (string suffix in
-                 new[]
-                 {
-                     "AnalyzerReleases.Shipped.md",
-                     "AnalyzerReleases.Unshipped.md",
-                 })
+        foreach (string suffix in new[] { "AnalyzerReleases.Shipped.md", "AnalyzerReleases.Unshipped.md" })
         {
-            string resourceName = Assert.Single(
-                assembly.GetManifestResourceNames(),
-                name => name.EndsWith(suffix, StringComparison.Ordinal));
-            using Stream stream = Assert.IsAssignableFrom<Stream>(
-                assembly.GetManifestResourceStream(resourceName));
+            string resourceName = Assert.Single(assembly.GetManifestResourceNames(), name =>
+                name.EndsWith(suffix, StringComparison.Ordinal)
+            );
+            using Stream stream = Assert.IsAssignableFrom<Stream>(assembly.GetManifestResourceStream(resourceName));
             using var reader = new StreamReader(stream);
             ApplyReleaseFile(reader.ReadToEnd(), active);
         }
@@ -102,9 +95,7 @@ public partial class SourceGeneratorTests
         return active.Values.OrderBy(rule => rule.Id, StringComparer.Ordinal).ToArray();
     }
 
-    private static void ApplyReleaseFile(
-        string source,
-        IDictionary<string, ReleaseRule> active)
+    private static void ApplyReleaseFile(string source, IDictionary<string, ReleaseRule> active)
     {
         ReleaseSection section = ReleaseSection.None;
         foreach (string rawLine in source.Split('\n'))
@@ -132,7 +123,8 @@ public partial class SourceGeneratorTests
             else if (!active.TryAdd(rule.Id, rule))
             {
                 throw new InvalidOperationException(
-                    $"analyzer release files declare active rule {rule.Id} more than once");
+                    $"analyzer release files declare active rule {rule.Id} more than once"
+                );
             }
         }
     }
@@ -145,10 +137,12 @@ public partial class SourceGeneratorTests
             return false;
         }
         string[] cells = line.Split('|').Select(cell => cell.Trim()).ToArray();
-        if (cells.Length < 3
+        if (
+            cells.Length < 3
             || cells[0] == "Rule ID"
             || cells[0].Length == 0
-            || cells[0].All(character => character == '-'))
+            || cells[0].All(character => character == '-')
+        )
         {
             return false;
         }
@@ -158,20 +152,17 @@ public partial class SourceGeneratorTests
 
     private static string[] CompareDescriptorCatalog(
         IReadOnlyList<DiagnosticDescriptor> descriptors,
-        IReadOnlyList<ReleaseRule> rules)
+        IReadOnlyList<ReleaseRule> rules
+    )
     {
         var errors = new List<string>();
-        UniqueById(
-            descriptors,
-            descriptor => descriptor.Id,
-            "descriptor",
-            errors);
-        IReadOnlyDictionary<string, ReleaseRule> ruleById =
-            UniqueById(
-                rules,
-                rule => rule.Id,
-                "analyzer release catalog rule",
-                errors);
+        UniqueById(descriptors, descriptor => descriptor.Id, "descriptor", errors);
+        IReadOnlyDictionary<string, ReleaseRule> ruleById = UniqueById(
+            rules,
+            rule => rule.Id,
+            "analyzer release catalog rule",
+            errors
+        );
 
         foreach (DiagnosticDescriptor descriptor in descriptors)
         {
@@ -183,14 +174,12 @@ public partial class SourceGeneratorTests
             }
             if (!string.Equals(descriptor.Category, rule.Category, StringComparison.Ordinal))
             {
-                errors.Add(
-                    $"{id} category differs: descriptor {descriptor.Category}, catalog {rule.Category}");
+                errors.Add($"{id} category differs: descriptor {descriptor.Category}, catalog {rule.Category}");
             }
             string severity = descriptor.DefaultSeverity.ToString();
             if (!string.Equals(severity, rule.Severity, StringComparison.Ordinal))
             {
-                errors.Add(
-                    $"{id} severity differs: descriptor {severity}, catalog {rule.Severity}");
+                errors.Add($"{id} severity differs: descriptor {severity}, catalog {rule.Severity}");
             }
         }
         foreach (string id in ruleById.Keys)
@@ -208,7 +197,8 @@ public partial class SourceGeneratorTests
         IEnumerable<T> values,
         Func<T, string> id,
         string label,
-        ICollection<string> errors)
+        ICollection<string> errors
+    )
     {
         var result = new Dictionary<string, T>(StringComparer.Ordinal);
         foreach (T value in values)

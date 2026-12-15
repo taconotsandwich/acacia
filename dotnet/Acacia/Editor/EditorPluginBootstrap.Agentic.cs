@@ -5,14 +5,16 @@ namespace Acacia.Editor;
 
 public static partial class EditorPluginBootstrap
 {
-    [ThreadStatic] private static GCHandle agenticResult;
+    [ThreadStatic]
+    private static GCHandle agenticResult;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(InvokeStartupAgentic))]
     public static unsafe int InvokeStartupAgentic(byte* request, int length, byte** output, int* outputLength)
     {
         object? result = null;
         var code = WithStartupSession(request, length, (session, json) => result = session.InvokeAgentic(json));
-        if (code == 0) PinJson(ref agenticResult, result, output, outputLength);
+        if (code == 0)
+            PinJson(ref agenticResult, result, output, outputLength);
         return code;
     }
 
@@ -27,9 +29,15 @@ public static partial class EditorPluginBootstrap
             {
                 using var document = JsonDocument.Parse(json);
                 var root = document.RootElement;
-                var operation = root.GetProperty("operation").GetString() ?? throw new JsonException("Missing operation");
-                if (operation == "agenticList") { result = Agentic.List(); return; }
-                if (operation is not ("agenticStart" or "agenticPoll" or "agenticCancel" or "agenticAbandon")) throw new JsonException("Unknown agentic provider operation");
+                var operation = root.GetProperty("operation").GetString()
+                    ?? throw new JsonException("Missing operation");
+                if (operation == "agenticList")
+                {
+                    result = Agentic.List();
+                    return;
+                }
+                if (operation is not ("agenticStart" or "agenticPoll" or "agenticCancel" or "agenticAbandon"))
+                    throw new JsonException("Unknown agentic provider operation");
                 result = Agentic.Call(operation, root.GetProperty("arguments"));
             });
             return result!;

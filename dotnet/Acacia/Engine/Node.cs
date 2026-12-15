@@ -193,7 +193,9 @@ public partial class Node : IEquatable<Node>
             var counts = new int[1];
             GetChildrenInternal(new[] { this }, counts, childSlots, count);
             if (counts[0] != count)
-                throw new InvalidOperationException("Native node child enumeration returned fewer children than the reported count.");
+                throw new InvalidOperationException(
+                    "Native node child enumeration returned fewer children than the reported count."
+                );
 
             var children = new Node[count];
             for (int i = 0; i < count; i++)
@@ -210,7 +212,10 @@ public partial class Node : IEquatable<Node>
     {
         var count = nodes.Length;
         if (enabled.Length < count)
-            throw new ArgumentException("Destination enabled-state span is shorter than the node batch.", nameof(enabled));
+            throw new ArgumentException(
+                "Destination enabled-state span is shorter than the node batch.",
+                nameof(enabled)
+            );
         if (count == 0)
             return;
 
@@ -226,7 +231,8 @@ public partial class Node : IEquatable<Node>
                 var status = NativeMethods.acacia_entity_get_active_batch(
                     (IntPtr)entityPtr,
                     (IntPtr)valuePtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to read node enabled-state batch");
             }
         }
@@ -260,7 +266,8 @@ public partial class Node : IEquatable<Node>
                     (IntPtr)entityPtr,
                     (IntPtr)valuePtr,
                     (IntPtr)statusPtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfBatchFailed(status, statuses, "Failed to write node enabled-state batch");
             }
         }
@@ -271,7 +278,10 @@ public partial class Node : IEquatable<Node>
     {
         var count = nodes.Length;
         if (enabled.Length < count)
-            throw new ArgumentException("Destination enabled-state span is shorter than the node batch.", nameof(enabled));
+            throw new ArgumentException(
+                "Destination enabled-state span is shorter than the node batch.",
+                nameof(enabled)
+            );
         if (count == 0)
             return;
 
@@ -287,7 +297,8 @@ public partial class Node : IEquatable<Node>
                 var status = NativeMethods.acacia_entity_get_active_in_hierarchy_batch(
                     (IntPtr)entityPtr,
                     (IntPtr)valuePtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to read node tree-enabled-state batch");
             }
         }
@@ -316,7 +327,8 @@ public partial class Node : IEquatable<Node>
                 var status = NativeMethods.acacia_entity_get_parent_batch(
                     (IntPtr)entityPtr,
                     (IntPtr)parentPtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to read node parent batch");
             }
         }
@@ -346,7 +358,8 @@ public partial class Node : IEquatable<Node>
                 var status = NativeMethods.acacia_entity_get_child_count_batch(
                     (IntPtr)entityPtr,
                     (IntPtr)countPtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to read node child-count batch");
             }
         }
@@ -382,7 +395,8 @@ public partial class Node : IEquatable<Node>
                     (IntPtr)entityPtr,
                     (IntPtr)indexPtr,
                     (IntPtr)childPtr,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to read node child batch");
             }
         }
@@ -396,7 +410,8 @@ public partial class Node : IEquatable<Node>
         ReadOnlySpan<Node> nodes,
         Span<int> counts,
         Span<Node?> children,
-        int childrenPerNode)
+        int childrenPerNode
+    )
     {
         var count = nodes.Length;
         if (counts.Length < count)
@@ -404,7 +419,13 @@ public partial class Node : IEquatable<Node>
         if (count == 0)
             return;
 
-        int requiredOutput = RequiredBatchOutputLength(count, childrenPerNode, children.Length, nameof(childrenPerNode), nameof(children));
+        int requiredOutput = RequiredBatchOutputLength(
+            count,
+            childrenPerNode,
+            children.Length,
+            nameof(childrenPerNode),
+            nameof(children)
+        );
         var entities = new Entity[count];
         var nativeChildren = new Entity[requiredOutput];
         var nativeCounts = new int[count];
@@ -421,7 +442,8 @@ public partial class Node : IEquatable<Node>
                     (IntPtr)childPtr,
                     (IntPtr)countPtr,
                     childrenPerNode,
-                    (UIntPtr)count);
+                    (UIntPtr)count
+                );
                 ThrowIfFailed(status, "Failed to enumerate node children batch");
             }
         }

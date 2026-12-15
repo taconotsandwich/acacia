@@ -11,7 +11,8 @@ internal sealed class CameraBrainResolver<TCandidate, TState>
     internal CameraBrainResolver(
         CameraBlendCore<TState> blend,
         CameraCandidateState<TCandidate, TState> readCandidate,
-        Func<(float Duration, Ease Ease, CameraChannel ChannelMask)> readSettings)
+        Func<(float Duration, Ease Ease, CameraChannel ChannelMask)> readSettings
+    )
     {
         _blend = blend;
         _readCandidate = readCandidate;

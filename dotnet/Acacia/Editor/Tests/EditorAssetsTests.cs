@@ -46,7 +46,8 @@ public sealed class EditorAssetsTests
                     AssetFieldEdit.Set("waves[1].enemy", "bat"),
                     AssetFieldEdit.Move("waves", 1, 0),
                     AssetFieldEdit.Remove("tags", 2),
-                ]);
+                ]
+            );
         }
 
         Assert.Equal(FieldEditTransport.Revision, revision);
@@ -91,8 +92,7 @@ public sealed class EditorAssetsTests
             }
         }
 
-        private static string Response(string value) =>
-            $$"""
+        private static string Response(string value) => $$"""
             {
               "value": {{value}},
               "error": null,
@@ -133,8 +133,7 @@ public sealed class EditorAssetsTests
             }
         }
 
-        private static string Success(string? value) =>
-            $$"""
+        private static string Success(string? value) => $$"""
             {
               "value": {{JsonSerializer.Serialize(value)}},
               "error": null,

@@ -1,7 +1,7 @@
 using Acacia.Shared;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 
@@ -13,9 +13,13 @@ public sealed partial class ImportFacadePass
         var facade = new TypeDefinition(
             ns,
             GeneratedTypeNaming.ModuleFacadeTypeName,
-            TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed |
-            TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            module.TypeSystem.Object);
+            TypeAttributes.Public
+                | TypeAttributes.Abstract
+                | TypeAttributes.Sealed
+                | TypeAttributes.Class
+                | TypeAttributes.BeforeFieldInit,
+            module.TypeSystem.Object
+        );
         module.Types.Add(facade);
 
         // One private static factory per script: `static T Factory_i() => new T();`.
@@ -26,7 +30,8 @@ public sealed partial class ImportFacadePass
             var factory = new MethodDefinition(
                 $"__AcaciaImportFactory_{i}",
                 MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-                model.Type);
+                model.Type
+            );
             ILProcessor cil = factory.Body.GetILProcessor();
             cil.Emit(OpCodes.Newobj, model.Ctor);
             cil.Emit(OpCodes.Ret);
@@ -43,12 +48,17 @@ public sealed partial class ImportFacadePass
     // Public: RegisterScriptFactoriesManagedOnly() -> the factory loop only,
     // matching ScriptRegistration.RegisterManagedFactories().
     private MethodDefinition BuildRegisterFactoriesManagedOnly(
-        ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models, List<MethodDefinition> factories)
+        ModuleDefinition module,
+        ScriptRuntimeApi api,
+        List<ScriptModel> models,
+        List<MethodDefinition> factories
+    )
     {
         var method = new MethodDefinition(
             "RegisterScriptFactoriesManagedOnly",
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         ILProcessor cil = method.Body.GetILProcessor();
         EmitFactoryLoop(api, models, factories, cil);
         cil.Emit(OpCodes.Ret);
@@ -58,12 +68,17 @@ public sealed partial class ImportFacadePass
     // Public: RegisterScriptsForNativeHost() -> factory loop THEN the
     // RegisterScript + attribute loop, matching ScriptRegistration.RegisterAll().
     private MethodDefinition BuildRegisterScriptsForNativeHost(
-        ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models, List<MethodDefinition> factories)
+        ModuleDefinition module,
+        ScriptRuntimeApi api,
+        List<ScriptModel> models,
+        List<MethodDefinition> factories
+    )
     {
         var method = new MethodDefinition(
             "RegisterScriptsForNativeHost",
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         ILProcessor cil = method.Body.GetILProcessor();
 
         EmitFactoryLoop(api, models, factories, cil);
@@ -83,8 +98,8 @@ public sealed partial class ImportFacadePass
                 cil.Emit(OpCodes.Call, api.SetScriptExecutionOrder);
             }
 
-            List<ulong> requiredScripts = model.RequiredComponents
-                .Where(required => required.ScriptTypeId.HasValue)
+            List<ulong> requiredScripts = model
+                .RequiredComponents.Where(required => required.ScriptTypeId.HasValue)
                 .Select(required => required.ScriptTypeId!.Value)
                 .ToList();
             if (requiredScripts.Count > 0)
@@ -102,8 +117,8 @@ public sealed partial class ImportFacadePass
                 cil.Emit(OpCodes.Call, api.SetScriptRequiredComponents);
             }
 
-            List<string> requiredNative = model.RequiredComponents
-                .Where(required => !required.ScriptTypeId.HasValue)
+            List<string> requiredNative = model
+                .RequiredComponents.Where(required => !required.ScriptTypeId.HasValue)
                 .Select(required => required.DescriptorKey)
                 .ToList();
             if (requiredNative.Count > 0)
@@ -127,8 +142,11 @@ public sealed partial class ImportFacadePass
     }
 
     private void EmitFactoryLoop(
-        ScriptRuntimeApi api, List<ScriptModel> models, List<MethodDefinition> factories,
-        ILProcessor cil)
+        ScriptRuntimeApi api,
+        List<ScriptModel> models,
+        List<MethodDefinition> factories,
+        ILProcessor cil
+    )
     {
         for (int i = 0; i < models.Count; i++)
         {
@@ -145,7 +163,8 @@ public sealed partial class ImportFacadePass
         MethodDefinition factory,
         string name,
         MethodReference registerMethod,
-        ILProcessor cil)
+        ILProcessor cil
+    )
     {
         cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.TypeId));
         cil.Emit(OpCodes.Ldc_I8, unchecked((long)FieldlessScriptLayoutId));
@@ -164,7 +183,8 @@ public sealed partial class ImportFacadePass
         var method = new MethodDefinition(
             name,
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         method.Body.GetILProcessor().Emit(OpCodes.Ret);
         return method;
     }
@@ -174,31 +194,29 @@ public sealed partial class ImportFacadePass
         if (!ContainsDataAssets(module))
             return;
         throw new WeaverException(
-            $"Acacia.Weaver : error ACACIAIMPORT002 : imported assembly " +
-            $"'{module.Assembly.Name.Name}' contains AcaciaDataAsset subclasses. Exact data metadata " +
-            "cannot be recovered from generatorless IL; rebuild the library from source inside " +
-            "an Acacia project.");
+            $"Acacia.Weaver : error ACACIAIMPORT002 : imported assembly "
+                + $"'{module.Assembly.Name.Name}' contains AcaciaDataAsset subclasses. Exact data metadata "
+                + "cannot be recovered from generatorless IL; rebuild the library from source inside "
+                + "an Acacia project."
+        );
     }
 
     internal static void ThrowIfGeneratedDataFacadeMissing(ModuleDefinition module)
     {
-        if (!ContainsDataAssets(module) ||
-            !HasGeneratedEcsManifest(module) ||
-            ContainsFacade(module))
+        if (!ContainsDataAssets(module) || !HasGeneratedEcsManifest(module) || ContainsFacade(module))
         {
             return;
         }
         throw new WeaverException(
-            $"Acacia.Weaver : error ACACIAIMPORT004 : imported assembly " +
-            $"'{module.Assembly.Name.Name}' contains source-generated AcaciaDataAsset metadata but " +
-            "does not expose its public AcaciaGeneratedModule facade. The exact generated data " +
-            "registration and serializer entry points cannot be called safely; rebuild the " +
-            "library from source with the current Acacia source generator.");
+            $"Acacia.Weaver : error ACACIAIMPORT004 : imported assembly "
+                + $"'{module.Assembly.Name.Name}' contains source-generated AcaciaDataAsset metadata but "
+                + "does not expose its public AcaciaGeneratedModule facade. The exact generated data "
+                + "registration and serializer entry points cannot be called safely; rebuild the "
+                + "library from source with the current Acacia source generator."
+        );
     }
 
-    private static void EmitShippedMetadata(
-        ModuleDefinition module,
-        IReadOnlyList<ScriptModel> models)
+    private static void EmitShippedMetadata(ModuleDefinition module, IReadOnlyList<ScriptModel> models)
     {
         MethodReference attributeConstructor = ResolveWovenFieldsAttributeConstructor(module);
         MethodReference layoutGetter = ResolveWovenScriptLayoutGetter(module);
@@ -206,71 +224,66 @@ public sealed partial class ImportFacadePass
         {
             AddFieldlessLayoutOverride(module, model.Type, layoutGetter);
             var attribute = new CustomAttribute(attributeConstructor);
-            attribute.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.UInt64,
-                model.TypeId));
-            attribute.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.UInt64,
-                FieldlessScriptLayoutId));
-            attribute.ConstructorArguments.Add(new CustomAttributeArgument(
-                module.TypeSystem.String,
-                string.Empty));
+            attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.UInt64, model.TypeId));
+            attribute.ConstructorArguments.Add(
+                new CustomAttributeArgument(module.TypeSystem.UInt64, FieldlessScriptLayoutId)
+            );
+            attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, string.Empty));
             model.Type.CustomAttributes.Add(attribute);
         }
 
-        AddLiteralManifest(
-            module,
-            "Acacia.Generated",
-            "EcsFieldManifest",
-            "Json",
-            BuildImportedEcsManifest(models));
+        AddLiteralManifest(module, "Acacia.Generated", "EcsFieldManifest", "Json", BuildImportedEcsManifest(models));
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "BehaviorManifest",
             "Json",
-            BuildImportedBehaviorManifest(models));
+            BuildImportedBehaviorManifest(models)
+        );
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "DataAssetManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchema},\"types\":[]}}");
+            $"{{\"schemaVersion\":{ImportedManifestSchema},\"types\":[]}}"
+        );
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
-            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion}," +
-            "\"tasks\":[],\"leaves\":[]}");
+            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion},"
+                + "\"tasks\":[],\"leaves\":[]}"
+        );
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "ZoneSchemaManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchema},\"schemas\":[]}}");
+            $"{{\"schemaVersion\":{ImportedManifestSchema},\"schemas\":[]}}"
+        );
         AddLiteralManifest(
             module,
             "Acacia.Engine",
             "GeneratedDescriptorManifest",
             "DescriptorManifestJsonLiteral",
-            BuildImportedDescriptorManifest(models));
+            BuildImportedDescriptorManifest(models)
+        );
     }
 
     private static MethodReference ResolveWovenFieldsAttributeConstructor(ModuleDefinition module)
     {
         TypeDefinition scriptRuntime = ResolveScriptRuntime(module);
-        TypeDefinition attribute = scriptRuntime.Module.GetType(
-            ManagedTypeNames.AcaciaWovenFieldsAttribute)
-            ?? throw new WeaverException(
-                "the referenced engine does not define AcaciaWovenFieldsAttribute.");
+        TypeDefinition attribute = scriptRuntime.Module.GetType(ManagedTypeNames.AcaciaWovenFieldsAttribute)
+            ?? throw new WeaverException("the referenced engine does not define AcaciaWovenFieldsAttribute.");
         MethodDefinition constructor = attribute.Methods.SingleOrDefault(method =>
-            method.IsConstructor && !method.IsStatic && method.Parameters.Count == 3 &&
-            method.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64 &&
-            method.Parameters[1].ParameterType.MetadataType == MetadataType.UInt64 &&
-            method.Parameters[2].ParameterType.MetadataType == MetadataType.String)
-            ?? throw new WeaverException(
-                "the referenced engine has no current AcaciaWovenFieldsAttribute constructor.");
+            method.IsConstructor
+            && !method.IsStatic
+            && method.Parameters.Count == 3
+            && method.Parameters[0].ParameterType.MetadataType == MetadataType.UInt64
+            && method.Parameters[1].ParameterType.MetadataType == MetadataType.UInt64
+            && method.Parameters[2].ParameterType.MetadataType == MetadataType.String
+        ) ?? throw new WeaverException("the referenced engine has no current AcaciaWovenFieldsAttribute constructor.");
         return module.ImportReference(constructor);
     }
 
@@ -280,31 +293,33 @@ public sealed partial class ImportFacadePass
         TypeDefinition script = scriptRuntime.Module.GetType(ManagedTypeNames.AcaciaScript)
             ?? throw new WeaverException("the referenced engine does not define AcaciaScript.");
         MethodDefinition getter = script.Methods.SingleOrDefault(method =>
-            method.Name == "get_WovenScriptLayoutId" &&
-            method.Parameters.Count == 0 &&
-            method.ReturnType.MetadataType == MetadataType.UInt64 &&
-            method.IsVirtual && method.IsFamily)
-            ?? throw new WeaverException(
-                "the referenced engine has no current WovenScriptLayoutId getter.");
+            method.Name == "get_WovenScriptLayoutId"
+            && method.Parameters.Count == 0
+            && method.ReturnType.MetadataType == MetadataType.UInt64
+            && method.IsVirtual
+            && method.IsFamily
+        ) ?? throw new WeaverException("the referenced engine has no current WovenScriptLayoutId getter.");
         return module.ImportReference(getter);
     }
 
     private static void AddFieldlessLayoutOverride(
         ModuleDefinition module,
         TypeDefinition type,
-        MethodReference baseGetter)
+        MethodReference baseGetter
+    )
     {
-        if (type.Methods.Any(method =>
-                method.Name == baseGetter.Name && method.Parameters.Count == 0))
+        if (type.Methods.Any(method => method.Name == baseGetter.Name && method.Parameters.Count == 0))
         {
-            throw new WeaverException(
-                $"type '{type.FullName}' collides with Weaver-owned layout metadata.");
+            throw new WeaverException($"type '{type.FullName}' collides with Weaver-owned layout metadata.");
         }
         var getter = new MethodDefinition(
             baseGetter.Name,
-            MethodAttributes.Family | MethodAttributes.Virtual | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64);
+            MethodAttributes.Family
+                | MethodAttributes.Virtual
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName,
+            module.TypeSystem.UInt64
+        );
         getter.Overrides.Add(baseGetter);
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldc_I8, unchecked((long)FieldlessScriptLayoutId));
@@ -317,7 +332,8 @@ public sealed partial class ImportFacadePass
         string typeNamespace,
         string typeName,
         string fieldName,
-        string json)
+        string json
+    )
     {
         if (module.GetType(typeNamespace + "." + typeName) is not null)
             throw new WeaverException($"imported assembly already defines {typeNamespace}.{typeName}.");
@@ -325,16 +341,21 @@ public sealed partial class ImportFacadePass
             typeNamespace,
             typeName,
             TypeAttributes.Class | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
-        type.Fields.Add(new FieldDefinition(
-            fieldName,
-            FieldAttributes.Assembly | FieldAttributes.Static | FieldAttributes.Literal |
-                FieldAttributes.HasDefault,
-            module.TypeSystem.String)
-        {
-            Constant = json,
-        });
+            module.TypeSystem.Object
+        );
+        type.Fields.Add(
+            new FieldDefinition(
+                fieldName,
+                FieldAttributes.Assembly
+                    | FieldAttributes.Static
+                    | FieldAttributes.Literal
+                    | FieldAttributes.HasDefault,
+                module.TypeSystem.String
+            )
+            {
+                Constant = json,
+            }
+        );
         module.Types.Add(type);
     }
-
 }

@@ -11,7 +11,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Fact]
     public void MenuItemOnlyAssembly_EmitsCommandAndMenuItem()
     {
@@ -42,7 +41,8 @@ public partial class SourceGeneratorTests
                     "command menu:Tools/Bake Lights|Bake Lights|Tools|",
                     "menu Tools/Bake Lights|menu:Tools/Bake Lights|20",
                 },
-                declared.Entries);
+                declared.Entries
+            );
 
             declared.Runs.Single()();
             Assert.Equal(1, declared.StaticField("Studio.Tools.Baking", "Runs"));
@@ -106,7 +106,8 @@ public partial class SourceGeneratorTests
                     "shortcut acme.palette.next|Tab|Studio.PaletteWindow",
                     "window Studio.PaletteWindow creatable",
                 },
-                declared.Entries);
+                declared.Entries
+            );
 
             declared.Runs[0]();
             Assert.Equal(1, declared.StaticField("Studio.Tools", "Reimports"));
@@ -143,8 +144,8 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         string[] expected =
@@ -161,7 +162,8 @@ public partial class SourceGeneratorTests
         };
         Assert.Equal(
             expected.OrderBy(message => message, StringComparer.Ordinal),
-            messages.OrderBy(message => message, StringComparer.Ordinal));
+            messages.OrderBy(message => message, StringComparer.Ordinal)
+        );
     }
 
     [Fact]
@@ -188,13 +190,19 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         Assert.Equal(4, messages.Length);
-        Assert.Contains(messages, message => message.Contains("[OnCodeLoaded] method 'Hooks.Loaded(int)' must be static, return void and take no parameters"));
-        Assert.Contains(messages, message => message.Contains("[OnCodeInitializing] method 'Hooks.Initialize()' must be static"));
+        Assert.Contains(messages, message =>
+            message.Contains(
+                "[OnCodeLoaded] method 'Hooks.Loaded(int)' must be static, return void and take no parameters"
+            )
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[OnCodeInitializing] method 'Hooks.Initialize()' must be static")
+        );
         Assert.Contains(messages, message => message.Contains("'Hooks.Generic<T>()' must not be generic"));
         Assert.Contains(messages, message => message.Contains("menu path 'Tools' must name a menu and an item"));
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
@@ -254,18 +262,21 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "hook CodeLoaded Studio.Zeta Loaded 0",
-                "hook CodeInitializing Studio.Alpha+Nested Init 0",
-                "hook CodeInitializing Studio.Zeta A 0",
-                "hook CodeInitializing Studio.Zeta B 0",
-                "hook EnteringEditMode Studio.Alpha+Nested Init 0",
-                "window Studio.EarlierWindow fixed",
-                "window Studio.LaterWindow creatable",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "hook CodeLoaded Studio.Zeta Loaded 0",
+                    "hook CodeInitializing Studio.Alpha+Nested Init 0",
+                    "hook CodeInitializing Studio.Zeta A 0",
+                    "hook CodeInitializing Studio.Zeta B 0",
+                    "hook EnteringEditMode Studio.Alpha+Nested Init 0",
+                    "window Studio.EarlierWindow fixed",
+                    "window Studio.LaterWindow creatable",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -307,20 +318,23 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "hook CodeDeinitializing Studio.Alpha Deinitialize 0",
-                "hook CodeDeinitializing Studio.Beta Deinitialize 0",
-                "hook CodeUnloading Studio.Beta Unloading 0",
-                "hook CodeLoaded Studio.Beta Loaded 0",
-                "hook CodeInitializing Studio.Zeta Initialize -10",
-                "hook CodeInitializing Studio.Alpha Initialize 0",
-                "hook CodeInitializing Studio.Beta Initialize 0",
-                "hook CodeInitializing Studio.Alpha Late 10",
-                "hook CodeInitializing Studio.Zeta Last 20",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "hook CodeDeinitializing Studio.Alpha Deinitialize 0",
+                    "hook CodeDeinitializing Studio.Beta Deinitialize 0",
+                    "hook CodeUnloading Studio.Beta Unloading 0",
+                    "hook CodeLoaded Studio.Beta Loaded 0",
+                    "hook CodeInitializing Studio.Zeta Initialize -10",
+                    "hook CodeInitializing Studio.Alpha Initialize 0",
+                    "hook CodeInitializing Studio.Beta Initialize 0",
+                    "hook CodeInitializing Studio.Alpha Late 10",
+                    "hook CodeInitializing Studio.Zeta Last 20",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -349,13 +363,16 @@ public partial class SourceGeneratorTests
 
         Assert.Empty(fixture.Errors);
         Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "overlay studio.grid|GridOverlay|False|Studio.Panels+GridOverlay",
-                "overlay studio.stats|Stats|True|Studio.StatsOverlay",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "overlay studio.grid|GridOverlay|False|Studio.Panels+GridOverlay",
+                    "overlay studio.stats|Stats|True|Studio.StatsOverlay",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -388,16 +405,24 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         Assert.Equal(5, messages.Length);
-        Assert.Contains(messages, message => message.Contains("[Overlay] class 'NotAnOverlay' must inherit Acacia.Editor.Viewports.EditorOverlay"));
-        Assert.Contains(messages, message => message.Contains("[Overlay] class 'AbstractOverlay' must not be abstract"));
-        Assert.Contains(messages, message => message.Contains("[Overlay] class 'NeedsArgument' must have a public or internal parameterless constructor"));
+        Assert.Contains(messages, message =>
+            message.Contains("[Overlay] class 'NotAnOverlay' must inherit Acacia.Editor.Viewports.EditorOverlay")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[Overlay] class 'AbstractOverlay' must not be abstract")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[Overlay] class 'NeedsArgument' must have a public or internal parameterless constructor")
+        );
         Assert.Contains(messages, message => message.Contains("the overlay id must not be empty"));
-        Assert.Contains(messages, message => message.Contains("overlay id 'twice' is already declared in this assembly"));
+        Assert.Contains(messages, message =>
+            message.Contains("overlay id 'twice' is already declared in this assembly")
+        );
     }
 
     [Fact]
@@ -420,13 +445,16 @@ public partial class SourceGeneratorTests
 
         Assert.Empty(fixture.Errors);
         Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "settings Preferences/Grid|User||Studio.GridPreferences",
-                "settings Project/Acme|Project|acme,physics|Studio.AcmeSettings",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "settings Preferences/Grid|User||Studio.GridPreferences",
+                    "settings Project/Acme|Project|acme,physics|Studio.AcmeSettings",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -459,17 +487,29 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         Assert.Equal(6, messages.Length);
-        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'NotAPage' must inherit Acacia.Editor.Settings.SettingsPage"));
-        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'AbstractPage' must not be abstract"));
-        Assert.Contains(messages, message => message.Contains("settings path 'Project//Gap' must not contain empty segments"));
-        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'BlankKeyword': a keyword must not be empty"));
-        Assert.Contains(messages, message => message.Contains("the scope must be SettingsScope.Project or SettingsScope.User"));
-        Assert.Contains(messages, message => message.Contains("settings path 'Project/Twice' is already declared in this assembly"));
+        Assert.Contains(messages, message =>
+            message.Contains("[SettingsPage] class 'NotAPage' must inherit Acacia.Editor.Settings.SettingsPage")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[SettingsPage] class 'AbstractPage' must not be abstract")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("settings path 'Project//Gap' must not contain empty segments")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[SettingsPage] class 'BlankKeyword': a keyword must not be empty")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("the scope must be SettingsScope.Project or SettingsScope.User")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("settings path 'Project/Twice' is already declared in this assembly")
+        );
     }
 
     [Fact]
@@ -482,7 +522,8 @@ public partial class SourceGeneratorTests
         RunBehaviourGenerator(
             "public static class Plain { public static void Run() { } }",
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA701");
     }
 
@@ -491,7 +532,8 @@ public partial class SourceGeneratorTests
         byte[] editorImage = EmitImage(
             "Acacia.Editor",
             CSharpSyntaxTree.ParseText(FakeEditorSource),
-            CoreReferencesWithoutEngine());
+            CoreReferencesWithoutEngine()
+        );
         List<MetadataReference> references = PlatformReferences().ToList();
         if (!engine)
             references.Add(MetadataReference.CreateFromImage(editorImage));
@@ -501,14 +543,21 @@ public partial class SourceGeneratorTests
                 ? new[] { CSharpSyntaxTree.ParseText(FakeEditorSource), CSharpSyntaxTree.ParseText(userCode) }
                 : new[] { CSharpSyntaxTree.ParseText(userCode) },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator(), new TreeCodecGenerator().AsSourceGenerator() });
+            new[]
+            {
+                new BehaviourRegistrationGenerator().AsSourceGenerator(),
+                new TreeCodecGenerator().AsSourceGenerator(),
+            }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation output,
-            out ImmutableArray<Diagnostic> generatorDiagnostics);
+            out ImmutableArray<Diagnostic> generatorDiagnostics
+        );
         GeneratorRunResult[] results = driver.GetRunResult().Results.ToArray();
         Diagnostic[] errors = generatorDiagnostics
             .Concat(output.GetDiagnostics())
@@ -518,7 +567,8 @@ public partial class SourceGeneratorTests
             editorImage,
             output,
             results.SelectMany(result => result.GeneratedSources).Select(generated => generated.HintName).ToArray(),
-            errors);
+            errors
+        );
     }
 
     private static byte[] EmitImage(string assemblyName, SyntaxTree tree, IEnumerable<MetadataReference> references)
@@ -527,7 +577,8 @@ public partial class SourceGeneratorTests
             assemblyName,
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         return EmitImage(compilation);
     }
 
@@ -543,7 +594,8 @@ public partial class SourceGeneratorTests
         byte[] EditorImage,
         Compilation Output,
         string[] GeneratedFiles,
-        Diagnostic[] Errors)
+        Diagnostic[] Errors
+    )
     {
         // Load the fixture beside its fake editor in a collectible context, run
         // the generated Declare into a recording table, and hand that to `check`.
@@ -557,19 +609,22 @@ public partial class SourceGeneratorTests
                 context.Resolving += (_, name) => name.Name == "Acacia.Editor" ? editor : null;
                 Assembly fixture = context.LoadFromStream(new MemoryStream(EmitImage(Output)));
 
-                CustomAttributeData attribute = Assert.Single(
-                    fixture.GetCustomAttributesData(),
-                    data => data.AttributeType.FullName == "Acacia.Editor.EditorDeclarationTableAttribute");
+                CustomAttributeData attribute = Assert.Single(fixture.GetCustomAttributesData(), data =>
+                    data.AttributeType.FullName == "Acacia.Editor.EditorDeclarationTableAttribute"
+                );
                 Type sourceType = Assert.IsAssignableFrom<Type>(attribute.ConstructorArguments[0].Value);
                 Type tableType = editor.GetType("Acacia.Editor.EditorDeclarationTable", throwOnError: true)!;
                 object table = Activator.CreateInstance(tableType)!;
                 sourceType.GetMethod("Declare")!.Invoke(Activator.CreateInstance(sourceType), new[] { table });
 
-                check(new DeclaredTable(
-                    fixture,
-                    (List<string>)tableType.GetField("Entries")!.GetValue(table)!,
-                    (List<Action>)tableType.GetField("Runs")!.GetValue(table)!,
-                    (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!));
+                check(
+                    new DeclaredTable(
+                        fixture,
+                        (List<string>)tableType.GetField("Entries")!.GetValue(table)!,
+                        (List<Action>)tableType.GetField("Runs")!.GetValue(table)!,
+                        (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!
+                    )
+                );
             }
             finally
             {
@@ -583,7 +638,8 @@ public partial class SourceGeneratorTests
         Assembly Fixture,
         List<string> Entries,
         List<Action> Runs,
-        List<Func<bool>> Validators)
+        List<Func<bool>> Validators
+    )
     {
         public object? StaticField(string typeName, string fieldName) =>
             Fixture.GetType(typeName, throwOnError: true)!.GetField(fieldName)!.GetValue(null);

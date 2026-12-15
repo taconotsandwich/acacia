@@ -39,22 +39,25 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
             return None;
 
         int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(id);
-        Span<byte> bytes = byteCount <= StackIdBytes
-            ? stackalloc byte[byteCount]
-            : new byte[byteCount];
+        Span<byte> bytes = byteCount <= StackIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
         RuntimeReferenceGuards.StrictUtf8.GetBytes(id, bytes);
 
         fixed (byte* ptr = bytes)
             return new VideoSurface(
-                NativeMethods.acacia_video_surface_token(canvas.Inner.Bits, (nint)ptr, bytes.Length));
+                NativeMethods.acacia_video_surface_token(canvas.Inner.Bits, (nint)ptr, bytes.Length)
+            );
     }
 
     public bool Equals(VideoSurface other) => Id == other.Id;
+
     public override bool Equals(object? obj) => obj is VideoSurface other && Equals(other);
+
     public override int GetHashCode() => Id.GetHashCode();
+
     public override string ToString() => $"VideoSurface({Id:X16})";
 
     public static bool operator ==(VideoSurface left, VideoSurface right) => left.Equals(right);
+
     public static bool operator !=(VideoSurface left, VideoSurface right) => !left.Equals(right);
 
     /// Longer than any element id worth authoring; a longer one still works,

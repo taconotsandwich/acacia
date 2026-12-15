@@ -11,10 +11,13 @@ public readonly record struct AudioSpectrumOptions
     /// </summary>
     public int WindowSize { get; init; } = 2048;
     public AudioSpectrumWindow Window { get; init; } = AudioSpectrumWindow.Hann;
+
     /// <summary>Samples between analyses, at most the window; 0 takes half the window.</summary>
     public int HopSize { get; init; } = 0;
+
     /// <summary>Include bins centered at or above this frequency.</summary>
     public float MinHz { get; init; } = 0f;
+
     /// <summary>Include bins centered at or below this frequency; null uses Nyquist.</summary>
     public float? MaxHz { get; init; }
 }

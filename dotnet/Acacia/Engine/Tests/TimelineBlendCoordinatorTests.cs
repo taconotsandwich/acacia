@@ -22,7 +22,9 @@ public class TimelineBlendCoordinatorTests
     {
         public Vector3 LastApplied;
         public int ApplyCount;
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, Vector3 value)
         {
             LastApplied = value;
@@ -34,7 +36,9 @@ public class TimelineBlendCoordinatorTests
     {
         public float LastApplied;
         public int ApplyCount;
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, float value)
         {
             LastApplied = value;
@@ -46,7 +50,9 @@ public class TimelineBlendCoordinatorTests
     {
         public Quaternion LastApplied = Quaternion.Identity;
         public int ApplyCount;
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, Quaternion value)
         {
             LastApplied = value;
@@ -128,14 +134,14 @@ public class TimelineBlendCoordinatorTests
 
         TimelineBlendCoordinator.PostVec3(default, TestPath, new Vector3(99f, 99f, 99f), 0f, binder);
         TimelineBlendCoordinator.Flush();
-        Assert.Equal(0, binder.ApplyCount);   // no pool created, nothing applied
+        Assert.Equal(0, binder.ApplyCount); // no pool created, nothing applied
     }
 
     [Fact]
     public void Flush_OnEmptyQueue_IsNoOp()
     {
         TimelineBlendCoordinator.ResetForTests();
-        TimelineBlendCoordinator.Flush();   // must not throw
+        TimelineBlendCoordinator.Flush(); // must not throw
         Assert.Equal(0, TimelineBlendCoordinator.PendingPoolCount);
     }
 
@@ -160,10 +166,8 @@ public class TimelineBlendCoordinatorTests
         var binderA = new RecordingVec3Binder();
         var binderB = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
-            new Vector3(1f, 0f, 0f), 1f, binderA);
-        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalScale",
-            new Vector3(0f, 1f, 0f), 1f, binderB);
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition", new Vector3(1f, 0f, 0f), 1f, binderA);
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalScale", new Vector3(0f, 1f, 0f), 1f, binderB);
         Assert.Equal(2, TimelineBlendCoordinator.PendingPoolCount);
 
         TimelineBlendCoordinator.Flush();
@@ -183,12 +187,10 @@ public class TimelineBlendCoordinatorTests
         var customA = new RecordingVec3Binder();
         var customB = new RecordingVec3Binder();
 
-        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
-            new Vector3(2f, 0f, 0f), 1f, customA);
-        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition",
-            new Vector3(8f, 0f, 0f), 1f, customB);
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition", new Vector3(2f, 0f, 0f), 1f, customA);
+        TimelineBlendCoordinator.PostVec3(default, "Transform3D.LocalPosition", new Vector3(8f, 0f, 0f), 1f, customB);
 
-        Assert.Equal(1, TimelineBlendCoordinator.PendingPoolCount);   // one pool
+        Assert.Equal(1, TimelineBlendCoordinator.PendingPoolCount); // one pool
         TimelineBlendCoordinator.Flush();
         // The first binder posted wins the Binder slot in the accumulator. Both binders
         // would receive the same value if the user had set them up identically; here we
@@ -221,8 +223,8 @@ public class TimelineBlendCoordinatorTests
 
         playerA.Play();
         playerB.Play();
-        playerA.Tick(1f);   // posts (0,0,0) with weight 0.7
-        playerB.Tick(1f);   // posts (10,10,10) with weight 0.3
+        playerA.Tick(1f); // posts (0,0,0) with weight 0.7
+        playerB.Tick(1f); // posts (10,10,10) with weight 0.3
         playerA.LateUpdate(); // flushes; subsequent flushes are no-ops
 
         // Expected: ((0,0,0)*0.7 + (10,10,10)*0.3) / 1.0 = (3,3,3), applied once through the
@@ -275,12 +277,9 @@ public class TimelineBlendCoordinatorTests
     private static TimelineDefinition MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
     {
         var curve = new Curve<Vector3>(
-            new[]
-            {
-                new CurveKey<Vector3>(0f, constantValue),
-                new CurveKey<Vector3>(2f, constantValue),
-            },
-            CurveInterpolation.Linear);
+            new[] { new CurveKey<Vector3>(0f, constantValue), new CurveKey<Vector3>(2f, constantValue) },
+            CurveInterpolation.Linear
+        );
         var track = Track("V", id);
         track.AddClip(CurveClip("v", 0f, 2f, curve));
         return Asset(2f, new[] { track });

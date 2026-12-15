@@ -42,8 +42,7 @@ public sealed class ComputeBuffer : IDisposable
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_compute_buffer_create(
-                count, stride, (int)type, (nint)(&handle));
+            var status = NativeMethods.acacia_compute_buffer_create(count, stride, (int)type, (nint)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("failed to create ComputeBuffer", status));
         }
@@ -73,8 +72,12 @@ public sealed class ComputeBuffer : IDisposable
         _type = type;
     }
 
-    internal static ComputeBuffer WrapBorrowed(ulong handle, int count, int stride, ComputeBufferType type = ComputeBufferType.Default) =>
-        new(handle, count, stride, type, ownsHandle: false);
+    internal static ComputeBuffer WrapBorrowed(
+        ulong handle,
+        int count,
+        int stride,
+        ComputeBufferType type = ComputeBufferType.Default
+    ) => new(handle, count, stride, type, ownsHandle: false);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -131,7 +134,8 @@ public sealed class ComputeBuffer : IDisposable
     /// <c>sizeof(T)</c> must equal <see cref="Stride"/> and the span length must
     /// equal <see cref="Count"/>.
     /// </summary>
-    public void SetData<T>(ReadOnlySpan<T> data) where T : unmanaged
+    public void SetData<T>(ReadOnlySpan<T> data)
+        where T : unmanaged
     {
         ThrowIfDisposed();
         ValidateSpanShape<T>(data.Length, nameof(data));
@@ -139,10 +143,11 @@ public sealed class ComputeBuffer : IDisposable
         {
             fixed (T* ptr = data)
             {
-                var status = NativeMethods.acacia_compute_buffer_set_data(
-                    _handle, (nint)ptr, _byteLength);
+                var status = NativeMethods.acacia_compute_buffer_set_data(_handle, (nint)ptr, _byteLength);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("failed to upload ComputeBuffer data", status));
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("failed to upload ComputeBuffer data", status)
+                    );
             }
         }
     }
@@ -150,7 +155,8 @@ public sealed class ComputeBuffer : IDisposable
     /// <summary>
     /// Download buffer data into a span of unmanaged values (synchronous, CPU stall).
     /// </summary>
-    public void GetData<T>(Span<T> data) where T : unmanaged
+    public void GetData<T>(Span<T> data)
+        where T : unmanaged
     {
         ThrowIfDisposed();
         ValidateSpanShape<T>(data.Length, nameof(data));
@@ -158,10 +164,11 @@ public sealed class ComputeBuffer : IDisposable
         {
             fixed (T* ptr = data)
             {
-                var status = NativeMethods.acacia_compute_buffer_get_data(
-                    _handle, (nint)ptr, _byteLength);
+                var status = NativeMethods.acacia_compute_buffer_get_data(_handle, (nint)ptr, _byteLength);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(NativeErrors.Describe("failed to download ComputeBuffer data", status));
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("failed to download ComputeBuffer data", status)
+                    );
             }
         }
     }
@@ -203,12 +210,19 @@ public sealed class ComputeBuffer : IDisposable
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    private void ValidateSpanShape<T>(int elementCount, string paramName) where T : unmanaged
+    private void ValidateSpanShape<T>(int elementCount, string paramName)
+        where T : unmanaged
     {
         int elementSize = Unsafe.SizeOf<T>();
         if (elementSize != _stride)
-            throw new ArgumentException($"Element size must equal buffer stride {_stride}, got {elementSize}.", paramName);
+            throw new ArgumentException(
+                $"Element size must equal buffer stride {_stride}, got {elementSize}.",
+                paramName
+            );
         if (elementCount != _count)
-            throw new ArgumentException($"Span length must equal buffer count {_count}, got {elementCount}.", paramName);
+            throw new ArgumentException(
+                $"Span length must equal buffer count {_count}, got {elementCount}.",
+                paramName
+            );
     }
 }

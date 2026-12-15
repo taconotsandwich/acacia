@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+
 namespace Acacia.Engine;
 
 /// <summary>Provides the action-first input API used by generated action maps.</summary>
@@ -73,10 +74,12 @@ public static partial class Input
         for (int i = 0; i < count; i++)
         {
             var path = new InputControlPath(NativeMethods.acacia_input_device_control_path(device.Id.Value, i));
-            InputValueKind valueKind =
-                ToInputValueKindStrict(NativeMethods.acacia_input_device_control_value_kind(device.Id.Value, i));
-            InputControlBindingKind bindingKind =
-                ToInputControlBindingKindStrict(NativeMethods.acacia_input_device_control_binding_kind(device.Id.Value, i));
+            InputValueKind valueKind = ToInputValueKindStrict(
+                NativeMethods.acacia_input_device_control_value_kind(device.Id.Value, i)
+            );
+            InputControlBindingKind bindingKind = ToInputControlBindingKindStrict(
+                NativeMethods.acacia_input_device_control_binding_kind(device.Id.Value, i)
+            );
             ulong customTypeId = NativeMethods.acacia_input_device_control_value_type_id(device.Id.Value, i);
             ulong customSchemaHash = NativeMethods.acacia_input_device_control_value_schema_hash(device.Id.Value, i);
             if (valueKind == InputValueKind.Custom)
@@ -146,5 +149,4 @@ public static partial class Input
         }
         return RuntimeReferenceGuards.StrictUtf8.GetString(buffer);
     }
-
 }

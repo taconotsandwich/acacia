@@ -7,8 +7,7 @@ namespace Acacia.Engine.Tests;
 [BehaviorTaskType("test.enter-throws")]
 public sealed class ThrowingEnterTask : BehaviorTask
 {
-    protected override void Enter(BehaviorTaskContext context) =>
-        throw new InvalidOperationException("Enter failed.");
+    protected override void Enter(BehaviorTaskContext context) => throw new InvalidOperationException("Enter failed.");
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {

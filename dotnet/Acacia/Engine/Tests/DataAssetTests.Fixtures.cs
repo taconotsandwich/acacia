@@ -16,13 +16,25 @@ public partial class DataAssetTests
         {
             name = "grid",
             weights = new[] { 0.5f, 1f },
-            atlas = new AtlasGrid { columns = 4, rows = 2, uv_inset = 0.125f },
-            blocks = new List<BlockRecord> { new() { id = 1, label = "dirt" }, new() { id = 2, label = "stone" } },
+            atlas = new AtlasGrid
+            {
+                columns = 4,
+                rows = 2,
+                uv_inset = 0.125f,
+            },
+            blocks = new List<BlockRecord>
+            {
+                new() { id = 1, label = "dirt" },
+                new() { id = 2, label = "stone" },
+            },
         };
         Dictionary<string, object> root = TreeSerializer.WriteTable(source);
         root.Add("type", nameof(NestedDataAsset));
 
-        byte[] fixture = SerializationFixtures.AssertBytes("aval/tree/data_asset.aval", BinaryValueWriter.EncodeTable(root));
+        byte[] fixture = SerializationFixtures.AssertBytes(
+            "aval/tree/data_asset.aval",
+            BinaryValueWriter.EncodeTable(root)
+        );
 
         DataBridge.ClearCache();
         var id = AssetId.New();
@@ -39,7 +51,8 @@ public partial class DataAssetTests
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
             "aval/tree/data_asset_unknown_key.invalid.aval",
-            TestDataPayload.Encode("type = \"NestedDataAsset\"\nname = \"grid\"\nnative_only = true\n"));
+            TestDataPayload.Encode("type = \"NestedDataAsset\"\nname = \"grid\"\nnative_only = true\n")
+        );
 
         DataBridge.ClearCache();
         var error = Assert.Throws<TreeValueException>(() => DataBridge.CacheDataAsset(AssetId.New(), fixture));
@@ -52,7 +65,8 @@ public partial class DataAssetTests
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
             "aval/tree/settings_unknown_key.aval",
-            TestDataPayload.Encode("type = \"InputSettingsAsset\"\nlog_capacity = 44\nnative_only = true\n"));
+            TestDataPayload.Encode("type = \"InputSettingsAsset\"\nlog_capacity = 44\nnative_only = true\n")
+        );
 
         DataBridge.ClearCache();
         var id = AssetId.New();

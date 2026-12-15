@@ -15,18 +15,14 @@ public sealed class ScriptReferenceFactoryRegistrationTests
     {
         const ulong typeId = 0xA6C2_0000_0000_0001;
         const string typeName = "Acacia.Engine.Tests.FirstStub";
-        ScriptReferenceRuntime.RegisterFactory<FirstStub>(
-            typeId,
-            FirstStub.Layout,
-            typeName,
-            static () => new FirstStub(typeId));
+        ScriptReferenceRuntime.RegisterFactory<FirstStub>(typeId, FirstStub.Layout, typeName, static () =>
+            new FirstStub(typeId)
+        );
         int registered = ScriptReferenceRuntime.RegisteredFactoryCount;
 
-        ScriptReferenceRuntime.RegisterFactory<FirstStub>(
-            typeId,
-            FirstStub.Layout,
-            typeName,
-            () => new FirstStub(typeId));
+        ScriptReferenceRuntime.RegisterFactory<FirstStub>(typeId, FirstStub.Layout, typeName, () =>
+            new FirstStub(typeId)
+        );
 
         Assert.Equal(registered, ScriptReferenceRuntime.RegisteredFactoryCount);
         ReferenceFactoryResult created = ScriptReferenceRuntime.Create(typeId, typeName);
@@ -38,18 +34,15 @@ public sealed class ScriptReferenceFactoryRegistrationTests
     {
         const ulong typeId = 0xA6C2_0000_0000_0002;
         const string typeName = "Acacia.Engine.Tests.SharedName";
-        ScriptReferenceRuntime.RegisterFactory<FirstStub>(
-            typeId,
-            FirstStub.Layout,
-            typeName,
-            static () => new FirstStub(typeId));
+        ScriptReferenceRuntime.RegisterFactory<FirstStub>(typeId, FirstStub.Layout, typeName, static () =>
+            new FirstStub(typeId)
+        );
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
-            ScriptReferenceRuntime.RegisterFactory<SecondStub>(
-                typeId,
-                FirstStub.Layout,
-                typeName,
-                static () => new SecondStub(typeId)));
+            ScriptReferenceRuntime.RegisterFactory<SecondStub>(typeId, FirstStub.Layout, typeName, static () =>
+                new SecondStub(typeId)
+            )
+        );
 
         Assert.Contains(typeof(FirstStub).FullName!, error.Message, StringComparison.Ordinal);
         Assert.Contains(typeof(SecondStub).FullName!, error.Message, StringComparison.Ordinal);
@@ -60,18 +53,15 @@ public sealed class ScriptReferenceFactoryRegistrationTests
     {
         const ulong typeId = 0xA6C2_0000_0000_0003;
         const string typeName = "Acacia.Engine.Tests.Relaid";
-        ScriptReferenceRuntime.RegisterFactory<FirstStub>(
-            typeId,
-            FirstStub.Layout,
-            typeName,
-            static () => new FirstStub(typeId));
+        ScriptReferenceRuntime.RegisterFactory<FirstStub>(typeId, FirstStub.Layout, typeName, static () =>
+            new FirstStub(typeId)
+        );
 
         Assert.Throws<InvalidOperationException>(() =>
-            ScriptReferenceRuntime.RegisterFactory<FirstStub>(
-                typeId,
-                FirstStub.Layout + 1,
-                typeName,
-                static () => new FirstStub(typeId)));
+            ScriptReferenceRuntime.RegisterFactory<FirstStub>(typeId, FirstStub.Layout + 1, typeName, static () =>
+                new FirstStub(typeId)
+            )
+        );
     }
 
     private abstract class StubReference : IAcaciaReferenceObject
@@ -86,21 +76,25 @@ public sealed class ScriptReferenceFactoryRegistrationTests
 
         public ReferenceAttachment AcaciaReferenceAttachment => default;
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-        {
-        }
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) { }
 
-        public void ClearAcaciaReferenceScratch()
-        {
-        }
+        public void ClearAcaciaReferenceScratch() { }
 
-        public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId)
-        {
-        }
+        public void BindAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) { }
 
-        public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId)
-        {
-        }
+        public void InvalidateAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) { }
     }
 
     private sealed class FirstStub(ulong typeId) : StubReference(typeId);

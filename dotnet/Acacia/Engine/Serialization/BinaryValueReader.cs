@@ -143,7 +143,8 @@ public static class BinaryValueReader
             string key = RuntimeReferenceGuards.GetUtf8String(keyBytes);
             if (i > 0 && keyBytes.SequenceCompareTo(previous) <= 0)
                 throw new FormatException(
-                    $"Binary value: byte {keyPosition}: table key '{key}' is a duplicate or not in UTF-8 order.");
+                    $"Binary value: byte {keyPosition}: table key '{key}' is a duplicate or not in UTF-8 order."
+                );
 
             previous = keyBytes;
             table.Add(key, ReadValue(bytes, ref pos, depth + 1));
@@ -160,7 +161,8 @@ public static class BinaryValueReader
         uint length = ReadU32(bytes, ref pos);
         if ((length & StringTableReferenceBit) != 0)
             throw new FormatException(
-                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene entries.");
+                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene entries."
+            );
         if (length > (uint)(bytes.Length - pos))
             throw new FormatException("Binary value: string length exceeds buffer.");
 

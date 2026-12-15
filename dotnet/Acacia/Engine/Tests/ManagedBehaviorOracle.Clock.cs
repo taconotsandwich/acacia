@@ -42,12 +42,17 @@ internal sealed partial class ManagedBehaviorOracle
         BehaviorClock clock,
         uint tickInterval = 1,
         uint tickPhase = 0,
-        PausePolicy pausePolicy = PausePolicy.Freeze)
+        PausePolicy pausePolicy = PausePolicy.Freeze
+    )
     {
         BehaviorGuards.RequireClock(clock, tickInterval, pausePolicy);
         if (tickPhase >= tickInterval)
         {
-            throw new ArgumentOutOfRangeException(nameof(tickPhase), tickPhase, "The phase must be below the interval.");
+            throw new ArgumentOutOfRangeException(
+                nameof(tickPhase),
+                tickPhase,
+                "The phase must be below the interval."
+            );
         }
 
         if (clock != Clock)

@@ -122,17 +122,20 @@ public class VirtualCameraRegistryTests
             var candidates = new List<CameraBrain3D.Candidate>();
             foreach (var v in VirtualCamera3D.All)
             {
-                candidates.Add(new CameraBrain3D.Candidate(
-                    v.Priority,
-                    v.EntityIndex,
-                    new CameraState3D
-                    {
-                        Position = new Vector3(v.EntityIndex, 0, 0),
-                        Rotation = Quaternion.Identity,
-                        FieldOfView = 60f,
-                        NearClip = 0.1f,
-                        FarClip = 1000f,
-                    }));
+                candidates.Add(
+                    new CameraBrain3D.Candidate(
+                        v.Priority,
+                        v.EntityIndex,
+                        new CameraState3D
+                        {
+                            Position = new Vector3(v.EntityIndex, 0, 0),
+                            Rotation = Quaternion.Identity,
+                            FieldOfView = 60f,
+                            NearClip = 0.1f,
+                            FarClip = 1000f,
+                        }
+                    )
+                );
             }
 
             CameraState3D output = brain.Resolve(candidates, 0.016f);

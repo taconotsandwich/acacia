@@ -9,9 +9,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>Binding a graph refuses every bad task node before anything runs, and says which.</summary>
 public class BehaviorTaskBindingTests
 {
-    private sealed class BindingOwner
-    {
-    }
+    private sealed class BindingOwner { }
 
     private static BehaviorGraphAsset Asset(BtNode root)
     {
@@ -23,7 +21,8 @@ public class BehaviorTaskBindingTests
     private static BehaviorBindingProblem[] Problems(BtNode root, LeafTable? leaves = null)
     {
         BehaviorContractException failure = Assert.Throws<BehaviorContractException>(() =>
-            BehaviorGraphBinding.BindLeaves(Asset(root), leaves ?? new LeafTable(), typeof(BindingOwner)));
+            BehaviorGraphBinding.BindLeaves(Asset(root), leaves ?? new LeafTable(), typeof(BindingOwner))
+        );
         Assert.Equal(typeof(BindingOwner), failure.BrainType);
         return failure.Problems.ToArray();
     }
@@ -35,13 +34,14 @@ public class BehaviorTaskBindingTests
     private static BehaviorTaskConfig Limit(int value) =>
         BehaviorTaskConfig.Empty.With("Limit", BehaviorTaskValue.Int(value));
 
-    private static BehaviorTaskConfig RequiredValues() => BehaviorTaskConfig.Empty
-        .With("Graph", BehaviorTaskValue.AssetRef(Cached()))
-        .With("Slot", BehaviorTaskValue.Identifier(1))
-        .With("Mode", BehaviorTaskValue.Choice("Slow"))
-        .With("Label", BehaviorTaskValue.String("x"))
-        .With("Flag", BehaviorTaskValue.Bool(false))
-        .With("Rate", BehaviorTaskValue.Float(0f));
+    private static BehaviorTaskConfig RequiredValues() =>
+        BehaviorTaskConfig
+            .Empty.With("Graph", BehaviorTaskValue.AssetRef(Cached()))
+            .With("Slot", BehaviorTaskValue.Identifier(1))
+            .With("Mode", BehaviorTaskValue.Choice("Slow"))
+            .With("Label", BehaviorTaskValue.String("x"))
+            .With("Flag", BehaviorTaskValue.Bool(false))
+            .With("Rate", BehaviorTaskValue.Float(0f));
 
     private static AssetId Cached()
     {
@@ -56,7 +56,8 @@ public class BehaviorTaskBindingTests
         BehaviorLeafBinding[] bindings = BehaviorGraphBinding.BindLeaves(
             Asset(Recording(Limit(1))),
             new LeafTable(),
-            typeof(BindingOwner));
+            typeof(BindingOwner)
+        );
 
         Assert.NotNull(Assert.Single(bindings).TaskFactory);
     }
@@ -108,25 +109,26 @@ public class BehaviorTaskBindingTests
     [Fact]
     public void AnEmptyAsset_DoesNotSatisfyARequiredField()
     {
-        BehaviorBindingProblem problem = OneProblem(Task(
-            "test.required-values",
-            RequiredValues().With("Graph", BehaviorTaskValue.AssetRef(AssetId.Empty))));
+        BehaviorBindingProblem problem = OneProblem(
+            Task("test.required-values", RequiredValues().With("Graph", BehaviorTaskValue.AssetRef(AssetId.Empty)))
+        );
 
         Assert.Equal(BehaviorBindingProblemKind.MissingRequiredValue, problem.Kind);
         Assert.Equal("Graph", problem.Field);
     }
 
-    public static TheoryData<string, BehaviorTaskValue> IncompatibleValues() => new()
-    {
-        { "Limit", BehaviorTaskValue.Float(1f) },
-        { "Label", BehaviorTaskValue.Choice("Fast") },
-        { "Speed", BehaviorTaskValue.Int(1) },
-        { "Loop", BehaviorTaskValue.Int(1) },
-        { "Mode", BehaviorTaskValue.String("Fast") },
-        { "Mode", BehaviorTaskValue.Choice("Sideways") },
-        { "Slot", BehaviorTaskValue.Int(1) },
-        { "Graph", BehaviorTaskValue.String("00112233-4455-6677-8899-aabbccddeeff") },
-    };
+    public static TheoryData<string, BehaviorTaskValue> IncompatibleValues() =>
+        new()
+        {
+            { "Limit", BehaviorTaskValue.Float(1f) },
+            { "Label", BehaviorTaskValue.Choice("Fast") },
+            { "Speed", BehaviorTaskValue.Int(1) },
+            { "Loop", BehaviorTaskValue.Int(1) },
+            { "Mode", BehaviorTaskValue.String("Fast") },
+            { "Mode", BehaviorTaskValue.Choice("Sideways") },
+            { "Slot", BehaviorTaskValue.Int(1) },
+            { "Graph", BehaviorTaskValue.String("00112233-4455-6677-8899-aabbccddeeff") },
+        };
 
     [Theory]
     [MemberData(nameof(IncompatibleValues))]
@@ -150,8 +152,9 @@ public class BehaviorTaskBindingTests
     [Fact]
     public void AnAssetThatDoesNotResolve_FailsTheBind()
     {
-        BehaviorBindingProblem problem = OneProblem(Recording(
-            Limit(1).With("Graph", BehaviorTaskValue.AssetRef(AssetId.New()))));
+        BehaviorBindingProblem problem = OneProblem(
+            Recording(Limit(1).With("Graph", BehaviorTaskValue.AssetRef(AssetId.New())))
+        );
 
         Assert.Equal(BehaviorBindingProblemKind.UnresolvedAsset, problem.Kind);
         Assert.Equal("Graph", problem.Field);
@@ -163,7 +166,8 @@ public class BehaviorTaskBindingTests
         BehaviorLeafBinding[] bindings = BehaviorGraphBinding.BindLeaves(
             Asset(Recording(Limit(1).With("Graph", BehaviorTaskValue.AssetRef(Cached())))),
             new LeafTable(),
-            typeof(BindingOwner));
+            typeof(BindingOwner)
+        );
 
         Assert.Single(bindings);
     }
@@ -174,7 +178,8 @@ public class BehaviorTaskBindingTests
         BehaviorLeafBinding[] bindings = BehaviorGraphBinding.BindLeaves(
             Asset(Recording(Limit(1).With("Graph", BehaviorTaskValue.AssetRef(AssetId.Empty)))),
             new LeafTable(),
-            typeof(BindingOwner));
+            typeof(BindingOwner)
+        );
 
         Assert.Single(bindings);
     }
@@ -182,10 +187,17 @@ public class BehaviorTaskBindingTests
     [Fact]
     public void EveryProblem_IsReportedTogether()
     {
-        BehaviorBindingProblem[] problems = Problems(Sequence(
-            Task("MissingMethod"),
-            Task("test.absent", BehaviorTaskConfig.Empty),
-            Recording(BehaviorTaskConfig.Empty.With("Speed", BehaviorTaskValue.Int(1)).With("Nope", BehaviorTaskValue.Int(1)))));
+        BehaviorBindingProblem[] problems = Problems(
+            Sequence(
+                Task("MissingMethod"),
+                Task("test.absent", BehaviorTaskConfig.Empty),
+                Recording(
+                    BehaviorTaskConfig
+                        .Empty.With("Speed", BehaviorTaskValue.Int(1))
+                        .With("Nope", BehaviorTaskValue.Int(1))
+                )
+            )
+        );
 
         Assert.Equal(
             new[]
@@ -196,7 +208,8 @@ public class BehaviorTaskBindingTests
                 BehaviorBindingProblemKind.MissingRequiredValue,
                 BehaviorBindingProblemKind.IncompatibleValue,
             },
-            problems.Select(problem => problem.Kind));
+            problems.Select(problem => problem.Kind)
+        );
     }
 
     [Fact]
@@ -206,13 +219,13 @@ public class BehaviorTaskBindingTests
             BehaviorGraphBinding.BindLeaves(
                 Asset(Sequence(Task("MissingMethod"), Recording(BehaviorTaskConfig.Empty))),
                 new LeafTable(),
-                typeof(BindingOwner)));
+                typeof(BindingOwner)
+            )
+        );
 
         Assert.Contains("MissingMethod", failure.Message, StringComparison.Ordinal);
         Assert.Contains("Limit", failure.Message, StringComparison.Ordinal);
-        Assert.Equal(
-            new LeafRequirement("MissingMethod", LeafKind.Task),
-            Assert.Single(failure.MissingLeaves));
+        Assert.Equal(new LeafRequirement("MissingMethod", LeafKind.Task), Assert.Single(failure.MissingLeaves));
     }
 
     [Fact]
@@ -237,7 +250,8 @@ public class BehaviorTaskBindingTests
         BehaviorLeafBinding[] bindings = BehaviorGraphBinding.BindLeaves(
             Asset(Sequence(Task("test.recording"), Recording(Limit(1)))),
             leaves,
-            typeof(BindingOwner));
+            typeof(BindingOwner)
+        );
 
         Assert.Equal(2, bindings.Length);
         Assert.Null(bindings[0].TaskFactory);
@@ -251,14 +265,17 @@ public class BehaviorTaskBindingTests
     [Fact]
     public void AValuelessTaskType_RefusesValues()
     {
-        Assert.Single(BehaviorGraphBinding.BindLeaves(
-            Asset(Task("test.bare", BehaviorTaskConfig.Empty)),
-            new LeafTable(),
-            typeof(BindingOwner)));
+        Assert.Single(
+            BehaviorGraphBinding.BindLeaves(
+                Asset(Task("test.bare", BehaviorTaskConfig.Empty)),
+                new LeafTable(),
+                typeof(BindingOwner)
+            )
+        );
 
-        BehaviorBindingProblem problem = OneProblem(Task(
-            "test.bare",
-            BehaviorTaskConfig.Empty.With("Anything", BehaviorTaskValue.Bool(true))));
+        BehaviorBindingProblem problem = OneProblem(
+            Task("test.bare", BehaviorTaskConfig.Empty.With("Anything", BehaviorTaskValue.Bool(true)))
+        );
 
         Assert.Equal(BehaviorBindingProblemKind.UnknownField, problem.Kind);
     }
@@ -283,7 +300,8 @@ public class BehaviorTaskBindingTests
         BehaviorTaskRegistry.Register(BehaviorTaskType.Of(id, static () => new BareTask()));
 
         InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() =>
-            BehaviorTaskRegistry.Register(BehaviorTaskType.Of(id, static () => new ThrowingEnterTask())));
+            BehaviorTaskRegistry.Register(BehaviorTaskType.Of(id, static () => new ThrowingEnterTask()))
+        );
 
         Assert.Contains(id, failure.Message, StringComparison.Ordinal);
         Assert.Contains(nameof(BareTask), failure.Message, StringComparison.Ordinal);

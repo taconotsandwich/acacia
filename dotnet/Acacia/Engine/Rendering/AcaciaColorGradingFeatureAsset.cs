@@ -8,26 +8,32 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
     [InspectorName("Mode")]
     [InspectorOrder(10)]
     internal ColorGradingMode mode = ColorGradingMode.Simple;
+
     [SerializeField]
     [InspectorName("Post Exposure")]
     [InspectorOrder(11)]
     internal float post_exposure = 0.0f;
+
     [SerializeField]
     [InspectorName("Contrast")]
     [InspectorOrder(12)]
     internal float contrast = 1.0f;
+
     [SerializeField]
     [InspectorName("Saturation")]
     [InspectorOrder(13)]
     internal float saturation = 1.0f;
+
     [SerializeField]
     [InspectorName("Temperature")]
     [InspectorOrder(14)]
     internal float temperature = 0.0f;
+
     [SerializeField]
     [InspectorName("Tint")]
     [InspectorOrder(15)]
     internal float tint = 0.0f;
+
     [SerializeField]
     [InspectorName("LUT")]
     [InspectorOrder(16)]
@@ -43,11 +49,31 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
             mode = value;
         }
     }
-    public float PostExposure { get => post_exposure; set => post_exposure = value; }
-    public float Contrast { get => contrast; set => contrast = value; }
-    public float Saturation { get => saturation; set => saturation = value; }
-    public float Temperature { get => temperature; set => temperature = value; }
-    public float Tint { get => tint; set => tint = value; }
+    public float PostExposure
+    {
+        get => post_exposure;
+        set => post_exposure = value;
+    }
+    public float Contrast
+    {
+        get => contrast;
+        set => contrast = value;
+    }
+    public float Saturation
+    {
+        get => saturation;
+        set => saturation = value;
+    }
+    public float Temperature
+    {
+        get => temperature;
+        set => temperature = value;
+    }
+    public float Tint
+    {
+        get => tint;
+        set => tint = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ColorGrading;
     public override string DisplayName => "Color Grading";
@@ -63,9 +89,7 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
             Setting(nameof(tint), Tint),
         };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         switch (Mode)
         {
@@ -77,7 +101,12 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
                 break;
         }
         if (!string.IsNullOrWhiteSpace(lut))
-            AddUnsupportedSetting(assetId, diagnostics, nameof(lut), "LUT texture color grading is not supported by the Acacia render pipeline.");
+            AddUnsupportedSetting(
+                assetId,
+                diagnostics,
+                nameof(lut),
+                "LUT texture color grading is not supported by the Acacia render pipeline."
+            );
         if (!IsFinite(PostExposure))
             AddInvalidSetting(assetId, diagnostics, nameof(post_exposure), "must be finite.");
         if (!IsFinite(Contrast))

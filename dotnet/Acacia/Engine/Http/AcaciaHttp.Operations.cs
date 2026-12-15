@@ -6,15 +6,13 @@ namespace Acacia.Engine.Http;
 
 public static partial class AcaciaHttp
 {
-
     private static void RetireStaleOutboundCompletion<T>(Task<T> completed)
     {
         try
         {
             if (completed.IsFaulted)
                 _ = completed.Exception;
-            else if (completed.Status == TaskStatus.RanToCompletion
-                && completed.Result is IDisposable disposable)
+            else if (completed.Status == TaskStatus.RanToCompletion && completed.Result is IDisposable disposable)
             {
                 disposable.Dispose();
             }
@@ -23,12 +21,9 @@ public static partial class AcaciaHttp
         {
             try
             {
-                Console.Error.WriteLine(
-                    $"[Acacia.Http] Failed to retire a stale outbound result: {exception}");
+                Console.Error.WriteLine($"[Acacia.Http] Failed to retire a stale outbound result: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
         }
     }
 
@@ -43,31 +38,27 @@ public static partial class AcaciaHttp
         int maximumBytes,
         AcaciaHttpError error,
         string direction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         long? contentLength = content.Headers.ContentLength;
         if (contentLength > maximumBytes)
         {
             throw new AcaciaHttpException(
                 error,
-                $"HTTP {direction} body exceeds the configured {maximumBytes}-byte limit.");
+                $"HTTP {direction} body exceeds the configured {maximumBytes}-byte limit."
+            );
         }
 
         int initialCapacity = contentLength is > 0 and <= int.MaxValue
             ? (int)contentLength.Value
             : Math.Min(16 * 1024, maximumBytes);
-        using var payload = new BoundedHttpBuffer(
-            maximumBytes,
-            initialCapacity,
-            error,
-            direction);
+        using var payload = new BoundedHttpBuffer(maximumBytes, initialCapacity, error, direction);
         await content.CopyToAsync(payload, cancellationToken).ConfigureAwait(false);
         return payload.ToArray();
     }
 
-    private static ByteArrayContent CreateBufferedContent(
-        byte[] payload,
-        HttpContentHeaders sourceHeaders)
+    private static ByteArrayContent CreateBufferedContent(byte[] payload, HttpContentHeaders sourceHeaders)
     {
         var content = new ByteArrayContent(payload);
         foreach ((string name, IEnumerable<string> values) in sourceHeaders)
@@ -83,24 +74,19 @@ public static partial class AcaciaHttp
         return content;
     }
 
-    private static void ConfigureForCurrentScope(
-        HttpClient? client,
-        AcaciaHttpOptions? options)
+    private static void ConfigureForCurrentScope(HttpClient? client, AcaciaHttpOptions? options)
     {
         using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpTypeRegistry.WithActiveGameplayOwner(gameplayOwner =>
         {
             lock (s_configurationGate)
             {
-                HttpClientState baseline = gameplayOwner is not null
-                    ? Volatile.Read(ref s_state)
-                    : s_hostState;
+                HttpClientState baseline = gameplayOwner is not null ? Volatile.Read(ref s_state) : s_hostState;
                 var replacement = new HttpClientState(
                     client ?? baseline.Client,
                     options ?? baseline.Options,
-                    gameplayOwner is not null
-                        ? new WeakReference<AssemblyLoadContext>(gameplayOwner)
-                        : null);
+                    gameplayOwner is not null ? new WeakReference<AssemblyLoadContext>(gameplayOwner) : null
+                );
                 if (gameplayOwner is null)
                     s_hostState = replacement;
                 Volatile.Write(ref s_state, replacement);
@@ -116,7 +102,8 @@ public static partial class AcaciaHttp
             if (s_playClosing)
             {
                 throw new InvalidOperationException(
-                    "Outbound HTTP operations are unavailable during managed play shutdown.");
+                    "Outbound HTTP operations are unavailable during managed play shutdown."
+                );
             }
             checked
             {
@@ -175,9 +162,7 @@ public static partial class AcaciaHttp
         }
     }
 
-    private sealed record OutboundPublication<T>(
-        TaskCompletionSource<T> Completion,
-        OutboundOperation Operation);
+    private sealed record OutboundPublication<T>(TaskCompletionSource<T> Completion, OutboundOperation Operation);
 
     private sealed class OutboundPublicationLease : IDisposable
     {
@@ -213,11 +198,7 @@ public static partial class AcaciaHttp
         private readonly string _direction;
         private readonly MemoryStream _buffer;
 
-        internal BoundedHttpBuffer(
-            int maximumBytes,
-            int initialCapacity,
-            AcaciaHttpError error,
-            string direction)
+        internal BoundedHttpBuffer(int maximumBytes, int initialCapacity, AcaciaHttpError error, string direction)
         {
             _maximumBytes = maximumBytes;
             _error = error;
@@ -236,9 +217,7 @@ public static partial class AcaciaHttp
             set => throw new NotSupportedException();
         }
 
-        public override void Flush()
-        {
-        }
+        public override void Flush() { }
 
         public override Task FlushAsync(CancellationToken cancellationToken)
         {
@@ -279,9 +258,7 @@ public static partial class AcaciaHttp
             _buffer.Write(buffer);
         }
 
-        public override ValueTask WriteAsync(
-            ReadOnlyMemory<byte> buffer,
-            CancellationToken cancellationToken = default)
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             EnsureWithinLimit(buffer.Length);
@@ -289,11 +266,7 @@ public static partial class AcaciaHttp
             return ValueTask.CompletedTask;
         }
 
-        public override Task WriteAsync(
-            byte[] buffer,
-            int offset,
-            int count,
-            CancellationToken cancellationToken)
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Write(buffer, offset, count);
@@ -321,7 +294,8 @@ public static partial class AcaciaHttp
             {
                 throw new AcaciaHttpException(
                     _error,
-                    $"HTTP {_direction} body exceeds the configured {_maximumBytes}-byte limit.");
+                    $"HTTP {_direction} body exceeds the configured {_maximumBytes}-byte limit."
+                );
             }
         }
     }
@@ -329,6 +303,7 @@ public static partial class AcaciaHttp
     private sealed record HttpClientState(
         HttpClient Client,
         AcaciaHttpOptions Options,
-        WeakReference<AssemblyLoadContext>? GameplayOwner);
+        WeakReference<AssemblyLoadContext>? GameplayOwner
+    );
 }
 #endif

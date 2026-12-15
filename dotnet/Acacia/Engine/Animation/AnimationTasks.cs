@@ -14,14 +14,14 @@ internal static class AnimationTasks
     private const ulong OwnerSpace = 1UL << 63;
     private static long s_lastOwner;
 
-    internal static PlaybackOwner NewOwner() =>
-        new(OwnerSpace | (ulong)Interlocked.Increment(ref s_lastOwner));
+    internal static PlaybackOwner NewOwner() => new(OwnerSpace | (ulong)Interlocked.Increment(ref s_lastOwner));
 
     internal static LayerStatus Fail(
         BehaviorTaskContext context,
         string task,
         AnimationTaskFailureKind kind,
-        string message)
+        string message
+    )
     {
         context.Blackboard.Tasks().LastFailure = new AnimationTaskFailure(kind, task, message);
         Debug.LogError($"{task}: {message}");
@@ -29,8 +29,7 @@ internal static class AnimationTasks
     }
 
     /// <summary>Whether an exception is an animator refusing a call, as opposed to a bug.</summary>
-    internal static bool IsRefusal(Exception exception) =>
-        exception is ArgumentException or InvalidOperationException;
+    internal static bool IsRefusal(Exception exception) => exception is ArgumentException or InvalidOperationException;
 
     internal static LayerStatus Refused(BehaviorTaskContext context, string task, Exception exception) =>
         Fail(
@@ -39,18 +38,25 @@ internal static class AnimationTasks
             exception is ArgumentException
                 ? AnimationTaskFailureKind.InvalidConfiguration
                 : AnimationTaskFailureKind.InvalidTarget,
-            exception.Message);
+            exception.Message
+        );
 
     internal static bool TryResolveTarget(
         BehaviorTaskContext context,
         AnimatorTarget target,
         string task,
-        out EntityRef entity)
+        out EntityRef entity
+    )
     {
         entity = context.Owner;
         if (!target.IsOwner && !context.Blackboard.Tasks().Targets.TryGetValue(target, out entity))
         {
-            Fail(context, task, AnimationTaskFailureKind.InvalidTarget, $"Animator target {target.Value} is not bound.");
+            Fail(
+                context,
+                task,
+                AnimationTaskFailureKind.InvalidTarget,
+                $"Animator target {target.Value} is not bound."
+            );
             return false;
         }
 
@@ -65,6 +71,6 @@ internal static class AnimationTasks
 
     internal static LayerStatus Observe(bool signal, AnimationObservation mode) =>
         signal ? LayerStatus.Success
-            : mode == AnimationObservation.Wait ? LayerStatus.Running
-            : LayerStatus.Failure;
+        : mode == AnimationObservation.Wait ? LayerStatus.Running
+        : LayerStatus.Failure;
 }

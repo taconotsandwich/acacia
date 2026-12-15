@@ -9,7 +9,14 @@ public static class BuiltinEditorDeclarations
 {
     public static void RegisterDefaults()
     {
-        RegisterCreate("acacia.create.general", "Create/General Node", "General Node", NodeDimension.General, "document", 0);
+        RegisterCreate(
+            "acacia.create.general",
+            "Create/General Node",
+            "General Node",
+            NodeDimension.General,
+            "document",
+            0
+        );
         RegisterCreate("acacia.create.node2d", "Create/Node2D", "Node2D", NodeDimension.D2, "rectangle-group", 10);
         RegisterCreate("acacia.create.node3d", "Create/Node3D", "Node3D", NodeDimension.D3, "cube", 20);
         RegisterCreate(
@@ -19,7 +26,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D2,
             "photo",
             30,
-            new ComponentTypeRef("Camera2D", "Camera2D"));
+            new ComponentTypeRef("Camera2D", "Camera2D")
+        );
         RegisterCreate(
             "acacia.create.camera3d",
             "Create/Camera3D",
@@ -27,7 +35,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "photo",
             40,
-            new ComponentTypeRef("Camera3D", "Camera3D"));
+            new ComponentTypeRef("Camera3D", "Camera3D")
+        );
         // Lights exist as full 3D components (dogfood finding E9: asymmetric with
         // Camera3D, which had a Create entry while lights did not).
         RegisterCreate(
@@ -37,7 +46,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             50,
-            new ComponentTypeRef("DirectionalLight3D", "DirectionalLight3D"));
+            new ComponentTypeRef("DirectionalLight3D", "DirectionalLight3D")
+        );
         RegisterCreate(
             "acacia.create.pointlight3d",
             "Create/Light/Point Light",
@@ -45,7 +55,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             60,
-            new ComponentTypeRef("PointLight3D", "PointLight3D"));
+            new ComponentTypeRef("PointLight3D", "PointLight3D")
+        );
         RegisterCreate(
             "acacia.create.spotlight3d",
             "Create/Light/Spot Light",
@@ -53,7 +64,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             70,
-            new ComponentTypeRef("SpotLight", "SpotLight"));
+            new ComponentTypeRef("SpotLight", "SpotLight")
+        );
         RegisterCreate(
             "acacia.create.ui.panel",
             "Create/UI/Panel",
@@ -61,7 +73,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             100,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UICanvas", "UICanvas")
+        );
         RegisterCreate(
             "acacia.create.ui.button",
             "Create/UI/Button",
@@ -69,7 +82,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             110,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UICanvas", "UICanvas")
+        );
         RegisterCreate(
             "acacia.create.ui.label",
             "Create/UI/Label",
@@ -77,7 +91,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "document-text",
             120,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UICanvas", "UICanvas")
+        );
         RegisterCreate(
             "acacia.create.ui.image",
             "Create/UI/Image",
@@ -85,7 +100,8 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "photo",
             130,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UICanvas", "UICanvas")
+        );
     }
 
     // Default Managed-menu content (dogfood finding E23): the extensibility
@@ -100,8 +116,10 @@ public static class BuiltinEditorDeclarations
         var commandCount = EditorCommands.GetRegisteredCommands().Count;
         var nodeEntryCount = EditorCreateMenu.GetNodeEntries().Count;
         Console.WriteLine(
-            $"Acacia managed editor: {commandCount} command(s), {nodeEntryCount} node-creation entr" +
-            (nodeEntryCount == 1 ? "y" : "ies") + " registered.");
+            $"Acacia managed editor: {commandCount} command(s), {nodeEntryCount} node-creation entr"
+                + (nodeEntryCount == 1 ? "y" : "ies")
+                + " registered."
+        );
     }
 
     private static void RegisterCreate(
@@ -111,15 +129,11 @@ public static class BuiltinEditorDeclarations
         NodeDimension dimension,
         string iconId,
         int order,
-        params ComponentTypeRef[] components)
+        params ComponentTypeRef[] components
+    )
     {
-        EditorCreateMenu.Register(new NodeCreationDescriptor(
-            id,
-            menuPath,
-            displayName,
-            dimension,
-            components,
-            iconId,
-            order));
+        EditorCreateMenu.Register(
+            new NodeCreationDescriptor(id, menuPath, displayName, dimension, components, iconId, order)
+        );
     }
 }

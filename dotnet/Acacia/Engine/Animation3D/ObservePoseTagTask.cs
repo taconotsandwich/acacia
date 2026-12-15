@@ -21,12 +21,12 @@ public sealed class ObservePoseTagTask : BehaviorTask<ObservePoseTagTask.Config>
     /// <param name="Graph">The graph whose tags the editor offers; the task never reads it.</param>
     /// <param name="Montage">A montage whose tags the editor also offers; the task never reads it.</param>
     public readonly record struct Config(
-        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Tags, nameof(Graph), nameof(Montage))]
-        string Tag,
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Tags, nameof(Graph), nameof(Montage))] string Tag,
         AnimatorTarget Target = default,
         AnimationObservation Mode = AnimationObservation.Check,
         AssetRef<AnimationGraphAsset> Graph = default,
-        AssetRef<MontageAsset> Montage = default);
+        AssetRef<MontageAsset> Montage = default
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {

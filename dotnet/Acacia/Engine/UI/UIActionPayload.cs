@@ -10,9 +10,7 @@ namespace Acacia.Engine.UI;
 /// </summary>
 public abstract record UIActionPayload
 {
-    private UIActionPayload()
-    {
-    }
+    private UIActionPayload() { }
 
     /// <summary>Which payload this is.</summary>
     public abstract UIActionPayloadKind Kind { get; }
@@ -87,11 +85,8 @@ public abstract record UIActionPayload
     }
 
     /// <summary>A drag or drop.</summary>
-    public sealed record Drag(
-        UIElementId Source,
-        UIElementId? Target,
-        UIPointerFacts Facts,
-        UIValue Data) : UIActionPayload
+    public sealed record Drag(UIElementId Source, UIElementId? Target, UIPointerFacts Facts, UIValue Data)
+        : UIActionPayload
     {
         /// <inheritdoc />
         public override UIActionPayloadKind Kind => UIActionPayloadKind.Drag;

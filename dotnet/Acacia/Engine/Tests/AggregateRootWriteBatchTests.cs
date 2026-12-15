@@ -17,17 +17,16 @@ public sealed class AggregateRootWriteBatchTests
             {
                 Assert.Equal(11u, fixedWrite.FieldId);
                 Assert.Equal(6, fixedWrite.FixedOffset);
-                Assert.Equal(42, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
-                    fixedWrite.Value.Span));
+                Assert.Equal(42, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(fixedWrite.Value.Span));
             },
             dynamicWrite =>
             {
                 Assert.Equal(12u, dynamicWrite.FieldId);
                 Assert.Equal(-1, dynamicWrite.FixedOffset);
-                Assert.Equal(2, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
-                    dynamicWrite.Value.Span));
+                Assert.Equal(2, System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(dynamicWrite.Value.Span));
                 Assert.Equal("ok", Encoding.UTF8.GetString(dynamicWrite.Value.Span[4..]));
-            });
+            }
+        );
     }
 
     [Fact]
@@ -41,5 +40,4 @@ public sealed class AggregateRootWriteBatchTests
         Assert.Throws<InvalidOperationException>(harness.StageCodecFailure);
         Assert.Throws<InvalidOperationException>(harness.StageDuplicateField);
     }
-
 }

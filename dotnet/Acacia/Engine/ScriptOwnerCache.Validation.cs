@@ -4,18 +4,19 @@ namespace Acacia.Engine;
 
 internal sealed partial class ScriptOwnerCache
 {
-
     private ScriptOwnerCache ResolveResponseTarget(
         ScriptPacketHeader header,
         bool ownMutation,
         bool ownMutationChanged,
-        out bool reset)
+        out bool reset
+    )
     {
         if (header.StorageEpoch == 0)
         {
             EvictAll();
             throw new ScriptDispatchFatalException(
-                "A successful script packet response requires a nonzero storage epoch.");
+                "A successful script packet response requires a nonzero storage epoch."
+            );
         }
         reset = (header.Flags & ScriptPacketFlags.ResetCaches) != 0;
         lock (RegistryGate)
@@ -32,11 +33,16 @@ internal sealed partial class ScriptOwnerCache
                 {
                     EvictAllLocked(resetStorageEpoch: true);
                     throw new ScriptDispatchFatalException(
-                        "A changed script PATCH response did not advance storage epoch.");
+                        "A changed script PATCH response did not advance storage epoch."
+                    );
                 }
-                if (ownMutation
-                        ? ownMutationChanged ? delta > 1 : delta != 0
-                        : delta != 0)
+                if (
+                    ownMutation
+                        ? ownMutationChanged
+                            ? delta > 1
+                            : delta != 0
+                        : delta != 0
+                )
                     reset = true;
             }
             if (!reset)
@@ -58,9 +64,7 @@ internal sealed partial class ScriptOwnerCache
 
     private static void IndexOwnerLocked(ScriptOwnerKey owner)
     {
-        if (!RegistryByEntity.TryGetValue(
-                owner.EntityBits,
-                out HashSet<ScriptOwnerKey>? owners))
+        if (!RegistryByEntity.TryGetValue(owner.EntityBits, out HashSet<ScriptOwnerKey>? owners))
         {
             owners = new HashSet<ScriptOwnerKey>();
             RegistryByEntity.Add(owner.EntityBits, owners);
@@ -70,9 +74,7 @@ internal sealed partial class ScriptOwnerCache
 
     private static void UnindexOwnerLocked(ScriptOwnerKey owner)
     {
-        if (!RegistryByEntity.TryGetValue(
-                owner.EntityBits,
-                out HashSet<ScriptOwnerKey>? owners))
+        if (!RegistryByEntity.TryGetValue(owner.EntityBits, out HashSet<ScriptOwnerKey>? owners))
             return;
         owners.Remove(owner);
         if (owners.Count == 0)
@@ -118,9 +120,7 @@ internal sealed partial class ScriptOwnerCache
 
     private void RemoveResolvedReferencesForRole(ScriptResolvedReferenceRole role)
     {
-        ScriptResolvedReferenceKey[] keys = _resolvedReferences.Keys
-            .Where(key => key.Role == role)
-            .ToArray();
+        ScriptResolvedReferenceKey[] keys = _resolvedReferences.Keys.Where(key => key.Role == role).ToArray();
         foreach (ScriptResolvedReferenceKey key in keys)
             _resolvedReferences.Remove(key);
     }
@@ -146,9 +146,7 @@ internal sealed partial class ScriptOwnerCache
 
     private void RemoveResolvedReferencesForField(uint fieldId)
     {
-        ScriptResolvedReferenceKey[] keys = _resolvedReferences.Keys
-            .Where(key => key.FieldId == fieldId)
-            .ToArray();
+        ScriptResolvedReferenceKey[] keys = _resolvedReferences.Keys.Where(key => key.FieldId == fieldId).ToArray();
         foreach (ScriptResolvedReferenceKey key in keys)
             _resolvedReferences.Remove(key);
     }
@@ -156,7 +154,8 @@ internal sealed partial class ScriptOwnerCache
     internal static bool ResolvedScopeMatches(
         IReadOnlyDictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue> existing,
         IReadOnlyDictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue> parsed,
-        Func<ScriptResolvedReferenceKey, bool> include)
+        Func<ScriptResolvedReferenceKey, bool> include
+    )
     {
         ArgumentNullException.ThrowIfNull(existing);
         ArgumentNullException.ThrowIfNull(parsed);
@@ -168,8 +167,10 @@ internal sealed partial class ScriptOwnerCache
             if (!include(key))
                 continue;
             existingCount++;
-            if (!parsed.TryGetValue(key, out ScriptResolvedReferenceValue? candidate) ||
-                !ResolvedReferenceSemanticallyEquals(value, candidate))
+            if (
+                !parsed.TryGetValue(key, out ScriptResolvedReferenceValue? candidate)
+                || !ResolvedReferenceSemanticallyEquals(value, candidate)
+            )
             {
                 return false;
             }
@@ -184,20 +185,18 @@ internal sealed partial class ScriptOwnerCache
 
     private static bool ResolvedReferenceSemanticallyEquals(
         ScriptResolvedReferenceValue left,
-        ScriptResolvedReferenceValue right)
+        ScriptResolvedReferenceValue right
+    )
     {
         ScriptResolvedReferenceRecord leftRecord = left.Record;
         ScriptResolvedReferenceRecord rightRecord = right.Record;
-        return leftRecord.Flags == rightRecord.Flags &&
-            leftRecord.ReferenceId == rightRecord.ReferenceId &&
-            leftRecord.TableOwnerId == rightRecord.TableOwnerId &&
-            leftRecord.TypeId == rightRecord.TypeId &&
-            leftRecord.LayoutId == rightRecord.LayoutId &&
-            leftRecord.GcHandle == rightRecord.GcHandle &&
-            string.Equals(
-                left.CanonicalTypeName,
-                right.CanonicalTypeName,
-                StringComparison.Ordinal);
+        return leftRecord.Flags == rightRecord.Flags
+            && leftRecord.ReferenceId == rightRecord.ReferenceId
+            && leftRecord.TableOwnerId == rightRecord.TableOwnerId
+            && leftRecord.TypeId == rightRecord.TypeId
+            && leftRecord.LayoutId == rightRecord.LayoutId
+            && leftRecord.GcHandle == rightRecord.GcHandle
+            && string.Equals(left.CanonicalTypeName, right.CanonicalTypeName, StringComparison.Ordinal);
     }
 
     private void MarkEvicted()
@@ -229,13 +228,12 @@ internal sealed partial class ScriptOwnerCache
         {
             throw new ArgumentOutOfRangeException(
                 nameof(offset),
-                $"Fixed field {fieldId} range [{offset}, {checked((long)offset + width)}) exceeds owned blob length {blobLength}.");
+                $"Fixed field {fieldId} range [{offset}, {checked((long)offset + width)}) exceeds owned blob length {blobLength}."
+            );
         }
     }
 
-    private static void ValidateResolvedReference(
-        ScriptResolvedReferenceRecord record,
-        string? canonicalName)
+    private static void ValidateResolvedReference(ScriptResolvedReferenceRecord record, string? canonicalName)
     {
         bool isNull = (record.Flags & ScriptResolvedReferenceFlags.Null) != 0;
         bool hasHandle = (record.Flags & ScriptResolvedReferenceFlags.HandlePresent) != 0;
@@ -244,26 +242,34 @@ internal sealed partial class ScriptOwnerCache
             throw Malformed("Resolved-reference flags disagree with optional fields.");
         if (isNull)
         {
-            if (record.ReferenceId != 0 || record.TableOwnerId != 0 || record.TypeId != 0 ||
-                record.LayoutId != 0 || record.GcHandle != 0 || canonicalName is not null ||
-                hasHandle || hasName)
+            if (
+                record.ReferenceId != 0
+                || record.TableOwnerId != 0
+                || record.TypeId != 0
+                || record.LayoutId != 0
+                || record.GcHandle != 0
+                || canonicalName is not null
+                || hasHandle
+                || hasName
+            )
             {
                 throw Malformed("Null resolved reference carries nonzero identity state.");
             }
             return;
         }
-        if (record.ReferenceId == 0 || record.ReferenceId > ReferenceAttachment.MaxReferenceId ||
-            record.TableOwnerId == 0 || record.TypeId == 0 || record.LayoutId == 0)
+        if (
+            record.ReferenceId == 0
+            || record.ReferenceId > ReferenceAttachment.MaxReferenceId
+            || record.TableOwnerId == 0
+            || record.TypeId == 0
+            || record.LayoutId == 0
+        )
         {
             throw Malformed("Non-null resolved reference carries an incomplete identity.");
         }
     }
 
-    private static string? DecodeName(
-        ReadOnlySpan<byte> packet,
-        uint offset,
-        uint length,
-        string label)
+    private static string? DecodeName(ReadOnlySpan<byte> packet, uint offset, uint length, string label)
     {
         if (length == 0)
         {
@@ -277,9 +283,7 @@ internal sealed partial class ScriptOwnerCache
         try
         {
             string name = RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
-            return name.Length == 0
-                ? throw Malformed($"{label} is empty.")
-                : name;
+            return name.Length == 0 ? throw Malformed($"{label} is empty.") : name;
         }
         catch (DecoderFallbackException error)
         {
@@ -292,7 +296,8 @@ internal sealed partial class ScriptOwnerCache
         ScriptPacketHeader header,
         ScriptOwnerSnapshot snapshot,
         IReadOnlyList<(ScriptDynamicFieldRecord Record, byte[] Data)> dynamicFields,
-        IReadOnlyList<ScriptResolvedReferenceRecord> references)
+        IReadOnlyList<ScriptResolvedReferenceRecord> references
+    )
     {
         int topEnd = checked(ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerSnapshotSize);
         int payloadStart = ScriptPacketWire.Align8(topEnd);
@@ -305,19 +310,16 @@ internal sealed partial class ScriptOwnerCache
             ref cursor,
             snapshot.DynamicOffset,
             checked(snapshot.DynamicCount * ScriptPacketWire.DynamicFieldSize),
-            "FETCH dynamic metadata");
+            "FETCH dynamic metadata"
+        );
         RequireCanonicalRange(
             packet,
             ref cursor,
             snapshot.ReferencesOffset,
             checked(snapshot.ReferenceCount * ScriptPacketWire.ResolvedReferenceSize),
-            "FETCH resolved-reference metadata");
-        RequireCanonicalRange(
-            packet,
-            ref cursor,
-            snapshot.FixedOffset,
-            snapshot.FixedLength,
-            "FETCH fixed bytes");
+            "FETCH resolved-reference metadata"
+        );
+        RequireCanonicalRange(packet, ref cursor, snapshot.FixedOffset, snapshot.FixedLength, "FETCH fixed bytes");
         foreach ((ScriptDynamicFieldRecord record, _) in dynamicFields)
         {
             RequireCanonicalRange(
@@ -325,7 +327,8 @@ internal sealed partial class ScriptOwnerCache
                 ref cursor,
                 record.DataOffset,
                 record.DataLength,
-                $"FETCH dynamic field {record.FieldId}");
+                $"FETCH dynamic field {record.FieldId}"
+            );
         }
         foreach (ScriptResolvedReferenceRecord reference in references)
         {
@@ -334,16 +337,17 @@ internal sealed partial class ScriptOwnerCache
                 ref cursor,
                 reference.CanonicalNameOffset,
                 reference.CanonicalNameLength,
-                $"FETCH resolved reference {reference.OccurrenceId} name");
+                $"FETCH resolved reference {reference.OccurrenceId} name"
+            );
         }
         RequireCanonicalRange(
             packet,
             ref cursor,
             snapshot.CanonicalNameOffset,
             snapshot.CanonicalNameLength,
-            "FETCH owner canonical name");
-        if (cursor != packet.Length ||
-            header.PayloadLength != checked((uint)(cursor - payloadStart)))
+            "FETCH owner canonical name"
+        );
+        if (cursor != packet.Length || header.PayloadLength != checked((uint)(cursor - payloadStart)))
         {
             throw Malformed("FETCH payload has an overlap, gap, or trailing bytes.");
         }
@@ -354,7 +358,8 @@ internal sealed partial class ScriptOwnerCache
         ref int cursor,
         uint offset,
         uint length,
-        string label)
+        string label
+    )
     {
         if (length == 0)
         {
@@ -372,18 +377,16 @@ internal sealed partial class ScriptOwnerCache
         cursor = end;
     }
 
-    private static void ValidatePatchCanonicalRanges(
-        ScriptPacketResponse response,
-        ScriptOwnerRevisionRecord revision)
+    private static void ValidatePatchCanonicalRanges(ScriptPacketResponse response, ScriptOwnerRevisionRecord revision)
     {
-        int payloadStart = ScriptPacketWire.Align8(
-            ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize);
-        int payloadLength = checked(
-            (int)revision.PatchResultCount * ScriptPacketWire.PatchResultSize);
-        if (revision.PatchResultsOffset != payloadStart ||
-            response.Header.PayloadOffset != payloadStart ||
-            response.Header.PayloadLength != payloadLength ||
-            response.Header.UsedBytes != checked((uint)(payloadStart + payloadLength)))
+        int payloadStart = ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize);
+        int payloadLength = checked((int)revision.PatchResultCount * ScriptPacketWire.PatchResultSize);
+        if (
+            revision.PatchResultsOffset != payloadStart
+            || response.Header.PayloadOffset != payloadStart
+            || response.Header.PayloadLength != payloadLength
+            || response.Header.UsedBytes != checked((uint)(payloadStart + payloadLength))
+        )
         {
             throw Malformed("PATCH nested result range is not canonical.");
         }
@@ -425,6 +428,6 @@ internal sealed partial class ScriptOwnerCache
         return requestId;
     }
 
-    private static ScriptDispatchFatalException Malformed(string message)
-        => new($"Malformed script owner packet: {message}");
+    private static ScriptDispatchFatalException Malformed(string message) =>
+        new($"Malformed script owner packet: {message}");
 }

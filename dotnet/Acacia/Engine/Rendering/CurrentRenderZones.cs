@@ -34,11 +34,13 @@ public sealed class CurrentRenderZones : IDisposable
                 (IntPtr)(&dimension),
                 (IntPtr)(&hasAnchor),
                 (IntPtr)(&anchor),
-                (IntPtr)(&queryHandle));
+                (IntPtr)(&queryHandle)
+            );
             if (status != StatusCode.Ok)
             {
                 throw new InvalidOperationException(
-                    NativeErrors.Describe("Failed to read current render zones", status));
+                    NativeErrors.Describe("Failed to read current render zones", status)
+                );
             }
             if (hasZones == 0)
                 return null;

@@ -27,12 +27,15 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
         gui.Load("package://acacia-tilemap3d/Palette.html");
         gui.OnAction("tilemap-palette", action =>
         {
-            if (ApplyMountAction(action)) Refresh();
+            if (ApplyMountAction(action))
+                Refresh();
         });
         gui.OnAction("tile-search", action =>
         {
-            if (action.Payload is UIActionPayload.Value { Data: UIValue.Text text }) search = text.Value;
-            else return;
+            if (action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
+                search = text.Value;
+            else
+                return;
             Refresh();
             if (mounted && content.Presentation.TryFindElement("tiles", out var tiles))
                 content.Presentation.TrySetScrollOffset(tiles, UIPosition2.Pixels(0, 0));
@@ -41,17 +44,21 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
             gui.OnAction("mode-" + mode.ToString().ToLowerInvariant(), action =>
             {
-                if (action.Is(UIEventId.Click)) Tilemap3DBrush.Current.Mode = mode;
+                if (action.Is(UIEventId.Click))
+                    Tilemap3DBrush.Current.Mode = mode;
             });
         foreach (var axis in new[] { CellAxis.PositiveX, CellAxis.PositiveY, CellAxis.PositiveZ })
             gui.OnAction("floor-" + axis, action =>
             {
-                if (action.Is(UIEventId.Click)) Tilemap3DBrush.Current.FloorAxis = axis;
+                if (action.Is(UIEventId.Click))
+                    Tilemap3DBrush.Current.FloorAxis = axis;
             });
         gui.OnAction("floor-level", action =>
         {
-            if (action.Payload is UIActionPayload.Value { Data: UIValue.Number number } &&
-                number.Value is >= int.MinValue and < int.MaxValue)
+            if (
+                action.Payload is UIActionPayload.Value { Data: UIValue.Number number }
+                && number.Value is >= int.MinValue and < int.MaxValue
+            )
                 Tilemap3DBrush.Current.FloorLevel = (int)number.Value;
         });
     }
@@ -72,16 +79,24 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
         return false;
     }
 
-    internal static Tilemap3DTile[] Filter(Tilemap3DTile[] tiles, string query) => tiles
-        .Where(tile => tile.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            tile.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal))
-        .ToArray();
+    internal static Tilemap3DTile[] Filter(Tilemap3DTile[] tiles, string query) =>
+        tiles
+            .Where(tile =>
+                tile.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || tile.Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal)
+            )
+            .ToArray();
 
     private void Select(UIActionEvent action)
     {
-        if (!action.Is(UIEventId.Click) || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key ||
-            key.Integer is < 0 or > int.MaxValue || Tilemap3DPaintTool.Active is not { } tool ||
-            !tool.Tiles.Any(tile => tile.Id == key.Integer)) return;
+        if (
+            !action.Is(UIEventId.Click)
+            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
+            || key.Integer is < 0 or > int.MaxValue
+            || Tilemap3DPaintTool.Active is not { } tool
+            || !tool.Tiles.Any(tile => tile.Id == key.Integer)
+        )
+            return;
         Tilemap3DBrush.Current.TileId = (int)key.Integer;
         EditorTools.SetActive<Tilemap3DPaintTool>();
     }
@@ -89,18 +104,23 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
     private void Refresh()
     {
         gui?.RequestRepaint();
-        if (!mounted || gui is null) return;
+        if (!mounted || gui is null)
+            return;
         var brush = Tilemap3DBrush.Current;
-        var rows = Filter(Tilemap3DPaintTool.Active?.Tiles ?? [], search).Select(tile => new UICollectionRecord(
-            new(UICollectionKeyKind.Integer, tile.Id, string.Empty),
-            [
-                Field("name", new UIValue.Text(tile.Name)),
-                Field("selected", new UIValue.Text(tile.Id == brush.TileId ? "selected" : string.Empty)),
-                Field("preview", new UIValue.AssetId(tile.Preview)),
-                Field("has-preview", new UIValue.Boolean(tile.Preview != Guid.Empty)),
-            ])).ToArray();
+        var rows = Filter(Tilemap3DPaintTool.Active?.Tiles ?? [], search)
+            .Select(tile => new UICollectionRecord(
+                new(UICollectionKeyKind.Integer, tile.Id, string.Empty),
+                [
+                    Field("name", new UIValue.Text(tile.Name)),
+                    Field("selected", new UIValue.Text(tile.Id == brush.TileId ? "selected" : string.Empty)),
+                    Field("preview", new UIValue.AssetId(tile.Preview)),
+                    Field("has-preview", new UIValue.Boolean(tile.Preview != Guid.Empty)),
+                ]
+            ))
+            .ToArray();
         gui.Presentation.ReplaceCollection(UICollectionId.From("tiles"), rows);
-        if (gui.Presentation.TryFindElement("floor-level", out var floor)) gui.Presentation.TrySetValue(floor, brush.FloorLevel);
+        if (gui.Presentation.TryFindElement("floor-level", out var floor))
+            gui.Presentation.TrySetValue(floor, brush.FloorLevel);
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
             if (gui.Presentation.TryFindElement("mode-" + mode.ToString().ToLowerInvariant(), out var button))
                 gui.Presentation.TrySetClass(button, "selected", brush.Mode == mode);

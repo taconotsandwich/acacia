@@ -39,38 +39,49 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             List<EditorProcessorModel> processors,
             INamedTypeSymbol type,
-            string label)
+            string label
+        )
         {
             if (type.IsAbstract)
                 return;
 
-            bool creatable = !IsInGenericType(type) &&
-                compilation.IsSymbolAccessibleWithin(type, compilation.Assembly) &&
-                GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
+            bool creatable =
+                !IsInGenericType(type)
+                && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly)
+                && GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
             if (!creatable)
             {
                 ReportEditorDeclaration(
                     scan,
                     type,
-                    $"{label} '{type.ToDisplayString()}' must be a non-generic type its assembly can reach, " +
-                    "with a parameterless constructor it can call, so the editor can create it.");
+                    $"{label} '{type.ToDisplayString()}' must be a non-generic type its assembly can reach, "
+                        + "with a parameterless constructor it can call, so the editor can create it."
+                );
                 return;
             }
 
-            processors.Add(scan.Owned(new EditorProcessorModel(
-                ExecutionOrder(type) ?? 0,
-                MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
+            processors.Add(
+                scan.Owned(
+                    new EditorProcessorModel(
+                        ExecutionOrder(type) ?? 0,
+                        MetadataFullName(type),
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    ),
+                    type
+                )
+            );
         }
 
         // The run order: [ExecutionOrder] on the class, then type full name,
         // ordinal.
         private static void SortEditorProcessors(List<EditorProcessorModel> processors) =>
-            processors.Sort((left, right) =>
-            {
-                int byOrder = left.Order.CompareTo(right.Order);
-                return byOrder != 0 ? byOrder : string.CompareOrdinal(left.TypeName, right.TypeName);
-            });
+            processors.Sort(
+                (left, right) =>
+                {
+                    int byOrder = left.Order.CompareTo(right.Order);
+                    return byOrder != 0 ? byOrder : string.CompareOrdinal(left.TypeName, right.TypeName);
+                }
+            );
 
         private static void AppendEditorProcessors(StringBuilder sb, EditorDeclarationScan scan)
         {
@@ -78,13 +89,23 @@ namespace Acacia.SourceGenerator
             AppendEditorProcessors(sb, "AssetPostprocessor", scan.AssetPostprocessors);
         }
 
-        private static void AppendEditorProcessors(StringBuilder sb, string entry, List<EditorProcessorModel> processors)
+        private static void AppendEditorProcessors(
+            StringBuilder sb,
+            string entry,
+            List<EditorProcessorModel> processors
+        )
         {
             foreach (EditorProcessorModel processor in processors)
             {
-                sb.Append(TableCall(processor)).Append(entry).Append("(typeof(").Append(processor.CodeName).Append("), ")
+                sb.Append(TableCall(processor))
+                    .Append(entry)
+                    .Append("(typeof(")
+                    .Append(processor.CodeName)
+                    .Append("), ")
                     .Append(processor.Order.ToString(CultureInfo.InvariantCulture))
-                    .Append(", static () => new ").Append(processor.CodeName).AppendLine("());");
+                    .Append(", static () => new ")
+                    .Append(processor.CodeName)
+                    .AppendLine("());");
             }
         }
     }

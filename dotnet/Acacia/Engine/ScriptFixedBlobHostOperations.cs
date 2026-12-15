@@ -15,16 +15,18 @@ internal static unsafe class ScriptFixedBlobHostOperations
             (IntPtr)(&page),
             (IntPtr)(&wordOffset),
             (IntPtr)(&length),
-            (IntPtr)(&generation));
-        if (status is not (StatusCode.Ok or StatusCode.EntityDead or
-            StatusCode.ScriptNotFound or StatusCode.InvalidHandle))
+            (IntPtr)(&generation)
+        );
+        if (
+            status
+            is not (StatusCode.Ok or StatusCode.EntityDead or StatusCode.ScriptNotFound or StatusCode.InvalidHandle)
+        )
         {
             throw new ScriptDispatchFatalException(
-                NativeErrors.Describe("Script fixed-field arena slot lookup failed", status));
+                NativeErrors.Describe("Script fixed-field arena slot lookup failed", status)
+            );
         }
-        blob = status == StatusCode.Ok
-            ? new ScriptFixedBlob(page, wordOffset, length, generation)
-            : default;
+        blob = status == StatusCode.Ok ? new ScriptFixedBlob(page, wordOffset, length, generation) : default;
         return status;
     }
 
@@ -38,8 +40,7 @@ internal static unsafe class ScriptFixedBlobHostOperations
             status = NativeMethods.acacia_script_fixed_fields_publish((IntPtr)pointer, wordCount);
         if (status != StatusCode.Ok)
         {
-            throw new ScriptDispatchFatalException(
-                NativeErrors.Describe("Script fixed-field publish failed", status));
+            throw new ScriptDispatchFatalException(NativeErrors.Describe("Script fixed-field publish failed", status));
         }
     }
 }

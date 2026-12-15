@@ -7,43 +7,49 @@ public static partial class ShippedMetadataCompiler
     private static void WriteArtifactsTransaction(
         ShippedMetadataArtifacts artifacts,
         string rustDirectory,
-        string binaryDirectory)
+        string binaryDirectory
+    )
     {
         var outputs = new[]
         {
             new ArtifactOutput(
                 Path.Combine(rustDirectory, "script_fields.rs"),
-                Encoding.UTF8.GetBytes(artifacts.ScriptFields)),
-            new ArtifactOutput(
-                Path.Combine(binaryDirectory, "field_map.bin"),
-                artifacts.FieldMap),
+                Encoding.UTF8.GetBytes(artifacts.ScriptFields)
+            ),
+            new ArtifactOutput(Path.Combine(binaryDirectory, "field_map.bin"), artifacts.FieldMap),
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "behavior_manifest.json"),
-                Encoding.UTF8.GetBytes(artifacts.BehaviorManifest)),
+                Encoding.UTF8.GetBytes(artifacts.BehaviorManifest)
+            ),
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "data_manifest.json"),
-                Encoding.UTF8.GetBytes(artifacts.DataManifest)),
+                Encoding.UTF8.GetBytes(artifacts.DataManifest)
+            ),
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "descriptor_manifest.json"),
-                Encoding.UTF8.GetBytes(artifacts.DescriptorManifest)),
+                Encoding.UTF8.GetBytes(artifacts.DescriptorManifest)
+            ),
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "behavior_task_manifest.json"),
-                Encoding.UTF8.GetBytes(artifacts.BehaviorTaskManifest)),
+                Encoding.UTF8.GetBytes(artifacts.BehaviorTaskManifest)
+            ),
             new ArtifactOutput(
                 Path.Combine(binaryDirectory, "zone_schema_manifest.json"),
-                Encoding.UTF8.GetBytes(artifacts.ZoneSchemaManifest)),
+                Encoding.UTF8.GetBytes(artifacts.ZoneSchemaManifest)
+            ),
         };
-        if (outputs.Select(output => output.Path).Distinct(StringComparer.Ordinal).Count() !=
-            outputs.Length)
+        if (outputs.Select(output => output.Path).Distinct(StringComparer.Ordinal).Count() != outputs.Length)
         {
             throw new WeaverException("shipped metadata output paths are not distinct.");
         }
 
         try
         {
-            foreach (string directory in outputs
-                         .Select(output => Path.GetDirectoryName(output.Path)!)
-                         .Distinct(StringComparer.Ordinal))
+            foreach (
+                string directory in outputs
+                    .Select(output => Path.GetDirectoryName(output.Path)!)
+                    .Distinct(StringComparer.Ordinal)
+            )
             {
                 Directory.CreateDirectory(directory);
             }
@@ -51,11 +57,10 @@ public static partial class ShippedMetadataCompiler
             {
                 if (Directory.Exists(output.Path))
                 {
-                    throw new WeaverException(
-                        $"shipped metadata output path is a directory: {output.Path}");
+                    throw new WeaverException($"shipped metadata output path is a directory: {output.Path}");
                 }
-                output.Changed = !File.Exists(output.Path) ||
-                    !File.ReadAllBytes(output.Path).AsSpan().SequenceEqual(output.Content);
+                output.Changed =
+                    !File.Exists(output.Path) || !File.ReadAllBytes(output.Path).AsSpan().SequenceEqual(output.Content);
             }
             ArtifactOutput[] changed = outputs.Where(output => output.Changed).ToArray();
             if (changed.Length == 0)
@@ -88,9 +93,10 @@ public static partial class ShippedMetadataCompiler
                     foreach (ArtifactOutput output in changed)
                         output.PreserveBackup = true;
                     throw new WeaverException(
-                        $"shipped metadata transaction failed and rollback also failed: " +
-                        $"{commitError.Message}; rollback: {rollbackError.Message}",
-                        rollbackError);
+                        $"shipped metadata transaction failed and rollback also failed: "
+                            + $"{commitError.Message}; rollback: {rollbackError.Message}",
+                        rollbackError
+                    );
                 }
                 throw;
             }
@@ -101,9 +107,7 @@ public static partial class ShippedMetadataCompiler
         }
         catch (Exception error)
         {
-            throw new WeaverException(
-                $"shipped metadata transaction failed: {error.Message}",
-                error);
+            throw new WeaverException($"shipped metadata transaction failed: {error.Message}", error);
         }
         finally
         {

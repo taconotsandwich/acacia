@@ -7,8 +7,11 @@ public static class AudioProcessors
     /// <summary>The factory runs on the control thread and must return a fresh instance.
     /// Registrations live until explicit unregister or world shutdown; live instances
     /// keep callbacks rooted until native reclamation finishes.</summary>
-    public static AudioProcessor RegisterEffect(string name, ReadOnlySpan<AudioEffectParameterInfo> parameters,
-        Func<AudioProcessorFormat, IAudioEffectProcessor> factory)
+    public static AudioProcessor RegisterEffect(
+        string name,
+        ReadOnlySpan<AudioEffectParameterInfo> parameters,
+        Func<AudioProcessorFormat, IAudioEffectProcessor> factory
+    )
     {
         ArgumentNullException.ThrowIfNull(factory);
         return Register(name, parameters, factory, true);
@@ -20,8 +23,12 @@ public static class AudioProcessors
         return Register(name, [], factory, false);
     }
 
-    private static unsafe AudioProcessor Register(string name, ReadOnlySpan<AudioEffectParameterInfo> parameters,
-        Func<AudioProcessorFormat, IAudioProcessor> factory, bool dsp)
+    private static unsafe AudioProcessor Register(
+        string name,
+        ReadOnlySpan<AudioEffectParameterInfo> parameters,
+        Func<AudioProcessorFormat, IAudioProcessor> factory,
+        bool dsp
+    )
     {
         byte[] bytes = NameBytes(name);
         using var table = new AudioProcessorParameters(parameters);
@@ -35,23 +42,47 @@ public static class AudioProcessors
             {
                 if (dsp)
                 {
-                    var descriptor = new FfiAudioEffectDescriptor { Processor = common, Parameters = table.Pointer, ParameterCount = table.Count };
-                    status = NativeMethods.acacia_audio_processor_register_effect((IntPtr)text, bytes.Length, (IntPtr)(&descriptor), (IntPtr)(&id));
+                    var descriptor = new FfiAudioEffectDescriptor
+                    {
+                        Processor = common,
+                        Parameters = table.Pointer,
+                        ParameterCount = table.Count,
+                    };
+                    status = NativeMethods.acacia_audio_processor_register_effect(
+                        (IntPtr)text,
+                        bytes.Length,
+                        (IntPtr)(&descriptor),
+                        (IntPtr)(&id)
+                    );
                 }
                 else
                 {
-                    var descriptor = new FfiAudioSpatializerDescriptor { Processor = common, SetDirection = AudioProcessorThunks.DirectionCallback };
-                    status = NativeMethods.acacia_audio_processor_register_spatializer((IntPtr)text, bytes.Length, (IntPtr)(&descriptor), (IntPtr)(&id));
+                    var descriptor = new FfiAudioSpatializerDescriptor
+                    {
+                        Processor = common,
+                        SetDirection = AudioProcessorThunks.DirectionCallback,
+                    };
+                    status = NativeMethods.acacia_audio_processor_register_spatializer(
+                        (IntPtr)text,
+                        bytes.Length,
+                        (IntPtr)(&descriptor),
+                        (IntPtr)(&id)
+                    );
                 }
             }
             AudioInterop.Check(status, "Audio processor registration failed");
             // Success transfers this GCHandle to native release_context, even
             // if the returned id were invalid. Never release a retained callback.
             handle = default;
-            if (id == 0) throw new BadImageFormatException("Audio registration returned an invalid processor id.");
+            if (id == 0)
+                throw new BadImageFormatException("Audio registration returned an invalid processor id.");
             return new AudioProcessor(id);
         }
-        finally { if (handle.IsAllocated) handle.Free(); }
+        finally
+        {
+            if (handle.IsAllocated)
+                handle.Free();
+        }
     }
 
     internal static byte[] NameBytes(string name)
@@ -81,12 +112,16 @@ public static class AudioProcessors
     public static unsafe AudioProcessor[] List()
     {
         int count = NativeMethods.acacia_audio_processor_get_count();
-        if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio processor enumeration failed"));
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Audio processor enumeration failed"));
         var result = new AudioProcessor[count];
         for (int index = 0; index < count; index++)
         {
             FfiAudioProcessorInfo info;
-            AudioInterop.Check(NativeMethods.acacia_audio_processor_get_at((uint)index, (IntPtr)(&info)), "Audio processor enumeration failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_processor_get_at((uint)index, (IntPtr)(&info)),
+                "Audio processor enumeration failed"
+            );
             result[index] = new AudioProcessor(info.Id);
         }
         return result;

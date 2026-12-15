@@ -6,5 +6,6 @@ public sealed record JoinTicketIdentity(
     Guid Subject,
     DateTimeOffset IssuedAt,
     DateTimeOffset ExpiresAt,
-    ReadOnlyMemory<byte> Claims);
+    ReadOnlyMemory<byte> Claims
+);
 #endif

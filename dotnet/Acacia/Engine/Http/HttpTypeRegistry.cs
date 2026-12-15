@@ -12,8 +12,8 @@ public static class HttpTypeRegistry
 {
     private static readonly object s_gate = new();
     private static readonly HttpTypeRegistrationScope s_permanent = new();
-    private static readonly ConditionalWeakTable<AssemblyLoadContext, HttpTypeRegistrationScope>
-        s_collectibleScopes = new();
+    private static readonly ConditionalWeakTable<AssemblyLoadContext, HttpTypeRegistrationScope> s_collectibleScopes =
+        new();
     private static WeakReference<AssemblyLoadContext>? s_activeGameplayContext;
     private static int s_version;
 
@@ -23,12 +23,10 @@ public static class HttpTypeRegistry
 
         lock (s_gate)
         {
-            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(
-                out AssemblyLoadContext? activeContext);
+            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             AssemblyLoadContext owner = active is not null
                 ? activeContext!
-                : AssemblyLoadContext.GetLoadContext(context.GetType().Assembly)
-                    ?? AssemblyLoadContext.Default;
+                : AssemblyLoadContext.GetLoadContext(context.GetType().Assembly) ?? AssemblyLoadContext.Default;
             ValidateMetadataAssembly(context.GetType().Assembly, owner, "serializer context");
             HttpTypeRegistrationScope scope = GetRegistrationScope(owner);
             foreach (JsonSerializerContext registered in scope.Contexts)
@@ -48,8 +46,7 @@ public static class HttpTypeRegistry
 
         lock (s_gate)
         {
-            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(
-                out AssemblyLoadContext? activeContext);
+            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             AssemblyLoadContext owner = active is not null
                 ? activeContext!
                 : InferExplicitMetadataOwner(typeInfo) ?? AssemblyLoadContext.Default;
@@ -74,9 +71,11 @@ public static class HttpTypeRegistry
                     cache = s_permanent;
             }
 
-            if (cache is not null
+            if (
+                cache is not null
                 && cache.Cache.TryGetValue(typeof(T), out HttpTypeCacheEntry cached)
-                && cached.Version == s_version)
+                && cached.Version == s_version
+            )
             {
                 typeInfo = cached.TypeInfo as JsonTypeInfo<T>;
                 return typeInfo is not null;
@@ -86,7 +85,8 @@ public static class HttpTypeRegistry
             if (match is not null && match is not JsonTypeInfo<T>)
             {
                 throw new InvalidOperationException(
-                    $"Registered JSON metadata for {typeof(T).FullName} has an incompatible runtime type.");
+                    $"Registered JSON metadata for {typeof(T).FullName} has an incompatible runtime type."
+                );
             }
 
             cache?.Cache[typeof(T)] = new HttpTypeCacheEntry(s_version, match);
@@ -101,15 +101,19 @@ public static class HttpTypeRegistry
             return typeInfo!;
 
         throw new InvalidOperationException(
-            $"No source-generated JSON metadata is registered for {typeof(T).FullName}. " +
-            "Add the type to a JsonSerializerContext and register that context with HttpTypeRegistry.");
+            $"No source-generated JSON metadata is registered for {typeof(T).FullName}. "
+                + "Add the type to a JsonSerializerContext and register that context with HttpTypeRegistry."
+        );
     }
 
     internal static void BeginGameplayScope(AssemblyLoadContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (!context.IsCollectible)
-            throw new ArgumentException("The gameplay JSON scope requires a collectible assembly load context.", nameof(context));
+            throw new ArgumentException(
+                "The gameplay JSON scope requires a collectible assembly load context.",
+                nameof(context)
+            );
 
         lock (s_gate)
         {
@@ -118,12 +122,14 @@ public static class HttpTypeRegistry
                 throw new InvalidOperationException(
                     ReferenceEquals(active, context)
                         ? "The gameplay JSON scope is already active."
-                        : "Another gameplay JSON scope is still active.");
+                        : "Another gameplay JSON scope is still active."
+                );
             }
 
             HttpTypeRegistrationScope scope = s_collectibleScopes.GetValue(
                 context,
-                static _ => new HttpTypeRegistrationScope());
+                static _ => new HttpTypeRegistrationScope()
+            );
             scope.Clear();
             s_activeGameplayContext = new WeakReference<AssemblyLoadContext>(context);
             AdvanceVersion();
@@ -135,8 +141,7 @@ public static class HttpTypeRegistry
         ArgumentNullException.ThrowIfNull(context);
         lock (s_gate)
         {
-            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(
-                out AssemblyLoadContext? activeContext);
+            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             if (active is null || !ReferenceEquals(activeContext, context))
                 throw new InvalidOperationException("The specified gameplay JSON scope is not active.");
 
@@ -157,21 +162,17 @@ public static class HttpTypeRegistry
             lock (s_gate)
             {
                 HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out _);
-                return active is null
-                    ? 0
-                    : active.Contexts.Count + active.Explicit.Count;
+                return active is null ? 0 : active.Contexts.Count + active.Explicit.Count;
             }
         }
     }
 
-    internal static void WithActiveGameplayOwner(
-        Action<AssemblyLoadContext?> operation)
+    internal static void WithActiveGameplayOwner(Action<AssemblyLoadContext?> operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
         lock (s_gate)
         {
-            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(
-                out AssemblyLoadContext? activeContext);
+            HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             operation(active is null ? null : activeContext);
         }
     }
@@ -191,19 +192,20 @@ public static class HttpTypeRegistry
         if (!owner.IsCollectible)
             return s_permanent;
 
-        HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(
-            out AssemblyLoadContext? activeContext);
+        HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
         if (active is null || !ReferenceEquals(activeContext, owner))
         {
             throw new InvalidOperationException(
-                "A collectible JSON context can only register inside the active gameplay scope.");
+                "A collectible JSON context can only register inside the active gameplay scope."
+            );
         }
         return active;
     }
 
     private static void ValidateExplicitMetadataOwner<T>(
         JsonTypeInfo<T> typeInfo,
-        AssemblyLoadContext registrationOwner)
+        AssemblyLoadContext registrationOwner
+    )
     {
         ValidateMetadataAssembly(typeof(T).Assembly, registrationOwner, "serialized type");
         if (typeInfo.OriginatingResolver is not null)
@@ -211,12 +213,10 @@ public static class HttpTypeRegistry
             ValidateMetadataAssembly(
                 typeInfo.OriginatingResolver.GetType().Assembly,
                 registrationOwner,
-                "originating resolver");
+                "originating resolver"
+            );
         }
-        ValidateMetadataAssembly(
-            typeInfo.Converter.GetType().Assembly,
-            registrationOwner,
-            "converter");
+        ValidateMetadataAssembly(typeInfo.Converter.GetType().Assembly, registrationOwner, "converter");
     }
 
     private static AssemblyLoadContext? InferExplicitMetadataOwner<T>(JsonTypeInfo<T> typeInfo)
@@ -224,70 +224,63 @@ public static class HttpTypeRegistry
         AssemblyLoadContext? owner = CollectibleOwner(typeof(T).Assembly);
         if (typeInfo.OriginatingResolver is not null)
         {
-            owner = MergeCollectibleOwner(
-                owner,
-                CollectibleOwner(typeInfo.OriginatingResolver.GetType().Assembly));
+            owner = MergeCollectibleOwner(owner, CollectibleOwner(typeInfo.OriginatingResolver.GetType().Assembly));
         }
-        return MergeCollectibleOwner(
-            owner,
-            CollectibleOwner(typeInfo.Converter.GetType().Assembly));
+        return MergeCollectibleOwner(owner, CollectibleOwner(typeInfo.Converter.GetType().Assembly));
     }
 
     private static AssemblyLoadContext? MergeCollectibleOwner(
         AssemblyLoadContext? current,
-        AssemblyLoadContext? candidate)
+        AssemblyLoadContext? candidate
+    )
     {
         if (candidate is null)
             return current;
         if (current is not null && !ReferenceEquals(current, candidate))
         {
             throw new InvalidOperationException(
-                "JSON metadata cannot combine types from different collectible assembly scopes.");
+                "JSON metadata cannot combine types from different collectible assembly scopes."
+            );
         }
         return candidate;
     }
 
     private static AssemblyLoadContext? CollectibleOwner(Assembly assembly)
     {
-        AssemblyLoadContext owner = AssemblyLoadContext.GetLoadContext(assembly)
-            ?? AssemblyLoadContext.Default;
+        AssemblyLoadContext owner = AssemblyLoadContext.GetLoadContext(assembly) ?? AssemblyLoadContext.Default;
         return owner.IsCollectible ? owner : null;
     }
 
     private static void ValidateMetadataAssembly(
         Assembly assembly,
         AssemblyLoadContext registrationOwner,
-        string component)
+        string component
+    )
     {
-        AssemblyLoadContext metadataOwner = AssemblyLoadContext.GetLoadContext(assembly)
-            ?? AssemblyLoadContext.Default;
+        AssemblyLoadContext metadataOwner = AssemblyLoadContext.GetLoadContext(assembly) ?? AssemblyLoadContext.Default;
         if (metadataOwner.IsCollectible && !ReferenceEquals(metadataOwner, registrationOwner))
         {
             throw new InvalidOperationException(
-                $"JSON metadata {component} belongs to a different collectible assembly scope.");
+                $"JSON metadata {component} belongs to a different collectible assembly scope."
+            );
         }
     }
 
-    private static HttpTypeRegistrationScope? TryGetActiveGameplayScope(
-        out AssemblyLoadContext? context)
+    private static HttpTypeRegistrationScope? TryGetActiveGameplayScope(out AssemblyLoadContext? context)
     {
         context = null;
-        if (s_activeGameplayContext is null
-            || !s_activeGameplayContext.TryGetTarget(out AssemblyLoadContext? active))
+        if (s_activeGameplayContext is null || !s_activeGameplayContext.TryGetTarget(out AssemblyLoadContext? active))
         {
             return null;
         }
 
         context = active;
-        return s_collectibleScopes.TryGetValue(active, out HttpTypeRegistrationScope? scope)
-            ? scope
-            : null;
+        return s_collectibleScopes.TryGetValue(active, out HttpTypeRegistrationScope? scope) ? scope : null;
     }
 
     private static JsonTypeInfo? Find(Type type, HttpTypeRegistrationScope? active)
     {
-        if (active is not null
-            && active.Explicit.TryGetValue(type, out JsonTypeInfo? activeExplicit))
+        if (active is not null && active.Explicit.TryGetValue(type, out JsonTypeInfo? activeExplicit))
         {
             return activeExplicit;
         }
@@ -322,8 +315,9 @@ public static class HttpTypeRegistry
     private static void ThrowAmbiguous(Type type)
     {
         throw new InvalidOperationException(
-            $"Multiple generated JSON contexts contain {type.FullName}. " +
-            $"Register the intended JsonTypeInfo<{type.Name}> explicitly.");
+            $"Multiple generated JSON contexts contain {type.FullName}. "
+                + $"Register the intended JsonTypeInfo<{type.Name}> explicitly."
+        );
     }
 
     private static void AdvanceVersion()

@@ -10,18 +10,17 @@ internal static class NavigationGuards
     internal static bool ReadBoolByte(byte value, string name)
     {
         if (value > 1)
-            throw new InvalidOperationException(NativeErrors.Describe($"{name} returned invalid boolean byte {value}."));
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"{name} returned invalid boolean byte {value}.")
+            );
         return value != 0;
     }
 
-    internal static void RequireFinite(Vector3 value, string name) =>
-        RuntimeReferenceGuards.RequireFinite(value, name);
+    internal static void RequireFinite(Vector3 value, string name) => RuntimeReferenceGuards.RequireFinite(value, name);
 
-    internal static void RequireFinite(Vector2 value, string name) =>
-        RuntimeReferenceGuards.RequireFinite(value, name);
+    internal static void RequireFinite(Vector2 value, string name) => RuntimeReferenceGuards.RequireFinite(value, name);
 
-    internal static void RequireFinite(float value, string name) =>
-        RuntimeReferenceGuards.RequireFinite(value, name);
+    internal static void RequireFinite(float value, string name) => RuntimeReferenceGuards.RequireFinite(value, name);
 
     internal static void RequireNonNegative(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);
@@ -48,7 +47,11 @@ internal static class NavigationGuards
         for (int i = 0; i < indices.Length; i++)
         {
             if (indices[i] >= vertexCount)
-                throw new ArgumentOutOfRangeException(name, indices[i], "Triangle index must reference an existing vertex.");
+                throw new ArgumentOutOfRangeException(
+                    name,
+                    indices[i],
+                    "Triangle index must reference an existing vertex."
+                );
         }
     }
 
@@ -57,7 +60,8 @@ internal static class NavigationGuards
         uint capacity,
         IntPtr outCount,
         IntPtr outIsComplete,
-        IntPtr outTotalLength);
+        IntPtr outTotalLength
+    );
 
     internal static void ThrowIfFailed(StatusCode status, string message)
     {
@@ -77,7 +81,9 @@ internal static class NavigationGuards
         TPath empty,
         Func<TVec[], int, bool, float, TPath> buildPath,
         string errorPrefix,
-        string operation) where TVec : unmanaged
+        string operation
+    )
+        where TVec : unmanaged
     {
         uint capacity = 64;
         while (capacity > 0)
@@ -94,7 +100,8 @@ internal static class NavigationGuards
                     capacity,
                     (IntPtr)(&count),
                     (IntPtr)(&isComplete),
-                    (IntPtr)(&totalLength));
+                    (IntPtr)(&totalLength)
+                );
             }
             if (written == TruncatedCode)
             {
@@ -117,7 +124,8 @@ internal static class NavigationGuards
         Func<ulong, byte> isComplete,
         Func<ulong, TPath> takePath,
         Action<ulong> destroyHandle,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Asynchronous nav path request failed"));
@@ -135,7 +143,8 @@ internal static class NavigationGuards
                 return ReadBoolByte(isComplete(handle), "NavPathHandleIsComplete");
             },
             entityBits: 0,
-            ct: cancellationToken);
+            ct: cancellationToken
+        );
         pending.Register(() =>
         {
             if (tcs.Task.IsCompleted)
@@ -148,10 +157,7 @@ internal static class NavigationGuards
         return tcs.Task;
     }
 
-    internal static unsafe uint ReadUInt32(
-        Func<Entity, IntPtr, byte> query,
-        Entity entity,
-        string name)
+    internal static unsafe uint ReadUInt32(Func<Entity, IntPtr, byte> query, Entity entity, string name)
     {
         uint value = 0;
         byte ok = query(entity, (IntPtr)(&value));
@@ -160,10 +166,7 @@ internal static class NavigationGuards
         return value;
     }
 
-    internal static unsafe ulong ReadUInt64(
-        Func<Entity, IntPtr, byte> query,
-        Entity entity,
-        string name)
+    internal static unsafe ulong ReadUInt64(Func<Entity, IntPtr, byte> query, Entity entity, string name)
     {
         ulong value = 0;
         byte ok = query(entity, (IntPtr)(&value));
@@ -176,7 +179,8 @@ internal static class NavigationGuards
         Func<Entity, IntPtr, byte> query,
         Entity entity,
         string name,
-        string? failureMessage = null)
+        string? failureMessage = null
+    )
     {
         Vec2 v;
         byte ok = query(entity, (IntPtr)(&v));
@@ -191,7 +195,8 @@ internal static class NavigationGuards
         Func<Entity, IntPtr, byte> query,
         Entity entity,
         string name,
-        string? failureMessage = null)
+        string? failureMessage = null
+    )
     {
         Vec3 v;
         byte ok = query(entity, (IntPtr)(&v));

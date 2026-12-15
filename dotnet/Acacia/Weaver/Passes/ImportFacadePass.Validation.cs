@@ -7,7 +7,9 @@ namespace Acacia.Weaver.Passes;
 public sealed partial class ImportFacadePass
 {
     private static void ThrowIfUnsupportedSerializedFields(
-        ModuleDefinition module, IReadOnlyList<TypeDefinition> scripts)
+        ModuleDefinition module,
+        IReadOnlyList<TypeDefinition> scripts
+    )
     {
         var affected = new List<string>();
         int fieldCount = 0;
@@ -27,21 +29,24 @@ public sealed partial class ImportFacadePass
         }
 
         throw new WeaverException(
-            $"Acacia.Weaver : error ACACIAIMPORT001 : imported assembly " +
-            $"'{module.Assembly.Name.Name}' ships {fieldCount} serialized field(s) that import " +
-            "weaving cannot yet move into authoritative ECS storage: " +
-            $"{string.Join(", ", affected)}. The build is stopped rather than registering " +
-            "scripts with facade-only field support. Rebuild the library from source inside an " +
-            "Acacia project, or remove serialized fields until full prebuilt field weaving is available.");
+            $"Acacia.Weaver : error ACACIAIMPORT001 : imported assembly "
+                + $"'{module.Assembly.Name.Name}' ships {fieldCount} serialized field(s) that import "
+                + "weaving cannot yet move into authoritative ECS storage: "
+                + $"{string.Join(", ", affected)}. The build is stopped rather than registering "
+                + "scripts with facade-only field support. Rebuild the library from source inside an "
+                + "Acacia project, or remove serialized fields until full prebuilt field weaving is available."
+        );
     }
 
     private static TypeDefinition ResolveScriptRuntime(ModuleDefinition module)
     {
-        AssemblyNameReference engineReference = module.AssemblyReferences
-            .FirstOrDefault(reference => reference.Name == EngineAssemblyName)
+        AssemblyNameReference engineReference = module.AssemblyReferences.FirstOrDefault(reference =>
+            reference.Name == EngineAssemblyName
+        )
             ?? throw new WeaverException(
-                $"import target '{module.Assembly.Name.Name}' does not reference '{EngineAssemblyName}'; " +
-                "a prebuilt game library must be compiled against the engine to be import-woven.");
+                $"import target '{module.Assembly.Name.Name}' does not reference '{EngineAssemblyName}'; "
+                    + "a prebuilt game library must be compiled against the engine to be import-woven."
+            );
 
         AssemblyDefinition engineAssembly;
         try
@@ -51,33 +56,31 @@ public sealed partial class ImportFacadePass
         catch (AssemblyResolutionException ex)
         {
             throw new WeaverException(
-                $"could not resolve '{EngineAssemblyName}' from the supplied reference paths while " +
-                "import-weaving; the weaver needs the engine implementation assembly to synthesize " +
-                "script registration.",
-                ex);
+                $"could not resolve '{EngineAssemblyName}' from the supplied reference paths while "
+                    + "import-weaving; the weaver needs the engine implementation assembly to synthesize "
+                    + "script registration.",
+                ex
+            );
         }
 
         return engineAssembly.MainModule.GetType(ScriptRuntimeFullName)
             ?? throw new WeaverException(
-                $"'{EngineAssemblyName}' does not define '{ScriptRuntimeFullName}'; the referenced engine " +
-                "assembly predates the script registration API the import weaver targets.");
+                $"'{EngineAssemblyName}' does not define '{ScriptRuntimeFullName}'; the referenced engine "
+                    + "assembly predates the script registration API the import weaver targets."
+            );
     }
 
     private static bool IsEngineType(TypeReference type, string fullName) =>
         IsExactTypeIdentity(type, fullName, EngineAssemblyName);
 
-    private static bool IsExactTypeIdentity(
-        TypeReference type,
-        string fullName,
-        string assemblyName)
+    private static bool IsExactTypeIdentity(TypeReference type, string fullName, string assemblyName)
     {
         if (!string.Equals(type.FullName, fullName, StringComparison.Ordinal))
             return false;
         try
         {
             TypeDefinition? definition = type.Resolve();
-            return definition is not null &&
-                IsExactTypeDefinition(definition, fullName, assemblyName);
+            return definition is not null && IsExactTypeDefinition(definition, fullName, assemblyName);
         }
         catch (AssemblyResolutionException)
         {
@@ -85,12 +88,9 @@ public sealed partial class ImportFacadePass
         }
     }
 
-    private static bool IsExactTypeDefinition(
-        TypeDefinition type,
-        string fullName,
-        string assemblyName) =>
-        string.Equals(type.FullName, fullName, StringComparison.Ordinal) &&
-        string.Equals(type.Module.Assembly.Name.Name, assemblyName, StringComparison.Ordinal);
+    private static bool IsExactTypeDefinition(TypeDefinition type, string fullName, string assemblyName) =>
+        string.Equals(type.FullName, fullName, StringComparison.Ordinal)
+        && string.Equals(type.Module.Assembly.Name.Name, assemblyName, StringComparison.Ordinal);
 
     private static bool InheritsAcaciaScript(TypeDefinition type)
     {
@@ -123,8 +123,7 @@ public sealed partial class ImportFacadePass
         return false;
     }
 
-    private static IEnumerable<TypeDefinition> EnumerateTypes(
-        IEnumerable<TypeDefinition> roots)
+    private static IEnumerable<TypeDefinition> EnumerateTypes(IEnumerable<TypeDefinition> roots)
     {
         foreach (TypeDefinition type in roots)
         {
@@ -157,7 +156,7 @@ public sealed partial class ImportFacadePass
     {
         var interfaceNames = new HashSet<string>(System.StringComparer.Ordinal);
         var visited = new HashSet<string>(System.StringComparer.Ordinal);
-        for (TypeDefinition? current = type; current is not null;)
+        for (TypeDefinition? current = type; current is not null; )
         {
             foreach (InterfaceImplementation impl in current.Interfaces)
             {
@@ -169,10 +168,13 @@ public sealed partial class ImportFacadePass
         ushort mask = 0;
         foreach (string name in interfaceNames)
         {
-            if (name.StartsWith(LifecycleCallbackContract.EngineInterfacePrefix, StringComparison.Ordinal) &&
-                LifecycleCallbackContract.TryGetCallbackBit(
+            if (
+                name.StartsWith(LifecycleCallbackContract.EngineInterfacePrefix, StringComparison.Ordinal)
+                && LifecycleCallbackContract.TryGetCallbackBit(
                     name.Substring(LifecycleCallbackContract.EngineInterfacePrefix.Length),
-                    out ushort bit))
+                    out ushort bit
+                )
+            )
             {
                 mask |= bit;
             }
@@ -183,17 +185,18 @@ public sealed partial class ImportFacadePass
     private static void CollectInterfaceNames(
         TypeReference interfaceRef,
         HashSet<string> accumulator,
-        HashSet<string> visited)
+        HashSet<string> visited
+    )
     {
         string identity = interfaceRef.Scope + "|" + interfaceRef.FullName;
         if (!visited.Add(identity))
         {
             return;
         }
-        if (interfaceRef.FullName.StartsWith(
-                ManagedTypeNames.EngineInterfacePrefix,
-                StringComparison.Ordinal) &&
-            IsEngineType(interfaceRef, interfaceRef.FullName))
+        if (
+            interfaceRef.FullName.StartsWith(ManagedTypeNames.EngineInterfacePrefix, StringComparison.Ordinal)
+            && IsEngineType(interfaceRef, interfaceRef.FullName)
+        )
         {
             accumulator.Add(interfaceRef.FullName);
         }
@@ -211,7 +214,7 @@ public sealed partial class ImportFacadePass
     private static List<string> CollectSerializedFieldNames(TypeDefinition type)
     {
         var names = new List<string>();
-        for (TypeDefinition? current = type; current is not null;)
+        for (TypeDefinition? current = type; current is not null; )
         {
             foreach (FieldDefinition field in current.Fields)
             {
@@ -219,25 +222,30 @@ public sealed partial class ImportFacadePass
                 {
                     continue;
                 }
-                if (field.CustomAttributes.Any(attribute =>
+                if (
+                    field.CustomAttributes.Any(attribute =>
                         IsExactTypeIdentity(
                             attribute.AttributeType,
                             "System.NonSerializedAttribute",
-                            SystemAssemblyName)))
+                            SystemAssemblyName
+                        )
+                    )
+                )
                 {
                     continue;
                 }
-                bool serialized = field.IsPublic ||
-                    field.CustomAttributes.Any(attribute =>
-                        IsEngineType(attribute.AttributeType, SerializeFieldAttributeFullName));
+                bool serialized =
+                    field.IsPublic
+                    || field.CustomAttributes.Any(attribute =>
+                        IsEngineType(attribute.AttributeType, SerializeFieldAttributeFullName)
+                    );
                 if (serialized)
                 {
                     names.Add(field.Name);
                 }
             }
             current = current.BaseType?.Resolve();
-            if (current is not null &&
-                IsExactTypeDefinition(current, AcaciaScriptFullName, EngineAssemblyName))
+            if (current is not null && IsExactTypeDefinition(current, AcaciaScriptFullName, EngineAssemblyName))
             {
                 break;
             }
@@ -248,8 +256,15 @@ public sealed partial class ImportFacadePass
     private sealed class ScriptModel
     {
         public ScriptModel(
-            TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, ushort callbackMask,
-            int executionOrder, List<RequiredComponent> requiredComponents, string dimension)
+            TypeDefinition type,
+            MethodDefinition ctor,
+            string fullName,
+            ulong typeId,
+            ushort callbackMask,
+            int executionOrder,
+            List<RequiredComponent> requiredComponents,
+            string dimension
+        )
         {
             Type = type;
             Ctor = ctor;
@@ -286,16 +301,21 @@ public sealed partial class ImportFacadePass
         {
             _module = module;
 
-            RegisterScript = Import(module, scriptRuntime, "RegisterScript",
-                m => !m.HasGenericParameters && m.Parameters.Count == 4);
-            RegisterManagedScriptFactoryGeneric = Import(module, scriptRuntime, "RegisterManagedScriptFactory",
-                m => m.HasGenericParameters && m.GenericParameters.Count == 1);
-            SetScriptExecutionOrder = Import(module, scriptRuntime, "SetScriptExecutionOrder",
-                m => m.Parameters.Count == 2);
-            SetScriptRequiredComponents = Import(module, scriptRuntime, "SetScriptRequiredComponents",
-                m => m.Parameters.Count == 2);
-            SetScriptRequiredNativeComponents = Import(module, scriptRuntime, "SetScriptRequiredNativeComponents",
-                m => m.Parameters.Count == 2);
+            RegisterScript = Import(module, scriptRuntime, "RegisterScript", m =>
+                !m.HasGenericParameters && m.Parameters.Count == 4
+            );
+            RegisterManagedScriptFactoryGeneric = Import(module, scriptRuntime, "RegisterManagedScriptFactory", m =>
+                m.HasGenericParameters && m.GenericParameters.Count == 1
+            );
+            SetScriptExecutionOrder = Import(module, scriptRuntime, "SetScriptExecutionOrder", m =>
+                m.Parameters.Count == 2
+            );
+            SetScriptRequiredComponents = Import(module, scriptRuntime, "SetScriptRequiredComponents", m =>
+                m.Parameters.Count == 2
+            );
+            SetScriptRequiredNativeComponents = Import(module, scriptRuntime, "SetScriptRequiredNativeComponents", m =>
+                m.Parameters.Count == 2
+            );
 
             // Reference System.Func`1 through the module's own core-library scope so
             // no new (implementation) assembly reference is introduced.
@@ -314,22 +334,24 @@ public sealed partial class ImportFacadePass
         {
             var instance = new GenericInstanceType(_funcOpen);
             instance.GenericArguments.Add(argument);
-            var ctor = new MethodReference(".ctor", _module.TypeSystem.Void, instance)
-            {
-                HasThis = true,
-            };
+            var ctor = new MethodReference(".ctor", _module.TypeSystem.Void, instance) { HasThis = true };
             ctor.Parameters.Add(new ParameterDefinition(_module.TypeSystem.Object));
             ctor.Parameters.Add(new ParameterDefinition(_module.TypeSystem.IntPtr));
             return ctor;
         }
 
         private static MethodReference Import(
-            ModuleDefinition module, TypeDefinition owner, string name, System.Func<MethodDefinition, bool> predicate)
+            ModuleDefinition module,
+            TypeDefinition owner,
+            string name,
+            System.Func<MethodDefinition, bool> predicate
+        )
         {
             MethodDefinition method = owner.Methods.FirstOrDefault(m => m.Name == name && predicate(m))
                 ?? throw new WeaverException(
-                    $"'{ScriptRuntimeFullName}' has no '{name}' overload matching the import weaver's " +
-                    "expected shape; the referenced engine assembly is incompatible with this weaver.");
+                    $"'{ScriptRuntimeFullName}' has no '{name}' overload matching the import weaver's "
+                        + "expected shape; the referenced engine assembly is incompatible with this weaver."
+                );
             return module.ImportReference(method);
         }
     }

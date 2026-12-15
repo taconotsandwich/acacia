@@ -10,7 +10,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Fact]
     public void PersistenceGenerator_ReportsUnsupportedFields()
     {
@@ -27,13 +26,22 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics
+        );
 
         Assert.Equal(
-            new[] { "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: only one-dimensional arrays are supported" },
-            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
+            new[]
+            {
+                "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: only one-dimensional arrays are supported",
+            },
+            diagnostics
+                .Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
                 .Where(d => d.Severity == DiagnosticSeverity.Error)
-                .Select(d => d.Id + ": " + d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)));
+                .Select(d => d.Id + ": " + d.GetMessage(System.Globalization.CultureInfo.InvariantCulture))
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -58,11 +66,16 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics
+        );
 
         Assert.Contains(
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
-            d => d.Id == "ACASER001" && d.GetMessage().Contains("must be [Serializable]", StringComparison.Ordinal));
+            d => d.Id == "ACASER001" && d.GetMessage().Contains("must be [Serializable]", StringComparison.Ordinal)
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -82,11 +95,19 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
+        GeneratorRunResult result = RunPersistenceGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics
+        );
 
         Assert.Contains(
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
-            d => d.Id == "ACASER005" && d.GetMessage() == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the type");
+            d =>
+                d.Id == "ACASER005"
+                && d.GetMessage()
+                    == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the type"
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -112,12 +133,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunPersistenceGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -163,14 +185,18 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunPersistenceGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
-        ImmutableArray<Diagnostic> allDiagnostics =
-            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)).ToImmutableArray();
+        ImmutableArray<Diagnostic> allDiagnostics = diagnostics
+            .Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
+            .ToImmutableArray();
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACASER001" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Nested", StringComparison.Ordinal)
+        );
         Assert.Contains(allDiagnostics, d =>
-            d.Id == "ACASER001" && d.GetMessage().Contains("Values", StringComparison.Ordinal));
+            d.Id == "ACASER001" && d.GetMessage().Contains("Values", StringComparison.Ordinal)
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -187,9 +213,9 @@ public partial class SourceGeneratorTests
                         public static void Register<T>() where T : class { }
                     }
                 }
-                """)
-            .WithProperties(new MetadataReferenceProperties(
-                aliases: ImmutableArray.Create("foreign")));
+                """
+            )
+            .WithProperties(new MetadataReferenceProperties(aliases: ImmutableArray.Create("foreign")));
         const string userCode = """
             extern alias foreign;
 
@@ -207,26 +233,29 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
-        MetadataReference[] references = PlatformReferences()
-            .Append(foreignPersistence)
-            .ToArray();
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        MetadataReference[] references = PlatformReferences().Append(foreignPersistence).ToArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "PersistenceForeignIdentityTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
             out var diagnostics,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Assert.Empty(Assert.Single(driver.GetRunResult().Results).GeneratedSources);
     }
 
@@ -260,11 +289,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunPersistenceGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
         Assert.DoesNotContain(
             diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
-            d => d.Id is "ACASER001" or "ACASER005");
+            d => d.Id is "ACASER001" or "ACASER005"
+        );
         Assert.Single(result.GeneratedSources);
     }
 
@@ -293,10 +324,9 @@ public partial class SourceGeneratorTests
 
         static void ReadUnterminatedU64()
         {
-            PostcardReader reader = new PostcardReader(new byte[]
-            {
-                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00,
-            });
+            PostcardReader reader = new PostcardReader(
+                new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00 }
+            );
             reader.ReadU64();
         }
     }
@@ -322,10 +352,9 @@ public partial class SourceGeneratorTests
 
         static void ReadOverflowingU64()
         {
-            PostcardReader reader = new PostcardReader(new byte[]
-            {
-                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02,
-            });
+            PostcardReader reader = new PostcardReader(
+                new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02 }
+            );
             reader.ReadU64();
         }
     }
@@ -408,19 +437,18 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string manifestSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string manifestSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
-        using JsonDocument document = JsonDocument.Parse(
-            ExtractGeneratedConstString(manifestSource, "Json"));
+        using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement root = document.RootElement;
         JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
 
@@ -447,14 +475,11 @@ public partial class SourceGeneratorTests
         AssertAggregateRole(dynamicFields["Lookup"], "keyLayout", expectedTag: 19);
         AssertAggregateRole(dynamicFields["Lookup"], "valueLayout", expectedTag: 19);
         Assert.Empty(dynamicFields["Lookup"].GetProperty("elementLayout").EnumerateArray());
-        Assert.Equal(
-            1,
-            dynamicFields["Points"].GetProperty("defaultValue")[0]
-                .GetProperty("X").GetInt32());
+        Assert.Equal(1, dynamicFields["Points"].GetProperty("defaultValue")[0].GetProperty("X").GetInt32());
         Assert.Equal(
             "value",
-            dynamicFields["Lookup"].GetProperty("defaultValue")[0][1]
-                .GetProperty("Label").GetString());
+            dynamicFields["Lookup"].GetProperty("defaultValue")[0][1].GetProperty("Label").GetString()
+        );
 
         Dictionary<string, JsonElement> aggregateFields = type.GetProperty("aggregateFields")
             .EnumerateArray()
@@ -467,14 +492,15 @@ public partial class SourceGeneratorTests
         Assert.Equal(new[] { "OptionalStats" }, JsonStrings(aggregateFields["OptionalStats"], "memberPath"));
         Assert.Equal(
             new[] { "OptionalStats", "Nested" },
-            JsonStrings(aggregateFields["OptionalStats.Nested"], "memberPath"));
+            JsonStrings(aggregateFields["OptionalStats.Nested"], "memberPath")
+        );
         Assert.Equal(
             "AggregateGame.ChildSettings",
-            aggregateFields["OptionalStats.Child"].GetProperty("typeName").GetString());
+            aggregateFields["OptionalStats.Child"].GetProperty("typeName").GetString()
+        );
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
+        string serializer = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain("WriteField(writer, \"Stats\"", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("WriteField(writer, \"Count\"", serializer, StringComparison.Ordinal);
@@ -485,10 +511,14 @@ public partial class SourceGeneratorTests
     {
         string depthTypes = string.Join(
             System.Environment.NewLine,
-            Enumerable.Range(0, 17).Select(index =>
-                index == 16
-                    ? $"[Serializable] public sealed class Depth{index} {{ public int Value; }}"
-                    : $"[Serializable] public sealed class Depth{index} {{ public Depth{index + 1} Next = new(); }}"));
+            Enumerable
+                .Range(0, 17)
+                .Select(index =>
+                    index == 16
+                        ? $"[Serializable] public sealed class Depth{index} {{ public int Value; }}"
+                        : $"[Serializable] public sealed class Depth{index} {{ public Depth{index + 1} Next = new(); }}"
+                )
+        );
         string userCode = $$"""
             using System;
             using System.Collections.Generic;
@@ -516,10 +546,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(
-            userCode,
-            out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic[] aggregateDiagnostics = diagnostics
             .Where(diagnostic => diagnostic.Id == "ACACIA009")
@@ -560,19 +587,14 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(
-            userCode,
-            out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic aggregateDiagnostic = Assert.Single(
-            diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA009"));
+        Diagnostic aggregateDiagnostic = Assert.Single(diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA009"));
         Assert.Contains("Data.Unsupported", aggregateDiagnostic.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACASER001");
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "ScriptSerializer.g.cs")
+        string serializer = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.DoesNotContain("WriteField(writer, \"Data\"", serializer, StringComparison.Ordinal);
     }

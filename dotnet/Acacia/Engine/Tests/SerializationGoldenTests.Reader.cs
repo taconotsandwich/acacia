@@ -36,8 +36,9 @@ public partial class SerializationGoldenTests
     [Fact]
     public void Aval_WriterRejectsNestingPastTheLimit()
     {
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => BinaryValueWriter.EncodeTable(NestedArrays(65)));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            BinaryValueWriter.EncodeTable(NestedArrays(65))
+        );
 
         Assert.Equal("Binary value nesting exceeds the 64 level limit.", error.Message);
     }
@@ -56,7 +57,9 @@ public partial class SerializationGoldenTests
     public void Aval_ReaderRejectsADuplicateKey()
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
-            "aval/key_duplicate.invalid.aval", RawTable(("a", 1L), ("a", 2L)));
+            "aval/key_duplicate.invalid.aval",
+            RawTable(("a", 1L), ("a", 2L))
+        );
 
         FormatException error = Assert.Throws<FormatException>(() => BinaryValueReader.DecodeTable(fixture));
         Assert.Equal("Binary value: byte 25: table key 'a' is a duplicate or not in UTF-8 order.", error.Message);
@@ -70,7 +73,9 @@ public partial class SerializationGoldenTests
     public void Aval_ReaderRejectsKeysOutOfUtf8Order()
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
-            "aval/key_unsorted.invalid.aval", RawTable(("\U0001D11E", 2L), ("Ａ", 1L)));
+            "aval/key_unsorted.invalid.aval",
+            RawTable(("\U0001D11E", 2L), ("Ａ", 1L))
+        );
 
         FormatException error = Assert.Throws<FormatException>(() => BinaryValueReader.DecodeTable(fixture));
         Assert.Equal("Binary value: byte 28: table key 'Ａ' is a duplicate or not in UTF-8 order.", error.Message);
@@ -88,9 +93,13 @@ public partial class SerializationGoldenTests
             ("local", new AvalDatetime("1979-05-27T07:32:00")),
             ("offset", new AvalDatetime("1979-05-27T07:32:00Z")),
             ("offset_fraction", new AvalDatetime("1979-05-27T00:32:00.999999-07:00")),
-            ("time", new AvalDatetime("07:32:00")));
+            ("time", new AvalDatetime("07:32:00"))
+        );
 
-        byte[] fixture = SerializationFixtures.AssertShared("aval/datetime.rust.aval", BinaryValueWriter.EncodeTable(value));
+        byte[] fixture = SerializationFixtures.AssertShared(
+            "aval/datetime.rust.aval",
+            BinaryValueWriter.EncodeTable(value)
+        );
 
         AssertValue(value, BinaryValueReader.DecodeTable(fixture), "$");
     }

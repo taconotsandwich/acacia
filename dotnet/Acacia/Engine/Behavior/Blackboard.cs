@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -57,8 +55,7 @@ public sealed class Blackboard
     /// <param name="key">The entry key.</param>
     /// <param name="fallback">The value returned when no matching entry exists.</param>
     /// <returns>The stored value, or <paramref name="fallback"/>.</returns>
-    public T GetOrDefault<T>(string key, T fallback = default!) =>
-        TryGet<T>(key, out var value) ? value : fallback;
+    public T GetOrDefault<T>(string key, T fallback = default!) => TryGet<T>(key, out var value) ? value : fallback;
 
     /// <summary>Gets a value indicating whether an entry exists under <paramref name="key"/>.</summary>
     /// <param name="key">The entry key.</param>

@@ -51,7 +51,8 @@ internal sealed partial class NativeHttpServerBackend
                             probe.RequestId,
                             (IntPtr)output,
                             (ulong)buffer.Length,
-                            (IntPtr)(&written));
+                            (IntPtr)(&written)
+                        );
                     }
                 }
 
@@ -76,20 +77,20 @@ internal sealed partial class NativeHttpServerBackend
                         buffer.AsSpan(0, checked((int)written)),
                         probe.Generation,
                         probe.RequestId,
-                        options);
+                        options
+                    );
                     QueueDispatch(dispatcher, request, probe.Generation, probe.RequestId);
                 }
-                catch (Exception exception) when (
-                    exception is ArgumentException
-                    or EncoderFallbackException
-                    or DecoderFallbackException
-                    or InvalidDataException
-                    or OverflowException)
+                catch (Exception exception)
+                    when (exception
+                            is ArgumentException
+                                or EncoderFallbackException
+                                or DecoderFallbackException
+                                or InvalidDataException
+                                or OverflowException
+                    )
                 {
-                    QueueErrorCompletion(
-                        probe.Generation,
-                        probe.RequestId,
-                        400);
+                    QueueErrorCompletion(probe.Generation, probe.RequestId, 400);
                 }
             }
             finally
@@ -103,21 +104,20 @@ internal sealed partial class NativeHttpServerBackend
         HttpBackendDispatcher dispatcher,
         HttpBackendRequest request,
         ulong generation,
-        ulong requestId)
+        ulong requestId
+    )
     {
-        NativeHttpRequestCancellations.Lease cancellation =
-            _requestCancellations.Register(generation, requestId, _lifetime.Token);
+        NativeHttpRequestCancellations.Lease cancellation = _requestCancellations.Register(
+            generation,
+            requestId,
+            _lifetime.Token
+        );
         lock (_dispatchSync)
         {
             if (++_inflightDispatches == 1)
                 _dispatchesDrained.Reset();
         }
-        _ = CompleteDispatchAsync(
-            dispatcher,
-            request,
-            generation,
-            requestId,
-            cancellation);
+        _ = CompleteDispatchAsync(dispatcher, request, generation, requestId, cancellation);
     }
 
     private async Task CompleteDispatchAsync(
@@ -125,12 +125,12 @@ internal sealed partial class NativeHttpServerBackend
         HttpBackendRequest request,
         ulong generation,
         ulong requestId,
-        NativeHttpRequestCancellations.Lease cancellation)
+        NativeHttpRequestCancellations.Lease cancellation
+    )
     {
         try
         {
-            HttpBackendResponse response = await dispatcher(request, cancellation.Token)
-                .ConfigureAwait(false);
+            HttpBackendResponse response = await dispatcher(request, cancellation.Token).ConfigureAwait(false);
             if (cancellation.TryBeginCompletion())
                 QueueCompletion(generation, requestId, response);
         }
@@ -141,10 +141,7 @@ internal sealed partial class NativeHttpServerBackend
         }
         catch (Exception exception) when (ScriptBridge.IsDispatchFatal(exception))
         {
-            Interlocked.CompareExchange(
-                ref _dispatchFatal,
-                ExceptionDispatchInfo.Capture(exception),
-                null);
+            Interlocked.CompareExchange(ref _dispatchFatal, ExceptionDispatchInfo.Capture(exception), null);
         }
         catch (Exception exception) when (!ScriptBridge.IsDispatchFatal(exception))
         {
@@ -168,9 +165,7 @@ internal sealed partial class NativeHttpServerBackend
         }
     }
 
-    private void WaitForDispatchesAndFlush(
-        TimeSpan timeout,
-        CancellationToken cancellationToken)
+    private void WaitForDispatchesAndFlush(TimeSpan timeout, CancellationToken cancellationToken)
     {
         long deadline = System.Environment.TickCount64 + checked((long)Math.Ceiling(timeout.TotalMilliseconds));
         while (HasInflightDispatches())
@@ -181,9 +176,7 @@ internal sealed partial class NativeHttpServerBackend
             long remaining = deadline - System.Environment.TickCount64;
             if (remaining <= 0)
                 throw new TimeoutException("Managed HTTP requests did not drain before the shutdown deadline.");
-            _dispatchesDrained.Wait(
-                TimeSpan.FromMilliseconds(Math.Min(remaining, 2)),
-                cancellationToken);
+            _dispatchesDrained.Wait(TimeSpan.FromMilliseconds(Math.Min(remaining, 2)), cancellationToken);
         }
         DrainAbortedRequests(MaxAbortedRequestsPerPump);
         FlushCompletions(int.MaxValue, long.MaxValue);
@@ -213,7 +206,8 @@ internal sealed partial class NativeHttpServerBackend
                 status = NativeMethods.acacia_http_server_aborted_drain(
                     (IntPtr)output,
                     checked((ulong)capacity),
-                    (IntPtr)(&written));
+                    (IntPtr)(&written)
+                );
             }
             HttpNativeStatus.ThrowIfError(status, "acacia_http_server_aborted_drain");
             if (written > (ulong)capacity)
@@ -256,17 +250,18 @@ internal sealed partial class NativeHttpServerBackend
                 {
                     status = CompleteNative(completion);
                 }
-                catch (Exception exception) when (
-                    exception is ArgumentException
-                    or EncoderFallbackException
-                    or DecoderFallbackException
-                    or InvalidDataException
-                    or OverflowException)
+                catch (Exception exception)
+                    when (exception
+                            is ArgumentException
+                                or EncoderFallbackException
+                                or DecoderFallbackException
+                                or InvalidDataException
+                                or OverflowException
+                    )
                 {
-                    status = CompleteNative(NativeHttpCompletion.Error(
-                        completion.Generation,
-                        completion.RequestId,
-                        500));
+                    status = CompleteNative(
+                        NativeHttpCompletion.Error(completion.Generation, completion.RequestId, 500)
+                    );
                 }
 
                 if (status is StaleCompletion or NotRunning)
@@ -277,10 +272,9 @@ internal sealed partial class NativeHttpServerBackend
                 if (status == InvalidResponse)
                 {
                     HttpNativeStatus.ConsumeLastError();
-                    status = CompleteNative(NativeHttpCompletion.Error(
-                        completion.Generation,
-                        completion.RequestId,
-                        500));
+                    status = CompleteNative(
+                        NativeHttpCompletion.Error(completion.Generation, completion.RequestId, 500)
+                    );
                 }
                 HttpNativeStatus.ThrowIfError(status, "acacia_http_server_complete");
             }
@@ -291,10 +285,7 @@ internal sealed partial class NativeHttpServerBackend
         }
     }
 
-    private void QueueCompletion(
-        ulong generation,
-        ulong requestId,
-        HttpBackendResponse response)
+    private void QueueCompletion(ulong generation, ulong requestId, HttpBackendResponse response)
     {
         long requiredBytes = NativeHttpCompletion.EstimateBytes(response);
         if (!TryReserveCompletionBytes(requiredBytes))
@@ -305,10 +296,7 @@ internal sealed partial class NativeHttpServerBackend
 
         try
         {
-            NativeHttpCompletion completion = NativeHttpCompletion.Create(
-                generation,
-                requestId,
-                response);
+            NativeHttpCompletion completion = NativeHttpCompletion.Create(generation, requestId, response);
             _completions.Enqueue(completion);
         }
         catch
@@ -320,10 +308,7 @@ internal sealed partial class NativeHttpServerBackend
 
     private bool QueueErrorCompletion(ulong generation, ulong requestId, ushort statusCode)
     {
-        NativeHttpCompletion completion = NativeHttpCompletion.Error(
-            generation,
-            requestId,
-            statusCode);
+        NativeHttpCompletion completion = NativeHttpCompletion.Error(generation, requestId, statusCode);
         long requiredBytes = completion.EstimatedBytes;
         if (!TryReserveCompletionBytes(requiredBytes))
             return false;
@@ -415,7 +400,8 @@ internal sealed partial class NativeHttpServerBackend
                 (IntPtr)headers,
                 (ulong)headerFrame.Length,
                 (IntPtr)body,
-                (ulong)completion.Body.Length);
+                (ulong)completion.Body.Length
+            );
         }
     }
 
@@ -450,8 +436,10 @@ internal sealed partial class NativeHttpServerBackend
                             (IntPtr)patternPtr,
                             pattern.Length,
                             (byte)route.Execution,
-                            (IntPtr)(&routeId)),
-                        "acacia_http_server_register_route");
+                            (IntPtr)(&routeId)
+                        ),
+                        "acacia_http_server_register_route"
+                    );
                 }
             }
         }
@@ -477,8 +465,10 @@ internal sealed partial class NativeHttpServerBackend
                             (IntPtr)bindPtr,
                             bindBytes.Length,
                             (IntPtr)(&config),
-                            (IntPtr)(&info)),
-                        "acacia_http_server_start");
+                            (IntPtr)(&info)
+                        ),
+                        "acacia_http_server_start"
+                    );
                 }
             }
             started = true;
@@ -486,10 +476,7 @@ internal sealed partial class NativeHttpServerBackend
             string boundAddress = ReadBoundAddress();
             IPEndPoint endpoint;
             endpoint = IPEndPoint.Parse(boundAddress);
-            return new HttpBackendBinding(
-                endpoint.Address.ToString(),
-                checked((ushort)endpoint.Port),
-                info.Generation);
+            return new HttpBackendBinding(endpoint.Address.ToString(), checked((ushort)endpoint.Port), info.Generation);
         }
         catch (Exception exception)
         {
@@ -523,7 +510,8 @@ internal sealed partial class NativeHttpServerBackend
         ulong required = 0;
         HttpNativeStatus.ThrowIfError(
             NativeMethods.acacia_http_server_bound_address(IntPtr.Zero, 0, (IntPtr)(&required)),
-            "acacia_http_server_bound_address");
+            "acacia_http_server_bound_address"
+        );
         if (required is 0 or > 128)
             throw new InvalidDataException("Native HTTP server returned an invalid bound-address length.");
 
@@ -535,8 +523,10 @@ internal sealed partial class NativeHttpServerBackend
                 NativeMethods.acacia_http_server_bound_address(
                     (IntPtr)output,
                     (ulong)bytes.Length,
-                    (IntPtr)(&confirmed)),
-                "acacia_http_server_bound_address");
+                    (IntPtr)(&confirmed)
+                ),
+                "acacia_http_server_bound_address"
+            );
             if (confirmed != required)
                 throw new InvalidDataException("Native HTTP bound address changed during retrieval.");
         }

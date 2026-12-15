@@ -6,7 +6,8 @@ namespace Acacia.Engine;
 /// <summary>Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.</summary>
 public sealed partial class PolygonCollider : Collider2D
 {
-    internal PolygonCollider(EntityRef entity) : base(entity) { }
+    internal PolygonCollider(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Number of vertices currently stored on the polygon collider.</summary>
     public int VertexCount
@@ -18,9 +19,12 @@ public sealed partial class PolygonCollider : Collider2D
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_polygon_collider_get_vertex_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read PolygonCollider.VertexCount");
+                    "Failed to read PolygonCollider.VertexCount"
+                );
                 if (count < 0)
-                    throw new InvalidOperationException($"{nameof(VertexCount)} returned invalid negative count {count}.");
+                    throw new InvalidOperationException(
+                        $"{nameof(VertexCount)} returned invalid negative count {count}."
+                    );
                 return count;
             }
         }
@@ -42,11 +46,15 @@ public sealed partial class PolygonCollider : Collider2D
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider vertices", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to read PolygonCollider vertices", StatusCode.InvalidArgument)
+            );
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
-            throw new InvalidOperationException($"PolygonCollider returned {written} vertices for reported count {count}.");
+            throw new InvalidOperationException(
+                $"PolygonCollider returned {written} vertices for reported count {count}."
+            );
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
@@ -65,7 +73,8 @@ public sealed partial class PolygonCollider : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_polygon_collider_set(Entity.Inner, IntPtr.Zero, 0),
-                "Failed to clear PolygonCollider vertices");
+                "Failed to clear PolygonCollider vertices"
+            );
             return;
         }
         var floats = new float[vertices.Length * 2];
@@ -79,7 +88,8 @@ public sealed partial class PolygonCollider : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_polygon_collider_set(Entity.Inner, (nint)buf, vertices.Length),
-                "Failed to write PolygonCollider vertices");
+                "Failed to write PolygonCollider vertices"
+            );
         }
     }
 }

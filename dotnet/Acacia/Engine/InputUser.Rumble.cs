@@ -9,8 +9,14 @@ public readonly partial struct InputUser
             throw new ArgumentOutOfRangeException(nameof(lowFrequency));
         if (!float.IsFinite(highFrequency) || highFrequency is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(highFrequency));
-        if (duration < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(duration));
-        StatusCode status = NativeMethods.acacia_input_user_rumble(user, lowFrequency, highFrequency, duration.TotalSeconds);
+        if (duration < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(duration));
+        StatusCode status = NativeMethods.acacia_input_user_rumble(
+            user,
+            lowFrequency,
+            highFrequency,
+            duration.TotalSeconds
+        );
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input rumble failed", status));
     }

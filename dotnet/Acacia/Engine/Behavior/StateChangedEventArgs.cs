@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -24,7 +22,8 @@ public sealed class StateChangedEventArgs : EventArgs
         string toState,
         int transitionPriority,
         bool wasForced,
-        ulong execution)
+        ulong execution
+    )
     {
         BehaviorGuards.RequireName(region, nameof(region));
         BehaviorGuards.RequireOptionalName(fromState, nameof(fromState));

@@ -3,14 +3,17 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-public sealed partial class Transform2D {
-
+public sealed partial class Transform2D
+{
     /// <summary>Read world-space positions for a batch of 2D transforms.</summary>
     internal static void GetWorldPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
     {
         var count = transforms.Length;
         if (positions.Length < count)
-            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+            throw new ArgumentException(
+                "Destination position span is shorter than the transform batch.",
+                nameof(positions)
+            );
         if (count == 0)
             return;
 
@@ -33,7 +36,8 @@ public sealed partial class Transform2D {
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world position batch");
                 }
             }
@@ -54,7 +58,10 @@ public sealed partial class Transform2D {
     {
         var count = transforms.Length;
         if (rotations.Length < count)
-            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+            throw new ArgumentException(
+                "Destination rotation span is shorter than the transform batch.",
+                nameof(rotations)
+            );
         if (count == 0)
             return;
 
@@ -76,7 +83,8 @@ public sealed partial class Transform2D {
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world rotation batch");
                 }
             }
@@ -91,7 +99,8 @@ public sealed partial class Transform2D {
     /// <summary>Set full local-space transforms for a batch of 2D transforms.</summary>
     internal static void SetLocalTransforms(
         ReadOnlySpan<Transform2D> transforms,
-        ReadOnlySpan<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
+        ReadOnlySpan<(Vector2 Position, float Rotation, Vector2 Scale)> poses
+    )
     {
         if (transforms.Length != poses.Length)
             throw new ArgumentException("Transform and pose batches must have the same length.", nameof(poses));
@@ -124,7 +133,8 @@ public sealed partial class Transform2D {
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local transform batch");
                 }
             }
@@ -189,7 +199,8 @@ public sealed partial class Transform2D {
     /// <summary>Read full world-space transforms for a batch of 2D transforms.</summary>
     internal static void GetWorldTransforms(
         ReadOnlySpan<Transform2D> transforms,
-        Span<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
+        Span<(Vector2 Position, float Rotation, Vector2 Scale)> poses
+    )
     {
         var count = transforms.Length;
         if (poses.Length < count)
@@ -222,7 +233,8 @@ public sealed partial class Transform2D {
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world transform batch");
                 }
             }
@@ -255,10 +267,7 @@ public sealed partial class Transform2D {
         }
     }
 
-    private bool TryGetParentWorldTransform(
-        out Vector2 position,
-        out float rotation,
-        out Vector2 scale)
+    private bool TryGetParentWorldTransform(out Vector2 position, out float rotation, out Vector2 scale)
     {
         var parent = NativeMethods.acacia_entity_get_parent(_entity);
         // A general parent has no world pose: this node is a transform root.
@@ -322,18 +331,12 @@ public sealed partial class Transform2D {
 
     private static (Vector2 Position, float Rotation, Vector2 Scale) FromFfiTransform(FfiTransform2D t)
     {
-        return (
-            new Vector2(t.Position.X, t.Position.Y),
-            t.Rotation,
-            new Vector2(t.Scale.X, t.Scale.Y)
-        );
+        return (new Vector2(t.Position.X, t.Position.Y), t.Rotation, new Vector2(t.Scale.X, t.Scale.Y));
     }
 
-    private static Vector2 FromFfiVec2(Vec2 value) =>
-        new(value.X, value.Y);
+    private static Vector2 FromFfiVec2(Vec2 value) => new(value.X, value.Y);
 
-    private static Vec2 ToFfiVec2(Vector2 value) =>
-        new() { X = value.X, Y = value.Y };
+    private static Vec2 ToFfiVec2(Vector2 value) => new() { X = value.X, Y = value.Y };
 
     private static FfiTransform2D ToFfiTransform(Vector2 position, float rotation, Vector2 scale)
     {
@@ -341,23 +344,19 @@ public sealed partial class Transform2D {
         {
             Position = new Vec2 { X = position.X, Y = position.Y },
             Rotation = rotation,
-            Scale = new Vec2 { X = scale.X, Y = scale.Y }
+            Scale = new Vec2 { X = scale.X, Y = scale.Y },
         };
     }
 
     private static Vector2 Divide(Vector2 value, Vector2 divisor)
     {
-        return new Vector2(
-            divisor.X == 0f ? 0f : value.X / divisor.X,
-            divisor.Y == 0f ? 0f : value.Y / divisor.Y);
+        return new Vector2(divisor.X == 0f ? 0f : value.X / divisor.X, divisor.Y == 0f ? 0f : value.Y / divisor.Y);
     }
 
     private static Vector2 Rotate(Vector2 value, float radians)
     {
         float sin = MathF.Sin(radians);
         float cos = MathF.Cos(radians);
-        return new Vector2(
-            value.X * cos - value.Y * sin,
-            value.X * sin + value.Y * cos);
+        return new Vector2(value.X * cos - value.Y * sin, value.X * sin + value.Y * cos);
     }
 }

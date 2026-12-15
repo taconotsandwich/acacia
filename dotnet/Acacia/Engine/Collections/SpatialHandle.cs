@@ -35,5 +35,6 @@ public readonly struct SpatialHandle : IEquatable<SpatialHandle>
     public override string ToString() => $"SpatialHandle(index={Index}, gen={Generation})";
 
     public static bool operator ==(SpatialHandle left, SpatialHandle right) => left.Equals(right);
+
     public static bool operator !=(SpatialHandle left, SpatialHandle right) => !left.Equals(right);
 }

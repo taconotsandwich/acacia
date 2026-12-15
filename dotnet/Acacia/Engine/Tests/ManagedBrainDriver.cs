@@ -11,10 +11,7 @@ internal sealed class ManagedBrainDriver<T>
     private readonly ManagedBehaviorOracle _oracle;
     private PendingSwap? _pendingSwap;
 
-    internal ManagedBrainDriver(
-        T brain,
-        AssetRef<BehaviorGraphAsset> graph,
-        BehaviorGraphAsset asset)
+    internal ManagedBrainDriver(T brain, AssetRef<BehaviorGraphAsset> graph, BehaviorGraphAsset asset)
     {
         Brain = brain;
         ActiveGraph = graph;
@@ -22,9 +19,9 @@ internal sealed class ManagedBrainDriver<T>
 
         var leaves = BrainTestHarness.BindAndValidate(brain, asset);
         _oracle = new ManagedBehaviorOracle(
-            asset.Descriptor
-                ?? throw new InvalidOperationException("Behavior graph asset has no descriptor."),
-            leaves);
+            asset.Descriptor ?? throw new InvalidOperationException("Behavior graph asset has no descriptor."),
+            leaves
+        );
         _oracle.OnStateChanged += (_, e) => OnStateChanged?.Invoke(Brain, e);
         _oracle.OnTaskExit += (_, e) => OnTaskExit?.Invoke(Brain, e);
     }
@@ -62,16 +59,15 @@ internal sealed class ManagedBrainDriver<T>
 
     internal BehaviorSnapshot CaptureSnapshot() => _oracle.CaptureSnapshot();
 
-    internal bool SetGraph(
-        AssetRef<BehaviorGraphAsset> graph,
-        bool preserveState = false)
+    internal bool SetGraph(AssetRef<BehaviorGraphAsset> graph, bool preserveState = false)
     {
         var asset = BrainTestHarness.LoadAsset(graph);
         BrainTestHarness.BindAndValidate(Brain, asset);
         if (asset.Descriptor is null)
         {
             throw new InvalidOperationException(
-                $"Managed brain driver rejected graph '{graph}': the asset has no descriptor.");
+                $"Managed brain driver rejected graph '{graph}': the asset has no descriptor."
+            );
         }
 
         _pendingSwap = new PendingSwap(graph, asset, preserveState);
@@ -95,10 +91,7 @@ internal sealed class ManagedBrainDriver<T>
 
     private readonly struct PendingSwap
     {
-        internal PendingSwap(
-            AssetRef<BehaviorGraphAsset> graph,
-            BehaviorGraphAsset asset,
-            bool preserveState)
+        internal PendingSwap(AssetRef<BehaviorGraphAsset> graph, BehaviorGraphAsset asset, bool preserveState)
         {
             Graph = graph;
             Asset = asset;

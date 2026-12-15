@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptCommitHandleRecord(
@@ -8,4 +7,5 @@ internal readonly record struct ScriptCommitHandleRecord(
     ulong TableOwnerId,
     ulong ReferenceId,
     ulong TypeId,
-    ulong LayoutId);
+    ulong LayoutId
+);

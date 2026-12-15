@@ -12,16 +12,26 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TileData3DTests
 {
-    private static bool Available() => NativeFfiFixture.IsAvailable("tilemap3d.tile-data", new[]
-    {
-        "acacia_tilemap3d_tile_data_new", "acacia_tilemap3d_tile_data_decode",
-        "acacia_tilemap3d_tile_data_dispose", "acacia_tilemap3d_tile_data_encode",
-        "acacia_tilemap3d_tile_data_get_cell_bounds", "acacia_tilemap3d_tile_data_get_used_cell_count",
-        "acacia_tilemap3d_tile_data_get_used_cells", "acacia_tilemap3d_tile_data_get_tile",
-        "acacia_tilemap3d_tile_data_set_tile", "acacia_tilemap3d_tile_data_box_fill",
-        "acacia_tilemap3d_tile_data_resize_bounds", "acacia_tilemap3d_tile_data_compress_bounds",
-        "acacia_tilemap3d_tile_data_raycast",
-    });
+    private static bool Available() =>
+        NativeFfiFixture.IsAvailable(
+            "tilemap3d.tile-data",
+            new[]
+            {
+                "acacia_tilemap3d_tile_data_new",
+                "acacia_tilemap3d_tile_data_decode",
+                "acacia_tilemap3d_tile_data_dispose",
+                "acacia_tilemap3d_tile_data_encode",
+                "acacia_tilemap3d_tile_data_get_cell_bounds",
+                "acacia_tilemap3d_tile_data_get_used_cell_count",
+                "acacia_tilemap3d_tile_data_get_used_cells",
+                "acacia_tilemap3d_tile_data_get_tile",
+                "acacia_tilemap3d_tile_data_set_tile",
+                "acacia_tilemap3d_tile_data_box_fill",
+                "acacia_tilemap3d_tile_data_resize_bounds",
+                "acacia_tilemap3d_tile_data_compress_bounds",
+                "acacia_tilemap3d_tile_data_raycast",
+            }
+        );
 
     private static BoundsInt Box(int x, int y, int z, int w, int h, int d) =>
         new(new Vector3Int(x, y, z), new Vector3Int(w, h, d));
@@ -29,7 +39,8 @@ public class TileData3DTests
     [Fact]
     public void TileData3DEncodeDecodeRoundTrips()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData3D();
         Assert.Equal(default(BoundsInt), data.CellBounds);
 
@@ -51,7 +62,8 @@ public class TileData3DTests
     [Fact]
     public void BoxFillAndUsedCellsCoverTheBox()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData3D();
         data.BoxFill(Box(0, 0, 0, 2, 1, 3), 4, CellOrientation.Identity.RotateY());
         Assert.Equal(6, data.UsedCellCount);
@@ -69,7 +81,8 @@ public class TileData3DTests
     [Fact]
     public void ResizeAndCompressBoundsKeepTheTilesInside()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData3D();
         data.SetTile(new Vector3Int(0, 0, 0), 1);
         data.SetTile(new Vector3Int(3, 2, 1), 2);
@@ -89,7 +102,8 @@ public class TileData3DTests
     [Fact]
     public void RaycastFindsTheFirstTileAndTheFaceItEnters()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         using var data = new TileData3D();
         var turned = new CellOrientation(CellAxis.NegativeZ, 1);
         data.SetTile(new Vector3Int(5, 0, 0), 3, turned);
@@ -111,19 +125,24 @@ public class TileData3DTests
     [Fact]
     public void InvalidBytesAndArgumentsAreRefused()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         Assert.Throws<InvalidDataException>(() => TileData3D.FromBytes(new byte[] { 0, 1, 2, 3 }));
         using var data = new TileData3D();
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(new Vector3Int(0, 0, 0), -2));
         Assert.Throws<ArgumentOutOfRangeException>(() => data.BoxFill(Box(0, 0, 0, 1, 1, 1), -2));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => data.Raycast(new Vector3(float.NaN), Vector3.UnitX, Vector3.One, 1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => data.Raycast(Vector3.Zero, Vector3.UnitX, new Vector3(float.PositiveInfinity), 1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => data.Raycast(Vector3.Zero, Vector3.UnitX, Vector3.One, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => data.Raycast(Vector3.Zero, Vector3.UnitX, Vector3.One, float.NaN, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            data.Raycast(new Vector3(float.NaN), Vector3.UnitX, Vector3.One, 1f, out _)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            data.Raycast(Vector3.Zero, Vector3.UnitX, new Vector3(float.PositiveInfinity), 1f, out _)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            data.Raycast(Vector3.Zero, Vector3.UnitX, Vector3.One, -1f, out _)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            data.Raycast(Vector3.Zero, Vector3.UnitX, Vector3.One, float.NaN, out _)
+        );
         Assert.Throws<ArgumentNullException>(() => data.GetUsedCells(null!));
         data.Dispose();
         Assert.Throws<ObjectDisposedException>(() => data.CellBounds);

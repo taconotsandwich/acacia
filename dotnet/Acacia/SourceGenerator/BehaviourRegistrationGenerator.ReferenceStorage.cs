@@ -14,8 +14,8 @@ namespace Acacia.SourceGenerator
         /// reference implementation from another assembly. The weaver finds it by type id.
         /// </summary>
         private static string ForeignStorageCodeName(ReferenceTypeInfo referenceType) =>
-            $"global::{GeneratedTypeNaming.ForeignReferenceStorageNamespace}." +
-            $"{GeneratedTypeNaming.ForeignReferenceStorageName(referenceType.TypeId)}";
+            $"global::{GeneratedTypeNaming.ForeignReferenceStorageNamespace}."
+            + $"{GeneratedTypeNaming.ForeignReferenceStorageName(referenceType.TypeId)}";
 
         /// <summary>
         /// One storage class per reference implementation from another assembly: the
@@ -40,9 +40,13 @@ namespace Acacia.SourceGenerator
                 ReferenceTypeInfo referenceType = foreign[index];
                 if (index != 0)
                     sb.AppendLine();
-                sb.AppendLine($"    // Stores {referenceType.FullyQualifiedName} from assembly {referenceType.ForeignAssembly}.");
+                sb.AppendLine(
+                    $"    // Stores {referenceType.FullyQualifiedName} from assembly {referenceType.ForeignAssembly}."
+                );
                 sb.AppendLine("    [System.Serializable]");
-                sb.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+                sb.AppendLine(
+                    "    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]"
+                );
                 string storageClass = GeneratedTypeNaming.ForeignReferenceStorageName(referenceType.TypeId);
                 sb.AppendLine($"    internal sealed class {storageClass}");
                 sb.AppendLine("    {");
@@ -69,8 +73,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"            ScriptReferenceRuntime.RegisterForeignReference<{foreign}, {storage}>(");
             sb.AppendLine($"                static () => new {foreign}(),");
             sb.AppendLine($"                static () => new {storage}(),");
-            sb.AppendLine($"                static (foreign, storage, synced) => {{{FieldStatements(referenceType, SyncField)}}},");
-            sb.AppendLine($"                static (storage, foreign, synced) => {{{FieldStatements(referenceType, LoadField)}}});");
+            sb.AppendLine(
+                $"                static (foreign, storage, synced) => {{{FieldStatements(referenceType, SyncField)}}},"
+            );
+            sb.AppendLine(
+                $"                static (storage, foreign, synced) => {{{FieldStatements(referenceType, LoadField)}}});"
+            );
         }
 
         /// <summary>
@@ -83,19 +91,22 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static string SyncField(ForeignStoredField field)
         {
-            string changed = "ScriptReferenceRuntime." +
-                (field.IsUnmanaged ? "ForeignBitsChanged" : "ForeignValueChanged");
+            string changed =
+                "ScriptReferenceRuntime." + (field.IsUnmanaged ? "ForeignBitsChanged" : "ForeignValueChanged");
             string name = field.Name;
-            return $"if ({changed}(foreign.{name}, synced.{name})) " +
-                $"{{ synced.{name} = foreign.{name}; storage.{name} = foreign.{name}; }} " +
-                $"else {{ var stored = storage.{name}; if ({changed}(stored, synced.{name})) " +
-                $"{{ synced.{name} = stored; foreign.{name} = stored; }} }}";
+            return $"if ({changed}(foreign.{name}, synced.{name})) "
+                + $"{{ synced.{name} = foreign.{name}; storage.{name} = foreign.{name}; }} "
+                + $"else {{ var stored = storage.{name}; if ({changed}(stored, synced.{name})) "
+                + $"{{ synced.{name} = stored; foreign.{name} = stored; }} }}";
         }
 
         private static string LoadField(ForeignStoredField field) =>
             $"foreign.{field.Name} = storage.{field.Name}; synced.{field.Name} = foreign.{field.Name};";
 
-        private static string FieldStatements(ReferenceTypeInfo referenceType, Func<ForeignStoredField, string> statement)
+        private static string FieldStatements(
+            ReferenceTypeInfo referenceType,
+            Func<ForeignStoredField, string> statement
+        )
         {
             var sb = new StringBuilder(" ");
             foreach (ForeignStoredField field in referenceType.ForeignStoredFields)

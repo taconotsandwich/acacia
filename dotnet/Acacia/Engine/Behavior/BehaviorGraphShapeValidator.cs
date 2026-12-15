@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -51,7 +49,9 @@ internal static class BehaviorGraphShapeValidator
             ValidateName(state.Name, $"State in region '{region.Name}'");
             if (!stateNames.Add(state.Name))
             {
-                throw new ArgumentException($"State '{state.Name}' is declared more than once in region '{region.Name}'.");
+                throw new ArgumentException(
+                    $"State '{state.Name}' is declared more than once in region '{region.Name}'."
+                );
             }
 
             ValidateStatus(state.Terminal, $"State '{state.Name}' in region '{region.Name}'");
@@ -64,7 +64,9 @@ internal static class BehaviorGraphShapeValidator
                 ValidateName(state.Body, $"State '{state.Name}' body region");
                 if (!descriptor.TryGetRegion(state.Body, out _))
                 {
-                    throw new ArgumentException($"State '{state.Name}' in region '{region.Name}' references unknown body region '{state.Body}'.");
+                    throw new ArgumentException(
+                        $"State '{state.Name}' in region '{region.Name}' references unknown body region '{state.Body}'."
+                    );
                 }
             }
         }
@@ -76,7 +78,9 @@ internal static class BehaviorGraphShapeValidator
 
         if (region.InitialState is null || !stateNames.Contains(region.InitialState))
         {
-            throw new ArgumentException($"FSM region '{region.Name}' has missing or unknown initial state '{region.InitialState}'.");
+            throw new ArgumentException(
+                $"FSM region '{region.Name}' has missing or unknown initial state '{region.InitialState}'."
+            );
         }
 
         foreach (var transition in region.Transitions)
@@ -88,31 +92,45 @@ internal static class BehaviorGraphShapeValidator
     private static void ValidateTransitionShape(
         RegionDescriptor region,
         HashSet<string> stateNames,
-        TransitionDescriptor transition)
+        TransitionDescriptor transition
+    )
     {
         ValidateName(transition.From, $"Transition source in region '{region.Name}'");
         ValidateName(transition.To, $"Transition destination in region '{region.Name}'");
-        ValidateSeconds(transition.Delay, $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}'");
+        ValidateSeconds(
+            transition.Delay,
+            $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}'"
+        );
 
         if (!transition.IsAnyState && !stateNames.Contains(transition.From))
         {
-            throw new ArgumentException($"Transition in region '{region.Name}' has unknown source state '{transition.From}'.");
+            throw new ArgumentException(
+                $"Transition in region '{region.Name}' has unknown source state '{transition.From}'."
+            );
         }
 
         if (!stateNames.Contains(transition.To))
         {
-            throw new ArgumentException($"Transition in region '{region.Name}' has unknown destination state '{transition.To}'.");
+            throw new ArgumentException(
+                $"Transition in region '{region.Name}' has unknown destination state '{transition.To}'."
+            );
         }
 
         ValidateOptionalLeafName(transition.Condition, $"Transition condition in region '{region.Name}'");
         ValidateOptionalLeafName(transition.Guard, $"Transition guard in region '{region.Name}'");
-        ValidateStatus(transition.OnStatus, $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}'");
+        ValidateStatus(
+            transition.OnStatus,
+            $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}'"
+        );
 
-        if (transition.OnStatus is not null
-            && (transition.Condition is not null || transition.Guard is not null || transition.Delay != 0f))
+        if (
+            transition.OnStatus is not null
+            && (transition.Condition is not null || transition.Guard is not null || transition.Delay != 0f)
+        )
         {
             throw new ArgumentException(
-                $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}' mixes body-status and condition/delay fields.");
+                $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}' mixes body-status and condition/delay fields."
+            );
         }
     }
 
@@ -125,7 +143,9 @@ internal static class BehaviorGraphShapeValidator
 
         if (!EnumGuards.IsDefined(node.ParallelPolicy))
         {
-            throw new ArgumentException($"BT region '{region.Name}' has unknown parallel policy '{node.ParallelPolicy}'.");
+            throw new ArgumentException(
+                $"BT region '{region.Name}' has unknown parallel policy '{node.ParallelPolicy}'."
+            );
         }
 
         if (!EnumGuards.IsDefined(node.AbortPolicy))
@@ -153,7 +173,9 @@ internal static class BehaviorGraphShapeValidator
                 RequireNoLeafName(region, node);
                 if (node.RepeatCount < -1 || node.RepeatCount == 0)
                 {
-                    throw new ArgumentException($"BT region '{region.Name}' Repeat count must be -1 or greater than zero.");
+                    throw new ArgumentException(
+                        $"BT region '{region.Name}' Repeat count must be -1 or greater than zero."
+                    );
                 }
 
                 break;
@@ -182,7 +204,9 @@ internal static class BehaviorGraphShapeValidator
                 ValidateName(node.LeafName, $"BT region '{region.Name}' Run target");
                 if (!descriptor.TryGetRegion(node.LeafName!, out _))
                 {
-                    throw new ArgumentException($"BT region '{region.Name}' Run references unknown region '{node.LeafName}'.");
+                    throw new ArgumentException(
+                        $"BT region '{region.Name}' Run references unknown region '{node.LeafName}'."
+                    );
                 }
 
                 break;
@@ -215,7 +239,9 @@ internal static class BehaviorGraphShapeValidator
 
             if (!visiting.Add(regionName))
             {
-                throw new ArgumentException($"Behavior graph contains a region reference cycle involving '{regionName}'.");
+                throw new ArgumentException(
+                    $"Behavior graph contains a region reference cycle involving '{regionName}'."
+                );
             }
 
             if (descriptor.TryGetRegion(regionName, out var region))
@@ -323,7 +349,9 @@ internal static class BehaviorGraphShapeValidator
     {
         if (node.Children.Count < minimum)
         {
-            throw new ArgumentException($"BT region '{region.Name}' {node.Kind} requires at least {minimum} child node(s).");
+            throw new ArgumentException(
+                $"BT region '{region.Name}' {node.Kind} requires at least {minimum} child node(s)."
+            );
         }
     }
 

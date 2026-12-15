@@ -9,11 +9,17 @@ public class AreaLightApiTests
     [Fact]
     public void AreaRangeGettersPropagateNativeReadErrors()
     {
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "lighting3d.area-range",
-                "acacia_test_world_install", "acacia_test_world_uninstall",
-                "acacia_entity_create", "acacia_light3d_get",
-                "acacia_error_get_last", "acacia_error_clear"))
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_entity_create",
+                "acacia_light3d_get",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
             return;
 
         ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
@@ -23,8 +29,14 @@ public class AreaLightApiTests
             var entity = new EntityRef(NativeMethods.acacia_entity_create());
             var rect = new RectLight(entity);
             var disc = new DiscLight(entity);
-            var rectError = Assert.Throws<InvalidOperationException>(() => { _ = rect.Range; });
-            var discError = Assert.Throws<InvalidOperationException>(() => { _ = disc.Range; });
+            var rectError = Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = rect.Range;
+            });
+            var discError = Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = disc.Range;
+            });
             Assert.Contains("entity has no Light component", rectError.Message);
             Assert.Contains("entity has no Light component", discError.Message);
         }

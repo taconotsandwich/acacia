@@ -34,34 +34,63 @@ public sealed class AudioSpeakerLayout
     }
 
     public static AudioSpeakerLayout Discrete(int channels) => new(channels);
+
     public static AudioSpeakerLayout Mono => new([AudioSpeaker.FrontCenter]);
     public static AudioSpeakerLayout Stereo => new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight]);
-    public static AudioSpeakerLayout Quad => new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.BackLeft, AudioSpeaker.BackRight]);
-    public static AudioSpeakerLayout Surround51 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.SideLeft, AudioSpeaker.SideRight]);
-    public static AudioSpeakerLayout Surround71 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.BackLeft, AudioSpeaker.BackRight,
-        AudioSpeaker.SideLeft, AudioSpeaker.SideRight]);
-    public static AudioSpeakerLayout Surround714 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.BackLeft, AudioSpeaker.BackRight,
-        AudioSpeaker.SideLeft, AudioSpeaker.SideRight, AudioSpeaker.TopFrontLeft,
-        AudioSpeaker.TopFrontRight, AudioSpeaker.TopBackLeft, AudioSpeaker.TopBackRight]);
+    public static AudioSpeakerLayout Quad =>
+        new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.BackLeft, AudioSpeaker.BackRight]);
+    public static AudioSpeakerLayout Surround51 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+        ]);
+    public static AudioSpeakerLayout Surround71 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.BackLeft,
+            AudioSpeaker.BackRight,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+        ]);
+    public static AudioSpeakerLayout Surround714 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.BackLeft,
+            AudioSpeaker.BackRight,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+            AudioSpeaker.TopFrontLeft,
+            AudioSpeaker.TopFrontRight,
+            AudioSpeaker.TopBackLeft,
+            AudioSpeaker.TopBackRight,
+        ]);
 
-    public static AudioSpeakerLayout ForChannels(int channels) => channels switch
-    {
-        1 => Mono,
-        2 => Stereo,
-        _ => Discrete(channels),
-    };
+    public static AudioSpeakerLayout ForChannels(int channels) =>
+        channels switch
+        {
+            1 => Mono,
+            2 => Stereo,
+            _ => Discrete(channels),
+        };
 
     public static unsafe AudioSpeakerLayout FromWaveMask(uint mask, int channels)
     {
         RequireChannels(channels);
         FfiAudioSpeakerLayout output = default;
-        AudioInterop.Check(NativeMethods.acacia_audio_layout_from_wave_mask(mask, (ushort)channels, (IntPtr)(&output)), "Speaker mask conversion failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_layout_from_wave_mask(mask, (ushort)channels, (IntPtr)(&output)),
+            "Speaker mask conversion failed"
+        );
         return FromNative(output);
     }
 
@@ -72,7 +101,10 @@ public sealed class AudioSpeakerLayout
             FfiAudioSpeakerLayout input = ToNative();
             uint mask = 0;
             byte present = 0;
-            AudioInterop.Check(NativeMethods.acacia_audio_layout_get_wave_mask((IntPtr)(&input), (IntPtr)(&mask), (IntPtr)(&present)), "Speaker mask query failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_layout_get_wave_mask((IntPtr)(&input), (IntPtr)(&mask), (IntPtr)(&present)),
+                "Speaker mask query failed"
+            );
             return present == 0 ? null : mask;
         }
     }
@@ -95,7 +127,8 @@ public sealed class AudioSpeakerLayout
 
     internal static unsafe AudioSpeakerLayout FromNative(FfiAudioSpeakerLayout value)
     {
-        if (value.SpeakerCount == 0) return Discrete(value.Channels);
+        if (value.SpeakerCount == 0)
+            return Discrete(value.Channels);
         if (value.SpeakerCount > 18 || value.SpeakerCount != value.Channels)
             throw new InvalidOperationException("Native speaker layout is invalid.");
         Span<AudioSpeaker> speakers = stackalloc AudioSpeaker[value.SpeakerCount];

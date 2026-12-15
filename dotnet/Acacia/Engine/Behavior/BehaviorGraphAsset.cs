@@ -1,4 +1,3 @@
-
 #nullable enable
 
 using System.Collections.ObjectModel;
@@ -34,9 +33,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     private IReadOnlyList<LeafRequirement> _requiredLeaves = Array.Empty<LeafRequirement>();
 
     /// <summary>Initializes an empty asset (populated by the data-asset loader or by a setter).</summary>
-    public BehaviorGraphAsset()
-    {
-    }
+    public BehaviorGraphAsset() { }
 
     /// <summary>Initializes a new asset from an in-memory descriptor.</summary>
     /// <param name="descriptor">The graph descriptor the asset carries.</param>
@@ -58,9 +55,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
                 BehaviorGraphShapeValidator.Validate(value);
             _descriptor = value;
             _sourceSection = null;
-            _requiredLeaves = value is null
-                ? Array.Empty<LeafRequirement>()
-                : CollectRequiredLeaves(value);
+            _requiredLeaves = value is null ? Array.Empty<LeafRequirement>() : CollectRequiredLeaves(value);
         }
     }
 
@@ -123,7 +118,8 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
         if (!fields.TryGetValue(AcaciaDataRuntimeBytesBase64Field, out var value) || value is not string encoded)
         {
             throw new FormatException(
-                $"BehaviorGraphAsset .acaciadata requires a string '{AcaciaDataRuntimeBytesBase64Field}' field.");
+                $"BehaviorGraphAsset .acaciadata requires a string '{AcaciaDataRuntimeBytesBase64Field}' field."
+            );
         }
 
         return FromRuntimeBytes(Convert.FromBase64String(encoded));

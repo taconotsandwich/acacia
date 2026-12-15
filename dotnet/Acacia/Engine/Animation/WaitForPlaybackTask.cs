@@ -13,20 +13,33 @@ public sealed class WaitForPlaybackTask : BehaviorTask<WaitForPlaybackTask.Confi
 
     /// <param name="Playback">The key to wait on.</param>
     /// <param name="Until">Which endings satisfy the wait.</param>
-    public readonly record struct Config(PlaybackKey Playback, PlaybackWaitCondition Until = PlaybackWaitCondition.Completed);
+    public readonly record struct Config(
+        PlaybackKey Playback,
+        PlaybackWaitCondition Until = PlaybackWaitCondition.Completed
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {
         Config config = Configuration;
         if (config.Playback.IsNone)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.InvalidConfiguration, "No key to wait on.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.InvalidConfiguration,
+                "No key to wait on."
+            );
 
         KeyedPlayback keyed = context.Blackboard.Tasks().Keyed(config.Playback);
         PlaybackResult result = keyed.Read();
         switch (result)
         {
             case PlaybackResult.Unknown:
-                return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.NoPlayback, $"Key {config.Playback.Value} holds no playback.");
+                return AnimationTasks.Fail(
+                    context,
+                    Id,
+                    AnimationTaskFailureKind.NoPlayback,
+                    $"Key {config.Playback.Value} holds no playback."
+                );
             case PlaybackResult.Active:
                 return LayerStatus.Running;
         }
@@ -35,6 +48,11 @@ public sealed class WaitForPlaybackTask : BehaviorTask<WaitForPlaybackTask.Confi
             keyed.ReleaseCurrent();
         return result == PlaybackResult.Completed || config.Until == PlaybackWaitCondition.Ended
             ? LayerStatus.Success
-            : AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.PlaybackEnded, $"The playback ended with {result}.");
+            : AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.PlaybackEnded,
+                $"The playback ended with {result}."
+            );
     }
 }

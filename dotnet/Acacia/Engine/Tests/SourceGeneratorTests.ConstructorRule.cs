@@ -47,23 +47,35 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunDataAssetGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
-        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement weapon = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal(
             new[] { "Next" },
-            weapon.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
+            weapon.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString())
+        );
 
-        GeneratorRunResult codecs = RunTreeCodecGenerator(source, out Compilation codecOutput, out ImmutableArray<Diagnostic> codecDiagnostics);
+        GeneratorRunResult codecs = RunTreeCodecGenerator(
+            source,
+            out Compilation codecOutput,
+            out ImmutableArray<Diagnostic> codecDiagnostics
+        );
 
         AssertNoErrors(codecDiagnostics, codecOutput);
         Assert.Contains(
             "static () => new global::Game.Upgrade()",
             Assert.Single(codecs.GeneratedSources).SourceText.ToString(),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -106,14 +118,15 @@ public partial class SourceGeneratorTests
             InternalConstructorLibrary,
             source,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Diagnostic error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal("ACASER001", error.Id);
         Assert.Contains("Field 'Audio' on 'Game.GameOptions'", error.GetMessage(), StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
     }
 
     [Fact]
@@ -141,7 +154,8 @@ public partial class SourceGeneratorTests
             InternalConstructorLibrary,
             source,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         string[] messages = diagnostics
             .Where(d => d.Id == "ACACIA009")
@@ -151,13 +165,16 @@ public partial class SourceGeneratorTests
         Assert.Equal(2, messages.Length);
         Assert.Contains("'Audio'", messages[0], StringComparison.Ordinal);
         Assert.Contains("'Current'", messages[1], StringComparison.Ordinal);
-        Assert.All(messages, message => Assert.Contains("without a parameterless constructor", message, StringComparison.Ordinal));
+        Assert.All(messages, message =>
+            Assert.Contains("without a parameterless constructor", message, StringComparison.Ordinal)
+        );
     }
 
     [Fact]
     public void ConstructorRule_WindowGraphTypeNeedsAccessibleConstructor()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using System;
             using Acacia.Editor.Windows;
 
@@ -168,11 +185,16 @@ public partial class SourceGeneratorTests
 
                 public sealed class Panel : EditorWindow { public Node Head; }
             }
-            """);
+            """
+        );
 
         Diagnostic error = Assert.Single(fixture.Errors);
         Assert.Equal("ACASER001", error.Id);
-        Assert.Contains("Field 'Head' on 'Probe.Panel' uses 'Probe.Node', which editor window state cannot store", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(
+            "Field 'Head' on 'Probe.Panel' uses 'Probe.Node', which editor window state cannot store",
+            error.GetMessage(),
+            StringComparison.Ordinal
+        );
         Assert.Contains("needs an accessible parameterless constructor", error.GetMessage(), StringComparison.Ordinal);
     }
 }

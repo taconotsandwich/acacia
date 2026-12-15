@@ -33,18 +33,17 @@ public readonly record struct AudioPlacement
         return new AudioPlacement(KindAt3D, position, default);
     }
 
-    public static AudioPlacement Attached2D(EntityRef entity) =>
-        new AudioPlacement(KindAttached2D, default, entity);
+    public static AudioPlacement Attached2D(EntityRef entity) => new AudioPlacement(KindAttached2D, default, entity);
 
-    public static AudioPlacement Attached3D(EntityRef entity) =>
-        new AudioPlacement(KindAttached3D, default, entity);
+    public static AudioPlacement Attached3D(EntityRef entity) => new AudioPlacement(KindAttached3D, default, entity);
 
-    internal FfiAudioPlacement ToFfi() => new()
-    {
-        Entity = Entity.Inner,
-        X = Position.X,
-        Y = Position.Y,
-        Z = Position.Z,
-        Kind = Kind,
-    };
+    internal FfiAudioPlacement ToFfi() =>
+        new()
+        {
+            Entity = Entity.Inner,
+            X = Position.X,
+            Y = Position.Y,
+            Z = Position.Z,
+            Kind = Kind,
+        };
 }

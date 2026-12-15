@@ -61,18 +61,17 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
     }
 
     /// <summary>Creates a <see cref="BehaviorTaskFieldKind.AssetRef"/> value.</summary>
-    public static BehaviorTaskValue AssetRef(AssetId asset) =>
-        new(BehaviorTaskFieldKind.AssetRef, asset: asset.Value);
+    public static BehaviorTaskValue AssetRef(AssetId asset) => new(BehaviorTaskFieldKind.AssetRef, asset: asset.Value);
 
     /// <summary>Creates a <see cref="BehaviorTaskFieldKind.Identifier"/> value.</summary>
     public static BehaviorTaskValue Identifier(uint value) => new(BehaviorTaskFieldKind.Identifier, value);
 
     /// <inheritdoc/>
     public bool Equals(BehaviorTaskValue other) =>
-        Kind == other.Kind &&
-        _scalar == other._scalar &&
-        string.Equals(_text, other._text, StringComparison.Ordinal) &&
-        _asset == other._asset;
+        Kind == other.Kind
+        && _scalar == other._scalar
+        && string.Equals(_text, other._text, StringComparison.Ordinal)
+        && _asset == other._asset;
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is BehaviorTaskValue other && Equals(other);

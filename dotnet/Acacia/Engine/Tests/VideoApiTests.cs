@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine.Video;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -13,11 +12,13 @@ public class VideoApiTests
         VideoAbi.Validate(VideoAbi.Version, nameof(FfiVideoSnapshot));
         const uint unsupported = VideoAbi.Version + 1;
 
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => VideoAbi.Validate(unsupported, nameof(FfiVideoSnapshot)));
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            VideoAbi.Validate(unsupported, nameof(FfiVideoSnapshot))
+        );
         Assert.Equal(
             $"FfiVideoSnapshot ABI: unsupported version {unsupported}; expected {VideoAbi.Version}.",
-            exception.Message);
+            exception.Message
+        );
     }
 
     /// <summary>
@@ -59,7 +60,8 @@ public class VideoApiTests
                     U320 = 3,
                 },
             ],
-            []);
+            []
+        );
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();
@@ -97,7 +99,8 @@ public class VideoApiTests
                     PayloadLen = (uint)arena.Length,
                 },
             ],
-            arena);
+            arena
+        );
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();
@@ -146,7 +149,8 @@ public class VideoApiTests
     [Fact]
     public void VideoSurface_ResolvesAnAuthoredIdToTheTokenEventsCarry()
     {
-        if (!VideoFfiAvailability.EventsAreAvailable) return;
+        if (!VideoFfiAvailability.EventsAreAvailable)
+            return;
 
         var canvas = new EntityRef(new Entity { Bits = 0x0000_0000_0000_0001UL });
 
@@ -156,9 +160,7 @@ public class VideoApiTests
         Assert.False(surface.IsNone);
         Assert.Equal(surface, VideoSurface.ForAuthoredId(canvas, "intro"));
         Assert.NotEqual(surface, VideoSurface.ForAuthoredId(canvas, "outro"));
-        Assert.NotEqual(
-            surface,
-            VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 2 }), "intro"));
+        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 2 }), "intro"));
     }
 
     [Fact]
@@ -232,17 +234,10 @@ public class VideoApiTests
     public void VideoSnapshot_RejectsAbiBeforeReadingDiscriminants()
     {
         const uint unsupported = VideoAbi.Version + 1;
-        var native = new FfiVideoSnapshot
-        {
-            Readiness = (VideoReadiness)byte.MaxValue,
-            AbiVersion = unsupported,
-        };
+        var native = new FfiVideoSnapshot { Readiness = (VideoReadiness)byte.MaxValue, AbiVersion = unsupported };
 
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => VideoSnapshot.ValidateNative(native));
-        Assert.Contains(
-            $"unsupported version {unsupported}; expected {VideoAbi.Version}",
-            exception.Message);
+        var exception = Assert.Throws<InvalidOperationException>(() => VideoSnapshot.ValidateNative(native));
+        Assert.Contains($"unsupported version {unsupported}; expected {VideoAbi.Version}", exception.Message);
     }
 
     [Fact]
@@ -271,11 +266,10 @@ public class VideoApiTests
     [Fact]
     public void VideoSurface_SnapshotReportsFailureRatherThanInventingOne()
     {
-        if (!VideoFfiAvailability.ControlIsAvailable) return;
+        if (!VideoFfiAvailability.ControlIsAvailable)
+            return;
 
-        var surface = VideoSurface.ForAuthoredId(
-            new EntityRef(new Entity { Bits = 1 }),
-            "intro");
+        var surface = VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 1 }), "intro");
 
         Assert.False(surface.TryGetSnapshot(out _));
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
@@ -328,7 +322,8 @@ public class VideoApiTests
                     SourceId = 42,
                 },
             ],
-            []);
+            []
+        );
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();

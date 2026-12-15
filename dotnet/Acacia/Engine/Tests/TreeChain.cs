@@ -4,5 +4,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TreeChain : ITreeAbility
 {
     public string label = "";
-    [Reference] public ITreeAbility? next;
+
+    [Reference]
+    public ITreeAbility? next;
 }

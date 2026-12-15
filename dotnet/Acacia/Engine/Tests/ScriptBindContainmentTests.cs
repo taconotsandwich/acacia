@@ -17,8 +17,7 @@ public class ScriptBindContainmentTests
         var entity = new Entity { Bits = 0x0000000100000001UL };
         var script = new ContainmentGeneralScript();
 
-        bool bound = PlayModeRuntime.TryBindScriptForAttach(
-            script, entity, nameof(ContainmentGeneralScript));
+        bool bound = PlayModeRuntime.TryBindScriptForAttach(script, entity, nameof(ContainmentGeneralScript));
 
         Assert.True(bound);
         Assert.Equal(entity.Bits, script.Entity.Inner.Bits);
@@ -33,8 +32,7 @@ public class ScriptBindContainmentTests
         var entity = new Entity { Bits = 0x0000000100000002UL };
         var script = new ContainmentDimensionalScript();
 
-        bool bound = PlayModeRuntime.TryBindScriptForAttach(
-            script, entity, nameof(ContainmentDimensionalScript));
+        bool bound = PlayModeRuntime.TryBindScriptForAttach(script, entity, nameof(ContainmentDimensionalScript));
 
         Assert.False(bound);
         Assert.Equal(0UL, script.Entity.Inner.Bits);
@@ -46,7 +44,8 @@ public class ScriptBindContainmentTests
         // Mirrors what the [UnmanagedCallersOnly] entry points do: a throwing
         // callback body must be contained, not propagated across the boundary.
         var ex = Record.Exception(() =>
-            ScriptBridge.Guard("test", 0xABCD, () => throw new InvalidOperationException("boom")));
+            ScriptBridge.Guard("test", 0xABCD, () => throw new InvalidOperationException("boom"))
+        );
 
         Assert.Null(ex);
     }

@@ -45,8 +45,12 @@ internal sealed class InputHandlerTable
     internal IReadOnlyList<InputHandlerInfo> Snapshot()
     {
         var result = new List<InputHandlerInfo>();
-        foreach (var (key, list) in _entries.OrderBy(entry => entry.Key.User)
-                     .ThenBy(entry => entry.Key.Source).ThenBy(entry => entry.Key.Event))
+        foreach (
+            var (key, list) in _entries
+                .OrderBy(entry => entry.Key.User)
+                .ThenBy(entry => entry.Key.Source)
+                .ThenBy(entry => entry.Key.Event)
+        )
         {
             if (key.Event == InputHandlerEvent.SchemeChanged)
                 continue;
@@ -56,11 +60,17 @@ internal sealed class InputHandlerTable
                     continue;
                 AcaciaScript? owner = handler.Owner;
                 MethodInfo method = handler.Delegate.Method;
-                result.Add(new InputHandlerInfo(
-                    key.User, key.Source, key.Event.ToString(),
-                    owner?.GetType().FullName ?? "Session", handler.Order,
-                    $"{method.DeclaringType?.FullName}.{method.Name}",
-                    owner is null || (!owner.IsDestroyed && owner.IsLifecycleActive)));
+                result.Add(
+                    new InputHandlerInfo(
+                        key.User,
+                        key.Source,
+                        key.Event.ToString(),
+                        owner?.GetType().FullName ?? "Session",
+                        handler.Order,
+                        $"{method.DeclaringType?.FullName}.{method.Name}",
+                        owner is null || (!owner.IsDestroyed && owner.IsLifecycleActive)
+                    )
+                );
             }
         }
         return result.AsReadOnly();
@@ -205,8 +215,9 @@ internal sealed class InputHandlerTable
                 RemoveEntry(key);
         }
         WarningSink(
-            $"Removed the input handlers of destroyed script '{owner.GetType().FullName}'. " +
-            "Unsubscribe them in OnDestroy to drop them without this warning.");
+            $"Removed the input handlers of destroyed script '{owner.GetType().FullName}'. "
+                + "Unsubscribe them in OnDestroy to drop them without this warning."
+        );
     }
 
     private static void RemoveOwned(List<InputHandler> list, AcaciaScript owner)
@@ -244,8 +255,11 @@ internal sealed class InputHandlerTable
     }
 
     private static bool IsAction(InputHandlerEvent kind) =>
-        kind is InputHandlerEvent.Started or InputHandlerEvent.Performed
-            or InputHandlerEvent.Canceled or InputHandlerEvent.Actuated;
+        kind
+            is InputHandlerEvent.Started
+                or InputHandlerEvent.Performed
+                or InputHandlerEvent.Canceled
+                or InputHandlerEvent.Actuated;
 
     private struct StepInvoker : IInputHandlerInvoker
     {

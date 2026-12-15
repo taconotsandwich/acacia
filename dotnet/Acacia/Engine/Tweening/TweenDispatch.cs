@@ -4,30 +4,41 @@ namespace Acacia.Engine.Tweening;
 
 internal static class TweenDispatch
 {
-    [ThreadStatic] private static bool _dispatching;
-    [ThreadStatic] private static ulong _epoch;
-    [ThreadStatic] private static bool _hasScopedState;
-    [ThreadStatic] private static TweenDispatchState _scopedState;
+    [ThreadStatic]
+    private static bool _dispatching;
+
+    [ThreadStatic]
+    private static ulong _epoch;
+
+    [ThreadStatic]
+    private static bool _hasScopedState;
+
+    [ThreadStatic]
+    private static TweenDispatchState _scopedState;
 
     internal static unsafe TweenDispatchState Run(bool dispatchNative = true, bool reset = false)
     {
         TweenDispatchState state = default;
-        if (_dispatching && !reset) return state;
+        if (_dispatching && !reset)
+            return state;
         bool wasDispatching = _dispatching;
         bool hadScopedState = _hasScopedState;
         TweenDispatchState previousState = _scopedState;
         _dispatching = true;
-        if (reset) _epoch++;
+        if (reset)
+            _epoch++;
         ulong epoch = _epoch;
         _scopedState = default;
         _hasScopedState = true;
         try
         {
-            if (dispatchNative) Native(ref _scopedState, reset);
+            if (dispatchNative)
+                Native(ref _scopedState, reset);
             EngineEventDispatcher.DrainAndDispatch(
                 EngineEventBlock.TweenMask,
                 static expected => _epoch != expected,
-                epoch);
+                epoch
+            );
             state = _scopedState;
         }
         finally
@@ -42,8 +53,11 @@ internal static class TweenDispatch
     private static unsafe void Native(ref TweenDispatchState state, bool reset)
     {
         FfiTweenDispatchReport report = default;
-        TweenLease.Check(reset ? NativeMethods.acacia_tween_reset_dispatch((IntPtr)(&report))
-            : NativeMethods.acacia_tween_drain_callbacks((IntPtr)(&report)));
+        TweenLease.Check(
+            reset
+                ? NativeMethods.acacia_tween_reset_dispatch((IntPtr)(&report))
+                : NativeMethods.acacia_tween_drain_callbacks((IntPtr)(&report))
+        );
         try
         {
             state.Invoked += report.Invoked;
@@ -53,7 +67,8 @@ internal static class TweenDispatch
                 FfiTweenCallbackFailure failure = default;
                 TweenLease.Check(NativeMethods.acacia_tween_callback_failure(report.Failures, i, (IntPtr)(&failure)));
                 var id = new TweenId(failure.Session, failure.Index, failure.Generation);
-                string message = Marshal.PtrToStringUTF8(failure.Message, checked((int)failure.MessageLength)) ?? "Native tween callback failed.";
+                string message = Marshal.PtrToStringUTF8(failure.Message, checked((int)failure.MessageLength))
+                    ?? "Native tween callback failed.";
                 state.Failed(id, new InvalidOperationException(message));
             }
         }
@@ -88,19 +103,31 @@ internal static class TweenDispatch
         {
             case EngineEventId.TweenOutput:
             {
-                if (!TweenCallbackRegistry.TryGet(evt.SubjectU64, remove: false, out var entry)) return;
-                if (entry.Suppressed) return;
+                if (!TweenCallbackRegistry.TryGet(evt.SubjectU64, remove: false, out var entry))
+                    return;
+                if (entry.Suppressed)
+                    return;
                 state.Invoked++;
                 try
                 {
-                    if (entry.Output is not { } output) throw new InvalidOperationException("Invalid tween output registration.");
+                    if (entry.Output is not { } output)
+                        throw new InvalidOperationException("Invalid tween output registration.");
                     output.Invoke(checked((byte)(evt.Flags & 0xFF)), new(evt.F320, evt.F321, evt.F322, evt.F323));
                 }
-                catch (Exception error) { state.Failed(entry.Owner, error); }
+                catch (Exception error)
+                {
+                    state.Failed(entry.Owner, error);
+                }
                 return;
             }
             case EngineEventId.TweenCallback:
-                DeliverCallback(evt.SubjectU64, release: false, releaseOnly: false, suppressedByReset: false, ref state);
+                DeliverCallback(
+                    evt.SubjectU64,
+                    release: false,
+                    releaseOnly: false,
+                    suppressedByReset: false,
+                    ref state
+                );
                 return;
             case EngineEventId.TweenRelease:
                 DeliverCallback(evt.SubjectU64, release: true, releaseOnly: true, suppressedByReset: false, ref state);
@@ -111,22 +138,39 @@ internal static class TweenDispatch
                     release: true,
                     releaseOnly: false,
                     suppressedByReset: (EngineEventPhase)evt.Phase == EngineEventPhase.Cancel,
-                    ref state);
+                    ref state
+                );
                 return;
         }
     }
 
-    private static void DeliverCallback(ulong callbackId, bool release, bool releaseOnly, bool suppressedByReset, ref TweenDispatchState state)
+    private static void DeliverCallback(
+        ulong callbackId,
+        bool release,
+        bool releaseOnly,
+        bool suppressedByReset,
+        ref TweenDispatchState state
+    )
     {
-        if (!TweenCallbackRegistry.TryGet(callbackId, release, out var entry)) return;
+        if (!TweenCallbackRegistry.TryGet(callbackId, release, out var entry))
+            return;
         if (entry.Playback is { } playback)
         {
-            try { playback.Deliver(entry.Suppressed || suppressedByReset, ref state, releaseOnly); }
-            catch (Exception error) { state.Failed(entry.Owner, error); }
+            try
+            {
+                playback.Deliver(entry.Suppressed || suppressedByReset, ref state, releaseOnly);
+            }
+            catch (Exception error)
+            {
+                state.Failed(entry.Owner, error);
+            }
             return;
         }
-        if (release) state.Released++;
-        if (releaseOnly || entry.Suppressed || suppressedByReset) return;
-        if (entry.Callback is { } callback) state.Invoke(entry.Owner, callback);
+        if (release)
+            state.Released++;
+        if (releaseOnly || entry.Suppressed || suppressedByReset)
+            return;
+        if (entry.Callback is { } callback)
+            state.Invoke(entry.Owner, callback);
     }
 }

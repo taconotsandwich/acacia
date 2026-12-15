@@ -10,5 +10,6 @@ public readonly record struct TimelineGroupId
     }
 
     public string Value { get; }
+
     public override string ToString() => Value;
 }

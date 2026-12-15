@@ -3,16 +3,20 @@ namespace Acacia.Engine;
 public static unsafe partial class Audio
 {
     /// <summary>Active mode, or null when no renderer is installed.</summary>
-    public static AudioOutputMode? OutputMode => NativeMethods.acacia_audio_get_output_mode() switch
-    {
-        0 => AudioOutputMode.Realtime,
-        1 => AudioOutputMode.Manual,
-        255 => null,
-        _ => throw new InvalidOperationException(NativeErrors.Describe("Audio output mode read failed")),
-    };
+    public static AudioOutputMode? OutputMode =>
+        NativeMethods.acacia_audio_get_output_mode() switch
+        {
+            0 => AudioOutputMode.Realtime,
+            1 => AudioOutputMode.Manual,
+            255 => null,
+            _ => throw new InvalidOperationException(NativeErrors.Describe("Audio output mode read failed")),
+        };
 
-    public static bool OutputModePending => AudioInterop.ReadBool(
-        NativeMethods.acacia_audio_output_mode_pending(), "Audio output mode pending read failed");
+    public static bool OutputModePending =>
+        AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_output_mode_pending(),
+            "Audio output mode pending read failed"
+        );
 
     /// <summary>Request a mode change before the next frame. Browser handoff may take additional frames.
     /// Completion raises OnOutputDeviceChanged or OnOutputDeviceFailed and preserves mixer state.</summary>
@@ -27,7 +31,10 @@ public static unsafe partial class Audio
     public static void Render(Span<float> samples)
     {
         fixed (float* output = samples)
-            AudioInterop.Check(NativeMethods.acacia_audio_render((IntPtr)output, (uint)samples.Length), "Manual audio render failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_render((IntPtr)output, (uint)samples.Length),
+                "Manual audio render failed"
+            );
     }
 
     public static float[] Render(int frames)

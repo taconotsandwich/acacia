@@ -96,7 +96,9 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         EntityGuards.EnsureAlive(Entity.Inner);
 
         if (Transform3D is null)
-            throw new InvalidOperationException("VirtualCamera3D must be attached to a 3D transform before evaluation.");
+            throw new InvalidOperationException(
+                "VirtualCamera3D must be attached to a 3D transform before evaluation."
+            );
 
         return new CameraState3D
         {

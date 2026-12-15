@@ -75,8 +75,21 @@ public sealed class Tilemap3DToolTests
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
-        gui.Dispatch(new UIActionEvent(1, 1, 0, default, UIEventId.Click, UIEventPhase.End, UIActionModifiers.None,
-            new UIActionPayload.Mount(1), "tile", null, new(UICollectionKeyKind.Integer, 8, string.Empty)));
+        gui.Dispatch(
+            new UIActionEvent(
+                1,
+                1,
+                0,
+                default,
+                UIEventId.Click,
+                UIEventPhase.End,
+                UIActionModifiers.None,
+                new UIActionPayload.Mount(1),
+                "tile",
+                null,
+                new(UICollectionKeyKind.Integer, 8, string.Empty)
+            )
+        );
         Assert.Equal(8, Tilemap3DBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);
         overlay.Destroy();
@@ -87,13 +100,35 @@ public sealed class Tilemap3DToolTests
     {
         var overlay = new Tilemap3DPaletteOverlay();
         Assert.False(overlay.IsMounted);
-        var start = new UIActionEvent(1, 1, 0, default, UIEventId.Mount, UIEventPhase.Start, UIActionModifiers.None,
-            new UIActionPayload.Mount(1), "tilemap-palette", null, null);
+        var start = new UIActionEvent(
+            1,
+            1,
+            0,
+            default,
+            UIEventId.Mount,
+            UIEventPhase.Start,
+            UIActionModifiers.None,
+            new UIActionPayload.Mount(1),
+            "tilemap-palette",
+            null,
+            null
+        );
         Assert.True(overlay.ApplyMountAction(start));
         Assert.True(overlay.IsMounted);
 
-        var end = new UIActionEvent(1, 1, 0, default, UIEventId.Mount, UIEventPhase.End, UIActionModifiers.None,
-            new UIActionPayload.Mount(1), "tilemap-palette", null, null);
+        var end = new UIActionEvent(
+            1,
+            1,
+            0,
+            default,
+            UIEventId.Mount,
+            UIEventPhase.End,
+            UIActionModifiers.None,
+            new UIActionPayload.Mount(1),
+            "tilemap-palette",
+            null,
+            null
+        );
         Assert.False(overlay.ApplyMountAction(end));
         Assert.False(overlay.IsMounted);
     }
@@ -105,15 +140,26 @@ public sealed class Tilemap3DToolTests
         fixture.Transform = new(new(3, 4, 5), Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.7f), new(2, 3, 4));
         fixture.Activate();
         var world = Tilemap3DValues.WorldMatrix(new("tiles"));
-        fixture.Tool.Pointer(new(ToolPointerPhase.Move, ToolPointerButton.None, ToolModifiers.None,
-            Vector2.Zero, new Ray(Vector3.Transform(new(0.25f, 4, 0.25f), world),
-                Vector3.TransformNormal(-Vector3.UnitY, world)), Matrix4x4.Identity, new(256)));
+        fixture.Tool.Pointer(
+            new(
+                ToolPointerPhase.Move,
+                ToolPointerButton.None,
+                ToolModifiers.None,
+                Vector2.Zero,
+                new Ray(Vector3.Transform(new(0.25f, 4, 0.25f), world), Vector3.TransformNormal(-Vector3.UnitY, world)),
+                Matrix4x4.Identity,
+                new(256)
+            )
+        );
         fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.None));
         var draw = new ToolDrawContext(Matrix4x4.Identity, new(256));
         fixture.Tool.Draw(draw);
         using var document = JsonDocument.Parse(draw.ToBytes());
-        var ghost = Assert.Single(document.RootElement.EnumerateArray(), shape => shape.GetProperty("kind").GetString() == "mesh");
-        var expected = CellOrientation.Identity.RotateY().ToMatrix() * Matrix4x4.CreateTranslation(new Vector3(0.5f)) * world;
+        var ghost = Assert.Single(document.RootElement.EnumerateArray(), shape =>
+            shape.GetProperty("kind").GetString() == "mesh"
+        );
+        var expected =
+            CellOrientation.Identity.RotateY().ToMatrix() * Matrix4x4.CreateTranslation(new Vector3(0.5f)) * world;
         float[] matrix = ghost.GetProperty("world").EnumerateArray().Select(value => value.GetSingle()).ToArray();
         Assert.Equal(expected.M41, matrix[12], 4);
         Assert.Equal(expected.M42, matrix[13], 4);
@@ -130,10 +176,16 @@ public sealed class Tilemap3DToolTests
         internal readonly Tilemap3DPaintTool Tool = new();
         internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
+
         internal Fixture()
         {
-            string library = OperatingSystem.IsWindows() ? "acacia_editor.dll" : OperatingSystem.IsMacOS() ? "libacacia_editor.dylib" : "libacacia_editor.so";
-            registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(Path.Combine(AppContext.BaseDirectory, library));
+            string library =
+                OperatingSystem.IsWindows() ? "acacia_editor.dll"
+                : OperatingSystem.IsMacOS() ? "libacacia_editor.dylib"
+                : "libacacia_editor.so";
+            registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(
+                Path.Combine(AppContext.BaseDirectory, library)
+            );
             native = new NativeEditorHostTransport();
             host = new NativeEditorHost(native);
             scope = EditorApi.InstallBridge(new EditorHostBridge(this));
@@ -145,36 +197,64 @@ public sealed class Tilemap3DToolTests
             brush.FloorLevel = 0;
             Tool.Enable();
         }
+
         internal void Activate() => Tool.Activated();
+
         public EditorHostResponse Dispatch(EditorHostRequest request)
         {
             switch (request.Api)
             {
-                case EditorRoutes.WORLD_SELECTION_NODES: return EditorHostResponse.Success(new NodeRef[] { new("tiles") });
-                case EditorRoutes.WORLD_SELECTION_ACTIVE: return EditorHostResponse.Success(new NodeRef("tiles"));
-                case EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D: return EditorHostResponse.Success(Transform);
+                case EditorRoutes.WORLD_SELECTION_NODES:
+                    return EditorHostResponse.Success(new NodeRef[] { new("tiles") });
+                case EditorRoutes.WORLD_SELECTION_ACTIVE:
+                    return EditorHostResponse.Success(new NodeRef("tiles"));
+                case EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D:
+                    return EditorHostResponse.Success(Transform);
                 case EditorRoutes.INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS:
-                    return EditorHostResponse.Success(new ComponentSchema[] { new(Tilemap3DValues.Component, "Tilemap 3D", InspectorSchemaSource.Generated, false, []) });
+                    return EditorHostResponse.Success(
+                        new ComponentSchema[]
+                        {
+                            new(Tilemap3DValues.Component, "Tilemap 3D", InspectorSchemaSource.Generated, false, []),
+                        }
+                    );
                 case EditorRoutes.INSPECTION_INSPECTOR_GET_VALUE:
                     string name = ((PropertyPath)request.Arguments["path"]!).Value;
-                    return EditorHostResponse.Success(name is "Tileset" ? PropertyValue.Asset(new(Guid.Parse("00000000-0000-0000-0000-000000000001"))) :
-                        name is "TileData" ? PropertyValue.Asset(default) : PropertyValue.Float(name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5));
+                    return EditorHostResponse.Success(
+                        name is "Tileset" ? PropertyValue.Asset(new(Guid.Parse("00000000-0000-0000-0000-000000000001")))
+                        : name is "TileData" ? PropertyValue.Asset(default)
+                        : PropertyValue.Float(name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5)
+                    );
                 case EditorRoutes.ASSETS_TILESET3D_GET_TILES:
-                    return EditorHostResponse.Success(JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") }));
+                    return EditorHostResponse.Success(
+                        JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") })
+                    );
                 case EditorRoutes.TILEMAP3D_BRUSH_CHANGED:
                     return EditorHostResponse.Success();
                 case EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE:
                     Activations++;
                     return EditorHostResponse.Success();
-                default: return host.Dispatch(request);
+                default:
+                    return host.Dispatch(request);
             }
         }
-        private static object Tile(int id, string name) => new
-        {
-            id, name, preview = Guid.Empty.ToString(),
-            parts = new[] { new { mesh = AssetId.New().ToString(), material = AssetId.New().ToString(),
-                transform = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } } },
-        };
+
+        private static object Tile(int id, string name) =>
+            new
+            {
+                id,
+                name,
+                preview = Guid.Empty.ToString(),
+                parts = new[]
+                {
+                    new
+                    {
+                        mesh = AssetId.New().ToString(),
+                        material = AssetId.New().ToString(),
+                        transform = new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 },
+                    },
+                },
+            };
+
         public void Dispose()
         {
             Tool.WillBeDeactivated();

@@ -68,16 +68,23 @@ internal static class InspectorValues
     }
 
     private static bool IsInteger(Type type) =>
-        type == typeof(sbyte) || type == typeof(byte) || type == typeof(short) || type == typeof(ushort) ||
-        type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong);
+        type == typeof(sbyte)
+        || type == typeof(byte)
+        || type == typeof(short)
+        || type == typeof(ushort)
+        || type == typeof(int)
+        || type == typeof(uint)
+        || type == typeof(long)
+        || type == typeof(ulong);
 
     // A name or an integer goes to the shared enum rule; anything else fails there.
-    private static object EnumValue(JsonElement element) => element.ValueKind switch
-    {
-        JsonValueKind.String => element.GetString()!,
-        JsonValueKind.Number when element.TryGetInt64(out long number) => number,
-        _ => element,
-    };
+    private static object EnumValue(JsonElement element) =>
+        element.ValueKind switch
+        {
+            JsonValueKind.String => element.GetString()!,
+            JsonValueKind.Number when element.TryGetInt64(out long number) => number,
+            _ => element,
+        };
 
     private static float[] Floats(JsonElement element, int least, int most, string path)
     {
@@ -94,13 +101,15 @@ internal static class InspectorValues
         float.IsFinite(number)
             ? number
             : throw new FormatException(
-                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}.");
+                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}."
+            );
 
     private static double Finite(double number, string path) =>
         double.IsFinite(number)
             ? number
             : throw new FormatException(
-                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}.");
+                $"'{path}' must be a finite number, found {number.ToString(CultureInfo.InvariantCulture)}."
+            );
 
     private static Quaternion ToQuaternion(float[] parts, string path) =>
         DataValueReader.NormalizeRotation(new Quaternion(parts[0], parts[1], parts[2], parts[3]), path);
@@ -122,6 +131,8 @@ internal static class InspectorValues
         string.Join(",", numbers.Select(number => Number(number, path)));
 
     private static NotSupportedException Unsupported(Type type, string path) =>
-        new($"'{path}' is a {type.Name}; an inspector target reads and sets bool, integer, float, double, " +
-            "string, enum, Vector2, Vector3, Vector4, Quaternion and Color fields.");
+        new(
+            $"'{path}' is a {type.Name}; an inspector target reads and sets bool, integer, float, double, "
+                + "string, enum, Vector2, Vector3, Vector4, Quaternion and Color fields."
+        );
 }

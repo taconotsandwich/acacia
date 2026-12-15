@@ -42,22 +42,25 @@ public sealed class NodeAsset : Asset, IDisposable
         ulong handle;
         handle = NativeMethods.acacia_node_asset_load_ref((IntPtr)id);
         if (handle == 0)
-            throw new InvalidOperationException(
-                NativeErrors.Describe($"Node asset load failed for '{asset}'"));
+            throw new InvalidOperationException(NativeErrors.Describe($"Node asset load failed for '{asset}'"));
         return new NodeAsset(asset, handle, ownsHandle);
     }
 
-    public AssetState State => _handle == 0
-        ? AssetState.Missing
-        : AssetRuntimeGuards.RequireState(
-            NativeMethods.acacia_asset_handle_state(_handle),
-            "native node asset handle state");
+    public AssetState State =>
+        _handle == 0
+            ? AssetState.Missing
+            : AssetRuntimeGuards.RequireState(
+                NativeMethods.acacia_asset_handle_state(_handle),
+                "native node asset handle state"
+            );
 
-    public float Progress => _handle == 0
-        ? 0f
-        : AssetRuntimeGuards.RequireProgress(
-            NativeMethods.acacia_asset_handle_progress(_handle),
-            "node asset load progress");
+    public float Progress =>
+        _handle == 0
+            ? 0f
+            : AssetRuntimeGuards.RequireProgress(
+                NativeMethods.acacia_asset_handle_progress(_handle),
+                "node asset load progress"
+            );
 
     /// <summary>Spawn this loaded asset into the current world.</summary>
     /// <remarks>
@@ -82,9 +85,7 @@ public sealed class NodeAsset : Asset, IDisposable
     /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
     /// throw until then.
     /// </remarks>
-    public AcaciaAwaitable<Node> SpawnAsync(
-        SpawnOptions options = default,
-        CancellationToken ct = default)
+    public AcaciaAwaitable<Node> SpawnAsync(SpawnOptions options = default, CancellationToken ct = default)
     {
         EnsureNotDisposed();
         options.Parent?.EnsureAlive();
@@ -153,7 +154,9 @@ public sealed class NodeAsset : Asset, IDisposable
 
         var nodeDimension = (NodeDimension)dimension;
         if (!EnumGuards.IsDefined(nodeDimension))
-            throw new InvalidOperationException($"Native node asset root dimension returned invalid value {dimension}.");
+            throw new InvalidOperationException(
+                $"Native node asset root dimension returned invalid value {dimension}."
+            );
         return nodeDimension;
     }
 
@@ -164,9 +167,25 @@ public sealed class NodeAsset : Asset, IDisposable
         System.Numerics.Vector3 scale = pose.Scale;
         return new FfiTransform3D
         {
-            Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
-            Rotation = new Quat { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W },
-            Scale = new Vec3 { X = scale.X, Y = scale.Y, Z = scale.Z },
+            Position = new Vec3
+            {
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
+            },
+            Rotation = new Quat
+            {
+                X = rotation.X,
+                Y = rotation.Y,
+                Z = rotation.Z,
+                W = rotation.W,
+            },
+            Scale = new Vec3
+            {
+                X = scale.X,
+                Y = scale.Y,
+                Z = scale.Z,
+            },
         };
     }
 }

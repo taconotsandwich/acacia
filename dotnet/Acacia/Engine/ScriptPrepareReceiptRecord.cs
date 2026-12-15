@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptPrepareReceiptRecord(
@@ -9,4 +8,5 @@ internal readonly record struct ScriptPrepareReceiptRecord(
     uint RetiredCount,
     ScriptPrepareReceiptFlags Flags,
     ulong ExpirySerial,
-    ulong PredictedOwnerRevision);
+    ulong PredictedOwnerRevision
+);

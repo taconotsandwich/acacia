@@ -30,9 +30,10 @@ public sealed class SpriteAsset : Asset
             byte* idBytes = stackalloc byte[16];
             StatusCode status = NativeMethods.acacia_sprite_atlas_id(Handle, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Sprite is not loaded", status));
-            return AssetRef<TextureAtlasAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+                throw new InvalidOperationException(NativeErrors.Describe("Sprite is not loaded", status));
+            return AssetRef<TextureAtlasAsset>.From(
+                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)))
+            );
         }
     }
 

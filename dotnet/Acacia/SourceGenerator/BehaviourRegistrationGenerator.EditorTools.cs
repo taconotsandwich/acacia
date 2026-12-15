@@ -29,7 +29,8 @@ namespace Acacia.SourceGenerator
                 string icon,
                 int order,
                 string? componentTarget,
-                string codeName)
+                string codeName
+            )
             {
                 Id = id;
                 Name = name;
@@ -54,19 +55,21 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             HashSet<string> toolIds,
             INamedTypeSymbol type,
-            INamedTypeSymbol toolBase)
+            INamedTypeSymbol toolBase
+        )
         {
-            AttributeData? attribute = type.GetAttributes().FirstOrDefault(candidate =>
-                candidate.AttributeClass?.Name == "EditorToolAttribute" &&
-                candidate.AttributeClass.ContainingNamespace?.ToDisplayString() == EditorAuthoringNamespace);
+            AttributeData? attribute = type.GetAttributes()
+                .FirstOrDefault(candidate =>
+                    candidate.AttributeClass?.Name == "EditorToolAttribute"
+                    && candidate.AttributeClass.ContainingNamespace?.ToDisplayString() == EditorAuthoringNamespace
+                );
             if (attribute is null)
                 return;
 
             string label = $"[EditorTool] on '{type.ToDisplayString()}'";
             string? error = EditorToolTypeError(compilation, type, toolBase);
-            string? id = attribute.ConstructorArguments.Length == 1
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
+            string? id =
+                attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
             if (error is null)
                 error = EditorDeclarationValidation.EditorToolIdError(id);
 
@@ -95,7 +98,8 @@ namespace Acacia.SourceGenerator
                         if (GeneratorTypes.InheritsFrom(target, "Component") && !target.IsAbstract)
                             componentTarget = DescriptorKeyForComponentType(target);
                         else if (error is null)
-                            error = $"component target '{target.ToDisplayString()}' must be a component class that is not abstract.";
+                            error =
+                                $"component target '{target.ToDisplayString()}' must be a component class that is not abstract.";
                         break;
                 }
             }
@@ -106,11 +110,14 @@ namespace Acacia.SourceGenerator
                 error = "the tool dimensions must name General, D2 or D3.";
             if (error is null && icon.Length == 0)
                 error = "the tool needs an Icon, a project asset path such as assets/icons/tool.png.";
-            bool builtinIcon = SymbolEqualityComparer.Default.Equals(compilation.Assembly, toolBase.ContainingAssembly)
+            bool builtinIcon =
+                SymbolEqualityComparer.Default.Equals(compilation.Assembly, toolBase.ContainingAssembly)
                 && Acacia.Shared.EditorToolIcon.IsBuiltin(icon);
-            if (error is null &&
-                !builtinIcon &&
-                EditorDeclarationValidation.ProjectAssetPathError(icon) is string iconError)
+            if (
+                error is null
+                && !builtinIcon
+                && EditorDeclarationValidation.ProjectAssetPathError(icon) is string iconError
+            )
             {
                 error = $"icon '{icon}' is not a project asset path: {iconError}.";
             }
@@ -123,18 +130,28 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.Tools.Add(scan.Owned(new EditorToolModel(
-                id!,
-                name,
-                dimensions,
-                icon,
-                order,
-                componentTarget,
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
+            scan.Tools.Add(
+                scan.Owned(
+                    new EditorToolModel(
+                        id!,
+                        name,
+                        dimensions,
+                        icon,
+                        order,
+                        componentTarget,
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    ),
+                    type
+                )
+            );
         }
 
         // Why the generated code cannot create `type` as a tool, or null.
-        private static string? EditorToolTypeError(Compilation compilation, INamedTypeSymbol type, INamedTypeSymbol toolBase)
+        private static string? EditorToolTypeError(
+            Compilation compilation,
+            INamedTypeSymbol type,
+            INamedTypeSymbol toolBase
+        )
         {
             if (!InheritsFrom(type, toolBase))
                 return "the class must derive from Acacia.Editor.Authoring.EditorTool.";
@@ -152,15 +169,23 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorToolModel tool in scan.Tools)
             {
-                sb.Append(TableCall(tool)).Append("Tool(new global::Acacia.Editor.Authoring.EditorToolDescriptor(")
-                    .Append(SymbolDisplay.FormatLiteral(tool.Id, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(tool.Name, true)).Append(", ")
+                sb.Append(TableCall(tool))
+                    .Append("Tool(new global::Acacia.Editor.Authoring.EditorToolDescriptor(")
+                    .Append(SymbolDisplay.FormatLiteral(tool.Id, true))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(tool.Name, true))
+                    .Append(", ")
                     .Append("(global::Acacia.Editor.Authoring.EditorTargetDimensions)")
-                    .Append(tool.Dimensions.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(tool.Icon, true)).Append(", ")
-                    .Append(tool.Order.ToString(CultureInfo.InvariantCulture)).Append(", ")
+                    .Append(tool.Dimensions.ToString(CultureInfo.InvariantCulture))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(tool.Icon, true))
+                    .Append(", ")
+                    .Append(tool.Order.ToString(CultureInfo.InvariantCulture))
+                    .Append(", ")
                     .Append(GeneratorStrings.Quote(tool.ComponentTarget))
-                    .Append("), static () => new ").Append(tool.CodeName).AppendLine("());");
+                    .Append("), static () => new ")
+                    .Append(tool.CodeName)
+                    .AppendLine("());");
             }
         }
     }

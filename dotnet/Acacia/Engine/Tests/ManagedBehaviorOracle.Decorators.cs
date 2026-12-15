@@ -11,9 +11,7 @@ internal sealed partial class ManagedBehaviorOracle
         private int _completed;
 
         public RepeatRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -47,9 +45,7 @@ internal sealed partial class ManagedBehaviorOracle
         private bool _primed;
 
         public CooldownRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -85,9 +81,7 @@ internal sealed partial class ManagedBehaviorOracle
         private float _elapsed;
 
         public TimeoutRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -118,9 +112,7 @@ internal sealed partial class ManagedBehaviorOracle
     private sealed class GuardRuntime : DecoratorRuntime
     {
         public GuardRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {

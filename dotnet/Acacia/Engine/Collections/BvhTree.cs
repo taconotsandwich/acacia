@@ -2,7 +2,6 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Acacia.Engine.Mathematics;
 
-
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -13,14 +12,16 @@ namespace Acacia.Engine.Collections;
 /// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
 /// before crossing the FFI boundary).
 /// </typeparam>
-public sealed class BvhTree<T> : IDisposable where T : unmanaged
+public sealed class BvhTree<T> : IDisposable
+    where T : unmanaged
 {
     private readonly NativeCollectionHandle _handle;
 
     private BvhTree(ulong handle, bool ownsHandle) =>
         _handle = new NativeCollectionHandle(
             handle,
-            ownsHandle ? static h => NativeMethods.acacia_collections_bvh_tree_dispose(h) : null);
+            ownsHandle ? static h => NativeMethods.acacia_collections_bvh_tree_dispose(h) : null
+        );
 
     internal static BvhTree<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
@@ -37,8 +38,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
         {
             if (count == 0)
             {
-                ulong emptyHandle = NativeMethods.acacia_collections_bvh_tree_build(
-                    IntPtr.Zero, IntPtr.Zero, 0);
+                ulong emptyHandle = NativeMethods.acacia_collections_bvh_tree_build(IntPtr.Zero, IntPtr.Zero, 0);
                 if (emptyHandle == 0)
                     throw new InvalidOperationException("Failed to allocate native BvhTree.");
                 return new BvhTree<T>(emptyHandle, ownsHandle: true);
@@ -55,8 +55,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
             fixed (FfiAabb3D* pAabbs = aabbs)
             fixed (ulong* pValues = values)
             {
-                ulong handle = NativeMethods.acacia_collections_bvh_tree_build(
-                    (IntPtr)pAabbs, (IntPtr)pValues, count);
+                ulong handle = NativeMethods.acacia_collections_bvh_tree_build((IntPtr)pAabbs, (IntPtr)pValues, count);
                 if (handle == 0)
                     throw new InvalidOperationException("Failed to allocate native BvhTree.");
                 return new BvhTree<T>(handle, ownsHandle: true);
@@ -66,8 +65,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
 
     /// <summary>Insert an element with its bounding box. Triggers a BVH rebuild.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
-    public BvhHandle Insert(Aabb3D aabb, T value) =>
-        _handle.WithHandle(nameof(BvhTree<T>), raw =>
+    public BvhHandle Insert(Aabb3D aabb, T value) => _handle.WithHandle(nameof(BvhTree<T>), raw =>
         {
             unsafe
             {
@@ -76,7 +74,8 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
                     raw,
                     aabb.AsFfi(),
                     ValueMarshal.PackValue(value),
-                    (IntPtr)(&ffi));
+                    (IntPtr)(&ffi)
+                );
                 if (ok == 0)
                     throw new InvalidOperationException("BvhTree.Insert failed in native code.");
                 return new BvhHandle(ffi.Index, ffi.Generation);
@@ -84,8 +83,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
         });
 
     /// <summary>Remove an element by handle. Triggers a BVH rebuild. Returns <c>false</c> for stale handles.</summary>
-    public bool Remove(BvhHandle handle) =>
-        _handle.WithHandle(nameof(BvhTree<T>), raw =>
+    public bool Remove(BvhHandle handle) => _handle.WithHandle(nameof(BvhTree<T>), raw =>
         {
             unsafe
             {
@@ -108,7 +106,8 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
             in ffiQuery,
             results,
             static (ulong raw, in FfiAabb3D box, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_bvh_tree_query_aabb(raw, box, p, len));
+                NativeMethods.acacia_collections_bvh_tree_query_aabb(raw, box, p, len)
+        );
     }
 
     /// <summary>
@@ -123,18 +122,35 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
             RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
             RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
             maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
-            if (results.IsEmpty) return 0;
+            if (results.IsEmpty)
+                return 0;
 
             unsafe
             {
-                Vec3 ffiOrigin = new() { X = origin.X, Y = origin.Y, Z = origin.Z };
-                Vec3 ffiDir = new() { X = direction.X, Y = direction.Y, Z = direction.Z };
+                Vec3 ffiOrigin = new()
+                {
+                    X = origin.X,
+                    Y = origin.Y,
+                    Z = origin.Z,
+                };
+                Vec3 ffiDir = new()
+                {
+                    X = direction.X,
+                    Y = direction.Y,
+                    Z = direction.Z,
+                };
                 int cap = results.Length;
                 Span<FfiRayHit> scratch = cap <= 32 ? stackalloc FfiRayHit[cap] : new FfiRayHit[cap];
                 fixed (FfiRayHit* p = scratch)
                 {
                     int written = NativeMethods.acacia_collections_bvh_tree_raycast(
-                        raw, ffiOrigin, ffiDir, maxDistance, (IntPtr)p, cap);
+                        raw,
+                        ffiOrigin,
+                        ffiDir,
+                        maxDistance,
+                        (IntPtr)p,
+                        cap
+                    );
                     for (int i = 0; i < written; i++)
                         results[i] = new RayHit<T>(ValueMarshal.UnpackValue<T>(scratch[i].Value), scratch[i].Distance);
                     return written;
@@ -143,7 +159,8 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
         }
         finally
         {
-            if (retained) _handle.DangerousRelease();
+            if (retained)
+                _handle.DangerousRelease();
         }
     }
 

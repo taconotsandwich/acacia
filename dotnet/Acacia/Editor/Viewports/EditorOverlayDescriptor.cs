@@ -4,7 +4,4 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Viewports;
 
-public sealed record EditorOverlayDescriptor(
-    string Id,
-    string Title,
-    bool DefaultDisplay);
+public sealed record EditorOverlayDescriptor(string Id, string Title, bool DefaultDisplay);

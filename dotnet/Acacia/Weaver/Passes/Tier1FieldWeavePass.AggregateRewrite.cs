@@ -10,17 +10,21 @@ public sealed partial class Tier1FieldWeavePass
         WeaveApi api,
         IReadOnlyList<MethodDefinition> methods,
         IReadOnlyDictionary<FieldDefinition, WovenAggregateField> plan,
-        IReadOnlyList<AggregateMutationRewrite> rewrites)
+        IReadOnlyList<AggregateMutationRewrite> rewrites
+    )
     {
-        var byMethod = rewrites.GroupBy(rewrite => rewrite.Method).ToDictionary(
-            group => group.Key,
-            group => group.ToList());
+        var byMethod = rewrites
+            .GroupBy(rewrite => rewrite.Method)
+            .ToDictionary(group => group.Key, group => group.ToList());
         foreach (MethodDefinition method in methods)
         {
             if (byMethod.TryGetValue(method, out List<AggregateMutationRewrite>? methodRewrites))
             {
-                foreach (AggregateMutationRewrite rewrite in methodRewrites.OrderByDescending(
-                             candidate => candidate.Root.Offset))
+                foreach (
+                    AggregateMutationRewrite rewrite in methodRewrites.OrderByDescending(candidate =>
+                        candidate.Root.Offset
+                    )
+                )
                 {
                     ApplyAggregateMutationRewrite(module, api, rewrite);
                 }
@@ -30,15 +34,19 @@ public sealed partial class Tier1FieldWeavePass
             ILProcessor il = method.Body.GetILProcessor();
             foreach (Instruction instruction in method.Body.Instructions.ToArray())
             {
-                if (instruction.Operand is not FieldReference reference ||
-                    reference.Resolve() is not FieldDefinition definition ||
-                    !plan.TryGetValue(definition, out WovenAggregateField? woven))
+                if (
+                    instruction.Operand is not FieldReference reference
+                    || reference.Resolve() is not FieldDefinition definition
+                    || !plan.TryGetValue(definition, out WovenAggregateField? woven)
+                )
                 {
                     continue;
                 }
-                if (woven.PreserveConstructorScratch &&
-                    isConstructor &&
-                    method.DeclaringType == woven.Field.DeclaringType)
+                if (
+                    woven.PreserveConstructorScratch
+                    && isConstructor
+                    && method.DeclaringType == woven.Field.DeclaringType
+                )
                 {
                     continue;
                 }
@@ -49,8 +57,11 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction))
+                    if (
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction)
+                    )
                     {
                         instruction.OpCode = OpCodes.Pop;
                         instruction.Operand = null;
@@ -65,8 +76,9 @@ public sealed partial class Tier1FieldWeavePass
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
                     throw new WeaverException(
-                        $"unplanned aggregate managed address remains at '{method.FullName}' " +
-                        $"IL_{instruction.Offset:x4} for '{woven.Field.FullName}'.");
+                        $"unplanned aggregate managed address remains at '{method.FullName}' "
+                            + $"IL_{instruction.Offset:x4} for '{woven.Field.FullName}'."
+                    );
                 }
             }
         }
@@ -75,7 +87,8 @@ public sealed partial class Tier1FieldWeavePass
     private static void ApplyAggregateMutationRewrite(
         ModuleDefinition module,
         WeaveApi api,
-        AggregateMutationRewrite rewrite)
+        AggregateMutationRewrite rewrite
+    )
     {
         MethodDefinition method = rewrite.Method;
         ILProcessor il = method.Body.GetILProcessor();
@@ -94,55 +107,63 @@ public sealed partial class Tier1FieldWeavePass
             il.Create(OpCodes.Ldloc, owner),
             il.Create(OpCodes.Call, rewrite.Woven.Getter),
             il.Create(OpCodes.Stloc, scratch),
-            il.Create(rewrite.AddressRoot ? OpCodes.Ldloca : OpCodes.Ldloc, scratch));
+            il.Create(rewrite.AddressRoot ? OpCodes.Ldloca : OpCodes.Ldloc, scratch)
+        );
 
         if (rewrite.Analysis.WritePaths.Count == 0)
         {
             return;
         }
 
-        if (rewrite.Woven.PreserveConstructorScratch ||
-            rewrite.Analysis.WritePaths.Any(path => path.Length == 0))
+        if (rewrite.Woven.PreserveConstructorScratch || rewrite.Analysis.WritePaths.Any(path => path.Length == 0))
         {
             InsertAfterInOrder(
                 il,
                 rewrite.Analysis.Sink!,
                 il.Create(OpCodes.Ldloc, owner),
                 il.Create(OpCodes.Ldloc, scratch),
-                il.Create(OpCodes.Call, rewrite.Woven.Setter));
+                il.Create(OpCodes.Call, rewrite.Woven.Setter)
+            );
             return;
         }
 
-        AggregateRootLeaf[] affectedLeaves = rewrite.Woven.Leaves.Where(leaf =>
-            rewrite.Analysis.WritePaths.Any(path => AggregatePathCoversLeaf(path, leaf))).ToArray();
+        AggregateRootLeaf[] affectedLeaves = rewrite
+            .Woven.Leaves.Where(leaf => rewrite.Analysis.WritePaths.Any(path => AggregatePathCoversLeaf(path, leaf)))
+            .ToArray();
         if (affectedLeaves.Length == 0)
         {
             throw new WeaverException(
-                $"aggregate mutation in '{method.FullName}' produced no flattened leaf writeback for " +
-                $"'{rewrite.Woven.Field.FullName}'.");
+                $"aggregate mutation in '{method.FullName}' produced no flattened leaf writeback for "
+                    + $"'{rewrite.Woven.Field.FullName}'."
+            );
         }
 
         MethodDefinition atomicWriteback = GetOrCreateAggregateAtomicWriteback(
-            module, api, rewrite.Woven, affectedLeaves);
+            module,
+            api,
+            rewrite.Woven,
+            affectedLeaves
+        );
         InsertAfterInOrder(
             il,
             rewrite.Analysis.Sink!,
             il.Create(OpCodes.Ldloc, owner),
             il.Create(OpCodes.Ldloc, scratch),
-            il.Create(OpCodes.Call, atomicWriteback));
+            il.Create(OpCodes.Call, atomicWriteback)
+        );
     }
 
     private static MethodDefinition GetOrCreateAggregateAtomicWriteback(
         ModuleDefinition module,
         WeaveApi api,
         WovenAggregateField woven,
-        IReadOnlyList<AggregateRootLeaf> affectedLeaves)
+        IReadOnlyList<AggregateRootLeaf> affectedLeaves
+    )
     {
         string key = string.Join(
             "\u001f",
-            affectedLeaves.Select(leaf => leaf.StorageName).OrderBy(
-                name => name,
-                System.StringComparer.Ordinal));
+            affectedLeaves.Select(leaf => leaf.StorageName).OrderBy(name => name, System.StringComparer.Ordinal)
+        );
         if (woven.AtomicWritebacks.TryGetValue(key, out MethodDefinition? existing))
         {
             return existing;
@@ -152,20 +173,18 @@ public sealed partial class Tier1FieldWeavePass
         var helper = new MethodDefinition(
             $"<{safeName}>k__AggregateAtomicWriteback{woven.AtomicWritebacks.Count}",
             MethodAttributes.Assembly | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
-        helper.Parameters.Add(new ParameterDefinition(
-            "value",
-            ParameterAttributes.None,
-            module.ImportReference(woven.Field.FieldType)));
+            module.TypeSystem.Void
+        );
+        helper.Parameters.Add(
+            new ParameterDefinition("value", ParameterAttributes.None, module.ImportReference(woven.Field.FieldType))
+        );
         EmitAggregateRootWriteBody(module, api, helper, woven, affectedLeaves);
         woven.DeclaringType.Methods.Add(helper);
         woven.AtomicWritebacks.Add(key, helper);
         return helper;
     }
 
-    private static bool AggregatePathCoversLeaf(
-        IReadOnlyList<FieldReference> path,
-        AggregateRootLeaf leaf)
+    private static bool AggregatePathCoversLeaf(IReadOnlyList<FieldReference> path, AggregateRootLeaf leaf)
     {
         if (path.Count > leaf.Segments.Count)
         {
@@ -191,35 +210,37 @@ public sealed partial class Tier1FieldWeavePass
         SerializedReference,
     }
 
-    private sealed record AggregateAccessors(
-        MethodDefinition Getter,
-        MethodDefinition Setter);
+    private sealed record AggregateAccessors(MethodDefinition Getter, MethodDefinition Setter);
 
     private sealed record ResolvedAggregateSegment(
         TypeReference OwnerType,
         FieldDefinition Field,
         TypeReference ValueType,
-        AggregateAccessors Accessors);
+        AggregateAccessors Accessors
+    );
 
     private sealed record ResolvedAggregateLeaf(
         byte Tag,
         AggregateLeafKind Kind,
         TypeReference CodecType,
-        IReadOnlyList<ResolvedAggregateSegment> Segments);
+        IReadOnlyList<ResolvedAggregateSegment> Segments
+    );
 
     private sealed record AggregateNode(
         string Key,
         string ParentKey,
         int Depth,
         TypeReference ValueType,
-        ResolvedAggregateSegment Segment);
+        ResolvedAggregateSegment Segment
+    );
 
     private sealed class ResolvedAggregateLayout
     {
         public ResolvedAggregateLayout(
             TypeReference rootType,
             IReadOnlyList<ResolvedAggregateLeaf> leaves,
-            IReadOnlyList<AggregateNode> nodes)
+            IReadOnlyList<AggregateNode> nodes
+        )
         {
             RootType = rootType;
             Leaves = leaves;
@@ -235,7 +256,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         WeaveApi api,
         TypeDefinition owner,
-        AggregateRoleCodec codec)
+        AggregateRoleCodec codec
+    )
     {
         if (codec.Encode is not null && codec.Decode is not null)
         {
@@ -250,14 +272,14 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition writerDefinition = WeaveApi.ResolveEngineType(
                 module,
                 ManagedTypeNames.AcaciaReferenceValueWriter,
-                out bool writerLocal);
-            TypeReference writerType = writerLocal
-                ? writerDefinition
-                : module.ImportReference(writerDefinition);
+                out bool writerLocal
+            );
+            TypeReference writerType = writerLocal ? writerDefinition : module.ImportReference(writerDefinition);
             TypeDefinition resolverDefinition = WeaveApi.ResolveEngineType(
                 module,
                 ManagedTypeNames.AcaciaReferenceValueResolver,
-                out bool resolverLocal);
+                out bool resolverLocal
+            );
             TypeReference resolverType = resolverLocal
                 ? resolverDefinition
                 : module.ImportReference(resolverDefinition);
@@ -265,11 +287,10 @@ public sealed partial class Tier1FieldWeavePass
             var referenceEncode = new MethodDefinition(
                 $"<{safeRoleName}>k__AggregateReferenceEncode",
                 MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            referenceEncode.Parameters.Add(new ParameterDefinition(
-                "writer", ParameterAttributes.None, writerType));
-            referenceEncode.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, codec.ValueType));
+                module.TypeSystem.Void
+            );
+            referenceEncode.Parameters.Add(new ParameterDefinition("writer", ParameterAttributes.None, writerType));
+            referenceEncode.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, codec.ValueType));
             EmitAggregateReferenceEncodeBody(module, api, referenceEncode, layout);
             owner.Methods.Add(referenceEncode);
             codec.Encode = referenceEncode;
@@ -277,11 +298,12 @@ public sealed partial class Tier1FieldWeavePass
             var referenceDecode = new MethodDefinition(
                 $"<{safeRoleName}>k__AggregateReferenceDecode",
                 MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-                codec.ValueType);
-            referenceDecode.Parameters.Add(new ParameterDefinition(
-                "payload", ParameterAttributes.None, new ArrayType(module.TypeSystem.Byte)));
-            referenceDecode.Parameters.Add(new ParameterDefinition(
-                "resolver", ParameterAttributes.None, resolverType));
+                codec.ValueType
+            );
+            referenceDecode.Parameters.Add(
+                new ParameterDefinition("payload", ParameterAttributes.None, new ArrayType(module.TypeSystem.Byte))
+            );
+            referenceDecode.Parameters.Add(new ParameterDefinition("resolver", ParameterAttributes.None, resolverType));
             EmitAggregateReferenceDecodeBody(module, api, referenceDecode, layout);
             owner.Methods.Add(referenceDecode);
             codec.Decode = referenceDecode;
@@ -291,9 +313,9 @@ public sealed partial class Tier1FieldWeavePass
         var encode = new MethodDefinition(
             $"<{safeRoleName}>k__AggregateEncode",
             MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-            new ArrayType(module.TypeSystem.Byte));
-        encode.Parameters.Add(new ParameterDefinition(
-            "value", ParameterAttributes.None, codec.ValueType));
+            new ArrayType(module.TypeSystem.Byte)
+        );
+        encode.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, codec.ValueType));
         EmitAggregateEncodeBody(module, api, encode, layout);
         owner.Methods.Add(encode);
         codec.Encode = encode;
@@ -301,9 +323,11 @@ public sealed partial class Tier1FieldWeavePass
         var decode = new MethodDefinition(
             $"<{safeRoleName}>k__AggregateDecode",
             MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
-            codec.ValueType);
-        decode.Parameters.Add(new ParameterDefinition(
-            "payload", ParameterAttributes.None, new ArrayType(module.TypeSystem.Byte)));
+            codec.ValueType
+        );
+        decode.Parameters.Add(
+            new ParameterDefinition("payload", ParameterAttributes.None, new ArrayType(module.TypeSystem.Byte))
+        );
         EmitAggregateDecodeBody(module, api, decode, layout);
         owner.Methods.Add(decode);
         codec.Decode = decode;
@@ -313,7 +337,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         WeaveApi api,
         MethodDefinition method,
-        ResolvedAggregateLayout layout)
+        ResolvedAggregateLayout layout
+    )
     {
         method.Body.InitLocals = true;
         TypeReference writerType = module.ImportReference(api.AggregateFieldWriterDef);
@@ -339,9 +364,7 @@ public sealed partial class Tier1FieldWeavePass
 
         foreach (AggregateNode node in layout.Nodes)
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateField(module, il, parent, node.Segment);
             il.Emit(OpCodes.Stloc, nodeLocals[node.Key]);
             if (!IsValueType(node.ValueType))
@@ -354,10 +377,13 @@ public sealed partial class Tier1FieldWeavePass
             if (leaf.Kind == AggregateLeafKind.Scalar)
                 il.Emit(OpCodes.Ldc_I4, (int)leaf.Tag);
             ResolvedAggregateSegment terminal = leaf.Segments[^1];
-            string parentKey = leaf.Segments.Count == 1
-                ? string.Empty
-                : string.Join("\u001f", leaf.Segments.Take(leaf.Segments.Count - 1)
-                    .Select(segment => segment.Field.Name));
+            string parentKey =
+                leaf.Segments.Count == 1
+                    ? string.Empty
+                    : string.Join(
+                        "\u001f",
+                        leaf.Segments.Take(leaf.Segments.Count - 1).Select(segment => segment.Field.Name)
+                    );
             VariableDefinition parent = parentKey.Length == 0 ? root : nodeLocals[parentKey];
             EmitLoadAggregateField(module, il, parent, terminal);
 
@@ -366,8 +392,7 @@ public sealed partial class Tier1FieldWeavePass
                 AggregateLeafKind.AssetRef => api.AggregateWriterWriteAssetRef,
                 AggregateLeafKind.NodeRef => api.AggregateWriterWriteNode,
                 AggregateLeafKind.ComponentRef => api.AggregateWriterWriteComponent,
-                AggregateLeafKind.SerializedReference =>
-                    api.AggregateWriterWriteSerializedReference,
+                AggregateLeafKind.SerializedReference => api.AggregateWriterWriteSerializedReference,
                 _ => api.AggregateWriterWrite,
             };
             il.Emit(OpCodes.Call, GenericMethodOver(write, leaf.CodecType));
@@ -382,7 +407,8 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         WeaveApi api,
         MethodDefinition method,
-        ResolvedAggregateLayout layout)
+        ResolvedAggregateLayout layout
+    )
     {
         method.Body.InitLocals = true;
         TypeReference readerType = module.ImportReference(api.AggregateFieldReaderDef);
@@ -410,10 +436,13 @@ public sealed partial class Tier1FieldWeavePass
         foreach (ResolvedAggregateLeaf leaf in layout.Leaves)
         {
             ResolvedAggregateSegment terminal = leaf.Segments[^1];
-            string parentKey = leaf.Segments.Count == 1
-                ? string.Empty
-                : string.Join("\u001f", leaf.Segments.Take(leaf.Segments.Count - 1)
-                    .Select(segment => segment.Field.Name));
+            string parentKey =
+                leaf.Segments.Count == 1
+                    ? string.Empty
+                    : string.Join(
+                        "\u001f",
+                        leaf.Segments.Take(leaf.Segments.Count - 1).Select(segment => segment.Field.Name)
+                    );
             VariableDefinition parent = parentKey.Length == 0 ? root : nodeLocals[parentKey];
             EmitLoadAggregateReceiver(il, parent, terminal.OwnerType);
             il.Emit(OpCodes.Ldloc, reader);
@@ -421,37 +450,29 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Ldc_I4, (int)leaf.Tag);
             if (leaf.Kind == AggregateLeafKind.SerializedReference)
             {
-                il.Emit(OpCodes.Ldstr, string.Join(
-                    ".",
-                    leaf.Segments.Select(segment => segment.Field.Name)));
+                il.Emit(OpCodes.Ldstr, string.Join(".", leaf.Segments.Select(segment => segment.Field.Name)));
             }
             MethodReference read = leaf.Kind switch
             {
                 AggregateLeafKind.AssetRef => api.AggregateReaderReadAssetRef,
                 AggregateLeafKind.NodeRef => api.AggregateReaderReadNode,
                 AggregateLeafKind.ComponentRef => api.AggregateReaderReadComponent,
-                AggregateLeafKind.SerializedReference =>
-                    api.AggregateReaderReadSerializedReference,
+                AggregateLeafKind.SerializedReference => api.AggregateReaderReadSerializedReference,
                 _ => api.AggregateReaderRead,
             };
             il.Emit(OpCodes.Call, GenericMethodOver(read, leaf.CodecType));
-            il.Emit(OpCodes.Call, CloseAggregateAccessor(
-                module,
-                terminal.Accessors.Setter,
-                terminal.OwnerType));
+            il.Emit(OpCodes.Call, CloseAggregateAccessor(module, terminal.Accessors.Setter, terminal.OwnerType));
         }
 
         foreach (AggregateNode node in layout.Nodes.OrderByDescending(candidate => candidate.Depth))
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateReceiver(il, parent, node.Segment.OwnerType);
             il.Emit(OpCodes.Ldloc, nodeLocals[node.Key]);
-            il.Emit(OpCodes.Call, CloseAggregateAccessor(
-                module,
-                node.Segment.Accessors.Setter,
-                node.Segment.OwnerType));
+            il.Emit(
+                OpCodes.Call,
+                CloseAggregateAccessor(module, node.Segment.Accessors.Setter, node.Segment.OwnerType)
+            );
         }
 
         il.Emit(OpCodes.Ldloc, reader);
@@ -459,5 +480,4 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldloc, root);
         il.Emit(OpCodes.Ret);
     }
-
 }

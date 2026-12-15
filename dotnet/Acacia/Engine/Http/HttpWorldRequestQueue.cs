@@ -18,7 +18,8 @@ internal sealed class HttpWorldRequestQueue
     internal ValueTask<HttpResult> Enqueue(
         HttpContext context,
         WorldHttpHandler handler,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pending = new HttpPendingWorldRequest(context, handler);
         lock (_sync)
@@ -38,7 +39,8 @@ internal sealed class HttpWorldRequestQueue
                 var entry = ((HttpWorldRequestQueue Queue, HttpPendingWorldRequest Pending))state!;
                 entry.Queue.Cancel(entry.Pending, HttpResults.Status(504));
             },
-            (this, pending));
+            (this, pending)
+        );
         return new ValueTask<HttpResult>(pending.Completion.Task);
     }
 
@@ -69,8 +71,7 @@ internal sealed class HttpWorldRequestQueue
                 try
                 {
                     using HttpHandlerExecutionScope scope = HttpHandlerExecutionScope.Enter();
-                    HttpResult result = pending.Handler(pending.Context)
-                        ?? HttpResults.InternalServerError();
+                    HttpResult result = pending.Handler(pending.Context) ?? HttpResults.InternalServerError();
                     workBytes = checked(workBytes + result.Body.Length);
                     pending.Completion.TrySetResult(result);
                 }

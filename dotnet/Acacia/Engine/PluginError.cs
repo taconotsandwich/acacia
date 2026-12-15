@@ -42,8 +42,7 @@ public static class PluginError
         if (export == IntPtr.Zero)
         {
             IntPtr engine = NativeLibraryResolver.EngineLibraryHandle();
-            if (engine == IntPtr.Zero
-                || !NativeLibrary.TryGetExport(engine, "acacia_plugin_last_error", out export))
+            if (engine == IntPtr.Zero || !NativeLibrary.TryGetExport(engine, "acacia_plugin_last_error", out export))
             {
                 return null;
             }

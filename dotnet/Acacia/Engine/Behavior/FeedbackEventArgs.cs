@@ -1,6 +1,5 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Provides data for the <see cref="BehaviorRunner.OnFeedback"/> event.</summary>

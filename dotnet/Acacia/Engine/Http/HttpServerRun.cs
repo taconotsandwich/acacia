@@ -29,19 +29,20 @@ internal sealed class HttpServerRun
 
     internal ValueTask<HttpBackendResponse> DispatchAsync(
         HttpBackendRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!TryEnterDispatch())
         {
-            return ValueTask.FromResult(
-                HttpBackendResponse.FromResult(HttpResults.ServiceUnavailable()));
+            return ValueTask.FromResult(HttpBackendResponse.FromResult(HttpResults.ServiceUnavailable()));
         }
         return DispatchCoreAsync(request, cancellationToken);
     }
 
     private async ValueTask<HttpBackendResponse> DispatchCoreAsync(
         HttpBackendRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -68,13 +69,13 @@ internal sealed class HttpServerRun
             IReadOnlyDictionary<string, string> routeValues;
             try
             {
-                if (!_router.TryMatch(method, request.Path, out endpoint, out routeValues)
-                    || endpoint is null)
+                if (!_router.TryMatch(method, request.Path, out endpoint, out routeValues) || endpoint is null)
                 {
                     IReadOnlyList<string> allowed = _router.AllowedMethods(request.Path);
-                    HttpResult missing = allowed.Count == 0
-                        ? HttpResults.NotFound()
-                        : HttpResults.Status(405).WithHeader("Allow", string.Join(", ", allowed));
+                    HttpResult missing =
+                        allowed.Count == 0
+                            ? HttpResults.NotFound()
+                            : HttpResults.Status(405).WithHeader("Allow", string.Join(", ", allowed));
                     return HttpBackendResponse.FromResult(missing);
                 }
             }
@@ -92,7 +93,8 @@ internal sealed class HttpServerRun
 
             using CancellationTokenSource requestLifetime = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
-                _lifetime.Token);
+                _lifetime.Token
+            );
             bool workerOwnsConcurrency = false;
             try
             {
@@ -117,9 +119,10 @@ internal sealed class HttpServerRun
                 Task<HttpResult> worker = usesWorld
                     ? InvokeEndpointAsync(endpoint, context, requestLifetime.Token).AsTask()
                     : Task.Run(
-                        async () => await InvokeEndpointAsync(endpoint, context, requestLifetime.Token)
-                            .ConfigureAwait(false),
-                        CancellationToken.None);
+                        async () =>
+                            await InvokeEndpointAsync(endpoint, context, requestLifetime.Token).ConfigureAwait(false),
+                        CancellationToken.None
+                    );
                 Track(worker, releaseConcurrency: true);
                 workerOwnsConcurrency = true;
                 if (usesWorld && !context.WorldEnqueued && !worker.IsCompleted)
@@ -136,9 +139,8 @@ internal sealed class HttpServerRun
                 catch (OperationCanceledException) when (requestLifetime.IsCancellationRequested)
                 {
                     return HttpBackendResponse.FromResult(
-                        _lifetime.IsCancellationRequested
-                            ? HttpResults.ServiceUnavailable()
-                            : HttpResults.Status(504));
+                        _lifetime.IsCancellationRequested ? HttpResults.ServiceUnavailable() : HttpResults.Status(504)
+                    );
                 }
                 if (!ResponseWithinLimits(result))
                     result = HttpResults.InternalServerError();
@@ -183,9 +185,7 @@ internal sealed class HttpServerRun
 
     internal int PumpWorldRequests()
     {
-        return _worldRequests.Pump(
-            _options.MaxWorldRequestsPerPump,
-            _options.MaxWorldWorkBytesPerPump);
+        return _worldRequests.Pump(_options.MaxWorldRequestsPerPump, _options.MaxWorldWorkBytesPerPump);
     }
 
     internal int PumpWorldRequests(int maxRequests)
@@ -200,16 +200,15 @@ internal sealed class HttpServerRun
             Task[] workers = _workers.Values.ToArray();
             if (workers.Length == 0)
                 return;
-            await Task.WhenAll(workers)
-                .WaitAsync(_options.ShutdownTimeout, cancellationToken)
-                .ConfigureAwait(false);
+            await Task.WhenAll(workers).WaitAsync(_options.ShutdownTimeout, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async ValueTask<HttpResult> InvokeEndpointAsync(
         HttpRouteEndpoint endpoint,
         HttpContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using HttpHandlerExecutionScope scope = HttpHandlerExecutionScope.Enter();
         try
@@ -265,7 +264,9 @@ internal sealed class HttpServerRun
                     ConcurrentDictionary<long, Task> Workers,
                     long WorkerId,
                     SemaphoreSlim Concurrency,
-                    bool ReleaseConcurrency))state!;
+                    bool ReleaseConcurrency
+                ))
+                    state!;
                 if (entry.ReleaseConcurrency)
                     entry.Concurrency.Release();
                 entry.Workers.TryRemove(entry.WorkerId, out Task? _);
@@ -273,7 +274,8 @@ internal sealed class HttpServerRun
             (_workers, workerId, _concurrency, releaseConcurrency),
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
     }
 
     private int? ValidateRequest(HttpBackendRequest request)
@@ -281,8 +283,7 @@ internal sealed class HttpServerRun
         if (request.Body.Length > _options.MaxRequestBodyBytes)
             return 413;
 
-        int targetBytes = Encoding.UTF8.GetByteCount(request.Path)
-            + Encoding.UTF8.GetByteCount(request.QueryString);
+        int targetBytes = Encoding.UTF8.GetByteCount(request.Path) + Encoding.UTF8.GetByteCount(request.QueryString);
         if (targetBytes > _options.MaxRequestTargetBytes)
             return 414;
 
@@ -294,8 +295,7 @@ internal sealed class HttpServerRun
             headerBytes += Encoding.UTF8.GetByteCount(name);
             foreach (string value in values)
                 headerBytes += Encoding.UTF8.GetByteCount(value);
-            if (headerCount > _options.MaxRequestHeaders
-                || headerBytes > _options.MaxRequestHeaderBytes)
+            if (headerCount > _options.MaxRequestHeaders || headerBytes > _options.MaxRequestHeaderBytes)
             {
                 return 431;
             }
@@ -316,8 +316,7 @@ internal sealed class HttpServerRun
             headerBytes += Encoding.UTF8.GetByteCount(name);
             foreach (string value in values)
                 headerBytes += Encoding.UTF8.GetByteCount(value);
-            if (headerCount > _options.MaxResponseHeaders
-                || headerBytes > _options.MaxResponseHeaderBytes)
+            if (headerCount > _options.MaxResponseHeaders || headerBytes > _options.MaxResponseHeaderBytes)
             {
                 return false;
             }
@@ -332,15 +331,12 @@ internal sealed class HttpServerRun
         if (remainingTimeoutMilliseconds == ulong.MaxValue)
             return _options.RequestTimeout;
 
-        ulong maximumTimeSpanMilliseconds = (ulong)(
-            TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerMillisecond);
+        ulong maximumTimeSpanMilliseconds = (ulong)(TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerMillisecond);
         if (remainingTimeoutMilliseconds > maximumTimeSpanMilliseconds)
             return _options.RequestTimeout;
 
         TimeSpan nativeTimeout = TimeSpan.FromMilliseconds(remainingTimeoutMilliseconds);
-        return nativeTimeout < _options.RequestTimeout
-            ? nativeTimeout
-            : _options.RequestTimeout;
+        return nativeTimeout < _options.RequestTimeout ? nativeTimeout : _options.RequestTimeout;
     }
 }
 #endif

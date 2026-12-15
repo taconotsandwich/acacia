@@ -33,15 +33,21 @@ public sealed partial class TestDispatcher
     // failure. No managed exception may cross this unmanaged boundary.
     public unsafe int Dispatch(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity)
     {
-        if (requestLen < 0 || responseCapacity < 0 ||
-            requestLen > 0 && requestPtr == 0 || responseCapacity > 0 && responsePtr == 0)
+        if (
+            requestLen < 0
+            || responseCapacity < 0
+            || requestLen > 0 && requestPtr == 0
+            || responseCapacity > 0 && responsePtr == 0
+        )
             return InvalidBuffer;
         try
         {
             if (requestLen > 0)
             {
                 _response = null;
-                using JsonDocument request = JsonDocument.Parse(new ReadOnlySpan<byte>((void*)requestPtr, requestLen).ToArray());
+                using JsonDocument request = JsonDocument.Parse(
+                    new ReadOnlySpan<byte>((void*)requestPtr, requestLen).ToArray()
+                );
                 _response = ExecuteRequest(request.RootElement);
             }
             if (_response is null)
@@ -75,7 +81,9 @@ public sealed partial class TestDispatcher
             {
                 switch (operation)
                 {
-                    case "start": Start(request); break;
+                    case "start":
+                        Start(request);
+                        break;
                     case "cancel":
                         _cancellation?.Cancel();
                         _execution?.Cancel();
@@ -88,7 +96,8 @@ public sealed partial class TestDispatcher
                         _execution.RethrowFatalFailure();
                         _context?.CaptureEvents();
                         break;
-                    default: throw new ArgumentException($"Unknown test operation '{operation}'.");
+                    default:
+                        throw new ArgumentException($"Unknown test operation '{operation}'.");
                 }
                 completed = true;
             }
@@ -99,7 +108,10 @@ public sealed partial class TestDispatcher
             }
         });
         if (!completed)
-            throw new InvalidOperationException("Test dispatch did not complete inside its engine scope.", dispatchError);
+            throw new InvalidOperationException(
+                "Test dispatch did not complete inside its engine scope.",
+                dispatchError
+            );
         return WriteResult();
     }
 
@@ -115,11 +127,14 @@ public sealed partial class TestDispatcher
             aliases.Add(item.Name, NodeId.Parse(item.Value.GetString() ?? ""));
         _cancellation = new CancellationTokenSource();
         var context = new TestContext(
-            alias => aliases.TryGetValue(alias, out NodeId nodeId) && World.TryGetNode(nodeId, out Node? node)
-                ? node! : throw new TestFailure($"Fixture node '{alias}' is not live or is not registered."),
+            alias =>
+                aliases.TryGetValue(alias, out NodeId nodeId) && World.TryGetNode(nodeId, out Node? node)
+                    ? node!
+                    : throw new TestFailure($"Fixture node '{alias}' is not live or is not registered."),
             // A frame's continuations run before the host's next poll request.
             () => (Time.FrameCount, Time.FixedTickCount),
-            _cancellation.Token);
+            _cancellation.Token
+        );
         _context = context;
         _execution = new TestExecution(definition, context);
         _execution.Start();

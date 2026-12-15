@@ -7,9 +7,9 @@ using Acacia.Engine.Http;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
+
 public sealed partial class HttpFoundationTests
 {
-
     [Fact]
     public async Task FailedStop_RetainsBackendAndCanBeRetried()
     {
@@ -18,7 +18,9 @@ public sealed partial class HttpFoundationTests
         server.MapGet("/ready", _ => HttpResults.Ok());
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<TimeoutException>(() => server.StopAsync(TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            server.StopAsync(TestContext.Current.CancellationToken).AsTask()
+        );
         Assert.Equal(HttpServerState.Stopping, server.State);
         Assert.NotNull(server.Status.Binding);
         Assert.False(backend.Stopped);
@@ -69,8 +71,7 @@ public sealed partial class HttpFoundationTests
 
         Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.NotSame(retiredRoot, server.Routes);
-        Assert.Throws<ObjectDisposedException>(
-            () => retiredRoute.UseMiddleware((context, next) => next(context)));
+        Assert.Throws<ObjectDisposedException>(() => retiredRoute.UseMiddleware((context, next) => next(context)));
         Assert.Equal(1, backend.StopCalls);
     }
 
@@ -110,7 +111,9 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(HttpServerState.Stopped, server.State);
         Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.Equal(2, backend.StopCalls);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => server.StartAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            server.StartAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask()
+        );
     }
 
     [Fact]
@@ -138,7 +141,8 @@ public sealed partial class HttpFoundationTests
         ValueTask<HttpBackendResponse> worldResponse = backend.SendAsync(
             "GET",
             "/world-stop",
-            execution: HttpBackendExecution.World);
+            execution: HttpBackendExecution.World
+        );
         Assert.Equal(1, server.PumpWorldRequests());
         Assert.Equal(200, (await worldResponse).StatusCode);
 
@@ -159,8 +163,7 @@ public sealed partial class HttpFoundationTests
 
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<ScriptDispatchFatalException>(
-            () => backends[0].SendAsync("GET", "/fatal").AsTask());
+        await Assert.ThrowsAsync<ScriptDispatchFatalException>(() => backends[0].SendAsync("GET", "/fatal").AsTask());
         await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
@@ -183,9 +186,7 @@ public sealed partial class HttpFoundationTests
         Assert.True(server.IsReady);
         Assert.True(backends[0].Ready);
         Assert.Equal(1UL, server.Stats.Generation);
-        Assert.Throws<InvalidOperationException>(() => server.MapGet(
-            "/late",
-            context =>
+        Assert.Throws<InvalidOperationException>(() => server.MapGet("/late", context =>
             {
                 _ = context;
                 return HttpResults.Ok();
@@ -267,8 +268,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(HttpServerState.Stopped, customServer.State);
         Assert.Equal(1, backends[0].AbandonCalls);
         Assert.Equal(0, backends[0].StopCalls);
-        Assert.Throws<InvalidOperationException>(
-            () => retiredRoute.UseMiddleware((context, next) => next(context)));
+        Assert.Throws<InvalidOperationException>(() => retiredRoute.UseMiddleware((context, next) => next(context)));
     }
 
     [Fact]
@@ -281,8 +281,9 @@ public sealed partial class HttpFoundationTests
         int cancellationCallbacks = 0;
         server.MapGet("/hold", async (_, cancellationToken) =>
         {
-            using CancellationTokenRegistration registration = cancellationToken.Register(
-                () => Interlocked.Increment(ref cancellationCallbacks));
+            using CancellationTokenRegistration registration = cancellationToken.Register(() =>
+                Interlocked.Increment(ref cancellationCallbacks)
+            );
             entered.TrySetResult(true);
             await release.Task.ConfigureAwait(false);
             return HttpResults.Ok();
@@ -318,32 +319,30 @@ public sealed partial class HttpFoundationTests
         var backends = new List<FakeHttpServerBackend>();
         await using var server = CreateServer(backends);
         var enqueued = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var continuationEntered = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseContinuation = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var continuationEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseContinuation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         int handlerCalls = 0;
         HttpRoute route = server.MapWorldGet("/hold", _ =>
         {
             Interlocked.Increment(ref handlerCalls);
             return HttpResults.Ok();
         });
-        route.UseMiddleware(async (context, next) =>
-        {
-            _ = context;
-            ValueTask<HttpResult> pending = next(context);
-            enqueued.TrySetResult(true);
-            HttpResult result = await pending;
-            continuationEntered.TrySetResult(true);
-            await releaseContinuation.Task.ConfigureAwait(false);
-            return result;
-        });
+        route.UseMiddleware(
+            async (context, next) =>
+            {
+                _ = context;
+                ValueTask<HttpResult> pending = next(context);
+                enqueued.TrySetResult(true);
+                HttpResult result = await pending;
+                continuationEntered.TrySetResult(true);
+                await releaseContinuation.Task.ConfigureAwait(false);
+                return result;
+            }
+        );
 
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
-        ValueTask<HttpBackendResponse> response = backends[0].SendAsync(
-            "GET",
-            "/hold",
-            execution: HttpBackendExecution.World);
+        ValueTask<HttpBackendResponse> response = backends[0]
+            .SendAsync("GET", "/hold", execution: HttpBackendExecution.World);
         await enqueued.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(server.ResetForPlayExit());
@@ -370,8 +369,8 @@ public sealed partial class HttpFoundationTests
         WeakReference Context,
         WeakReference Task,
         WeakReference Handler,
-        WeakReference Resolver)
-        RunCollectibleTypedOutboundGeneration()
+        WeakReference Resolver
+    ) RunCollectibleTypedOutboundGeneration()
     {
         PlayModeRuntime.ResetManagedPlayForTests();
         TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
@@ -380,25 +379,26 @@ public sealed partial class HttpFoundationTests
         Type fixtureType = fixture.GetType("CollectibleHttpFixture", throwOnError: true)!;
         MethodInfo configure = fixtureType.GetMethod(
             "ConfigureDelayedTypedRequest",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         MethodInfo start = fixtureType.GetMethod(
             "StartDelayedTypedRequest",
-            BindingFlags.Public | BindingFlags.Static)!;
-        MethodInfo wait = fixtureType.GetMethod(
-            "WaitForDelayedRequest",
-            BindingFlags.Public | BindingFlags.Static)!;
-        MethodInfo release = fixtureType.GetMethod(
-            "ReleaseDelayedRequest",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
+        MethodInfo wait = fixtureType.GetMethod("WaitForDelayedRequest", BindingFlags.Public | BindingFlags.Static)!;
+        MethodInfo release = fixtureType.GetMethod("ReleaseDelayedRequest", BindingFlags.Public | BindingFlags.Static)!;
         MethodInfo handlerReference = fixtureType.GetMethod(
             "HandlerReference",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         MethodInfo resolverReference = fixtureType.GetMethod(
             "ResolverReference",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         MethodInfo dropReferences = fixtureType.GetMethod(
             "DropDelayedReferences",
-            BindingFlags.Public | BindingFlags.Static)!;
+            BindingFlags.Public | BindingFlags.Static
+        )!;
         var contextReference = new WeakReference(context);
         WeakReference? handler = null;
         WeakReference? resolver = null;
@@ -417,9 +417,7 @@ public sealed partial class HttpFoundationTests
             handler = (WeakReference)handlerReference.Invoke(null, null)!;
             resolver = (WeakReference)resolverReference.Invoke(null, null)!;
             pending = (Task<HttpResponseMessage>)start.Invoke(null, null)!;
-            ((Task)wait.Invoke(null, null)!).WaitAsync(TimeSpan.FromSeconds(5))
-                .GetAwaiter()
-                .GetResult();
+            ((Task)wait.Invoke(null, null)!).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
 
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
             Assert.Equal(-1, PlayModeRuntime.InvokeBeginExit());
@@ -430,9 +428,9 @@ public sealed partial class HttpFoundationTests
 
             _ = release.Invoke(null, null);
             task = AssertCanceledAndReleaseTaskReference(ref pending);
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(5)));
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
 
             HttpTypeRegistry.EndGameplayScope(context);
@@ -450,13 +448,12 @@ public sealed partial class HttpFoundationTests
             {
                 try
                 {
-                    using HttpResponseMessage response = pending.WaitAsync(TimeSpan.FromSeconds(5))
+                    using HttpResponseMessage response = pending
+                        .WaitAsync(TimeSpan.FromSeconds(5))
                         .GetAwaiter()
                         .GetResult();
                 }
-                catch
-                {
-                }
+                catch { }
             }
             if (scopeActive)
                 HttpTypeRegistry.EndGameplayScope(context);
@@ -471,8 +468,7 @@ public sealed partial class HttpFoundationTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference AssertCanceledAndReleaseTaskReference(
-        ref Task<HttpResponseMessage>? pending)
+    private static WeakReference AssertCanceledAndReleaseTaskReference(ref Task<HttpResponseMessage>? pending)
     {
         Task<HttpResponseMessage> task = pending
             ?? throw new InvalidOperationException("The collectible HTTP request was not started.");
@@ -494,18 +490,17 @@ public sealed partial class HttpFoundationTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (WeakReference Context, WeakReference Resolver)
-        CreateAndReleaseGameplayJsonScope()
+    private static (WeakReference Context, WeakReference Resolver) CreateAndReleaseGameplayJsonScope()
     {
         var context = new HttpFixtureLoadContext("HttpGameplayJsonScopeTest");
         Assembly fixture = LoadCollectibleFixture(context);
         Type resolverType = fixture.GetType("CollectibleResolver", throwOnError: true)!;
         var resolver = (IJsonTypeInfoResolver)Activator.CreateInstance(resolverType)!;
         var options = new JsonSerializerOptions { TypeInfoResolver = resolver };
-        var typeInfo = (JsonTypeInfo<HttpGameplayScopedDto>)options.GetTypeInfo(
-            typeof(HttpGameplayScopedDto));
+        var typeInfo = (JsonTypeInfo<HttpGameplayScopedDto>)options.GetTypeInfo(typeof(HttpGameplayScopedDto));
         Assert.Same(resolver, typeInfo.OriginatingResolver);
-        MethodInfo register = fixture.GetType("CollectibleHttpFixture", throwOnError: true)!
+        MethodInfo register = fixture
+            .GetType("CollectibleHttpFixture", throwOnError: true)!
             .GetMethod("Register", BindingFlags.Public | BindingFlags.Static)!
             .MakeGenericMethod(typeof(HttpGameplayScopedDto));
         var contextReference = new WeakReference(context);
@@ -522,8 +517,9 @@ public sealed partial class HttpFoundationTests
 
             HttpTypeRegistry.EndGameplayScope(context);
             scopeActive = false;
-            TargetInvocationException rejected = Assert.Throws<TargetInvocationException>(
-                () => register.Invoke(null, new object?[] { typeInfo }));
+            TargetInvocationException rejected = Assert.Throws<TargetInvocationException>(() =>
+                register.Invoke(null, new object?[] { typeInfo })
+            );
             Assert.IsType<InvalidOperationException>(rejected.InnerException);
             Assert.False(HttpTypeRegistry.TryGet<HttpGameplayScopedDto>(out _));
         }

@@ -20,7 +20,8 @@ public sealed class GizmoRenderer3D
         if (!Enabled || Asset.IsEmpty)
             return;
         using GizmoScope3D styleScope = Gizmos3D.WithStyle(
-            GizmoStyle.Default.WithColor(Tint).WithGroup(Group).WithLayerMask(LayerMask));
+            GizmoStyle.Default.WithColor(Tint).WithGroup(Group).WithLayerMask(LayerMask)
+        );
         Gizmos3D.Asset(pose, Asset);
     }
 }

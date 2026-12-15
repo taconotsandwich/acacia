@@ -19,10 +19,12 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     /// <summary>
     /// An empty inverted box suitable as an identity for <see cref="Union"/> and <see cref="MergedWithPoint"/>.
     /// </summary>
-    public static Aabb3D Empty => new(
-        new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity),
-        new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity),
-        validateOrder: false);
+    public static Aabb3D Empty =>
+        new(
+            new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity),
+            new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity),
+            validateOrder: false
+        );
 
     private Aabb3D(Vector3 min, Vector3 max, bool validateOrder)
     {
@@ -34,7 +36,8 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
             {
                 throw new ArgumentException(
                     $"{nameof(min)} must be less than or equal to {nameof(max)} componentwise.",
-                    nameof(min));
+                    nameof(min)
+                );
             }
         }
 
@@ -43,7 +46,8 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     }
 
     /// <summary>Constructs an <see cref="Aabb3D"/> from finite minimum and maximum corners.</summary>
-    public Aabb3D(Vector3 min, Vector3 max) : this(min, max, validateOrder: true) { }
+    public Aabb3D(Vector3 min, Vector3 max)
+        : this(min, max, validateOrder: true) { }
 
     /// <summary>Constructs an <see cref="Aabb3D"/> from finite minimum and maximum corners.</summary>
     public static Aabb3D FromMinMax(Vector3 min, Vector3 max) => new(min, max);
@@ -88,7 +92,8 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     {
         get
         {
-            if (IsEmpty) return 0.0f;
+            if (IsEmpty)
+                return 0.0f;
             Vector3 s = Size;
             return 2.0f * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
         }
@@ -99,7 +104,8 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     {
         get
         {
-            if (IsEmpty) return 0.0f;
+            if (IsEmpty)
+                return 0.0f;
             Vector3 s = Size;
             return s.X * s.Y * s.Z;
         }
@@ -110,8 +116,10 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     /// </summary>
     public Aabb3D Union(Aabb3D other)
     {
-        if (IsEmpty) return other;
-        if (other.IsEmpty) return this;
+        if (IsEmpty)
+            return other;
+        if (other.IsEmpty)
+            return this;
         RequireFiniteCorners(nameof(Aabb3D));
         other.RequireFiniteCorners(nameof(other));
         return new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max), validateOrder: false);
@@ -131,10 +139,15 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     public bool ContainsPoint(Vector3 point)
     {
         RuntimeReferenceGuards.RequireFinite(point, nameof(point));
-        if (IsEmpty) return false;
+        if (IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb3D));
-        return point.X >= Min.X && point.Y >= Min.Y && point.Z >= Min.Z
-            && point.X <= Max.X && point.Y <= Max.Y && point.Z <= Max.Z;
+        return point.X >= Min.X
+            && point.Y >= Min.Y
+            && point.Z >= Min.Z
+            && point.X <= Max.X
+            && point.Y <= Max.Y
+            && point.Z <= Max.Z;
     }
 
     /// <summary>
@@ -142,12 +155,16 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     /// </summary>
     public bool Intersects(Aabb3D other)
     {
-        if (IsEmpty || other.IsEmpty) return false;
+        if (IsEmpty || other.IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb3D));
         other.RequireFiniteCorners(nameof(other));
-        return Min.X <= other.Max.X && Max.X >= other.Min.X
-            && Min.Y <= other.Max.Y && Max.Y >= other.Min.Y
-            && Min.Z <= other.Max.Z && Max.Z >= other.Min.Z;
+        return Min.X <= other.Max.X
+            && Max.X >= other.Min.X
+            && Min.Y <= other.Max.Y
+            && Max.Y >= other.Min.Y
+            && Min.Z <= other.Max.Z
+            && Max.Z >= other.Min.Z;
     }
 
     /// <summary>
@@ -158,7 +175,8 @@ public readonly struct Aabb3D : IEquatable<Aabb3D>
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-        if (IsEmpty) return false;
+        if (IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb3D));
         Vector3 closest = Vector3.Clamp(center, Min, Max);
         return Vector3.DistanceSquared(closest, center) <= radius * radius;

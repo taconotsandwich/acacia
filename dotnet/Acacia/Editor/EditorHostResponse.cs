@@ -1,8 +1,6 @@
 namespace Acacia.Editor;
 
-internal sealed record EditorHostResponse(
-    object? Value,
-    EditorHostError? Error)
+internal sealed record EditorHostResponse(object? Value, EditorHostError? Error)
 {
     public static EditorHostResponse Success(object? value = null) => new(value, Error: null);
 

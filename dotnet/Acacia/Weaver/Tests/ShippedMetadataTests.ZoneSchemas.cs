@@ -1,17 +1,13 @@
 using System.Text.Json;
-using Xunit;
 using Acacia.Weaver.ShippedMetadata;
-
+using Xunit;
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
 {
-    private static ShippedAssemblyMetadata ZoneSchemaAssembly(
-        string name,
-        ulong typeId,
-        string zoneSchemaManifest) =>
+    private static ShippedAssemblyMetadata ZoneSchemaAssembly(string name, ulong typeId, string zoneSchemaManifest) =>
         new(
             name + ", Version=1.0.0.0",
             Guid.NewGuid(),
@@ -22,7 +18,8 @@ public sealed partial class ShippedMetadataTests
             EmptyDataManifest,
             EmptyDescriptorManifest,
             EmptyBehaviorTaskManifest,
-            zoneSchemaManifest);
+            zoneSchemaManifest
+        );
 
     [Fact]
     public void Merge_sorts_zone_schemas_and_writes_manifest_file()
@@ -76,10 +73,12 @@ public sealed partial class ShippedMetadataTests
                 {"typeName":"game.Shared","resolveMode":"Ordered","fields":[]}
             ]}
             """;
-        WeaverException conflict = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([
-            ZoneSchemaAssembly("FirstZone", 9103, duplicate),
-            ZoneSchemaAssembly("SecondZone", 9104, duplicate),
-        ]));
+        WeaverException conflict = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([
+                ZoneSchemaAssembly("FirstZone", 9103, duplicate),
+                ZoneSchemaAssembly("SecondZone", 9104, duplicate),
+            ])
+        );
         Assert.Contains("conflicts between assemblies", conflict.Message, StringComparison.Ordinal);
 
         string badBlend = $$"""
@@ -97,7 +96,8 @@ public sealed partial class ShippedMetadataTests
             }
             """;
         WeaverException invalid = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([ZoneSchemaAssembly("BadZone", 9105, badBlend)]));
+            ShippedMetadataCompiler.Merge([ZoneSchemaAssembly("BadZone", 9105, badBlend)])
+        );
         Assert.Contains("invalid blend", invalid.Message, StringComparison.Ordinal);
     }
 }

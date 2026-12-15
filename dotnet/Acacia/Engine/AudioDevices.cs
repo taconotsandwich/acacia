@@ -3,7 +3,8 @@ namespace Acacia.Engine;
 /// <summary>The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or <see cref="Watch"/> fills it.</summary>
 public static unsafe partial class AudioDevices
 {
-    public static IDisposable OnListChanged(Action<AudioDeviceListChange> callback) => AudioEventDispatcher.OnDeviceListChanged(callback);
+    public static IDisposable OnListChanged(Action<AudioDeviceListChange> callback) =>
+        AudioEventDispatcher.OnDeviceListChanged(callback);
 
     /// <summary>Every known device in host order.</summary>
     public static IReadOnlyList<AudioDeviceInfo> List()
@@ -46,7 +47,10 @@ public static unsafe partial class AudioDevices
         get
         {
             ulong value;
-            AudioInterop.Check(NativeMethods.acacia_audio_devices_get_generation((IntPtr)(&value)), "Audio device generation read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_devices_get_generation((IntPtr)(&value)),
+                "Audio device generation read failed"
+            );
             return value;
         }
     }
@@ -60,9 +64,17 @@ public static unsafe partial class AudioDevices
     {
         double milliseconds = Math.Round(interval.TotalMilliseconds);
         if (milliseconds < 1.0)
-            throw new ArgumentOutOfRangeException(nameof(interval), interval, "interval must be at least one millisecond.");
+            throw new ArgumentOutOfRangeException(
+                nameof(interval),
+                interval,
+                "interval must be at least one millisecond."
+            );
         if (milliseconds > uint.MaxValue)
-            throw new ArgumentOutOfRangeException(nameof(interval), interval, "interval is too large to encode as milliseconds.");
+            throw new ArgumentOutOfRangeException(
+                nameof(interval),
+                interval,
+                "interval is too large to encode as milliseconds."
+            );
         AudioInterop.Check(NativeMethods.acacia_audio_devices_watch((uint)milliseconds), "Audio device watch failed");
     }
 
@@ -91,7 +103,8 @@ public static unsafe partial class AudioDevices
         ushort channels,
         uint sampleRate,
         string id,
-        string name)
+        string name
+    )
     {
         var kind = (AudioDeviceKind)kindValue;
         if (!EnumGuards.IsDefined(kind))
@@ -103,7 +116,8 @@ public static unsafe partial class AudioDevices
             kind,
             AudioGuards.ReadBoolByte(isDefaultValue, nameof(AudioDeviceInfo.IsDefault)),
             channels == 0 ? null : channels,
-            sampleRate == 0 ? null : sampleRate);
+            sampleRate == 0 ? null : sampleRate
+        );
     }
 
     private static IReadOnlyList<AudioDeviceInfo> OfKind(AudioDeviceKind kind)

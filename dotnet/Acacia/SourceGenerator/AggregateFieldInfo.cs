@@ -9,11 +9,7 @@ namespace Acacia.SourceGenerator
         public string TypeName { get; }
         public bool IsValueType { get; }
 
-        public AggregateFieldInfo(
-            string name,
-            IReadOnlyList<string> memberPath,
-            string typeName,
-            bool isValueType)
+        public AggregateFieldInfo(string name, IReadOnlyList<string> memberPath, string typeName, bool isValueType)
         {
             Name = name;
             MemberPath = memberPath;

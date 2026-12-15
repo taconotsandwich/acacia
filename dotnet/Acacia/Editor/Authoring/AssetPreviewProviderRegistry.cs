@@ -12,8 +12,11 @@ public static class AssetPreviewProviderRegistry
         EditorApi.Invoke(
             EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER,
             EditorApi.Arg("providerType", typeof(TProvider)),
-            EditorApi.Arg("factory", factory));
+            EditorApi.Arg("factory", factory)
+        );
 
     public static IReadOnlyList<AssetPreviewProviderDescriptor> GetRegisteredProviders() =>
-        EditorApi.Invoke<IReadOnlyList<AssetPreviewProviderDescriptor>>(EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS);
+        EditorApi.Invoke<IReadOnlyList<AssetPreviewProviderDescriptor>>(
+            EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS
+        );
 }

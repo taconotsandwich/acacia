@@ -2,11 +2,12 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Timeline;
 
-public partial class TimelinePlayer {
-
+public partial class TimelinePlayer
+{
     private float AdvancePingPong(float effectiveDelta, ref CallbackFailures failures)
     {
-        if (Timeline is null) return _currentTime;
+        if (Timeline is null)
+            return _currentTime;
         float duration = Timeline.Duration;
         if (duration <= 0f)
         {
@@ -107,7 +108,8 @@ public partial class TimelinePlayer {
     /// <summary>Pause without resetting <see cref="CurrentTime"/>.</summary>
     public void Pause()
     {
-        if (State == PlaybackState.Playing) State = PlaybackState.Paused;
+        if (State == PlaybackState.Playing)
+            State = PlaybackState.Paused;
     }
 
     /// <summary>
@@ -143,8 +145,10 @@ public partial class TimelinePlayer {
     {
         if (Timeline is not null)
         {
-            if (time < 0f) time = 0f;
-            else if (time > Timeline.Duration) time = Timeline.Duration;
+            if (time < 0f)
+                time = 0f;
+            else if (time > Timeline.Duration)
+                time = Timeline.Duration;
         }
         _currentTime = time;
         _previousTime = time;
@@ -185,8 +189,10 @@ public partial class TimelinePlayer {
 
     private void ProcessMarkerCrossings(float prev, float curr, ref CallbackFailures failures)
     {
-        if (Timeline is null) return;
-        if (curr <= prev) return; // backward / no advance: no markers
+        if (Timeline is null)
+            return;
+        if (curr <= prev)
+            return; // backward / no advance: no markers
 
         // Lower bound is inclusive so a marker at the same time as the previous tick fires on
         // the first forward step. The fired-set guards against re-fire on subsequent ticks.
@@ -195,13 +201,11 @@ public partial class TimelinePlayer {
         for (int i = 0; i < markers.Count; i++)
         {
             var marker = markers[i];
-            if (marker.Time < prev || marker.Time > curr || !_firedMarkers.Add(i)) continue;
-            if (SuppressReplayEvents) continue;
-            var markerEvent = new TimelineMarkerEvent(
-                marker.Id,
-                marker.TypeId,
-                marker.BindingId,
-                marker.Payload);
+            if (marker.Time < prev || marker.Time > curr || !_firedMarkers.Add(i))
+                continue;
+            if (SuppressReplayEvents)
+                continue;
+            var markerEvent = new TimelineMarkerEvent(marker.Id, marker.TypeId, marker.BindingId, marker.Payload);
             try
             {
                 Marker?.Invoke(markerEvent);
@@ -210,7 +214,8 @@ public partial class TimelinePlayer {
             {
                 failures.Add(exception);
             }
-            if (!_markerHandlers.TryGetValue(marker.TypeId, out var handler)) continue;
+            if (!_markerHandlers.TryGetValue(marker.TypeId, out var handler))
+                continue;
             try
             {
                 handler.OnMarker(markerEvent);
@@ -224,24 +229,30 @@ public partial class TimelinePlayer {
 
     private void ProcessMethodCallClipCrossings(float prev, float curr, ref CallbackFailures failures)
     {
-        if (Timeline is null) return;
-        if (curr <= prev) return;
+        if (Timeline is null)
+            return;
+        if (curr <= prev)
+            return;
 
         for (int trackIndex = 0; trackIndex < Timeline.Tracks.Count; trackIndex++)
         {
             var track = Timeline.Tracks[trackIndex];
-            if (track.Muted) continue;
+            if (track.Muted)
+                continue;
             var clips = track.Clips;
             for (int clipIndex = 0; clipIndex < clips.Count; clipIndex++)
             {
                 var clip = clips[clipIndex];
-                if (clip.Duration > 0f) continue;
+                if (clip.Duration > 0f)
+                    continue;
                 // Same inclusive-lower / inclusive-upper rule as markers so clips at t=0
                 // fire on the first forward tick. Fired-set guards against re-fire.
-                if (clip.StartTime < prev || clip.StartTime > curr) continue;
+                if (clip.StartTime < prev || clip.StartTime > curr)
+                    continue;
 
                 long key = ClipKey(trackIndex, clipIndex);
-                if (_firedMethodCallClips.Contains(key)) continue;
+                if (_firedMethodCallClips.Contains(key))
+                    continue;
                 if (SuppressReplayEvents)
                 {
                     _firedMethodCallClips.Add(key);
@@ -267,12 +278,14 @@ public partial class TimelinePlayer {
 
     private void EvaluateValueTracks(float timelineTime, ref CallbackFailures failures)
     {
-        if (Timeline is null) return;
+        if (Timeline is null)
+            return;
 
         for (int i = 0; i < Timeline.Tracks.Count; i++)
         {
             var track = Timeline.Tracks[i];
-            if (track.Muted) continue;
+            if (track.Muted)
+                continue;
             try
             {
                 EvaluateTrack(i, track, timelineTime);
@@ -290,7 +303,8 @@ public partial class TimelinePlayer {
         // the sampler maps its local and normalized time and gives it full weight there.
         var active = TimelineSampler.FindActiveClips(track, timelineTime);
         var primary = active.Primary ?? TimelineSampler.FindExtrapolatingClip(track, timelineTime);
-        if (primary is null) return;
+        if (primary is null)
+            return;
 
         var binder = RequireBinder(trackIndex, track);
         if (binder is ITimelineContextTrackBinder contextBinder)
@@ -320,7 +334,8 @@ public partial class TimelinePlayer {
         bool posted = TryPostClipToBlendPool(targetEntity, binder, primary, timelineTime);
         if (active.Secondary is not null)
             posted |= TryPostClipToBlendPool(targetEntity, binder, active.Secondary, timelineTime);
-        if (posted) return;
+        if (posted)
+            return;
 
         // Tracks that don't participate in blending (activation, method call, audio, the
         // animation override) fall through to direct binder dispatch on the primary clip.
@@ -331,21 +346,26 @@ public partial class TimelinePlayer {
 
     private ITrackBinder RequireBinder(int trackIndex, TimelineTrack track)
     {
-        if (_binders[trackIndex] is { } binder) return binder;
+        if (_binders[trackIndex] is { } binder)
+            return binder;
         throw new InvalidOperationException(
-            $"timeline track '{track.Name}' has no binder for TrackTypeId {track.TypeId.Value}");
+            $"timeline track '{track.Name}' has no binder for TrackTypeId {track.TypeId.Value}"
+        );
     }
 
     private EntityRef ResolveRequiredTargetEntity(TimelineTrack track)
     {
-        if (ResolveTargetEntity(track) is EntityRef entity) return entity;
+        if (ResolveTargetEntity(track) is EntityRef entity)
+            return entity;
         throw new InvalidOperationException(
-            $"timeline track '{track.Id}' binding '{track.BindingId}' could not be resolved");
+            $"timeline track '{track.Id}' binding '{track.BindingId}' could not be resolved"
+        );
     }
 
     private EntityRef? ResolveTargetEntity(TimelineTrack track)
     {
-        if (Bindings is null) return null;
+        if (Bindings is null)
+            return null;
         return Bindings.TryGetEntity(track.BindingId, out var entity) ? entity : null;
     }
 
@@ -358,17 +378,29 @@ public partial class TimelinePlayer {
         return new TimelineEvaluationContext(this, Timeline, Bindings, track, timelineTime);
     }
 
-    private bool TryPostClipToBlendPool(EntityRef targetEntity, ITrackBinder binder, TimelineClip clip, float timelineTime)
+    private bool TryPostClipToBlendPool(
+        EntityRef targetEntity,
+        ITrackBinder binder,
+        TimelineClip clip,
+        float timelineTime
+    )
     {
         // Handled by writing nothing: direct dispatch would sample the type's default.
-        if (clip is ITimelineCurveClip { IsEmpty: true }) return true;
+        if (clip is ITimelineCurveClip { IsEmpty: true })
+            return true;
 
         float local = TimelineSampler.ClipLocalTime(clip, timelineTime);
         float weight = TimelineSampler.ClipBlendWeight(clip, timelineTime) * _weight;
         return TryPostBlended(targetEntity, binder, clip, local, weight);
     }
 
-    private bool TryPostBlended(EntityRef targetEntity, ITrackBinder binder, TimelineClip clip, float localTime, float weight)
+    private bool TryPostBlended(
+        EntityRef targetEntity,
+        ITrackBinder binder,
+        TimelineClip clip,
+        float localTime,
+        float weight
+    )
     {
         switch (clip)
         {
@@ -376,42 +408,70 @@ public partial class TimelinePlayer {
                 when binder is ITrackBinder<System.Numerics.Vector3> vec3Binder:
                 if (ClaimProperty(targetEntity, vec3Binder, weight))
                     TimelineBlendCoordinator.PostVec3(
-                        targetEntity, vec3Binder.PropertyPath, vec3Clip.Curve.Sample(localTime), weight, vec3Binder);
+                        targetEntity,
+                        vec3Binder.PropertyPath,
+                        vec3Clip.Curve.Sample(localTime),
+                        weight,
+                        vec3Binder
+                    );
                 return true;
 
             case TimelineCurveClip<System.Numerics.Quaternion> quatClip
                 when binder is ITrackBinder<System.Numerics.Quaternion> quatBinder:
                 if (ClaimProperty(targetEntity, quatBinder, weight))
                     TimelineBlendCoordinator.PostQuaternion(
-                        targetEntity, quatBinder.PropertyPath, quatClip.Curve.Sample(localTime), weight, quatBinder);
+                        targetEntity,
+                        quatBinder.PropertyPath,
+                        quatClip.Curve.Sample(localTime),
+                        weight,
+                        quatBinder
+                    );
                 return true;
 
-            case TimelineCurveClip<float> floatClip
-                when binder is ITrackBinder<float> floatBinder:
+            case TimelineCurveClip<float> floatClip when binder is ITrackBinder<float> floatBinder:
                 if (ClaimProperty(targetEntity, floatBinder, weight))
                     TimelineBlendCoordinator.PostFloat(
-                        targetEntity, floatBinder.PropertyPath, floatClip.Curve.Sample(localTime), weight, floatBinder);
+                        targetEntity,
+                        floatBinder.PropertyPath,
+                        floatClip.Curve.Sample(localTime),
+                        weight,
+                        floatBinder
+                    );
                 return true;
 
             case TimelineCurveClip<System.Numerics.Vector2> vec2Clip
                 when binder is ITrackBinder<System.Numerics.Vector2> vec2Binder:
                 if (ClaimProperty(targetEntity, vec2Binder, weight))
                     TimelineBlendCoordinator.PostVec2(
-                        targetEntity, vec2Binder.PropertyPath, vec2Clip.Curve.Sample(localTime), weight, vec2Binder);
+                        targetEntity,
+                        vec2Binder.PropertyPath,
+                        vec2Clip.Curve.Sample(localTime),
+                        weight,
+                        vec2Binder
+                    );
                 return true;
 
             case TimelineCurveClip<System.Numerics.Vector4> vec4Clip
                 when binder is ITrackBinder<System.Numerics.Vector4> vec4Binder:
                 if (ClaimProperty(targetEntity, vec4Binder, weight))
                     TimelineBlendCoordinator.PostVec4(
-                        targetEntity, vec4Binder.PropertyPath, vec4Clip.Curve.Sample(localTime), weight, vec4Binder);
+                        targetEntity,
+                        vec4Binder.PropertyPath,
+                        vec4Clip.Curve.Sample(localTime),
+                        weight,
+                        vec4Binder
+                    );
                 return true;
 
-            case TimelineCurveClip<Color> colorClip
-                when binder is ITrackBinder<Color> colorBinder:
+            case TimelineCurveClip<Color> colorClip when binder is ITrackBinder<Color> colorBinder:
                 if (ClaimProperty(targetEntity, colorBinder, weight))
                     TimelineBlendCoordinator.PostColor(
-                        targetEntity, colorBinder.PropertyPath, colorClip.Curve.Sample(localTime), weight, colorBinder);
+                        targetEntity,
+                        colorBinder.PropertyPath,
+                        colorClip.Curve.Sample(localTime),
+                        weight,
+                        colorBinder
+                    );
                 return true;
 
             default:

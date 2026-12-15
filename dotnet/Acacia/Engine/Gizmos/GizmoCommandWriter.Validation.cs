@@ -34,7 +34,10 @@ internal sealed partial class GizmoCommandWriter
     {
         if ((uint)count > MaxCommandElements)
             throw new ArgumentOutOfRangeException(
-                name, count, $"{name} element count must not exceed {MaxCommandElements}.");
+                name,
+                count,
+                $"{name} element count must not exceed {MaxCommandElements}."
+            );
     }
 
     private static void RequirePlane(AcaciaPlane plane, string name)

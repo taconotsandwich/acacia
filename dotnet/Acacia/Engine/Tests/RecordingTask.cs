@@ -21,7 +21,8 @@ public sealed class RecordingTask : BehaviorTask<RecordingTask.Config>
         bool Loop = true,
         TaskFixtureMode Mode = TaskFixtureMode.Fast,
         TaskFixtureSlot Slot = default,
-        AssetRef<BehaviorGraphAsset> Graph = default);
+        AssetRef<BehaviorGraphAsset> Graph = default
+    );
 
     protected override void Enter(BehaviorTaskContext context)
     {

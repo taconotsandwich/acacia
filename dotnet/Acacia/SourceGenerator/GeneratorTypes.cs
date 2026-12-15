@@ -18,7 +18,8 @@ namespace Acacia.SourceGenerator
         internal static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
             globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Included,
             typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
-            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
+            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters
+        );
 
         /// <summary>
         /// The CLR name without <c>global::</c>: <c>System.Single</c>,
@@ -85,7 +86,12 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static void AppendArgumentNames(List<string> names, string prefix, List<List<string>> arguments, int index)
+        private static void AppendArgumentNames(
+            List<string> names,
+            string prefix,
+            List<List<string>> arguments,
+            int index
+        )
         {
             foreach (string argument in arguments[index])
             {
@@ -101,14 +107,17 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attribute in symbol.GetAttributes())
             {
-                if (!IsExactEngineType(attribute.AttributeClass, "FormerlyNamedAttribute") ||
-                    attribute.ConstructorArguments.Length != 1 ||
-                    attribute.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+                if (
+                    !IsExactEngineType(attribute.AttributeClass, "FormerlyNamedAttribute")
+                    || attribute.ConstructorArguments.Length != 1
+                    || attribute.ConstructorArguments[0].Kind != TypedConstantKind.Array
+                )
                 {
                     continue;
                 }
-                return attribute.ConstructorArguments[0].Values
-                    .Select(value => value.Value as string)
+                return attribute
+                    .ConstructorArguments[0]
+                    .Values.Select(value => value.Value as string)
                     .Where(name => !string.IsNullOrEmpty(name))
                     .Select(name => name!)
                     .ToArray();
@@ -123,9 +132,11 @@ namespace Acacia.SourceGenerator
         {
             foreach (AttributeData attribute in type.OriginalDefinition.GetAttributes())
             {
-                if (IsExactEngineType(attribute.AttributeClass, "VersionAttribute") &&
-                    attribute.ConstructorArguments.Length == 1 &&
-                    attribute.ConstructorArguments[0].Value is int version)
+                if (
+                    IsExactEngineType(attribute.AttributeClass, "VersionAttribute")
+                    && attribute.ConstructorArguments.Length == 1
+                    && attribute.ConstructorArguments[0].Value is int version
+                )
                 {
                     return version;
                 }
@@ -190,11 +201,16 @@ namespace Acacia.SourceGenerator
         /// <paramref name="containingNamespace"/> by the assembly <paramref name="assemblyName"/>,
         /// so a type from another assembly that reuses the name does not match.
         /// </summary>
-        internal static bool IsDefinedType(INamedTypeSymbol? symbol, string assemblyName, string containingNamespace, string name) =>
-            symbol != null &&
-            symbol.Name == name &&
-            symbol.ContainingNamespace?.ToDisplayString() == containingNamespace &&
-            symbol.ContainingAssembly?.Name == assemblyName;
+        internal static bool IsDefinedType(
+            INamedTypeSymbol? symbol,
+            string assemblyName,
+            string containingNamespace,
+            string name
+        ) =>
+            symbol != null
+            && symbol.Name == name
+            && symbol.ContainingNamespace?.ToDisplayString() == containingNamespace
+            && symbol.ContainingAssembly?.Name == assemblyName;
 
         /// <summary>
         /// True when <paramref name="symbol"/> is the type <paramref name="name"/> declared in
@@ -214,13 +230,22 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static bool IsCoreLibraryType(INamedTypeSymbol? symbol, string containingNamespace, string name)
         {
-            if (symbol == null || symbol.Name != name ||
-                symbol.ContainingNamespace?.ToDisplayString() != containingNamespace)
+            if (
+                symbol == null
+                || symbol.Name != name
+                || symbol.ContainingNamespace?.ToDisplayString() != containingNamespace
+            )
             {
                 return false;
             }
             string? assembly = symbol.ContainingAssembly?.Name;
-            return assembly is "System.Private.CoreLib" or "System.Runtime" or "System.Collections" or "System.Numerics.Vectors" or "mscorlib" or "netstandard";
+            return assembly
+                is "System.Private.CoreLib"
+                    or "System.Runtime"
+                    or "System.Collections"
+                    or "System.Numerics.Vectors"
+                    or "mscorlib"
+                    or "netstandard";
         }
 
         /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>
@@ -265,8 +290,10 @@ namespace Acacia.SourceGenerator
                 return true;
             foreach (IMethodSymbol constructor in type.InstanceConstructors)
             {
-                if (constructor.Parameters.Length == 0 &&
-                    compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly))
+                if (
+                    constructor.Parameters.Length == 0
+                    && compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly)
+                )
                 {
                     return true;
                 }
@@ -319,10 +346,7 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>True for <c>System.Collections.Generic.Dictionary&lt;TKey, TValue&gt;</c>, with its key and value types.</summary>
-        internal static bool IsDictionaryType(
-            ITypeSymbol type,
-            out ITypeSymbol? keyType,
-            out ITypeSymbol? valueType)
+        internal static bool IsDictionaryType(ITypeSymbol type, out ITypeSymbol? keyType, out ITypeSymbol? valueType)
         {
             INamedTypeSymbol? dictionary = CoreCollection(type, "Dictionary", 2);
             keyType = dictionary?.TypeArguments[0];
@@ -339,10 +363,10 @@ namespace Acacia.SourceGenerator
         }
 
         private static INamedTypeSymbol? CoreCollection(ITypeSymbol type, string name, int arity) =>
-            type is INamedTypeSymbol named &&
-            named.IsGenericType &&
-            named.TypeArguments.Length == arity &&
-            IsCoreLibraryType(named.OriginalDefinition, "System.Collections.Generic", name)
+            type is INamedTypeSymbol named
+            && named.IsGenericType
+            && named.TypeArguments.Length == arity
+            && IsCoreLibraryType(named.OriginalDefinition, "System.Collections.Generic", name)
                 ? named
                 : null;
     }

@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptDispatchControlRecord(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptDispatchControlRecord(
     uint EntriesOffset,
     uint EntryCount,
     ulong DispatchSerial,
-    ulong ContextEntityBits);
+    ulong ContextEntityBits
+);

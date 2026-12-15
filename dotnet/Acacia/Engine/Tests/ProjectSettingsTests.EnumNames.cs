@@ -12,12 +12,13 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://player",
-            "type = \"PlayerSettingsAsset\"\n" +
-            "fullscreen_mode = \"borderless\"\n" +
-            "frame_update_mode = \"on_demand\"\n" +
-            "frame_render_mode = \"on_demand\"\n" +
-            "color_space = \"gamma\"\n" +
-            "default_cursor_lock_mode = \"confined\"\n");
+            "type = \"PlayerSettingsAsset\"\n"
+                + "fullscreen_mode = \"borderless\"\n"
+                + "frame_update_mode = \"on_demand\"\n"
+                + "frame_render_mode = \"on_demand\"\n"
+                + "color_space = \"gamma\"\n"
+                + "default_cursor_lock_mode = \"confined\"\n"
+        );
 
         var player = ProjectSettings.Get<PlayerSettingsAsset>();
 
@@ -34,10 +35,12 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://physics",
-            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\"");
+            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\""
+        );
         LoadDataAsset(
             "settings://physics2d",
-            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2");
+            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2"
+        );
 
         Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3DAsset>().friction_combine);
         Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3DAsset>().restitution_combine);
@@ -52,11 +55,11 @@ public partial class ProjectSettingsTests
     public void PhysicsSettings_RejectUnknownCombineNames(string value)
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode(
-            $"type = \"PhysicsSettings3DAsset\"\nfriction_combine = {value}");
+        var payload = TestDataPayload.Encode($"type = \"PhysicsSettings3DAsset\"\nfriction_combine = {value}");
 
         TreeValueException error = Assert.Throws<TreeValueException>(() =>
-            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
+            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)
+        );
         Assert.Equal("friction_combine", error.Path);
     }
 
@@ -64,20 +67,24 @@ public partial class ProjectSettingsTests
     public void PhysicsSettings_RejectCombineValuesOutsideTheEnumStorage()
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode(
-            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 300");
+        var payload = TestDataPayload.Encode("type = \"PhysicsSettings3DAsset\"\nfriction_combine = 300");
 
         Assert.Equal(
             "friction_combine: 300 is not a declared CombineMode value.",
-            Assert.Throws<TreeValueException>(() =>
-                DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)).Message);
+            Assert
+                .Throws<TreeValueException>(() =>
+                    DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)
+                )
+                .Message
+        );
     }
 
     [Fact]
     public void ScaffoldSettingsFiles_LoadIntoTheirManagedSettingsTypes()
     {
         string scaffold = LocateScaffoldData();
-        var settingsTypes = typeof(ProjectSettings).Assembly.GetTypes()
+        var settingsTypes = typeof(ProjectSettings)
+            .Assembly.GetTypes()
             .Where(type => type.GetCustomAttribute<ProjectSettingsAttribute>() != null)
             .ToDictionary(type => type.Name, StringComparer.Ordinal);
         var loaded = new List<string>();
@@ -91,7 +98,8 @@ public partial class ProjectSettingsTests
             var (typeName, _) = BinaryValueReader.Parse(payload);
             Assert.True(
                 settingsTypes.TryGetValue(typeName, out Type? settingsType),
-                $"{Path.GetFileName(path)} names {typeName}, which is not a managed settings type.");
+                $"{Path.GetFileName(path)} names {typeName}, which is not a managed settings type."
+            );
 
             DataBridge.ClearCache();
             var assetId = AssetId.New();
@@ -109,8 +117,7 @@ public partial class ProjectSettingsTests
     {
         for (DirectoryInfo? cursor = new(AppContext.BaseDirectory); cursor != null; cursor = cursor.Parent)
         {
-            string candidate = Path.Combine(
-                cursor.FullName, "crates", "acacia-project", "src", "scaffold", "data");
+            string candidate = Path.Combine(cursor.FullName, "crates", "acacia-project", "src", "scaffold", "data");
             if (Directory.Exists(candidate))
                 return candidate;
         }

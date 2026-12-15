@@ -8,7 +8,8 @@ public sealed class TweenIdentityTests
     [Fact]
     public async Task IdentityIsSharedByHandlesSnapshotsObserversAndWaiters()
     {
-        if (!NativeFfiFixture.IsAvailable("tween identities", "acacia_tween_clip_play", "acacia_test_world_install")) return;
+        if (!NativeFfiFixture.IsAvailable("tween identities", "acacia_tween_clip_play", "acacia_test_world_install"))
+            return;
         Assert.Equal(TweenId.Invalid, TweenHandle.Invalid.Id);
         Assert.False(default(TweenId).IsValid);
         var identities = new HashSet<TweenId>();
@@ -30,15 +31,25 @@ public sealed class TweenIdentityTests
                     TweenId observed = default;
                     handle.OnTerminated(result => observed = result.Id);
                     var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
-                    if (cycle == 1) TweenPlugin.Reset();
-                    else { handle.Complete(); TweenPlugin.DrainCompletions(); }
+                    if (cycle == 1)
+                        TweenPlugin.Reset();
+                    else
+                    {
+                        handle.Complete();
+                        TweenPlugin.DrainCompletions();
+                    }
                     Assert.Equal(id, observed);
                     Assert.Equal(id, (await wait)!.Value.Id);
                     retained.Add((handle, id));
                 }
             }
-            finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+            finally
+            {
+                TweenPlugin.Reset();
+                Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+            }
         }
-        foreach (var (handle, id) in retained) Assert.Equal(id, handle.Id);
+        foreach (var (handle, id) in retained)
+            Assert.Equal(id, handle.Id);
     }
 }

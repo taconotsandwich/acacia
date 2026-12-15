@@ -9,7 +9,6 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -18,31 +17,43 @@ public sealed partial class EditorApiSurfaceTests
         var assembly = engine ? typeof(EditorDeclarationTable).Assembly : typeof(DeclaredTool).Assembly;
         var table = EditorDeclarationTable.Read(assembly, null)!;
         table.Tool(
-            new EditorToolDescriptor("acacia.tests.builtin-icon", "Shape", EditorTargetDimensions.D2, "builtin:shape-edit", 0),
-            () => new UndeclaredTool());
+            new EditorToolDescriptor(
+                "acacia.tests.builtin-icon",
+                "Shape",
+                EditorTargetDimensions.D2,
+                "builtin:shape-edit",
+                0
+            ),
+            () => new UndeclaredTool()
+        );
         using var scope = EditorApi.InstallNativeHost(new RecordingTransport());
         if (engine)
         {
             table.Register();
-            Assert.Equal("builtin:shape-edit",
-                Assert.Single(EditorTools.GetRegisteredTools(), tool => tool.Id == "acacia.tests.builtin-icon").Icon);
+            Assert.Equal(
+                "builtin:shape-edit",
+                Assert.Single(EditorTools.GetRegisteredTools(), tool => tool.Id == "acacia.tests.builtin-icon").Icon
+            );
         }
         else
         {
             Assert.Contains("assets/", Assert.Throws<ArgumentException>(() => table.Register()).Message);
         }
     }
+
     [Fact]
     public void ToolDrawContext_WritesEachShapeAndMeasuresPixels()
     {
         // Scale 2 then move half a unit along x, column-major as the native editor sends it.
-        var (viewProjection, size) = ToolDrawContext.ReadView(Encoding.UTF8.GetBytes(
-            """{"viewProjection":[2,0,0,0,0,2,0,0,0,0,1,0,0.5,0,0,1],"size":[4,4]}"""));
+        var (viewProjection, size) = ToolDrawContext.ReadView(
+            Encoding.UTF8.GetBytes("""{"viewProjection":[2,0,0,0,0,2,0,0,0,0,1,0,0.5,0,0,1],"size":[4,4]}""")
+        );
         var draw = new ToolDrawContext(viewProjection, size);
         Assert.Equal(0.25f, draw.PixelsToWorld(Vector3.Zero), 5);
 
         var mesh = new Acacia.Engine.AssetRef<Acacia.Engine.Rendering.MeshAsset>(
-            Acacia.Engine.AssetId.Parse("00000000-0000-0000-0000-000000000007"));
+            Acacia.Engine.AssetId.Parse("00000000-0000-0000-0000-000000000007")
+        );
         draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, overlay: false);
         draw.WireBox(Vector3.Zero, Vector3.One, Color.Red);
         draw.Mesh(mesh, Matrix4x4.CreateTranslation(1f, 2f, 3f), Color.Red);
@@ -53,14 +64,15 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Throws<ArgumentException>(() => draw.Mesh(default, Matrix4x4.Identity, Color.Red));
 
         Assert.Equal(
-            "[" +
-            """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},""" +
-            """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},""" +
-            """{"kind":"mesh","mesh":"00000000-0000-0000-0000-000000000007","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},""" +
-            """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},""" +
-            """{"kind":"screenDisc","at":[0,0,0],"pixels":6,"color":[1,0,0,1]}""" +
-            "]",
-            Encoding.UTF8.GetString(draw.ToBytes()));
+            "["
+                + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},"""
+                + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},"""
+                + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-000000000007","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
+                + """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},"""
+                + """{"kind":"screenDisc","at":[0,0,0],"pixels":6,"color":[1,0,0,1]}"""
+                + "]",
+            Encoding.UTF8.GetString(draw.ToBytes())
+        );
     }
 
     [Fact]
@@ -86,7 +98,8 @@ public sealed partial class EditorApiSurfaceTests
     public void StartupSession_DeclaresToolsFromTheGeneratedTable()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(DeclaredTool).Assembly.Location });
+            new[] { typeof(DeclaredTool).Assembly.Location }
+        );
 
         var tool = Assert.Single(session.Declarations.Tools, tool => tool.Id == DeclaredTool.Id);
         Assert.Equal("Declared", tool.DisplayName);
@@ -109,9 +122,9 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(
             new object?[] { DeclaredTool.Id, "move" },
-            host.Calls
-                .Where(call => call.Api == EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE)
-                .Select(call => call.Arguments["tool"]));
+            host.Calls.Where(call => call.Api == EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE)
+                .Select(call => call.Arguments["tool"])
+        );
     }
 
     [Fact]
@@ -119,19 +132,24 @@ public sealed partial class EditorApiSurfaceTests
     {
         var log = new List<string>();
         var tools = new EditorToolHost();
-        tools.Enable(new[]
-        {
-            Entry("a", () => new LoggingTool("a", log)),
-            Entry("b", () => new LoggingTool("b", log) { Available = false }),
-            Entry("throws", () => new LoggingTool("throws", log) { ThrowOnActivated = true }),
-            Entry("broken", () => throw new InvalidOperationException("broken tool")),
-        });
+        tools.Enable(
+            new[]
+            {
+                Entry("a", () => new LoggingTool("a", log)),
+                Entry("b", () => new LoggingTool("b", log) { Available = false }),
+                Entry("throws", () => new LoggingTool("throws", log) { ThrowOnActivated = true }),
+                Entry("broken", () => throw new InvalidOperationException("broken tool")),
+            }
+        );
         var down = new ToolPointerEvent(
             ToolPointerPhase.Down,
             ToolPointerButton.Primary,
             ToolModifiers.Shift,
             Vector2.One,
-            new Ray(Vector3.Zero, Vector3.UnitZ), Matrix4x4.Identity, new Vector2(256));
+            new Ray(Vector3.Zero, Vector3.UnitZ),
+            Matrix4x4.Identity,
+            new Vector2(256)
+        );
 
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
         Assert.True(tools.Activate("a"));
@@ -142,7 +160,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ToolResponse.Ignored, tools.Key("9999", true, ToolModifiers.None));
         Assert.Equal(
             """[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}]""",
-            Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One)));
+            Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One))
+        );
 
         Assert.False(tools.Activate("b"));
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
@@ -159,15 +178,30 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(
             new[]
             {
-                "a:enable", "b:enable", "throws:enable",
-                "a:available", "a:activated", "a:Down:Shift", "a:key:Space:True", "a:draw", "a:deactivated",
+                "a:enable",
+                "b:enable",
+                "throws:enable",
+                "a:available",
+                "a:activated",
+                "a:Down:Shift",
+                "a:key:Space:True",
+                "a:draw",
+                "a:deactivated",
                 "b:available",
-                "throws:available", "throws:activated",
-                "a:available", "a:activated", "a:deactivated",
-                "a:available", "a:activated", "a:deactivated",
-                "a:disable", "b:disable", "throws:disable",
+                "throws:available",
+                "throws:activated",
+                "a:available",
+                "a:activated",
+                "a:deactivated",
+                "a:available",
+                "a:activated",
+                "a:deactivated",
+                "a:disable",
+                "b:disable",
+                "throws:disable",
             },
-            log);
+            log
+        );
     }
 
     private static EditorToolEntry Entry(string id, Func<EditorTool> create) =>

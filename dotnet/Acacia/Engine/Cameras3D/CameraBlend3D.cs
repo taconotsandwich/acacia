@@ -24,7 +24,8 @@ public sealed class CameraBlend3D
         CameraState3D.Default,
         CinemachineGuards.RequireCameraState3D,
         StatesEqual,
-        CameraState3D.Lerp);
+        CameraState3D.Lerp
+    );
 
     internal CameraBlendCore<CameraState3D> Core => _core;
 

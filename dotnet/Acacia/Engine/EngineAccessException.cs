@@ -47,7 +47,8 @@ public sealed class EngineAccessException : Exception
         ulong entityBits,
         string? scriptTypeName,
         ulong scriptTypeId,
-        string message)
+        string message
+    )
         : base(message)
     {
         Violation = violation;
@@ -64,11 +65,9 @@ public sealed class EngineAccessException : Exception
     {
         string typeName = scriptType.FullName ?? scriptType.Name;
         string message =
-            $"Script '{typeName}' touched engine field storage from a thread that is not the " +
-            "engine's script thread. Engine state may only be accessed during script callbacks " +
-            "on the engine thread.";
-        return new EngineAccessException(
-            EngineAccessViolation.OffThread, entityBits, typeName, scriptTypeId, message);
+            $"Script '{typeName}' touched engine field storage from a thread that is not the "
+            + "engine's script thread. Engine state may only be accessed during script callbacks "
+            + "on the engine thread.";
+        return new EngineAccessException(EngineAccessViolation.OffThread, entityBits, typeName, scriptTypeId, message);
     }
-
 }

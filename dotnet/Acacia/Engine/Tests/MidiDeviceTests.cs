@@ -20,12 +20,20 @@ public class MidiDeviceTests
     [Fact]
     public void DeviceOpenValidatesMemoryBoundsAndNeedsAnAudioWorld()
     {
-        foreach (var options in new[] {
-            new MidiInputOptions { Capacity = 0 }, new MidiInputOptions { Capacity = 65_537 },
-            new MidiInputOptions { MaxMessageBytes = 2 }, new MidiInputOptions { MaxMessageBytes = 1_048_577 },
-            new MidiInputOptions { Capacity = 65_536, MaxMessageBytes = 1_048_576 },
-        }) Assert.Throws<ArgumentOutOfRangeException>(() => MidiInput.Open("missing", options));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MidiOutput.Open("missing", new MidiQueueOptions { MaxBytes = 0 }));
+        foreach (
+            var options in new[]
+            {
+                new MidiInputOptions { Capacity = 0 },
+                new MidiInputOptions { Capacity = 65_537 },
+                new MidiInputOptions { MaxMessageBytes = 2 },
+                new MidiInputOptions { MaxMessageBytes = 1_048_577 },
+                new MidiInputOptions { Capacity = 65_536, MaxMessageBytes = 1_048_576 },
+            }
+        )
+            Assert.Throws<ArgumentOutOfRangeException>(() => MidiInput.Open("missing", options));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MidiOutput.Open("missing", new MidiQueueOptions { MaxBytes = 0 })
+        );
         Assert.Throws<ArgumentException>(() => MidiInput.Open(""));
         Assert.Throws<ArgumentException>(() => MidiOutput.Open(""));
         Assert.Throws<InvalidOperationException>(() => MidiInput.Open("missing"));

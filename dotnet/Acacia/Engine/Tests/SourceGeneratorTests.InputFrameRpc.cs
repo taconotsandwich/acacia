@@ -4,11 +4,11 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
+using Acacia.Shared;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -47,11 +47,16 @@ namespace Game
     public void GameplayFrameIsAValidServerRpcParameter()
     {
         Compilation output = RunInputAndNetworkingGenerators(
-            FrameRpcScript, FixedStepAsset, out ImmutableArray<Diagnostic> diagnostics);
+            FrameRpcScript,
+            FixedStepAsset,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACASER001");
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         byte[] payload = GameplayFramePayload();
 
@@ -95,17 +100,27 @@ namespace Game
         // The frame's layout is part of the RPC's signature: peers whose
         // Gameplay maps differ disagree, while another map changes nothing.
         ulong signature = RpcSignature(output);
-        Compilation withMenu = RunInputAndNetworkingGenerators(FrameRpcScript, FixedStepAsset + """
+        Compilation withMenu = RunInputAndNetworkingGenerators(
+            FrameRpcScript,
+            FixedStepAsset
+                + """
 
 [maps.Menu.actions.Confirm]
 type = "Button"
-""", out _);
+""",
+            out _
+        );
         Assert.Equal(signature, RpcSignature(withMenu));
-        Compilation withCrouch = RunInputAndNetworkingGenerators(FrameRpcScript, FixedStepAsset + """
+        Compilation withCrouch = RunInputAndNetworkingGenerators(
+            FrameRpcScript,
+            FixedStepAsset
+                + """
 
 [maps.Gameplay.actions.Crouch]
 type = "Button"
-""", out _);
+""",
+            out _
+        );
         Assert.NotEqual(signature, RpcSignature(withCrouch));
     }
 
@@ -130,7 +145,10 @@ namespace Game
 """;
 
         Compilation output = RunInputAndNetworkingGenerators(
-            script, FixedStepAsset + "\n" + extraActions, out ImmutableArray<Diagnostic> diagnostics);
+            script,
+            FixedStepAsset + "\n" + extraActions,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
         Assert.Contains("Parameter 'frame' on '", unsupported.GetMessage(), StringComparison.Ordinal);
@@ -177,26 +195,34 @@ namespace Game
             "ServerFrameRpcTest",
             [CSharpSyntaxTree.ParseText(ServerFrameRpcScript, serverBuild, cancellationToken: cancellationToken)],
             [.. TrustedPlatformReferences.Framework, MetadataReference.CreateFromFile(enginePath)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
         Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator()],
             additionalTexts:
-                [new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset)],
+            [
+                new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset),
+            ],
             parseOptions: serverBuild,
-            optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
-            {
-                ["build_property.RootNamespace"] = "Demo",
-            }));
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(
+                new Dictionary<string, string> { ["build_property.RootNamespace"] = "Demo" }
+            )
+        );
         driver.RunGeneratorsAndUpdateCompilation(
-            compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, cancellationToken);
+            compilation,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics,
+            cancellationToken
+        );
 
         Assert.Empty(diagnostics);
         Assert.DoesNotContain(output.GetDiagnostics(cancellationToken), d => d.Severity != DiagnosticSeverity.Hidden);
         // The asset's name holds its frames alone: no user, maps, actions or handlers.
-        INamedTypeSymbol frames =
-            Assert.IsAssignableFrom<INamedTypeSymbol>(output.GetTypeByMetadataName("Demo.PlayerControls"));
+        INamedTypeSymbol frames = Assert.IsAssignableFrom<INamedTypeSymbol>(
+            output.GetTypeByMetadataName("Demo.PlayerControls")
+        );
         Assert.True(frames.IsStatic);
         Assert.Equal("GameplayFrame", Assert.Single(frames.GetMembers()).Name);
         // Client and server agree on the RPC, so a client's frame reaches the server.
@@ -204,16 +230,22 @@ namespace Game
         Assert.Equal(RpcSignature(client), RpcSignature(output));
 
         var load = new AssemblyLoadContext(
-            nameof(ServerBuildCompilesAndReceivesAFrameRpcWithoutTheControls), isCollectible: true);
+            nameof(ServerBuildCompilesAndReceivesAFrameRpcWithoutTheControls),
+            isCollectible: true
+        );
         try
         {
             load.LoadFromAssemblyPath(enginePath);
             Assembly assembly = load.LoadFromStream(new MemoryStream(EmitImage(output)));
             byte[] arguments = NetworkingIntegrationTests.RpcArguments(GameplayFramePayload());
-            object? received = assembly.GetType("Game.ServerHost", throwOnError: true)!.GetMethod("Receive")!
+            object? received = assembly
+                .GetType("Game.ServerHost", throwOnError: true)!
+                .GetMethod("Receive")!
                 .Invoke(null, [XxHash3.HashUtf8(FrameRpcPath), arguments]);
             Assert.Equal(
-                "300|0|InputButtonState(IsPressed: True, PressCount: 2, WasReleased: True)|<1, -0.5>|0.25", received);
+                "300|0|InputButtonState(IsPressed: True, PressCount: 2, WasReleased: True)|<1, -0.5>|0.25",
+                received
+            );
         }
         finally
         {
@@ -244,13 +276,15 @@ namespace Game
     private static Compilation RunInputAndNetworkingGenerators(
         string source,
         string asset,
-        out ImmutableArray<Diagnostic> generatorDiagnostics)
+        out ImmutableArray<Diagnostic> generatorDiagnostics
+    )
     {
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputFrameRpcTest",
             new[] { CSharpSyntaxTree.ParseText(source) },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["build_property.RootNamespace"] = "Demo",
@@ -258,8 +292,10 @@ namespace Game
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator() },
             additionalTexts: ImmutableArray.Create<AdditionalText>(
-                new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", asset)),
-            optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
+                new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", asset)
+            ),
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(options)
+        );
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out generatorDiagnostics);
         return output;
     }
@@ -267,11 +303,18 @@ namespace Game
     /// The signature the generated registration gives the frame RPC.
     private static ulong RpcSignature(Compilation output)
     {
-        string registration = Assert.Single(
-            output.SyntaxTrees, tree => tree.FilePath.EndsWith("NetworkRegistration.g.cs", StringComparison.Ordinal)).ToString();
+        string registration = Assert
+            .Single(output.SyntaxTrees, tree =>
+                tree.FilePath.EndsWith("NetworkRegistration.g.cs", StringComparison.Ordinal)
+            )
+            .ToString();
         string prefix = $"new(0x{XxHash3.HashUtf8(FrameRpcPath):X16}UL, 0x";
         int start = registration.IndexOf(prefix, StringComparison.Ordinal);
         Assert.True(start >= 0, registration);
-        return ulong.Parse(registration.AsSpan(start + prefix.Length, 16), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return ulong.Parse(
+            registration.AsSpan(start + prefix.Length, 16),
+            NumberStyles.HexNumber,
+            CultureInfo.InvariantCulture
+        );
     }
 }

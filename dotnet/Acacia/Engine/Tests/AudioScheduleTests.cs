@@ -20,7 +20,9 @@ public class AudioScheduleTests
         Assert.Equal((1u << 11) | (1u << 16), options.Flags);
         Assert.Throws<InvalidOperationException>(() => schedule.DspSample);
         Assert.Throws<InvalidOperationException>(() => schedule.Dispose());
-        Assert.Throws<ObjectDisposedException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time }));
+        Assert.Throws<ObjectDisposedException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = schedule.Time })
+        );
     }
 
     [Fact]
@@ -36,12 +38,16 @@ public class AudioScheduleTests
     public void QuantizedSchedulesRequireAValidGridAndRuntime()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.ScheduleQuantized(Quantization.Immediate));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioClock.ScheduleQuantized(Quantization.NextBeatMultiple(0)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => AudioClock.ScheduleQuantized(Quantization.NextNoteDivision(0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClock.ScheduleQuantized(Quantization.NextBeatMultiple(0))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClock.ScheduleQuantized(Quantization.NextNoteDivision(0))
+        );
         Assert.Throws<InvalidOperationException>(() => AudioClock.ScheduleQuantized(Quantization.NextBeat));
-        Assert.Throws<InvalidOperationException>(() => new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat }));
+        Assert.Throws<InvalidOperationException>(() =>
+            new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat })
+        );
         using var immediate = new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.Immediate });
         Assert.Equal(0u, immediate.Value.Flags);
     }
@@ -49,14 +55,17 @@ public class AudioScheduleTests
     [Fact]
     public void InvalidPlaybackOptionsFailBeforeAllocatingAQuantizedSchedule()
     {
-        foreach (AudioTimeStretchOptions stretch in new[] {
-            new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
-            new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
-            new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
-        })
-            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions {
-                Quantize = Quantization.NextBeat, TimeStretch = stretch,
-            }));
+        foreach (
+            AudioTimeStretchOptions stretch in new[]
+            {
+                new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
+                new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
+                new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
+            }
+        )
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new AudioPlayScope(new AudioPlayOptions { Quantize = Quantization.NextBeat, TimeStretch = stretch })
+            );
     }
 
     [Fact]

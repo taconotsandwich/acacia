@@ -9,9 +9,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public sealed class KeyTableTests
 {
-    private static bool IsAvailable => NativeFfiFixture.IsAvailable(
-        "input-key-table",
-        "acacia_input_test_key_name");
+    private static bool IsAvailable => NativeFfiFixture.IsAvailable("input-key-table", "acacia_input_test_key_name");
 
     [Fact]
     public void KeyEnumMatchesNativeKeyTable()

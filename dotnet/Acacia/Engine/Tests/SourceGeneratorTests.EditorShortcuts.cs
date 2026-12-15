@@ -20,14 +20,16 @@ public partial class SourceGeneratorTests
     public void ValidShortcutChord_EmitsDeclarations(string chord)
     {
         string literal = SymbolDisplay.FormatLiteral(chord, true);
-        EditorFixture fixture = RunEditorGenerator($$"""
+        EditorFixture fixture = RunEditorGenerator(
+            $$"""
             using Acacia.Editor;
             public static class Tools
             {
                 [Shortcut("tools.next", {{literal}})]
                 public static void Next() { }
             }
-            """);
+            """
+        );
 
         Assert.Empty(fixture.Errors);
         Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);

@@ -26,12 +26,16 @@ internal struct FfiLight2D
     public float ColorG;
     public float ColorB;
     public float Intensity;
+
     /// <summary>PointLight2D attenuation cutoff in world units.</summary>
     public float Radius;
+
     /// <summary>PointLight2D falloff exponent (1 = linear, 2 = quadratic).</summary>
     public float Falloff;
+
     /// <summary>DirectionalLight2D normalized direction X.</summary>
     public float DirectionX;
+
     /// <summary>DirectionalLight2D normalized direction Y.</summary>
     public float DirectionY;
 }

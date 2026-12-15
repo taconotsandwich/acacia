@@ -11,27 +11,39 @@ public sealed class LightmapDataAsset : Asset
     private readonly ushort[]? _rgba16Float;
     private readonly ulong _handle;
 
-    internal LightmapDataAsset(AssetId id, ulong handle) { Id = id; _handle = handle; }
+    internal LightmapDataAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _handle = handle;
+    }
 
     public LightmapDataAsset(uint width, uint height, ReadOnlySpan<ushort> rgba16Float)
     {
         int count = ChannelCount(width, height);
         if (rgba16Float.Length != count)
-            throw new ArgumentException("Texel length does not match the lighting data dimensions.", nameof(rgba16Float));
+            throw new ArgumentException(
+                "Texel length does not match the lighting data dimensions.",
+                nameof(rgba16Float)
+            );
         _dimensions = [width, height];
         _rgba16Float = rgba16Float.ToArray();
     }
 
     public (uint Width, uint Height) Size
     {
-        get { uint[] d = Dimensions; return (d[0], d[1]); }
+        get
+        {
+            uint[] d = Dimensions;
+            return (d[0], d[1]);
+        }
     }
 
     public unsafe ushort[] Rgba16Float
     {
         get
         {
-            if (_rgba16Float is not null) return (ushort[])_rgba16Float.Clone();
+            if (_rgba16Float is not null)
+                return (ushort[])_rgba16Float.Clone();
             uint[] dimensions = Dimensions;
             int count = ChannelCount(dimensions[0], dimensions[1]);
             var channels = new ushort[count];
@@ -49,7 +61,8 @@ public sealed class LightmapDataAsset : Asset
     {
         get
         {
-            if (_dimensions is not null) return _dimensions;
+            if (_dimensions is not null)
+                return _dimensions;
             var dimensions = new uint[2];
             fixed (uint* header = dimensions)
             {

@@ -9,17 +9,24 @@ public sealed class TestExecutionTests
     public void AssertionAfterSuspensionAndTeardownFailureAreBothRetained()
     {
         var resumed = new TaskCompletionSource();
-        var definition = Definition(() => new TestInvocation(async _ =>
-        {
-            await resumed.Task;
-            Expect.Equal(42, 41);
-        }, [], [_ => throw new InvalidOperationException("teardown failed")]));
+        var definition = Definition(() =>
+            new TestInvocation(
+                async _ =>
+                {
+                    await resumed.Task;
+                    Expect.Equal(42, 41);
+                },
+                [],
+                [_ => throw new InvalidOperationException("teardown failed")]
+            )
+        );
         var execution = new TestExecution(definition, Context());
         execution.Start();
         Assert.Equal("running", execution.Status);
         resumed.SetResult();
         Assert.Equal("failed", execution.Status);
-        Assert.Collection(execution.Failures,
+        Assert.Collection(
+            execution.Failures,
             failure =>
             {
                 Assert.Equal("assertion", failure.Kind);
@@ -28,17 +35,34 @@ public sealed class TestExecutionTests
                 Assert.EndsWith("TestExecutionTests.cs", failure.SourceFile);
                 Assert.True(failure.SourceLine > 0);
             },
-            failure => Assert.Equal("teardown", failure.Kind));
+            failure => Assert.Equal("teardown", failure.Kind)
+        );
     }
 
     [Fact]
     public void FailedSetupStillRunsTeardownWithoutEnteringBody()
     {
         var calls = new List<string>();
-        var execution = new TestExecution(Definition(() => new TestInvocation(
-            _ => { calls.Add("body"); return Task.CompletedTask; },
-            [_ => throw new InvalidOperationException("setup failed")],
-            [_ => { calls.Add("teardown"); return Task.CompletedTask; }])), Context());
+        var execution = new TestExecution(
+            Definition(() =>
+                new TestInvocation(
+                    _ =>
+                    {
+                        calls.Add("body");
+                        return Task.CompletedTask;
+                    },
+                    [_ => throw new InvalidOperationException("setup failed")],
+                    [
+                        _ =>
+                        {
+                            calls.Add("teardown");
+                            return Task.CompletedTask;
+                        },
+                    ]
+                )
+            ),
+            Context()
+        );
         execution.Start();
         Assert.Equal("failed", execution.Status);
         Assert.Equal(["teardown"], calls);
@@ -60,18 +84,29 @@ public sealed class TestExecutionTests
     public void FrameWaitResumesThroughTheProductionContinuationScheduler()
     {
         Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler.GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+        var tick = scheduler
+            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .CreateDelegate<Action>();
-        var clear = scheduler.GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+        var clear = scheduler
+            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .CreateDelegate<Action>();
         clear();
         try
         {
-            var execution = new TestExecution(Definition(() => new TestInvocation(async context =>
-            {
-                await context.Wait.Frames(2);
-                Expect.True(false, "Assertion after two engine frames.");
-            }, [], [])), Context());
+            var execution = new TestExecution(
+                Definition(() =>
+                    new TestInvocation(
+                        async context =>
+                        {
+                            await context.Wait.Frames(2);
+                            Expect.True(false, "Assertion after two engine frames.");
+                        },
+                        [],
+                        []
+                    )
+                ),
+                Context()
+            );
             execution.Start();
             tick();
             Assert.Equal("running", execution.Status);
@@ -79,7 +114,10 @@ public sealed class TestExecutionTests
             Assert.Equal("failed", execution.Status);
             Assert.Equal("Assertion after two engine frames.", Assert.Single(execution.Failures).Message);
         }
-        finally { clear(); }
+        finally
+        {
+            clear();
+        }
     }
 
     [Fact]
@@ -90,7 +128,15 @@ public sealed class TestExecutionTests
         {
             instanceCount++;
             int count = 0;
-            return new TestInvocation(_ => { Expect.Equal(1, ++count); return Task.CompletedTask; }, [], []);
+            return new TestInvocation(
+                _ =>
+                {
+                    Expect.Equal(1, ++count);
+                    return Task.CompletedTask;
+                },
+                [],
+                []
+            );
         });
         var first = new TestExecution(definition, Context());
         var second = new TestExecution(definition, Context());
@@ -105,17 +151,34 @@ public sealed class TestExecutionTests
     public void CancellationRunsAsynchronousTeardownWithoutWaitingForTheAbandonedBody()
     {
         Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler.GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.CreateDelegate<Action>();
-        var clear = scheduler.GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.CreateDelegate<Action>();
+        var tick = scheduler
+            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Action>();
+        var clear = scheduler
+            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Action>();
         using var cancellation = new CancellationTokenSource();
         int teardownCount = 0;
         var context = new TestContext(_ => throw new InvalidOperationException(), () => (0UL, 0UL), cancellation.Token);
         clear();
         try
         {
-            var execution = new TestExecution(Definition(() => new TestInvocation(
-                async test => await test.Wait.Frames(5), [],
-                [async test => { await test.Wait.Frames(1); teardownCount++; }])), context);
+            var execution = new TestExecution(
+                Definition(() =>
+                    new TestInvocation(
+                        async test => await test.Wait.Frames(5),
+                        [],
+                        [
+                            async test =>
+                            {
+                                await test.Wait.Frames(1);
+                                teardownCount++;
+                            },
+                        ]
+                    )
+                ),
+                context
+            );
             execution.Start();
             cancellation.Cancel();
             execution.Cancel();
@@ -125,26 +188,48 @@ public sealed class TestExecutionTests
             execution.Cancel();
             Assert.Equal(1, teardownCount);
         }
-        finally { clear(); }
+        finally
+        {
+            clear();
+        }
     }
 
     [Fact]
     public void CancellationStopsTokenlessBodyAwaitersWhileTeardownAdvancesFrames()
     {
         Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
-        var tick = scheduler.GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.CreateDelegate<Action>();
-        var clear = scheduler.GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.CreateDelegate<Action>();
+        var tick = scheduler
+            .GetMethod("Tick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Action>();
+        var clear = scheduler
+            .GetMethod("Clear", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Action>();
         int bodyMutations = 0;
         int teardownCount = 0;
         clear();
         try
         {
-            var execution = new TestExecution(Definition(() => new TestInvocation(async _ =>
-            {
-                await Engine.Acacia.NextFrame();
-                await Engine.Acacia.NextFrame();
-                bodyMutations++;
-            }, [], [async test => { await test.Wait.Frames(2); teardownCount++; }])), Context());
+            var execution = new TestExecution(
+                Definition(() =>
+                    new TestInvocation(
+                        async _ =>
+                        {
+                            await Engine.Acacia.NextFrame();
+                            await Engine.Acacia.NextFrame();
+                            bodyMutations++;
+                        },
+                        [],
+                        [
+                            async test =>
+                            {
+                                await test.Wait.Frames(2);
+                                teardownCount++;
+                            },
+                        ]
+                    )
+                ),
+                Context()
+            );
             execution.Start();
             tick();
             execution.Cancel();
@@ -154,10 +239,15 @@ public sealed class TestExecutionTests
             Assert.Equal(0, bodyMutations);
             Assert.Equal(1, teardownCount);
         }
-        finally { clear(); }
+        finally
+        {
+            clear();
+        }
     }
 
-    internal static TestContext Context() => new(_ => throw new InvalidOperationException("No fixture node requested."), () => (3UL, 2UL));
-    internal static TestCaseDefinition Definition(Func<TestInvocation> create) => new(
-        new TestDescriptor("case", "case", "tests/Case.cs", 1, new TestOptions(), [], []), create);
+    internal static TestContext Context() =>
+        new(_ => throw new InvalidOperationException("No fixture node requested."), () => (3UL, 2UL));
+
+    internal static TestCaseDefinition Definition(Func<TestInvocation> create) =>
+        new(new TestDescriptor("case", "case", "tests/Case.cs", 1, new TestOptions(), [], []), create);
 }

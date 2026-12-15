@@ -59,18 +59,34 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunDataAssetGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunDataAssetGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
-        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement weapon = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal(
             new[] { "Value:f32", "Kept:i32" },
-            weapon.GetProperty("fields").EnumerateArray().Select(field =>
-                field.GetProperty("name").GetString() + ":" +
-                field.GetProperty("type").GetProperty("kind").GetString()));
-        GeneratorRunResult codecs = RunTreeCodecGenerator(source, out Compilation codecOutput, out ImmutableArray<Diagnostic> codecDiagnostics);
+            weapon
+                .GetProperty("fields")
+                .EnumerateArray()
+                .Select(field =>
+                    field.GetProperty("name").GetString()
+                    + ":"
+                    + field.GetProperty("type").GetProperty("kind").GetString()
+                )
+        );
+        GeneratorRunResult codecs = RunTreeCodecGenerator(
+            source,
+            out Compilation codecOutput,
+            out ImmutableArray<Diagnostic> codecDiagnostics
+        );
         AssertNoErrors(codecDiagnostics, codecOutput);
         string codec = Assert.Single(codecs.GeneratedSources).SourceText.ToString();
         Assert.Contains("((global::Game.BaseData)value).Kept", codec, StringComparison.Ordinal);
@@ -96,7 +112,8 @@ public partial class SourceGeneratorTests
             HiddenFieldLibrary,
             source,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
@@ -124,7 +141,8 @@ public partial class SourceGeneratorTests
             HiddenFieldLibrary,
             source,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         Assert.Equal(new[] { "Stats.Shown" }, EcsFieldNames(result, "fixedFields"));
@@ -146,7 +164,11 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunBehaviourGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunBehaviourGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         Assert.Equal(new[] { "Live" }, EcsFieldNames(result, "fixedFields"));
@@ -187,7 +209,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void FieldInclusion_WindowStateKeepsTheMostDerivedFieldOfEachName()
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Editor.Windows;
             using Acacia.Engine.Serialization;
 
@@ -211,14 +234,16 @@ public partial class SourceGeneratorTests
                     }
                 }
             }
-            """);
+            """
+        );
 
         Assert.Empty(fixture.Errors);
         fixture.Run(declared =>
         {
             Type pins = declared.Fixture.GetType("Probe.Pins", throwOnError: true)!;
-            Dictionary<string, object> table =
-                Serialization.BinaryValueReader.DecodeTable((byte[])pins.GetMethod("Save")!.Invoke(null, null)!);
+            Dictionary<string, object> table = Serialization.BinaryValueReader.DecodeTable(
+                (byte[])pins.GetMethod("Save")!.Invoke(null, null)!
+            );
             Assert.Equal(new[] { "Kept", "Value" }, table.Keys.ToArray());
             Assert.Equal(2L, table["Value"]);
         });
@@ -226,13 +251,13 @@ public partial class SourceGeneratorTests
 
     private static IEnumerable<string?> EcsFieldNames(GeneratorRunResult result, string section)
     {
-        string manifest = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string manifest = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement type = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
-        return type.GetProperty(section).EnumerateArray()
+        return type.GetProperty(section)
+            .EnumerateArray()
             .Select(field => field.GetProperty("name").GetString())
             .ToArray();
     }

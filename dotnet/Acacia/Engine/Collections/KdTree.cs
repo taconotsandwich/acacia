@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -12,14 +11,16 @@ namespace Acacia.Engine.Collections;
 /// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
 /// before crossing the FFI boundary).
 /// </typeparam>
-public sealed class KdTree<T> : IDisposable where T : unmanaged
+public sealed class KdTree<T> : IDisposable
+    where T : unmanaged
 {
     private readonly NativeCollectionHandle _handle;
 
     private KdTree(ulong handle, bool ownsHandle) =>
         _handle = new NativeCollectionHandle(
             handle,
-            ownsHandle ? static h => NativeMethods.acacia_collections_kd_tree_dispose(h) : null);
+            ownsHandle ? static h => NativeMethods.acacia_collections_kd_tree_dispose(h) : null
+        );
 
     internal static KdTree<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
@@ -38,8 +39,7 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             // Empty trees are valid; native side handles zero-count builds.
             if (count == 0)
             {
-                ulong emptyHandle = NativeMethods.acacia_collections_kd_tree_build(
-                    IntPtr.Zero, IntPtr.Zero, 0);
+                ulong emptyHandle = NativeMethods.acacia_collections_kd_tree_build(IntPtr.Zero, IntPtr.Zero, 0);
                 if (emptyHandle == 0)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
                 return new KdTree<T>(emptyHandle, ownsHandle: true);
@@ -52,7 +52,12 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             {
                 Vector3 p = points[i].Position;
                 RuntimeReferenceGuards.RequireFinite(p, $"{nameof(points)}[{i}].Position");
-                positions[i] = new Vec3 { X = p.X, Y = p.Y, Z = p.Z };
+                positions[i] = new Vec3
+                {
+                    X = p.X,
+                    Y = p.Y,
+                    Z = p.Z,
+                };
                 values[i] = ValueMarshal.PackValue(points[i].Value);
             }
 
@@ -60,7 +65,10 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             fixed (ulong* pValues = values)
             {
                 ulong handle = NativeMethods.acacia_collections_kd_tree_build(
-                    (IntPtr)pPositions, (IntPtr)pValues, count);
+                    (IntPtr)pPositions,
+                    (IntPtr)pValues,
+                    count
+                );
                 if (handle == 0)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
                 return new KdTree<T>(handle, ownsHandle: true);
@@ -69,21 +77,27 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     }
 
     /// <summary>Find the single nearest point to <paramref name="query"/>. Returns <c>null</c> when the tree is empty.</summary>
-    public NearestResult<T>? Nearest(Vector3 query) =>
-        _handle.WithHandle(nameof(KdTree<T>), raw =>
+    public NearestResult<T>? Nearest(Vector3 query) => _handle.WithHandle(nameof(KdTree<T>), raw =>
         {
             RuntimeReferenceGuards.RequireFinite(query, nameof(query));
             unsafe
             {
-                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                Vec3 ffiQuery = new()
+                {
+                    X = query.X,
+                    Y = query.Y,
+                    Z = query.Z,
+                };
                 FfiNearestResult ffi;
                 byte ok = NativeMethods.acacia_collections_kd_tree_nearest(raw, ffiQuery, (IntPtr)(&ffi));
-                if (ok == 0) return (NearestResult<T>?)null;
+                if (ok == 0)
+                    return (NearestResult<T>?)null;
 
                 return new NearestResult<T>(
                     ValueMarshal.UnpackValue<T>(ffi.Value),
                     new Vector3(ffi.Position.X, ffi.Position.Y, ffi.Position.Z),
-                    ffi.DistanceSq);
+                    ffi.DistanceSq
+                );
             }
         });
 
@@ -99,19 +113,23 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             RuntimeReferenceGuards.RequireFinite(query, nameof(query));
             if (k < 0)
                 throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
-            if (k == 0 || results.IsEmpty) return 0;
+            if (k == 0 || results.IsEmpty)
+                return 0;
 
             unsafe
             {
-                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                Vec3 ffiQuery = new()
+                {
+                    X = query.X,
+                    Y = query.Y,
+                    Z = query.Z,
+                };
                 int cap = Math.Min(k, results.Length);
-                Span<FfiNearestResult> scratch = cap <= 32
-                    ? stackalloc FfiNearestResult[cap]
-                    : new FfiNearestResult[cap];
+                Span<FfiNearestResult> scratch =
+                    cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
                 fixed (FfiNearestResult* p = scratch)
                 {
-                    int written = NativeMethods.acacia_collections_kd_tree_k_nearest(
-                        raw, ffiQuery, k, (IntPtr)p, cap);
+                    int written = NativeMethods.acacia_collections_kd_tree_k_nearest(raw, ffiQuery, k, (IntPtr)p, cap);
                     UnpackResults(scratch[..written], results[..written]);
                     return written;
                 }
@@ -119,7 +137,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
         }
         finally
         {
-            if (retained) _handle.DangerousRelease();
+            if (retained)
+                _handle.DangerousRelease();
         }
     }
 
@@ -134,19 +153,29 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
         {
             RuntimeReferenceGuards.RequireFinite(query, nameof(query));
             radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-            if (results.IsEmpty) return 0;
+            if (results.IsEmpty)
+                return 0;
 
             unsafe
             {
-                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                Vec3 ffiQuery = new()
+                {
+                    X = query.X,
+                    Y = query.Y,
+                    Z = query.Z,
+                };
                 int cap = results.Length;
-                Span<FfiNearestResult> scratch = cap <= 32
-                    ? stackalloc FfiNearestResult[cap]
-                    : new FfiNearestResult[cap];
+                Span<FfiNearestResult> scratch =
+                    cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
                 fixed (FfiNearestResult* p = scratch)
                 {
                     int written = NativeMethods.acacia_collections_kd_tree_within_radius(
-                        raw, ffiQuery, radius, (IntPtr)p, cap);
+                        raw,
+                        ffiQuery,
+                        radius,
+                        (IntPtr)p,
+                        cap
+                    );
                     UnpackResults(scratch[..written], results[..written]);
                     return written;
                 }
@@ -154,7 +183,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
         }
         finally
         {
-            if (retained) _handle.DangerousRelease();
+            if (retained)
+                _handle.DangerousRelease();
         }
     }
 
@@ -173,7 +203,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             destination[i] = new NearestResult<T>(
                 ValueMarshal.UnpackValue<T>(r.Value),
                 new Vector3(r.Position.X, r.Position.Y, r.Position.Z),
-                r.DistanceSq);
+                r.DistanceSq
+            );
         }
     }
 }

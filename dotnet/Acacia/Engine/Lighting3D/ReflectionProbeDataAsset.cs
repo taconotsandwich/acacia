@@ -11,13 +11,20 @@ public sealed class ReflectionProbeDataAsset : Asset
     private readonly ushort[]? _rgba16Float;
     private readonly ulong _handle;
 
-    internal ReflectionProbeDataAsset(AssetId id, ulong handle) { Id = id; _handle = handle; }
+    internal ReflectionProbeDataAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _handle = handle;
+    }
 
     public ReflectionProbeDataAsset(uint faceSize, uint mipCount, ReadOnlySpan<ushort> rgba16Float)
     {
         int count = ChannelCount(faceSize, mipCount);
         if (rgba16Float.Length != count)
-            throw new ArgumentException("Texel length does not match the lighting data dimensions.", nameof(rgba16Float));
+            throw new ArgumentException(
+                "Texel length does not match the lighting data dimensions.",
+                nameof(rgba16Float)
+            );
         _dimensions = [faceSize, mipCount];
         _rgba16Float = rgba16Float.ToArray();
     }
@@ -29,14 +36,18 @@ public sealed class ReflectionProbeDataAsset : Asset
     {
         get
         {
-            if (_rgba16Float is not null) return (ushort[])_rgba16Float.Clone();
+            if (_rgba16Float is not null)
+                return (ushort[])_rgba16Float.Clone();
             uint[] dimensions = Dimensions;
             int count = ChannelCount(dimensions[0], dimensions[1]);
             var channels = new ushort[count];
             fixed (uint* header = dimensions)
             fixed (ushort* values = channels)
             {
-                if (NativeMethods.acacia_reflection_probe_data_values(_handle, (IntPtr)header, (IntPtr)values, count) != count)
+                if (
+                    NativeMethods.acacia_reflection_probe_data_values(_handle, (IntPtr)header, (IntPtr)values, count)
+                    != count
+                )
                     throw new InvalidOperationException("Lighting data value buffer contract was violated.");
             }
             return channels;
@@ -47,7 +58,8 @@ public sealed class ReflectionProbeDataAsset : Asset
     {
         get
         {
-            if (_dimensions is not null) return _dimensions;
+            if (_dimensions is not null)
+                return _dimensions;
             var dimensions = new uint[2];
             fixed (uint* header = dimensions)
             {

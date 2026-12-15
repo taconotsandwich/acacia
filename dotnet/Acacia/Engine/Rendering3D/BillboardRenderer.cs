@@ -6,8 +6,8 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Renders a single camera-facing quad from the owning node transform.</summary>
 public sealed partial class BillboardRenderer : Renderer3D
 {
-    internal BillboardRenderer(EntityRef entity) : base(entity) { }
-
+    internal BillboardRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>
     /// The material drawn on the billboard quad. Assign an authored material asset by
@@ -44,7 +44,11 @@ public sealed partial class BillboardRenderer : Renderer3D
         set
         {
             if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || value.X < 0.0f || value.Y < 0.0f)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Billboard size must be finite and non-negative.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "Billboard size must be finite and non-negative."
+                );
             FfiBillboardRenderer data = ReadData();
             data.SizeX = value.X;
             data.SizeY = value.Y;
@@ -94,11 +98,16 @@ public sealed partial class BillboardRenderer : Renderer3D
             throw new InvalidOperationException(NativeErrors.Describe("Native BillboardRenderer call failed", status));
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native BillboardRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native BillboardRenderer {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 }

@@ -35,10 +35,20 @@ public sealed partial class EditorApiSurfaceTests
         EditorPluginBootstrap.EditorPluginStartupSession? next = null;
         try
         {
-            static ComponentEditorSection Section(EditorPluginBootstrap.EditorPluginStartupSession session, string node) =>
-                new($"lifecycle:{node}", node, [node], Assert.Single(
-                    session.Declarations.ComponentEditors,
-                    declaration => declaration.EditorType == typeof(InspectorGuiLifecycleEditor).FullName).ComponentType);
+            static ComponentEditorSection Section(
+                EditorPluginBootstrap.EditorPluginStartupSession session,
+                string node
+            ) =>
+                new(
+                    $"lifecycle:{node}",
+                    node,
+                    [node],
+                    Assert
+                        .Single(session.Declarations.ComponentEditors, declaration =>
+                            declaration.EditorType == typeof(InspectorGuiLifecycleEditor).FullName
+                        )
+                        .ComponentType
+                );
 
             first.Invoke(() =>
             {

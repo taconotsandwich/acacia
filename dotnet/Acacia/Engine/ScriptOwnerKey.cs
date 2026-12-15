@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptOwnerKey(
@@ -7,13 +6,15 @@ internal readonly record struct ScriptOwnerKey(
     ulong TypeId,
     ulong LayoutId,
     ulong TableOwnerId,
-    ulong ReferenceId) : IComparable<ScriptOwnerKey>
+    ulong ReferenceId
+) : IComparable<ScriptOwnerKey>
 {
     internal static ScriptOwnerKey ForScript(
         ulong entityBits,
         ulong scriptTypeId,
         ulong layoutId,
-        ulong attachmentIdentity)
+        ulong attachmentIdentity
+    )
     {
         if (entityBits == 0)
             throw new ArgumentOutOfRangeException(nameof(entityBits));
@@ -23,13 +24,7 @@ internal readonly record struct ScriptOwnerKey(
             throw new ArgumentOutOfRangeException(nameof(layoutId));
         if (attachmentIdentity == 0)
             throw new ArgumentOutOfRangeException(nameof(attachmentIdentity));
-        return new ScriptOwnerKey(
-            ScriptOwnerKind.Script,
-            entityBits,
-            scriptTypeId,
-            layoutId,
-            attachmentIdentity,
-            0);
+        return new ScriptOwnerKey(ScriptOwnerKind.Script, entityBits, scriptTypeId, layoutId, attachmentIdentity, 0);
     }
 
     internal static ScriptOwnerKey ForReference(ReferenceAttachment attachment)
@@ -42,7 +37,8 @@ internal readonly record struct ScriptOwnerKey(
             attachment.TypeId,
             attachment.LayoutId,
             attachment.TableOwnerId,
-            attachment.ReferenceId);
+            attachment.ReferenceId
+        );
     }
 
     internal void Validate()
@@ -55,8 +51,12 @@ internal readonly record struct ScriptOwnerKey(
                 throw new InvalidDataException("Script packet script-owner identity is not canonical.");
             return;
         }
-        if (Kind != ScriptOwnerKind.Reference || TableOwnerId == 0 || ReferenceId == 0 ||
-            ReferenceId > ReferenceAttachment.MaxReferenceId)
+        if (
+            Kind != ScriptOwnerKind.Reference
+            || TableOwnerId == 0
+            || ReferenceId == 0
+            || ReferenceId > ReferenceAttachment.MaxReferenceId
+        )
         {
             throw new InvalidDataException("Script packet reference-owner identity is not canonical.");
         }
@@ -65,13 +65,17 @@ internal readonly record struct ScriptOwnerKey(
     public int CompareTo(ScriptOwnerKey other)
     {
         int comparison = Kind.CompareTo(other.Kind);
-        if (comparison != 0) return comparison;
+        if (comparison != 0)
+            return comparison;
         comparison = EntityBits.CompareTo(other.EntityBits);
-        if (comparison != 0) return comparison;
+        if (comparison != 0)
+            return comparison;
         comparison = TypeId.CompareTo(other.TypeId);
-        if (comparison != 0) return comparison;
+        if (comparison != 0)
+            return comparison;
         comparison = LayoutId.CompareTo(other.LayoutId);
-        if (comparison != 0) return comparison;
+        if (comparison != 0)
+            return comparison;
         comparison = TableOwnerId.CompareTo(other.TableOwnerId);
         return comparison != 0 ? comparison : ReferenceId.CompareTo(other.ReferenceId);
     }

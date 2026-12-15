@@ -14,6 +14,7 @@ public sealed class ScriptCollectionCodecTests
     }
 
     private readonly record struct AggregateValue(int Number);
+
     private readonly record struct AggregateNodeValue(Node? Value);
 
     private readonly struct AggregateEqualityTrap : IEquatable<AggregateEqualityTrap>
@@ -26,8 +27,11 @@ public sealed class ScriptCollectionCodecTests
 
         internal int Serialized { get; }
         internal int Ignored { get; }
+
         public bool Equals(AggregateEqualityTrap other) => Ignored == other.Ignored;
+
         public override bool Equals(object? obj) => obj is AggregateEqualityTrap other && Equals(other);
+
         public override int GetHashCode() => Ignored;
     }
 
@@ -72,51 +76,57 @@ public sealed class ScriptCollectionCodecTests
     {
         System.Reflection.MethodInfo beginWrite = typeof(AcaciaScript).GetMethod(
             nameof(AcaciaScript.BeginAggregateWrite),
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
+        )!;
         System.Reflection.MethodInfo beginRead = typeof(AcaciaScript).GetMethod(
             nameof(AcaciaScript.BeginAggregateRead),
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
+        )!;
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            beginWrite.GetCustomAttributes(
-                    typeof(System.ComponentModel.EditorBrowsableAttribute),
-                    inherit: false)
+            beginWrite
+                .GetCustomAttributes(typeof(System.ComponentModel.EditorBrowsableAttribute), inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
-                .Single().State);
+                .Single()
+                .State
+        );
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            beginRead.GetCustomAttributes(
-                    typeof(System.ComponentModel.EditorBrowsableAttribute),
-                    inherit: false)
+            beginRead
+                .GetCustomAttributes(typeof(System.ComponentModel.EditorBrowsableAttribute), inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
-                .Single().State);
+                .Single()
+                .State
+        );
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AggregateFieldWriter).GetCustomAttributes(
-                    typeof(System.ComponentModel.EditorBrowsableAttribute),
-                    inherit: false)
+            typeof(AggregateFieldWriter)
+                .GetCustomAttributes(typeof(System.ComponentModel.EditorBrowsableAttribute), inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
-                .Single().State);
+                .Single()
+                .State
+        );
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AggregateFieldReader).GetCustomAttributes(
-                    typeof(System.ComponentModel.EditorBrowsableAttribute),
-                    inherit: false)
+            typeof(AggregateFieldReader)
+                .GetCustomAttributes(typeof(System.ComponentModel.EditorBrowsableAttribute), inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
-                .Single().State);
+                .Single()
+                .State
+        );
         Assert.DoesNotContain(
             typeof(ScriptReferenceRuntime).GetMethods(
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static),
-            method => method.Name.Contains("AggregateKey", StringComparison.Ordinal));
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
+            ),
+            method => method.Name.Contains("AggregateKey", StringComparison.Ordinal)
+        );
 
         AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
         writer.Write(0, -0.0f);
         writer.Write(0, float.NaN);
         writer.Write(13, "canonical");
         byte[] payload = writer.Finish();
-        Assert.Equal(
-            AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"),
-            payload);
+        Assert.Equal(AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"), payload);
 
         AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
         Assert.Equal(0.0f, reader.Read<float>(0));
@@ -134,8 +144,27 @@ public sealed class ScriptCollectionCodecTests
         byte[] encoded = codec.Encode(expected);
 
         Assert.Equal(
-            new byte[] { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff },
-            encoded);
+            new byte[]
+            {
+                0x00,
+                0x11,
+                0x22,
+                0x33,
+                0x44,
+                0x55,
+                0x66,
+                0x77,
+                0x88,
+                0x99,
+                0xaa,
+                0xbb,
+                0xcc,
+                0xdd,
+                0xee,
+                0xff,
+            },
+            encoded
+        );
         Assert.Equal(expected, codec.Decode(encoded));
     }
 
@@ -148,7 +177,8 @@ public sealed class ScriptCollectionCodecTests
             18,
             id => id == expected ? live : null!,
             value => ReferenceEquals(value, live) ? expected : Guid.Empty,
-            requireResolvedHashReferences: true);
+            requireResolvedHashReferences: true
+        );
 
         Assert.Same(live, codec.Decode(codec.Encode(live)));
         Assert.Throws<InvalidOperationException>(() => codec.Encode(new object()));
@@ -161,36 +191,37 @@ public sealed class ScriptCollectionCodecTests
     {
         Assert.Equal(
             FloatBytes(1.0f, 2.0f),
-            ScriptCollectionCodec<Vector2>.CreateValue(8).Encode(new Vector2(1.0f, 2.0f)));
+            ScriptCollectionCodec<Vector2>.CreateValue(8).Encode(new Vector2(1.0f, 2.0f))
+        );
         Assert.Equal(
             FloatBytes(1.0f, 2.0f, 3.0f),
-            ScriptCollectionCodec<Vector3>.CreateValue(9).Encode(new Vector3(1.0f, 2.0f, 3.0f)));
+            ScriptCollectionCodec<Vector3>.CreateValue(9).Encode(new Vector3(1.0f, 2.0f, 3.0f))
+        );
         Assert.Equal(
             FloatBytes(1.0f, 2.0f, 3.0f, 4.0f),
-            ScriptCollectionCodec<Vector4>.CreateValue(10).Encode(new Vector4(1.0f, 2.0f, 3.0f, 4.0f)));
+            ScriptCollectionCodec<Vector4>.CreateValue(10).Encode(new Vector4(1.0f, 2.0f, 3.0f, 4.0f))
+        );
         Assert.Equal(
             FloatBytes(1.0f, 2.0f, 3.0f, 4.0f),
-            ScriptCollectionCodec<Quaternion>.CreateValue(11).Encode(
-                new Quaternion(1.0f, 2.0f, 3.0f, 4.0f)));
+            ScriptCollectionCodec<Quaternion>.CreateValue(11).Encode(new Quaternion(1.0f, 2.0f, 3.0f, 4.0f))
+        );
     }
 
     [Theory]
     [InlineData(19)]
     [InlineData(23)]
-    public void ValueCodec_RejectsUnsupportedTags(byte tag)
-        => Assert.Throws<ArgumentOutOfRangeException>(() => ScriptCollectionCodec<int>.CreateValue(tag));
+    public void ValueCodec_RejectsUnsupportedTags(byte tag) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => ScriptCollectionCodec<int>.CreateValue(tag));
 
     [Fact]
-    public void ValueCodec_RejectsSameWidthTypeTagMismatch()
-        => Assert.Throws<InvalidOperationException>(() => ScriptCollectionCodec<int>.CreateValue(0));
+    public void ValueCodec_RejectsSameWidthTypeTagMismatch() =>
+        Assert.Throws<InvalidOperationException>(() => ScriptCollectionCodec<int>.CreateValue(0));
 
     [Fact]
     public void MathCodec_RejectsSameWidthTypeAndMalformedPayloads()
     {
-        Assert.Throws<InvalidOperationException>(
-            () => ScriptCollectionCodec<Vector2>.CreateValue(3));
-        Assert.Throws<InvalidOperationException>(
-            () => ScriptCollectionCodec<Vector4>.CreateValue(11));
+        Assert.Throws<InvalidOperationException>(() => ScriptCollectionCodec<Vector2>.CreateValue(3));
+        Assert.Throws<InvalidOperationException>(() => ScriptCollectionCodec<Vector4>.CreateValue(11));
 
         ScriptCollectionCodec<Vector3> codec = ScriptCollectionCodec<Vector3>.CreateValue(9);
         Assert.Throws<InvalidOperationException>(() => codec.Decode(new byte[16]));
@@ -207,11 +238,12 @@ public sealed class ScriptCollectionCodecTests
             return payload;
         }
 
-        static AggregateValue Decode(byte[] payload) =>
-            new(BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4)));
+        static AggregateValue Decode(byte[] payload) => new(BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4)));
 
-        ScriptCollectionCodec<AggregateValue> codec =
-            ScriptCollectionCodec<AggregateValue>.CreateAggregate(Encode, Decode);
+        ScriptCollectionCodec<AggregateValue> codec = ScriptCollectionCodec<AggregateValue>.CreateAggregate(
+            Encode,
+            Decode
+        );
 
         byte[] encoded = codec.Encode(new AggregateValue(42));
         Assert.Equal(19, codec.Tag);
@@ -222,15 +254,16 @@ public sealed class ScriptCollectionCodecTests
     [Fact]
     public void AggregateCodec_RejectsMalformedPayloadAndNonStructType()
     {
-        ScriptCollectionCodec<AggregateValue> codec =
-            ScriptCollectionCodec<AggregateValue>.CreateAggregate(
-                _ => new byte[] { 8, 0, 0, 0, 1, 2, 3, 4 },
-                _ => default);
+        ScriptCollectionCodec<AggregateValue> codec = ScriptCollectionCodec<AggregateValue>.CreateAggregate(
+            _ => new byte[] { 8, 0, 0, 0, 1, 2, 3, 4 },
+            _ => default
+        );
 
         Assert.Throws<InvalidOperationException>(() => codec.Encode(default));
         Assert.Throws<InvalidOperationException>(() => codec.Decode(new byte[] { 1, 0, 0, 0 }));
-        Assert.Throws<InvalidOperationException>(
-            () => ScriptCollectionCodec<string>.CreateAggregate(_ => new byte[4], _ => string.Empty));
+        Assert.Throws<InvalidOperationException>(() =>
+            ScriptCollectionCodec<string>.CreateAggregate(_ => new byte[4], _ => string.Empty)
+        );
     }
 
     [Fact]
@@ -239,13 +272,15 @@ public sealed class ScriptCollectionCodecTests
         static byte[] Encode(AggregateNodeValue value) => AggregateReferenceHarness.Encode(value.Value);
         static AggregateNodeValue Decode(byte[] payload) => new(AggregateReferenceHarness.Decode(payload));
 
-        ScriptCollectionCodec<AggregateNodeValue> strict =
-            ScriptCollectionCodec<AggregateNodeValue>.CreateAggregate(
-                Encode,
-                Decode,
-                requireResolvedHashReferences: true);
-        ScriptCollectionCodec<AggregateNodeValue> nonHash =
-            ScriptCollectionCodec<AggregateNodeValue>.CreateAggregate(Encode, Decode);
+        ScriptCollectionCodec<AggregateNodeValue> strict = ScriptCollectionCodec<AggregateNodeValue>.CreateAggregate(
+            Encode,
+            Decode,
+            requireResolvedHashReferences: true
+        );
+        ScriptCollectionCodec<AggregateNodeValue> nonHash = ScriptCollectionCodec<AggregateNodeValue>.CreateAggregate(
+            Encode,
+            Decode
+        );
         var dead = new Node(default);
 
         Assert.Throws<InvalidOperationException>(() => strict.Encode(new AggregateNodeValue(dead)));
@@ -308,19 +343,23 @@ public sealed class ScriptCollectionCodecTests
                 }
 
                 var owner = new FakeCollectionScript();
-                ScriptCollectionCodec<AggregateValue> aggregate =
-                    ScriptCollectionCodec<AggregateValue>.CreateAggregate(Encode, Decode);
+                ScriptCollectionCodec<AggregateValue> aggregate = ScriptCollectionCodec<AggregateValue>.CreateAggregate(
+                    Encode,
+                    Decode
+                );
                 var set = new AcaciaScriptHashSet<AggregateValue>(owner, 1, "Values", aggregate);
                 var dictionary = new AcaciaScriptDictionary<int, AggregateValue>(
                     owner,
                     2,
                     "Lookup",
                     ScriptCollectionCodec<int>.CreateValue(1),
-                    aggregate);
+                    aggregate
+                );
 
                 Assert.Throws<EngineAccessException>(() => set.Add(new AggregateValue(1)));
-                Assert.Throws<EngineAccessException>(
-                    () => set.Comparer.Equals(new AggregateValue(1), new AggregateValue(1)));
+                Assert.Throws<EngineAccessException>(() =>
+                    set.Comparer.Equals(new AggregateValue(1), new AggregateValue(1))
+                );
                 Assert.Throws<EngineAccessException>(() => dictionary.TryAdd(1, new AggregateValue(1)));
                 Assert.Equal(0, encodeCalls);
             }
@@ -343,17 +382,16 @@ public sealed class ScriptCollectionCodecTests
 
         Assert.Equal(payload.Length - 4, BinaryPrimitives.ReadInt32LittleEndian(payload));
         Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4)));
-        Assert.Equal(
-            unchecked((int)0x7fc00000),
-            BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(8)));
+        Assert.Equal(unchecked((int)0x7fc00000), BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(8)));
 
         (float zero, float nan, string text) = AggregateWireHarness.Decode(payload);
         Assert.Equal(0, BitConverter.SingleToInt32Bits(zero));
         Assert.True(float.IsNaN(nan));
         Assert.Equal("héllo", text);
         Assert.Throws<InvalidOperationException>(() => AggregateWireHarness.DecodeOnlyFirst(payload));
-        Assert.Throws<InvalidOperationException>(
-            () => AggregateWireHarness.Decode(new byte[] { 8, 0, 0, 0, 1, 2, 3, 4 }));
+        Assert.Throws<InvalidOperationException>(() =>
+            AggregateWireHarness.Decode(new byte[] { 8, 0, 0, 0, 1, 2, 3, 4 })
+        );
 
         byte[] negativeZero = new byte[17];
         BinaryPrimitives.WriteInt32LittleEndian(negativeZero, 13);
@@ -387,10 +425,12 @@ public sealed class ScriptCollectionCodecTests
         ScriptCollectionComparer.RequireSupported(EqualityComparer<string>.Default, "value");
         ScriptCollectionComparer.RequireSupported(StringComparer.Ordinal, "value");
 
-        Assert.Throws<NotSupportedException>(
-            () => ScriptCollectionComparer.RequireSupported(StringComparer.OrdinalIgnoreCase, "value"));
-        Assert.Throws<NotSupportedException>(
-            () => ScriptCollectionComparer.RequireSupported(new AlwaysEqualComparer<int>(), "value"));
+        Assert.Throws<NotSupportedException>(() =>
+            ScriptCollectionComparer.RequireSupported(StringComparer.OrdinalIgnoreCase, "value")
+        );
+        Assert.Throws<NotSupportedException>(() =>
+            ScriptCollectionComparer.RequireSupported(new AlwaysEqualComparer<int>(), "value")
+        );
     }
 
     private static void AssertRoundTrip<T>(byte tag, T value)
@@ -404,9 +444,7 @@ public sealed class ScriptCollectionCodecTests
         byte[] bytes = new byte[values.Length * sizeof(float)];
         for (int i = 0; i < values.Length; i++)
         {
-            BinaryPrimitives.WriteSingleLittleEndian(
-                bytes.AsSpan(i * sizeof(float), sizeof(float)),
-                values[i]);
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float), sizeof(float)), values[i]);
         }
         return bytes;
     }
@@ -423,12 +461,12 @@ public sealed class ScriptCollectionCodecTests
         System.Reflection.MethodInfo factory = typeof(AcaciaScript)
             .GetMethod(
                 "CreateCollectionRoleCodec",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static
+            )!
             .MakeGenericMethod(typeof(T));
         return factory.Invoke(null, new object?[] { tag, null, null, false })!;
     }
 
-    private static byte[] GuidBytes(Guid value)
-        => ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
-
+    private static byte[] GuidBytes(Guid value) =>
+        ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
 }

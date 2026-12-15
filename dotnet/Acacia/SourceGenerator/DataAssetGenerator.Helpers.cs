@@ -66,7 +66,8 @@ namespace Acacia.SourceGenerator
         /// bases below <c>AcaciaDataAsset</c>, less those code outside the type cannot reach.
         /// </summary>
         private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol, Compilation compilation) =>
-            GeneratorFields.Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))
+            GeneratorFields
+                .Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))
                 .Where(field => compilation.IsSymbolAccessibleWithin(field, compilation.Assembly));
 
         private static string? GetProjectSettingsName(INamedTypeSymbol symbol)
@@ -76,8 +77,7 @@ namespace Acacia.SourceGenerator
                 if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "ProjectSettingsAttribute"))
                     continue;
 
-                if (attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is string name)
+                if (attr.ConstructorArguments.Length == 1 && attr.ConstructorArguments[0].Value is string name)
                 {
                     return name;
                 }
@@ -115,7 +115,9 @@ namespace Acacia.SourceGenerator
             {
                 if (d.IsAbstract)
                     continue;
-                sb.AppendLine($"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \"{GeneratorStrings.LiteralBody(d.SimpleName)}\");");
+                sb.AppendLine(
+                    $"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                );
             }
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -123,7 +125,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (DataAssetInfo d in dataAssets)
             {
-                sb.AppendLine($"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.SimpleName)}\");");
+                sb.AppendLine(
+                    $"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                );
                 if (d.IsAbstract)
                     continue;
 
@@ -139,7 +143,9 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {
-                    sb.AppendLine($"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");");
+                    sb.AppendLine(
+                        $"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
+                    );
                 }
             }
             sb.AppendLine("        }");

@@ -16,7 +16,8 @@ public static class NavAreaCosts
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_set_area_cost(agentTypeId, area, cost),
-            "Area cost write failed");
+            "Area cost write failed"
+        );
     }
 
     /// <summary>Read the current traversal cost for the given navmesh area on the given agent type.</summary>

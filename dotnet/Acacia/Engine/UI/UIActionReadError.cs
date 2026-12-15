@@ -3,9 +3,7 @@ namespace Acacia.Engine.UI;
 /// <summary>Why an action-stream read could not be served. The hierarchy is closed.</summary>
 public abstract record UIActionReadError
 {
-    private UIActionReadError()
-    {
-    }
+    private UIActionReadError() { }
 
     /// <summary>Which read failure this is.</summary>
     public abstract UIActionReadErrorKind Kind { get; }
@@ -25,8 +23,7 @@ public abstract record UIActionReadError
     /// never saw have already been dropped. Reading from
     /// <paramref name="OldestAvailable"/> resumes without silence.
     /// </summary>
-    public sealed record CursorOverrun(UIActionCursor OldestAvailable, ulong OldestFrame)
-        : UIActionReadError
+    public sealed record CursorOverrun(UIActionCursor OldestAvailable, ulong OldestFrame) : UIActionReadError
     {
         /// <inheritdoc />
         public override UIActionReadErrorKind Kind => UIActionReadErrorKind.CursorOverrun;

@@ -5,7 +5,15 @@ internal static class TweenCallbackRegistry
 {
     private static readonly Dictionary<ulong, Entry> _callbacks = new();
     private static readonly Dictionary<TweenId, TweenPlayback> _observed = new();
-    internal readonly record struct Entry(Action? Callback, TweenPlayback? Playback, TweenId Owner, bool Suppressed = false, TweenOutputBinding? Output = null);
+
+    internal readonly record struct Entry(
+        Action? Callback,
+        TweenPlayback? Playback,
+        TweenId Owner,
+        bool Suppressed = false,
+        TweenOutputBinding? Output = null
+    );
+
     private static ulong _next = 1;
 
     internal static ulong Register(Action callback)
@@ -14,7 +22,8 @@ internal static class TweenCallbackRegistry
         return RegisterEntry(new(callback, null, default));
     }
 
-    internal static ulong RegisterOutput(TweenOutputBinding output) => RegisterEntry(new(null, null, default, Output: output));
+    internal static ulong RegisterOutput(TweenOutputBinding output) =>
+        RegisterEntry(new(null, null, default, Output: output));
 
     /// <summary>
     /// The managed observer for a live playback, created on first use. Null once
@@ -23,14 +32,24 @@ internal static class TweenCallbackRegistry
     /// </summary>
     internal static unsafe TweenPlayback? Observe(TweenId id)
     {
-        if (!TweenNativePlayback.TryRead(id, out _)) return null;
-        if (_observed.TryGetValue(id, out var existing)) return existing;
+        if (!TweenNativePlayback.TryRead(id, out _))
+            return null;
+        if (_observed.TryGetValue(id, out var existing))
+            return existing;
         var playback = new TweenPlayback(id);
         ulong observer = RegisterEntry(new(null, playback, id));
         ulong lease = 0;
         try
         {
-            TweenLease.Check(NativeMethods.acacia_tween_playback_observe(id.Session, id.Index, id.Generation, observer, (IntPtr)(&lease)));
+            TweenLease.Check(
+                NativeMethods.acacia_tween_playback_observe(
+                    id.Session,
+                    id.Index,
+                    id.Generation,
+                    observer,
+                    (IntPtr)(&lease)
+                )
+            );
         }
         catch
         {
@@ -44,7 +63,8 @@ internal static class TweenCallbackRegistry
 
     private static ulong RegisterEntry(Entry entry)
     {
-        if (_next == ulong.MaxValue) throw TweenErrors.Create(TweenError.CapacityExceeded, "Tween callback identity exhausted.");
+        if (_next == ulong.MaxValue)
+            throw TweenErrors.Create(TweenError.CapacityExceeded, "Tween callback identity exhausted.");
         ulong id = _next++;
         _callbacks.Add(id, entry);
         return id;
@@ -54,20 +74,24 @@ internal static class TweenCallbackRegistry
 
     internal static bool TryGet(ulong id, bool remove, out Entry entry)
     {
-        if (!remove) return _callbacks.TryGetValue(id, out entry);
-        if (!_callbacks.Remove(id, out entry)) return false;
+        if (!remove)
+            return _callbacks.TryGetValue(id, out entry);
+        if (!_callbacks.Remove(id, out entry))
+            return false;
         Forget(entry);
         return true;
     }
 
     private static void Forget(in Entry entry)
     {
-        if (entry.Playback is { } playback) _observed.Remove(playback.Id);
+        if (entry.Playback is { } playback)
+            _observed.Remove(playback.Id);
     }
 
     internal static void SetOwner(ulong id, TweenId owner)
     {
-        if (_callbacks.TryGetValue(id, out var entry)) _callbacks[id] = entry with { Owner = owner };
+        if (_callbacks.TryGetValue(id, out var entry))
+            _callbacks[id] = entry with { Owner = owner };
     }
 
     internal static ulong LastIssued => _next - 1;
@@ -85,14 +109,22 @@ internal static class TweenCallbackRegistry
         // Remove their registrations now; that batch will subsequently skip them.
         foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
         {
-            if (!_callbacks.Remove(id, out var entry)) continue;
+            if (!_callbacks.Remove(id, out var entry))
+                continue;
             Forget(entry);
             if (entry.Playback is { } playback)
             {
-                try { playback.Deliver(true, ref state); }
-                catch (Exception error) { state.Failed(entry.Owner, error); }
+                try
+                {
+                    playback.Deliver(true, ref state);
+                }
+                catch (Exception error)
+                {
+                    state.Failed(entry.Owner, error);
+                }
             }
-            else state.Released++;
+            else
+                state.Released++;
         }
     }
 
@@ -108,10 +140,17 @@ internal static class TweenCallbackRegistry
         List<Exception>? failures = null;
         foreach (var entry in entries)
         {
-            try { entry.Playback?.Abandon(); }
-            catch (Exception error) { (failures ??= []).Add(error); }
+            try
+            {
+                entry.Playback?.Abandon();
+            }
+            catch (Exception error)
+            {
+                (failures ??= []).Add(error);
+            }
         }
-        if (failures is not null) throw new AggregateException("Tween teardown failed.", failures);
+        if (failures is not null)
+            throw new AggregateException("Tween teardown failed.", failures);
     }
 
     internal static void Clear()

@@ -9,7 +9,5 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 internal static class TimelineFfiAvailability
 {
-    public static bool IsAvailable => NativeFfiFixture.IsAvailable(
-        "timeline",
-        "acacia_transform3d_set_position");
+    public static bool IsAvailable => NativeFfiFixture.IsAvailable("timeline", "acacia_transform3d_set_position");
 }

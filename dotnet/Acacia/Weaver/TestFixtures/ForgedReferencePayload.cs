@@ -12,29 +12,23 @@ public sealed class ForgedReferencePayload : IReferencePayload, IAcaciaReference
 
     public ReferenceAttachment AcaciaReferenceAttachment => default;
 
-    public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-    {
-    }
+    public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) { }
 
-    public void ClearAcaciaReferenceScratch()
-    {
-    }
+    public void ClearAcaciaReferenceScratch() { }
 
     public void BindAcaciaReference(
         ulong entityBits,
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId)
-    {
-    }
+        ulong layoutId
+    ) { }
 
     public void InvalidateAcaciaReference(
         ulong entityBits,
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId)
-    {
-    }
+        ulong layoutId
+    ) { }
 }

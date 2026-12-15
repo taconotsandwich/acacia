@@ -6,9 +6,7 @@ internal sealed class SystemNativeLibraryProbe : INativeLibraryProbe
 {
     internal static readonly SystemNativeLibraryProbe Instance = new();
 
-    private SystemNativeLibraryProbe()
-    {
-    }
+    private SystemNativeLibraryProbe() { }
 
     public IntPtr Load(string path) => NativeLibrary.Load(path);
 

@@ -41,7 +41,8 @@ public sealed class GizmoTarget<T>
         if (fields.ValueKind != JsonValueKind.Object || !fields.TryGetProperty(field, out var value))
         {
             throw new KeyNotFoundException(
-                $"Node '{Node.Value}' has no authored value for field '{field}' of {typeof(T).FullName}.");
+                $"Node '{Node.Value}' has no authored value for field '{field}' of {typeof(T).FullName}."
+            );
         }
 
         return value.Deserialize<TValue>()!;

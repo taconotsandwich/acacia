@@ -11,4 +11,5 @@ namespace Acacia.Editor;
 internal sealed record ShortcutDeclaration(
     string CommandId,
     string Shortcut,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Context);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Context
+);

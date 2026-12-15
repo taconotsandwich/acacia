@@ -16,9 +16,11 @@ internal static class ScriptContinuationScope
     private sealed class Scope(CancellationToken previous) : IDisposable
     {
         private bool _disposed;
+
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+                return;
             Current.Value = previous;
             _disposed = true;
         }

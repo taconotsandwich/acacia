@@ -11,7 +11,8 @@ public class PropertyTestComponent : AcaciaScript
         get => _intensity;
         set
         {
-            if (value < 0f) throw new ArgumentOutOfRangeException(nameof(value));
+            if (value < 0f)
+                throw new ArgumentOutOfRangeException(nameof(value));
             _intensity = value;
             Writes++;
         }

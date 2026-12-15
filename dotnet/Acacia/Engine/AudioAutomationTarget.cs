@@ -2,7 +2,25 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioAutomationTarget
 {
-    private AudioAutomationTarget(AudioAutomationTargetKind kind, uint owner, uint destination = 0, bool preFader = false, ulong generation = 0, uint slot = 0, uint index = 0) { Kind = kind; OwnerId = owner; DestinationId = destination; PreFader = preFader; Generation = generation; Slot = slot; ParameterIndex = index; }
+    private AudioAutomationTarget(
+        AudioAutomationTargetKind kind,
+        uint owner,
+        uint destination = 0,
+        bool preFader = false,
+        ulong generation = 0,
+        uint slot = 0,
+        uint index = 0
+    )
+    {
+        Kind = kind;
+        OwnerId = owner;
+        DestinationId = destination;
+        PreFader = preFader;
+        Generation = generation;
+        Slot = slot;
+        ParameterIndex = index;
+    }
+
     public AudioAutomationTargetKind Kind { get; }
     internal uint OwnerId { get; }
     internal uint DestinationId { get; }
@@ -10,11 +28,29 @@ public readonly record struct AudioAutomationTarget
     internal ulong Generation { get; }
     internal uint Slot { get; }
     internal uint ParameterIndex { get; }
-    internal FfiAudioAutomationTarget ToNative() => new() { Generation = Generation, Slot = Slot, Index = ParameterIndex, Owner = OwnerId, Destination = DestinationId, Kind = (byte)Kind, Tap = PreFader ? (byte)1 : (byte)0 };
-    public static AudioAutomationTarget VoiceGain(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
-    public static AudioAutomationTarget VoicePan(AudioVoice voice) => new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
+
+    internal FfiAudioAutomationTarget ToNative() =>
+        new()
+        {
+            Generation = Generation,
+            Slot = Slot,
+            Index = ParameterIndex,
+            Owner = OwnerId,
+            Destination = DestinationId,
+            Kind = (byte)Kind,
+            Tap = PreFader ? (byte)1 : (byte)0,
+        };
+
+    public static AudioAutomationTarget VoiceGain(AudioVoice voice) =>
+        new(AudioAutomationTargetKind.VoiceGain, voice.Id.NativeValue);
+
+    public static AudioAutomationTarget VoicePan(AudioVoice voice) =>
+        new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
+
     /// <summary>Override independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's analysis window and lookahead. Cancellation restores the latest base value.</summary>
-    public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) => new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
+    public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) =>
+        new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
+
     public static AudioAutomationTarget BusGain(AudioBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
@@ -26,6 +62,7 @@ public readonly record struct AudioAutomationTarget
         ArgumentNullException.ThrowIfNull(destination);
         return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, preFader);
     }
+
     public static AudioAutomationTarget BusSend(AudioBus source, AudioBus destination, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -39,8 +76,15 @@ public readonly record struct AudioAutomationTarget
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
         FfiAudioEffectHandle handle = effect.RequireHandle();
-        return new(handle.TargetKind == 0 ? AudioAutomationTargetKind.BusEffectParameter : AudioAutomationTargetKind.VoiceEffectParameter,
-            handle.TargetId, generation: handle.Generation, slot: handle.Slot, index: (uint)index);
+        return new(
+            handle.TargetKind == 0
+                ? AudioAutomationTargetKind.BusEffectParameter
+                : AudioAutomationTargetKind.VoiceEffectParameter,
+            handle.TargetId,
+            generation: handle.Generation,
+            slot: handle.Slot,
+            index: (uint)index
+        );
     }
 
     internal FfiAudioAutomationPoint Resolve(AudioAutomationPoint point)
@@ -56,7 +100,11 @@ public readonly record struct AudioAutomationTarget
             ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -24);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 24);
         }
-        else if (Kind is not AudioAutomationTargetKind.VoiceEffectParameter and not AudioAutomationTargetKind.BusEffectParameter)
+        else if (
+            Kind
+            is not AudioAutomationTargetKind.VoiceEffectParameter
+                and not AudioAutomationTargetKind.BusEffectParameter
+        )
             AudioGuards.RequireNonNegative(point.Value, nameof(point.Value));
         return native;
     }

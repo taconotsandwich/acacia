@@ -13,36 +13,64 @@ internal static class Tilemap3DValues
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     internal static PropertyValue Get(NodeRef node, string name) => Inspector.GetValue(node, Component, new(name));
-    internal static void Set(NodeRef node, string name, PropertyValue value) => Inspector.SetValue(node, Component, new(name), value);
-    internal static Vector3 Vector(NodeRef node, string prefix) => new(
-        (float)Get(node, prefix + "X").FloatValue,
-        (float)Get(node, prefix + "Y").FloatValue,
-        (float)Get(node, prefix + "Z").FloatValue);
-    internal static Tilemap3DTile[] Tiles(AssetId id) => JsonSerializer.Deserialize<Tilemap3DTile[]>(
-        EditorApi.Invoke<string>(EditorRoutes.ASSETS_TILESET3D_GET_TILES, EditorApi.Arg("id", id)), Json)!;
+
+    internal static void Set(NodeRef node, string name, PropertyValue value) =>
+        Inspector.SetValue(node, Component, new(name), value);
+
+    internal static Vector3 Vector(NodeRef node, string prefix) =>
+        new(
+            (float)Get(node, prefix + "X").FloatValue,
+            (float)Get(node, prefix + "Y").FloatValue,
+            (float)Get(node, prefix + "Z").FloatValue
+        );
+
+    internal static Tilemap3DTile[] Tiles(AssetId id) =>
+        JsonSerializer.Deserialize<Tilemap3DTile[]>(
+            EditorApi.Invoke<string>(EditorRoutes.ASSETS_TILESET3D_GET_TILES, EditorApi.Arg("id", id)),
+            Json
+        )!;
 
     internal static Matrix4x4 WorldMatrix(NodeRef node)
     {
-        var transform = EditorApi.Invoke<NodePose3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D,
-            EditorApi.Arg("node", node), EditorApi.Arg("worldSpace", true));
-        return Matrix4x4.CreateScale(transform.Scale) * Matrix4x4.CreateFromQuaternion(transform.Rotation) *
-            Matrix4x4.CreateTranslation(transform.Position);
+        var transform = EditorApi.Invoke<NodePose3D>(
+            EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("worldSpace", true)
+        );
+        return Matrix4x4.CreateScale(transform.Scale)
+            * Matrix4x4.CreateFromQuaternion(transform.Rotation)
+            * Matrix4x4.CreateTranslation(transform.Position);
     }
 
-    internal static TileData3D DecodeSource(byte[] source) => TileData3D.FromBytes(Convert.FromBase64String(
-        SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })));
+    internal static TileData3D DecodeSource(byte[] source) =>
+        TileData3D.FromBytes(
+            Convert.FromBase64String(
+                SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })
+            )
+        );
 
-    internal static byte[] EncodeSource(TileData3D data) => System.Text.Encoding.UTF8.GetBytes(
-        SourceQuery(Convert.ToBase64String(data.ToBytes()), new { kind = "toSource" }));
+    internal static byte[] EncodeSource(TileData3D data) =>
+        System.Text.Encoding.UTF8.GetBytes(
+            SourceQuery(Convert.ToBase64String(data.ToBytes()), new { kind = "toSource" })
+        );
 
-    private static string SourceQuery(string? bytes, object operation) => JsonSerializer.Deserialize<string>(
-        EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,
-            EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))), Json)!;
+    private static string SourceQuery(string? bytes, object operation) =>
+        JsonSerializer.Deserialize<string>(
+            EditorApi.Invoke<string>(
+                EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,
+                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))
+            ),
+            Json
+        )!;
 
     internal static string NewDataPath(string name)
     {
-        string stem = string.Concat(name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')).Trim('-');
-        if (stem.Length == 0) stem = "Tilemap";
+        string stem = string.Concat(
+                name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')
+            )
+            .Trim('-');
+        if (stem.Length == 0)
+            stem = "Tilemap";
         return EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_RESOLVE_TILE_DATA_PATH, EditorApi.Arg("stem", stem));
     }
 }

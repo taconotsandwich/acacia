@@ -5,9 +5,10 @@ namespace Acacia.Engine.Http;
 
 public sealed class ServerHttpRequest
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_emptyValues =
-        new ReadOnlyDictionary<string, IReadOnlyList<string>>(
-            new Dictionary<string, IReadOnlyList<string>>());
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_emptyValues = new ReadOnlyDictionary<
+        string,
+        IReadOnlyList<string>
+    >(new Dictionary<string, IReadOnlyList<string>>());
 
     internal ServerHttpRequest(HttpBackendRequest request)
     {
@@ -50,7 +51,8 @@ public sealed class ServerHttpRequest
 
     private static IReadOnlyDictionary<string, IReadOnlyList<string>> CopyValues(
         IReadOnlyDictionary<string, IReadOnlyList<string>> values,
-        IEqualityComparer<string> comparer)
+        IEqualityComparer<string> comparer
+    )
     {
         if (values.Count == 0)
             return s_emptyValues;

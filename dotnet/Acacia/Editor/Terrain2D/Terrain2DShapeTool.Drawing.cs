@@ -58,7 +58,9 @@ public sealed partial class Terrain2DShapeTool
         if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
         {
             var previous = points[open ? Math.Max(index - 1, 0) : (index + points.Length - 1) % points.Length].Position;
-            var following = points[open ? Math.Min(index + 1, points.Length - 1) : (index + 1) % points.Length].Position;
+            var following = points[
+                open ? Math.Min(index + 1, points.Length - 1) : (index + 1) % points.Length
+            ].Position;
             var direction = following - previous;
             if (direction.LengthSquared() > 0)
                 direction = Vector2.Normalize(direction);
@@ -115,8 +117,7 @@ public sealed partial class Terrain2DShapeTool
 
     private Vector3 Unproject(Vector2 screen, Matrix4x4 inverse)
     {
-        var clip = new Vector4(screen.X * 2 / pointer.ViewSize.X - 1,
-            1 - screen.Y * 2 / pointer.ViewSize.Y, 0, 1);
+        var clip = new Vector4(screen.X * 2 / pointer.ViewSize.X - 1, 1 - screen.Y * 2 / pointer.ViewSize.Y, 0, 1);
         var world = Vector4.Transform(clip, inverse);
         return new Vector3(world.X, world.Y, world.Z) / world.W;
     }

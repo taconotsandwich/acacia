@@ -9,7 +9,8 @@ internal sealed class NativeFfiProbeResult
         string? selectedPath,
         IEnumerable<string> attemptedPaths,
         string? exportName,
-        string detail)
+        string detail
+    )
     {
         IsAvailable = isAvailable;
         Failure = failure;
@@ -38,15 +39,8 @@ internal sealed class NativeFfiProbeResult
         string subject,
         string? selectedPath,
         IEnumerable<string> attemptedPaths,
-        string? exportName = null) =>
-        new(
-            true,
-            null,
-            subject,
-            selectedPath,
-            attemptedPaths,
-            exportName,
-            "probe succeeded");
+        string? exportName = null
+    ) => new(true, null, subject, selectedPath, attemptedPaths, exportName, "probe succeeded");
 
     internal static NativeFfiProbeResult Unavailable(
         NativeFfiProbeFailure failure,
@@ -54,37 +48,22 @@ internal sealed class NativeFfiProbeResult
         string? selectedPath,
         IEnumerable<string> attemptedPaths,
         string? exportName,
-        string detail) =>
-        new(
-            false,
-            failure,
-            subject,
-            selectedPath,
-            attemptedPaths,
-            exportName,
-            detail);
+        string detail
+    ) => new(false, failure, subject, selectedPath, attemptedPaths, exportName, detail);
 
     internal NativeFfiProbeResult ForCapability(string capability) =>
         IsAvailable
             ? Available(capability, SelectedPath, AttemptedPaths, ExportName)
-            : Unavailable(
-                Failure!.Value,
-                capability,
-                SelectedPath,
-                AttemptedPaths,
-                ExportName,
-                Detail);
+            : Unavailable(Failure!.Value, capability, SelectedPath, AttemptedPaths, ExportName, Detail);
 
     internal string Describe()
     {
         string selected = SelectedPath is null ? "<none>" : Quote(SelectedPath);
-        string attempted = AttemptedPaths.Count == 0
-            ? "[]"
-            : $"[{string.Join(", ", AttemptedPaths.Select(Quote))}]";
+        string attempted = AttemptedPaths.Count == 0 ? "[]" : $"[{string.Join(", ", AttemptedPaths.Select(Quote))}]";
         string export = ExportName is null ? "<none>" : Quote(ExportName);
         string failure = Failure?.ToString() ?? "None";
-        return $"subject={Quote(Subject)} failure={failure} selected={selected} " +
-            $"attempted_paths={attempted} export={export} detail={Quote(Detail)}";
+        return $"subject={Quote(Subject)} failure={failure} selected={selected} "
+            + $"attempted_paths={attempted} export={export} detail={Quote(Detail)}";
     }
 
     private static string Quote(string value) =>

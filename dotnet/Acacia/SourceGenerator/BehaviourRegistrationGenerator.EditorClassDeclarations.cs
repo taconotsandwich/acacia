@@ -55,22 +55,23 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             HashSet<string> overlayIds,
             INamedTypeSymbol? overlayBase,
-            INamedTypeSymbol type)
+            INamedTypeSymbol type
+        )
         {
             AttributeData? attribute = EditorClassAttribute(type, "OverlayAttribute", EditorViewportsNamespace);
             if (attribute is null)
                 return;
 
             string name = type.ToDisplayString();
-            string? id = attribute.ConstructorArguments.Length == 1
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
+            string? id =
+                attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
             string? error = EditorClassDeclarationError(
                 compilation,
                 type,
                 overlayBase,
                 "[Overlay] class",
-                EditorViewportsNamespace + ".EditorOverlay");
+                EditorViewportsNamespace + ".EditorOverlay"
+            );
 
             if (error is null && EditorDeclarationValidation.EditorIdError(id, "overlay id") is string idError)
                 error = $"[Overlay] class '{name}': {idError}";
@@ -86,17 +87,27 @@ namespace Acacia.SourceGenerator
             bool defaultDisplay = false;
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
-                if (argument.Key == "Title" && argument.Value.Value is string value && !string.IsNullOrWhiteSpace(value))
+                if (
+                    argument.Key == "Title"
+                    && argument.Value.Value is string value
+                    && !string.IsNullOrWhiteSpace(value)
+                )
                     title = value;
                 else if (argument.Key == "DefaultDisplay" && argument.Value.Value is bool display)
                     defaultDisplay = display;
             }
 
-            scan.Overlays.Add(scan.Owned(new EditorOverlayModel(
-                id!,
-                title,
-                defaultDisplay,
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
+            scan.Overlays.Add(
+                scan.Owned(
+                    new EditorOverlayModel(
+                        id!,
+                        title,
+                        defaultDisplay,
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    ),
+                    type
+                )
+            );
         }
 
         private static void AddEditorSettingsPage(
@@ -104,16 +115,16 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             HashSet<string> settingsPaths,
             INamedTypeSymbol? pageBase,
-            INamedTypeSymbol type)
+            INamedTypeSymbol type
+        )
         {
             AttributeData? attribute = EditorClassAttribute(type, "SettingsPageAttribute", EditorSettingsNamespace);
             if (attribute is null)
                 return;
 
             string name = type.ToDisplayString();
-            string? path = attribute.ConstructorArguments.Length == 1
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
+            string? path =
+                attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
             string? scope = EditorSettingsScopes[0];
             var keywords = new List<string>();
             string? error = EditorClassDeclarationError(
@@ -121,7 +132,8 @@ namespace Acacia.SourceGenerator
                 type,
                 pageBase,
                 "[SettingsPage] class",
-                EditorSettingsNamespace + ".SettingsPage");
+                EditorSettingsNamespace + ".SettingsPage"
+            );
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
                 if (argument.Key == "Scope" && argument.Value.Value is int index)
@@ -143,7 +155,8 @@ namespace Acacia.SourceGenerator
             if (error is null && EditorDeclarationValidation.EditorSettingsPathError(path) is string pathError)
                 error = $"[SettingsPage] class '{name}': {pathError}";
             if (error is null && scope is null)
-                error = $"[SettingsPage] class '{name}': the scope must be SettingsScope.Project or SettingsScope.User.";
+                error =
+                    $"[SettingsPage] class '{name}': the scope must be SettingsScope.Project or SettingsScope.User.";
             if (error is null && !settingsPaths.Add(path!))
                 error = $"[SettingsPage] class '{name}': settings path '{path}' is already declared in this assembly.";
             if (error is not null)
@@ -152,18 +165,26 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.SettingsPages.Add(scan.Owned(new EditorSettingsPageModel(
-                path!,
-                scope!,
-                keywords.ToArray(),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)), type));
+            scan.SettingsPages.Add(
+                scan.Owned(
+                    new EditorSettingsPageModel(
+                        path!,
+                        scope!,
+                        keywords.ToArray(),
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    ),
+                    type
+                )
+            );
         }
 
         private static AttributeData? EditorClassAttribute(INamedTypeSymbol type, string name, string ns) =>
-            type.GetAttributes().FirstOrDefault(candidate =>
-                candidate.AttributeClass is { } attributeClass
-                && attributeClass.Name == name
-                && attributeClass.ContainingNamespace?.ToDisplayString() == ns);
+            type.GetAttributes()
+                .FirstOrDefault(candidate =>
+                    candidate.AttributeClass is { } attributeClass
+                    && attributeClass.Name == name
+                    && attributeClass.ContainingNamespace?.ToDisplayString() == ns
+                );
 
         // Why `type` cannot be declared as a `baseName` subclass the table
         // creates, or null.
@@ -172,7 +193,8 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol type,
             INamedTypeSymbol? baseType,
             string label,
-            string baseName)
+            string baseName
+        )
         {
             string name = type.ToDisplayString();
             if (baseType is null || !InheritsFrom(type, baseType))
@@ -199,11 +221,18 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorOverlayModel overlay in scan.Overlays)
             {
-                sb.Append(TableCall(overlay)).Append("Overlay<").Append(overlay.CodeName).Append(">(")
-                    .Append(SymbolDisplay.FormatLiteral(overlay.Id, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(overlay.Title, true)).Append(", ")
+                sb.Append(TableCall(overlay))
+                    .Append("Overlay<")
+                    .Append(overlay.CodeName)
+                    .Append(">(")
+                    .Append(SymbolDisplay.FormatLiteral(overlay.Id, true))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(overlay.Title, true))
+                    .Append(", ")
                     .Append(overlay.DefaultDisplay ? "true" : "false")
-                    .Append(", static () => new ").Append(overlay.CodeName).AppendLine("());");
+                    .Append(", static () => new ")
+                    .Append(overlay.CodeName)
+                    .AppendLine("());");
             }
         }
 
@@ -213,12 +242,23 @@ namespace Acacia.SourceGenerator
             {
                 string keywords = string.Join(
                     ", ",
-                    page.Keywords.Select(keyword => SymbolDisplay.FormatLiteral(keyword, true)));
-                sb.Append(TableCall(page)).Append("SettingsPage<").Append(page.CodeName).Append(">(")
-                    .Append(SymbolDisplay.FormatLiteral(page.Path, true)).Append(", ")
-                    .Append("global::").Append(EditorSettingsNamespace).Append(".SettingsScope.").Append(page.Scope)
-                    .Append(", new string[] {").Append(keywords.Length == 0 ? "" : " " + keywords + " ")
-                    .Append("}, static () => new ").Append(page.CodeName).AppendLine("());");
+                    page.Keywords.Select(keyword => SymbolDisplay.FormatLiteral(keyword, true))
+                );
+                sb.Append(TableCall(page))
+                    .Append("SettingsPage<")
+                    .Append(page.CodeName)
+                    .Append(">(")
+                    .Append(SymbolDisplay.FormatLiteral(page.Path, true))
+                    .Append(", ")
+                    .Append("global::")
+                    .Append(EditorSettingsNamespace)
+                    .Append(".SettingsScope.")
+                    .Append(page.Scope)
+                    .Append(", new string[] {")
+                    .Append(keywords.Length == 0 ? "" : " " + keywords + " ")
+                    .Append("}, static () => new ")
+                    .Append(page.CodeName)
+                    .AppendLine("());");
             }
         }
     }

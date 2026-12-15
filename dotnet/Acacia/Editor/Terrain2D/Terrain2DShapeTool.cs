@@ -8,8 +8,12 @@ using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor;
 
-[EditorTool("acacia.terrain2d.shape", Name = "Edit Shape",
-    ComponentTarget = typeof(Acacia.Engine.Terrain2D.Terrain2D), Icon = "builtin:shape-edit")]
+[EditorTool(
+    "acacia.terrain2d.shape",
+    Name = "Edit Shape",
+    ComponentTarget = typeof(Acacia.Engine.Terrain2D.Terrain2D),
+    Icon = "builtin:shape-edit"
+)]
 public sealed partial class Terrain2DShapeTool : EditorTool
 {
     public static Terrain2DShapeTool? Active { get; private set; }
@@ -37,11 +41,21 @@ public sealed partial class Terrain2DShapeTool : EditorTool
     private int[] boxSelection = Array.Empty<int>();
     private ToolPointerEvent pointer;
     private Vector2? preview;
-    private enum Gesture { None, Points, Tangent, Box }
+
+    private enum Gesture
+    {
+        None,
+        Points,
+        Tangent,
+        Box,
+    }
 
     public override bool IsAvailable() =>
-        Selection.Nodes.Count == 1 && Selection.Active is { } target &&
-        Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType.StableId == ShapePointValues.Component.StableId);
+        Selection.Nodes.Count == 1
+        && Selection.Active is { } target
+        && Inspector
+            .GetComponentSchemas(target)
+            .Any(schema => schema.ComponentType.StableId == ShapePointValues.Component.StableId);
 
     protected override void OnActivated()
     {
@@ -70,6 +84,7 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         if (Selection.Active != node || Selection.Nodes.Count != 1)
             LoadSelection();
     }
+
     private void OnWorldChanged(string _) => LoadSelection();
 
     private void LoadSelection()
@@ -87,10 +102,15 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         points = ShapePointValues.Read(target);
         open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
         detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
-        var transform = EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
-            EditorApi.Arg("node", target), EditorApi.Arg("worldSpace", true));
-        localToWorld = Matrix3x2.CreateScale(transform.Scale) *
-            Matrix3x2.CreateRotation(transform.Rotation) * Matrix3x2.CreateTranslation(transform.Position);
+        var transform = EditorApi.Invoke<NodePose2D>(
+            EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
+            EditorApi.Arg("node", target),
+            EditorApi.Arg("worldSpace", true)
+        );
+        localToWorld =
+            Matrix3x2.CreateScale(transform.Scale)
+            * Matrix3x2.CreateRotation(transform.Rotation)
+            * Matrix3x2.CreateTranslation(transform.Position);
         invertible = Matrix3x2.Invert(localToWorld, out worldToLocal);
         Select(selected.Where(index => index < points.Length).ToArray());
         RebuildOutline();
@@ -121,8 +141,13 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         target = default;
         index = -1;
         point = default;
-        if (Active != this || selected.Count != 1 || node is not { } current
-            || Selection.Active != current || !IsAvailable())
+        if (
+            Active != this
+            || selected.Count != 1
+            || node is not { } current
+            || Selection.Active != current
+            || !IsAvailable()
+        )
             return false;
         index = selected.Min;
         if (index < 0 || index >= points.Length)
@@ -173,5 +198,6 @@ public sealed partial class Terrain2DShapeTool : EditorTool
     }
 
     private Vector2 World(Vector2 local) => Vector2.Transform(local, localToWorld);
+
     private Vector3 World3(Vector2 local) => new(World(local), 0);
 }

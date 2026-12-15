@@ -31,7 +31,8 @@ public class BinaryValueReaderTests
     {
         // The core C4' claim: a baked binary asset decodes to exactly what its TOML source would,
         // so both formats flow through the managed data loader identically.
-        var toml = "type = \"WeaponStats\"\n"
+        var toml =
+            "type = \"WeaponStats\"\n"
             + "Damage = 25.5\n"
             + "Ammo = 30\n"
             + "Automatic = true\n"
@@ -40,15 +41,16 @@ public class BinaryValueReaderTests
             + "columns = 4\n"
             + "rows = 8";
 
-        byte[] binary = Aval.Document(a => a.Table(
-            ("type", v => v.Str("WeaponStats")),
-            ("Damage", v => v.Real(25.5)),
-            ("Ammo", v => v.Int(30)),
-            ("Automatic", v => v.Bool(true)),
-            ("Tags", v => v.Array(x => x.Str("ap"), x => x.Str("he"))),
-            ("atlas", v => v.Table(
-                ("columns", c => c.Int(4)),
-                ("rows", r => r.Int(8))))));
+        byte[] binary = Aval.Document(a =>
+            a.Table(
+                ("type", v => v.Str("WeaponStats")),
+                ("Damage", v => v.Real(25.5)),
+                ("Ammo", v => v.Int(30)),
+                ("Automatic", v => v.Bool(true)),
+                ("Tags", v => v.Array(x => x.Str("ap"), x => x.Str("he"))),
+                ("atlas", v => v.Table(("columns", c => c.Int(4)), ("rows", r => r.Int(8))))
+            )
+        );
 
         var tomlFields = TestDataPayload.ParseToml(toml);
         string tomlType = Assert.IsType<string>(tomlFields["type"]);
@@ -63,9 +65,7 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_StripsRootTypeEnvelopeFromFields()
     {
-        byte[] binary = Aval.Document(a => a.Table(
-            ("type", v => v.Str("MobStatsData")),
-            ("hp", v => v.Int(25))));
+        byte[] binary = Aval.Document(a => a.Table(("type", v => v.Str("MobStatsData")), ("hp", v => v.Int(25))));
 
         var (typeName, fields) = BinaryValueReader.Parse(binary);
 
@@ -79,11 +79,12 @@ public class BinaryValueReaderTests
     {
         // Only the root `type` is the asset-type envelope; a `type` key inside a nested table is
         // ordinary data and must survive.
-        byte[] binary = Aval.Document(a => a.Table(
-            ("type", v => v.Str("InputActionMapAsset")),
-            ("Move", v => v.Table(
-                ("type", t => t.Str("Vector2")),
-                ("scale", s => s.Real(2.0))))));
+        byte[] binary = Aval.Document(a =>
+            a.Table(
+                ("type", v => v.Str("InputActionMapAsset")),
+                ("Move", v => v.Table(("type", t => t.Str("Vector2")), ("scale", s => s.Real(2.0))))
+            )
+        );
 
         var (typeName, fields) = BinaryValueReader.Parse(binary);
 
@@ -96,12 +97,15 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_ScalarValueTypesBoxLikeToml()
     {
-        byte[] binary = Aval.Document(a => a.Table(
-            ("type", v => v.Str("T")),
-            ("i", v => v.Int(-7)),
-            ("f", v => v.Real(1.5)),
-            ("b", v => v.Bool(false)),
-            ("s", v => v.Str("hi"))));
+        byte[] binary = Aval.Document(a =>
+            a.Table(
+                ("type", v => v.Str("T")),
+                ("i", v => v.Int(-7)),
+                ("f", v => v.Real(1.5)),
+                ("b", v => v.Bool(false)),
+                ("s", v => v.Str("hi"))
+            )
+        );
 
         var (_, fields) = BinaryValueReader.Parse(binary);
 
@@ -114,9 +118,9 @@ public class BinaryValueReaderTests
     [Fact]
     public void Parse_UnicodeStringRoundTrips()
     {
-        byte[] binary = Aval.Document(a => a.Table(
-            ("type", v => v.Str("T")),
-            ("label", v => v.Str("héllo · 世界 · café"))));
+        byte[] binary = Aval.Document(a =>
+            a.Table(("type", v => v.Str("T")), ("label", v => v.Str("héllo · 世界 · café")))
+        );
 
         var (_, fields) = BinaryValueReader.Parse(binary);
         Assert.Equal("héllo · 世界 · café", fields["label"]);
@@ -167,7 +171,8 @@ public class BinaryValueReaderTests
         var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(binary));
         Assert.Equal(
             $"Binary value: unsupported version {unsupported}; expected {BinaryValueReader.Format}.",
-            error.Message);
+            error.Message
+        );
     }
 
     [Fact]
@@ -198,9 +203,13 @@ public class BinaryValueReaderTests
     {
         // A boolean payload byte outside {0, 1} is rejected, matching the codec's strict read_bool.
         byte[] payload = Header()
-            .Concat(new byte[] { TagTable }).Concat(U32(2))
-            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(Str32("T"))
-            .Concat(Str32("flag")).Concat(new byte[] { TagBoolean, 2 })
+            .Concat(new byte[] { TagTable })
+            .Concat(U32(2))
+            .Concat(Str32("type"))
+            .Concat(new byte[] { TagString })
+            .Concat(Str32("T"))
+            .Concat(Str32("flag"))
+            .Concat(new byte[] { TagBoolean, 2 })
             .ToArray();
         Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
     }
@@ -211,15 +220,19 @@ public class BinaryValueReaderTests
         // A packed scene entry may store a string as an index into its string table, with the
         // top bit of the length word set; a value tree has no string table.
         byte[] payload = Header()
-            .Concat(new byte[] { TagTable }).Concat(U32(1))
-            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(U32(0x8000_0003))
+            .Concat(new byte[] { TagTable })
+            .Concat(U32(1))
+            .Concat(Str32("type"))
+            .Concat(new byte[] { TagString })
+            .Concat(U32(0x8000_0003))
             .ToArray();
 
         var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
 
         Assert.Equal(
             $"Binary value: byte {payload.Length - 4}: string table references are only valid inside packed scene entries.",
-            error.Message);
+            error.Message
+        );
     }
 
     [Fact]
@@ -228,9 +241,14 @@ public class BinaryValueReaderTests
         // Rust stores a datetime as its text; the reader keeps it apart from a string so it
         // writes back under the same tag.
         byte[] payload = Header()
-            .Concat(new byte[] { TagTable }).Concat(U32(2))
-            .Concat(Str32("type")).Concat(new byte[] { TagString }).Concat(Str32("T"))
-            .Concat(Str32("when")).Concat(new byte[] { TagDatetime }).Concat(Str32("1979-05-27"))
+            .Concat(new byte[] { TagTable })
+            .Concat(U32(2))
+            .Concat(Str32("type"))
+            .Concat(new byte[] { TagString })
+            .Concat(Str32("T"))
+            .Concat(Str32("when"))
+            .Concat(new byte[] { TagDatetime })
+            .Concat(Str32("1979-05-27"))
             .ToArray();
 
         var (_, fields) = BinaryValueReader.Parse(payload);
@@ -301,9 +319,7 @@ public class BinaryValueReaderTests
     {
         private readonly List<byte> _bytes = new();
 
-        private Aval()
-        {
-        }
+        private Aval() { }
 
         public static byte[] Document(Action<Aval> writeRoot)
         {
@@ -359,7 +375,9 @@ public class BinaryValueReaderTests
             _bytes.Add(TagTable);
             _bytes.AddRange(U32((uint)entries.Length));
             // Keys go out in UTF-8 byte order, as every AVAL writer emits them.
-            foreach (var (key, value) in entries.OrderBy(entry => Encoding.UTF8.GetBytes(entry.key), Utf8Order.Instance))
+            foreach (
+                var (key, value) in entries.OrderBy(entry => Encoding.UTF8.GetBytes(entry.key), Utf8Order.Instance)
+            )
             {
                 _bytes.AddRange(Str32(key));
                 value(this);

@@ -16,9 +16,7 @@ internal sealed partial class NativeNetBackend : INetBackend
     private ulong _validatorLease;
 
     internal NativeNetBackend()
-        : this(NativeNetBackendLifecycle.Instance)
-    {
-    }
+        : this(NativeNetBackendLifecycle.Instance) { }
 
     internal NativeNetBackend(INativeNetBackendLifecycle lifecycle)
     {
@@ -28,9 +26,7 @@ internal sealed partial class NativeNetBackend : INetBackend
     public NetworkTransportKind Kind { get; internal set; } = NetworkTransportKind.Quic;
     public ulong DroppedEventCount => 0;
 
-    public void Tick()
-    {
-    }
+    public void Tick() { }
 
     public void Listen(NetworkServerOptions options)
     {
@@ -49,9 +45,11 @@ internal sealed partial class NativeNetBackend : INetBackend
     {
         try
         {
-            if (context == IntPtr.Zero
+            if (
+                context == IntPtr.Zero
                 || ticketPtr == IntPtr.Zero
-                || ticketLength is < JoinTicketWire.MinimumTicketBytes or > JoinTicketWire.MaxTicketBytes)
+                || ticketLength is < JoinTicketWire.MinimumTicketBytes or > JoinTicketWire.MaxTicketBytes
+            )
             {
                 return 0;
             }
@@ -60,9 +58,9 @@ internal sealed partial class NativeNetBackend : INetBackend
                 return 0;
             unsafe
             {
-                return authenticator.TryValidate(
-                    new ReadOnlySpan<byte>((void*)ticketPtr, ticketLength),
-                    out _) ? (byte)1 : (byte)0;
+                return authenticator.TryValidate(new ReadOnlySpan<byte>((void*)ticketPtr, ticketLength), out _)
+                    ? (byte)1
+                    : (byte)0;
             }
         }
         catch
@@ -105,7 +103,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                             serverName.Length,
                             (IntPtr)credentialsPtr,
                             credentialSnapshot.Length,
-                            (IntPtr)(&outConn)),
+                            (IntPtr)(&outConn)
+                        ),
                         QuicTrustKind.CustomRoots => ConnectWithCertificateSlices(
                             addressPtr,
                             address.Length,
@@ -114,7 +113,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                             trust.Certificates,
                             credentialsPtr,
                             credentialSnapshot.Length,
-                            &outConn),
+                            &outConn
+                        ),
                         QuicTrustKind.PinnedCertificate => ConnectWithPinnedCertificate(
                             addressPtr,
                             address.Length,
@@ -123,7 +123,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                             trust.Certificates[0],
                             credentialsPtr,
                             credentialSnapshot.Length,
-                            &outConn),
+                            &outConn
+                        ),
                         _ => throw new InvalidOperationException("Unknown QUIC trust policy."),
                     };
                     NetStatus.ThrowIfError(status, $"acacia_net_quic_connect_{trust.Kind}");
@@ -146,7 +147,8 @@ internal sealed partial class NativeNetBackend : INetBackend
         IReadOnlyList<byte[]> certificates,
         byte* credentialsPtr,
         int credentialsLength,
-        ulong* outConn)
+        ulong* outConn
+    )
     {
         var handles = new RuntimeGCHandle[certificates.Count];
         var slices = new FfiByteSlice[certificates.Count];
@@ -155,11 +157,7 @@ internal sealed partial class NativeNetBackend : INetBackend
             for (int i = 0; i < certificates.Count; i++)
             {
                 handles[i] = RuntimeGCHandle.Alloc(certificates[i], GCHandleType.Pinned);
-                slices[i] = new FfiByteSlice
-                {
-                    Ptr = handles[i].AddrOfPinnedObject(),
-                    Len = certificates[i].Length,
-                };
+                slices[i] = new FfiByteSlice { Ptr = handles[i].AddrOfPinnedObject(), Len = certificates[i].Length };
             }
             fixed (FfiByteSlice* rootsPtr = slices)
             {
@@ -172,7 +170,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                     slices.Length,
                     (IntPtr)credentialsPtr,
                     credentialsLength,
-                    (IntPtr)outConn);
+                    (IntPtr)outConn
+                );
             }
         }
         finally
@@ -193,7 +192,8 @@ internal sealed partial class NativeNetBackend : INetBackend
         byte[] certificate,
         byte* credentialsPtr,
         int credentialsLength,
-        ulong* outConn)
+        ulong* outConn
+    )
     {
         fixed (byte* certificatePtr = certificate)
         {
@@ -206,7 +206,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                 certificate.Length,
                 (IntPtr)credentialsPtr,
                 credentialsLength,
-                (IntPtr)outConn);
+                (IntPtr)outConn
+            );
         }
     }
 
@@ -239,10 +240,7 @@ internal sealed partial class NativeNetBackend : INetBackend
             {
                 fixed (ulong* p = raw)
                 {
-                    uint status = NativeMethods.acacia_net_connections(
-                        (IntPtr)p,
-                        raw.Length,
-                        (IntPtr)(&wrote));
+                    uint status = NativeMethods.acacia_net_connections((IntPtr)p, raw.Length, (IntPtr)(&wrote));
                     if (status != 0)
                     {
                         NetStatus.ConsumeAndIgnoreLastError();
@@ -333,7 +331,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                     typeId,
                     (byte)channel,
                     (IntPtr)ptr,
-                    payload.Length);
+                    payload.Length
+                );
                 NetStatus.ThrowIfError(status, "acacia_net_send_bytes");
             }
         }
@@ -349,7 +348,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                     typeId,
                     (byte)channel,
                     (IntPtr)ptr,
-                    payload.Length);
+                    payload.Length
+                );
                 NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes");
             }
         }
@@ -402,7 +402,8 @@ internal sealed partial class NativeNetBackend : INetBackend
         int recordCapacity,
         byte[] payloadBuffer,
         int payloadCapacity,
-        out int payloadUsed)
+        out int payloadUsed
+    )
     {
         unsafe
         {
@@ -418,7 +419,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                     (IntPtr)pp,
                     payloadCapacity,
                     (IntPtr)(&written),
-                    (IntPtr)(&used));
+                    (IntPtr)(&used)
+                );
                 if (status != 0)
                 {
                     NetStatus.ConsumeAndIgnoreLastError();
@@ -453,21 +455,20 @@ internal sealed partial class NativeNetBackend : INetBackend
         unsafe
         {
             FfiAuthenticatedIdentity snapshot = default;
-            uint status = NativeMethods.acacia_net_authenticated_identity(
-                client.Raw,
-                (IntPtr)(&snapshot));
+            uint status = NativeMethods.acacia_net_authenticated_identity(client.Raw, (IntPtr)(&snapshot));
             if (status == (uint)NetError.NotConnected)
             {
                 NetStatus.ConsumeAndIgnoreLastError();
                 return false;
             }
             NetStatus.ThrowIfError(status, "acacia_net_authenticated_identity");
-            if (snapshot.ClaimsLen > JoinTicketWire.MaxClaimsBytes
+            if (
+                snapshot.ClaimsLen > JoinTicketWire.MaxClaimsBytes
                 || snapshot.IssuedAt > long.MaxValue
-                || snapshot.ExpiresAt > long.MaxValue)
+                || snapshot.ExpiresAt > long.MaxValue
+            )
             {
-                throw new BadImageFormatException(
-                    "Authenticated network ABI returned an invalid principal snapshot.");
+                throw new BadImageFormatException("Authenticated network ABI returned an invalid principal snapshot.");
             }
             byte* subjectPtr = snapshot.Subject;
             Guid subject = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(subjectPtr, 16));
@@ -478,7 +479,8 @@ internal sealed partial class NativeNetBackend : INetBackend
                 subject,
                 DateTimeOffset.FromUnixTimeSeconds((long)snapshot.IssuedAt),
                 DateTimeOffset.FromUnixTimeSeconds((long)snapshot.ExpiresAt),
-                claims);
+                claims
+            );
             return true;
         }
     }
@@ -491,9 +493,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         {
             Stop();
         }
-        catch
-        {
-        }
+        catch { }
     }
 
     internal void AbandonAfterNativeStop()

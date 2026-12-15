@@ -15,7 +15,8 @@ public static class AcaciaMath
     /// <summary>Inverse linear interpolation: returns how far value is between a and b.</summary>
     public static float InverseLerp(float a, float b, float value)
     {
-        if (MathF.Abs(b - a) < float.Epsilon) return 0f;
+        if (MathF.Abs(b - a) < float.Epsilon)
+            return 0f;
         return MathF.Max(0f, MathF.Min(1f, (value - a) / (b - a)));
     }
 
@@ -27,7 +28,14 @@ public static class AcaciaMath
     }
 
     /// <summary>Critically-damped spring smoothing toward a target.</summary>
-    public static float SmoothDamp(float current, float target, ref float velocity, float smoothTime, float maxSpeed, float deltaTime)
+    public static float SmoothDamp(
+        float current,
+        float target,
+        ref float velocity,
+        float smoothTime,
+        float maxSpeed,
+        float deltaTime
+    )
     {
         smoothTime = MathF.Max(0.0001f, smoothTime);
         float omega = 2f / smoothTime;
@@ -50,25 +58,26 @@ public static class AcaciaMath
     /// <summary>Move value toward target by at most maxDelta per call.</summary>
     public static float MoveTowards(float current, float target, float maxDelta)
     {
-        if (MathF.Abs(target - current) <= maxDelta) return target;
+        if (MathF.Abs(target - current) <= maxDelta)
+            return target;
         return current + MathF.Sign(target - current) * maxDelta;
     }
 
     /// <summary>Move angle toward target, wrapping at 360 degrees.</summary>
-    public static float MoveTowardsAngle(float current, float target, float maxDelta)
-        => MoveTowards(current, current + DeltaAngle(current, target), maxDelta);
+    public static float MoveTowardsAngle(float current, float target, float maxDelta) =>
+        MoveTowards(current, current + DeltaAngle(current, target), maxDelta);
 
     /// <summary>Shortest signed difference between two angles in degrees.</summary>
     public static float DeltaAngle(float current, float target)
     {
         float delta = Repeat(target - current, 360f);
-        if (delta > 180f) delta -= 360f;
+        if (delta > 180f)
+            delta -= 360f;
         return delta;
     }
 
     /// <summary>Lerp for angles (wraps correctly across 360).</summary>
-    public static float LerpAngle(float a, float b, float t)
-        => a + DeltaAngle(a, b) * MathF.Max(0f, MathF.Min(1f, t));
+    public static float LerpAngle(float a, float b, float t) => a + DeltaAngle(a, b) * MathF.Max(0f, MathF.Min(1f, t));
 
     /// <summary>Float modulo that always returns a positive result.</summary>
     public static float Repeat(float t, float length) => t - MathF.Floor(t / length) * length;

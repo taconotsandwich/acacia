@@ -36,10 +36,12 @@ public sealed class FilesystemTileSource : TileSource
                 byte ok = NativeMethods.acacia_nav3d_tiled_set_filesystem_source(
                     tiledHandle,
                     (IntPtr)dirPtr,
-                    patternBytes is null ? IntPtr.Zero : (IntPtr)patPtr);
+                    patternBytes is null ? IntPtr.Zero : (IntPtr)patPtr
+                );
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(TiledNavMesh.SetStreamingSource)))
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("acacia_nav3d_tiled_set_filesystem_source failed"));
+                        NativeErrors.Describe("acacia_nav3d_tiled_set_filesystem_source failed")
+                    );
             }
         }
     }

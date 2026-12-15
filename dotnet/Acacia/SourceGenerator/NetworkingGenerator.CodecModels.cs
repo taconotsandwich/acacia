@@ -26,9 +26,9 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Acacia.Shared;
 
 namespace Acacia.SourceGenerator
 {
@@ -47,22 +47,52 @@ namespace Acacia.SourceGenerator
 
         private enum NetFieldKind
         {
-            U8, I8, U16, I16, U32, I32, U64, I64, F32, F64, Bool, String,
-            Enum, Array, List, OptionValue,
+            U8,
+            I8,
+            U16,
+            I16,
+            U32,
+            I32,
+            U64,
+            I64,
+            F32,
+            F64,
+            Bool,
+            String,
+            Enum,
+            Array,
+            List,
+            OptionValue,
+
             // W8.5 A3: System.Numerics math types encoded as N consecutive f32s.
             // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
-            Vector2, Vector3, Vector4, Quaternion,
+            Vector2,
+            Vector3,
+            Vector4,
+            Quaternion,
+
             // Engine and framework value types with one runtime wire form each
             // (Engine/Networking/AcaciaNetPostcard.EngineTypes.cs). Every kind but
             // AssetRef is written and read by the runtime method named for it.
-            EntityRef, AssetRef, Color,
-            Guid, Color32, Vector2Int, Vector3Int, Rect, RectInt, Matrix4x4,
+            EntityRef,
+            AssetRef,
+            Color,
+            Guid,
+            Color32,
+            Vector2Int,
+            Vector3Int,
+            Rect,
+            RectInt,
+            Matrix4x4,
+
             // A [Serializable] struct with its own codec (NetworkingGenerator.Codecs.cs).
             Struct,
+
             // A struct that implements INetSerializable and writes and reads
             // itself (Engine/Networking/NetSerializable.cs).
             NetSerializable,
+
             // A FixedStep frame the input generator emits, which writes and
             // reads itself (NetworkingGenerator.InputFrames.cs).
             InputFrame,
@@ -120,7 +150,8 @@ namespace Acacia.SourceGenerator
                 byte defaultChannel,
                 List<NetFieldInfo> fields,
                 List<NetFieldViolation> fieldViolations,
-                Location declLocation)
+                Location declLocation
+            )
             {
                 FullyQualifiedName = fullyQualifiedName;
                 CodeQualifiedName = codeQualifiedName;
@@ -142,7 +173,8 @@ namespace Acacia.SourceGenerator
             public string CodeQualifiedName { get; }
             public string Namespace { get; set; } = string.Empty;
             public string ClassName { get; set; } = string.Empty;
-            public List<RpcDeclarationViolation> RpcDeclarationViolations { get; set; } = new List<RpcDeclarationViolation>();
+            public List<RpcDeclarationViolation> RpcDeclarationViolations { get; set; } =
+                new List<RpcDeclarationViolation>();
             public ulong? NetworkTypeId { get; set; }
             public ulong ScriptTypeId { get; }
             public bool InheritsAcaciaScript { get; }
@@ -163,7 +195,8 @@ namespace Acacia.SourceGenerator
                 List<SideMethodInfo> sideMethods,
                 List<RpcMethodViolation> rpcReturnViolations,
                 List<SideAttributeViolation> sideAttributeViolations,
-                List<RpcParamViolation> rpcParamViolations)
+                List<RpcParamViolation> rpcParamViolations
+            )
             {
                 FullyQualifiedName = fullyQualifiedName;
                 CodeQualifiedName = codeQualifiedName;
@@ -177,7 +210,10 @@ namespace Acacia.SourceGenerator
                 RpcParamViolations = rpcParamViolations;
             }
 
-            public NetworkScriptInfo WithRpcMethods(List<RpcMethodInfo> rpcMethods, List<RpcParamViolation> rpcParamViolations)
+            public NetworkScriptInfo WithRpcMethods(
+                List<RpcMethodInfo> rpcMethods,
+                List<RpcParamViolation> rpcParamViolations
+            )
             {
                 return new NetworkScriptInfo(
                     FullyQualifiedName,
@@ -189,7 +225,8 @@ namespace Acacia.SourceGenerator
                     SideMethods,
                     RpcReturnViolations,
                     SideAttributeViolations,
-                    rpcParamViolations)
+                    rpcParamViolations
+                )
                 {
                     Namespace = Namespace,
                     ClassName = ClassName,
@@ -207,9 +244,12 @@ namespace Acacia.SourceGenerator
             public List<RpcParameterInfo> Parameters { get; }
             public string Path { get; }
             public ulong DispatchId { get; }
+
             /// <summary>The hash of the parameters' wire types; valid once every parameter is classified.</summary>
-            public ulong Signature => XxHash3.HashUtf8("acacia.rpc:" +
-                string.Join(",", Parameters.Select(p => RpcWireType(p.Classification!))));
+            public ulong Signature =>
+                XxHash3.HashUtf8(
+                    "acacia.rpc:" + string.Join(",", Parameters.Select(p => RpcWireType(p.Classification!)))
+                );
             public bool RequireOwner { get; set; }
             public bool Predict { get; set; }
             public bool HasContext { get; set; }
@@ -220,7 +260,8 @@ namespace Acacia.SourceGenerator
                 string? rpcTargetExpression,
                 List<RpcParameterInfo> parameters,
                 string path,
-                ulong dispatchId)
+                ulong dispatchId
+            )
             {
                 MethodName = methodName;
                 Direction = direction;
@@ -245,6 +286,7 @@ namespace Acacia.SourceGenerator
         {
             public string Reason { get; }
             public Location Location { get; }
+
             public RpcDeclarationViolation(string reason, Location location)
             {
                 Reason = reason;
@@ -256,14 +298,17 @@ namespace Acacia.SourceGenerator
         {
             public string Name { get; }
             public string CodeType { get; }
+
             /// <summary>
             /// How the parameter goes on the wire, or null while it has a type
             /// no codec knows, which may be an input frame this compilation
             /// does not have yet.
             /// </summary>
             public NetWireType? Classification { get; }
+
             /// <summary>Why the wire cannot send the type, when it is unclassified.</summary>
             public string UnsupportedReason { get; }
+
             /// <summary>The parameter's type as written, bound again for input frames.</summary>
             public TypeSyntax? TypeSyntax { get; }
             public Location Location { get; }
@@ -274,7 +319,8 @@ namespace Acacia.SourceGenerator
                 NetWireType? classification,
                 string unsupportedReason,
                 TypeSyntax? typeSyntax,
-                Location location)
+                Location location
+            )
             {
                 Name = name;
                 CodeType = codeType;
@@ -301,6 +347,7 @@ namespace Acacia.SourceGenerator
         {
             public string FieldName { get; }
             public string TypeDisplay { get; }
+
             /// <summary>Why the wire cannot send the type.</summary>
             public string Reason { get; }
             public Location Location { get; }
@@ -348,11 +395,18 @@ namespace Acacia.SourceGenerator
             public string ParamName { get; }
             public string MethodName { get; }
             public string TypeDisplay { get; }
+
             /// <summary>Why the wire cannot send the type.</summary>
             public string Reason { get; }
             public Location Location { get; }
 
-            public RpcParamViolation(string paramName, string methodName, string typeDisplay, string reason, Location location)
+            public RpcParamViolation(
+                string paramName,
+                string methodName,
+                string typeDisplay,
+                string reason,
+                Location location
+            )
             {
                 ParamName = paramName;
                 MethodName = methodName;

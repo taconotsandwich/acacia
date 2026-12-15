@@ -10,19 +10,33 @@ public sealed class AcaciaSsaoFeatureAsset : AcaciaRendererFeature3DAsset
     [InspectorName("Radius")]
     [InspectorOrder(10)]
     internal float radius = 0.5f;
+
     [SerializeField]
     [InspectorName("Bias")]
     [InspectorOrder(11)]
     internal float bias = 0.025f;
+
     [SerializeField]
     [InspectorName("Sample Count")]
     [InspectorOrder(12)]
     [EndGroup]
     internal int sample_count = 32;
 
-    public float Radius { get => radius; set => radius = value; }
-    public float Bias { get => bias; set => bias = value; }
-    public int SampleCount { get => sample_count; set => sample_count = value; }
+    public float Radius
+    {
+        get => radius;
+        set => radius = value;
+    }
+    public float Bias
+    {
+        get => bias;
+        set => bias = value;
+    }
+    public int SampleCount
+    {
+        get => sample_count;
+        set => sample_count = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssao;
     public override string DisplayName => "SSAO";
@@ -35,9 +49,7 @@ public sealed class AcaciaSsaoFeatureAsset : AcaciaRendererFeature3DAsset
             Setting(nameof(sample_count), SampleCount),
         };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Radius) || Radius < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(radius), "must be finite and non-negative.");

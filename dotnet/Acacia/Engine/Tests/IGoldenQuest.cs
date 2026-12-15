@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-internal interface IGoldenQuest
-{
-}
+internal interface IGoldenQuest { }

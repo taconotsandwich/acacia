@@ -33,7 +33,8 @@ public readonly struct CollisionEvent3D
         ReadOnlyMemory<ContactPoint3D> contacts,
         float totalNormalImpulse,
         PhysicsEventPhase phase,
-        Vector3 relativeVelocity = default)
+        Vector3 relativeVelocity = default
+    )
     {
         Receiver = receiver;
         Other = other;

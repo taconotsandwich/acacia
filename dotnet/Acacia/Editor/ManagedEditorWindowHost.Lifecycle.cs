@@ -9,7 +9,12 @@ internal sealed partial class ManagedEditorWindowHost
         var updated = false;
         foreach (var (id, open) in openWindows.ToArray())
         {
-            if (!open.Visible || !open.HasUpdate || !openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+            if (
+                !open.Visible
+                || !open.HasUpdate
+                || !openWindows.TryGetValue(id, out var current)
+                || !ReferenceEquals(open, current)
+            )
                 continue;
             if (open.NextUpdate is null)
             {
@@ -30,8 +35,10 @@ internal sealed partial class ManagedEditorWindowHost
         if (!updateOverrides.TryGetValue(type, out var updates))
         {
             var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-            updates = EditorDeclarationTable.Read(definition.Assembly, null)?.UpdatingWindows.Contains(
-                definition.FullName ?? definition.Name) == true;
+            updates =
+                EditorDeclarationTable
+                    .Read(definition.Assembly, null)
+                    ?.UpdatingWindows.Contains(definition.FullName ?? definition.Name) == true;
             updateOverrides.Add(type, updates);
         }
         return updates;
@@ -78,7 +85,11 @@ internal sealed partial class ManagedEditorWindowHost
             if (!isVisible && focusedWindow == id)
                 SetFocus(id, null);
             if (openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
-                RunCallback(id, open.Window, isVisible ? window => window.BecameVisible() : window => window.BecameInvisible());
+                RunCallback(
+                    id,
+                    open.Window,
+                    isVisible ? window => window.BecameVisible() : window => window.BecameInvisible()
+                );
         }
     }
 
@@ -103,8 +114,13 @@ internal sealed partial class ManagedEditorWindowHost
 
     private static void RunCallback(string id, EditorWindow window, Action<EditorWindow> callback)
     {
-        try { callback(window); }
-        catch (Exception error) { EditorReports.Error($"Acacia editor window '{id}' callback failed: {error}"); }
+        try
+        {
+            callback(window);
+        }
+        catch (Exception error)
+        {
+            EditorReports.Error($"Acacia editor window '{id}' callback failed: {error}");
+        }
     }
-
 }

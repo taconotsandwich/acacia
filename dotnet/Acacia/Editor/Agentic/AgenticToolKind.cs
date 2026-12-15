@@ -5,4 +5,8 @@ using Acacia.Shared;
 
 namespace Acacia.Editor.Agentic;
 
-public enum AgenticToolKind { Mutation, Query }
+public enum AgenticToolKind
+{
+    Mutation,
+    Query,
+}

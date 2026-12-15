@@ -14,9 +14,7 @@ public sealed class RenderTexture : IDisposable
     private readonly RenderTextureFormat? _format;
 
     public RenderTexture(RenderTextureDescriptor descriptor)
-        : this(descriptor.Width, descriptor.Height, descriptor.Format)
-    {
-    }
+        : this(descriptor.Width, descriptor.Height, descriptor.Format) { }
 
     /// <summary>
     /// Create a new render texture with the given dimensions and format.
@@ -31,7 +29,11 @@ public sealed class RenderTexture : IDisposable
         unsafe
         {
             var status = NativeMethods.acacia_render_texture_create(
-                (uint)width, (uint)height, (byte)format, (nint)(&handle));
+                (uint)width,
+                (uint)height,
+                (byte)format,
+                (nint)(&handle)
+            );
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("failed to create RenderTexture", status));
         }
@@ -81,7 +83,8 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format ?? throw new InvalidOperationException("Format is not available for a borrowed RenderTexture handle.");
+            return _format
+                ?? throw new InvalidOperationException("Format is not available for a borrowed RenderTexture handle.");
         }
     }
 
@@ -91,9 +94,10 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format is RenderTextureFormat.Rgba16Float
-                or RenderTextureFormat.Rgba32Float
-                or RenderTextureFormat.Rg11B10Ufloat;
+            return _format
+                is RenderTextureFormat.Rgba16Float
+                    or RenderTextureFormat.Rgba32Float
+                    or RenderTextureFormat.Rg11B10Ufloat;
         }
     }
 
@@ -117,7 +121,8 @@ public sealed class RenderTexture : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_render_texture_get_width(_handle, (nint)(&w)),
-                    "failed to read RenderTexture width");
+                    "failed to read RenderTexture width"
+                );
             }
             return (int)w;
         }
@@ -134,7 +139,8 @@ public sealed class RenderTexture : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_render_texture_get_height(_handle, (nint)(&h)),
-                    "failed to read RenderTexture height");
+                    "failed to read RenderTexture height"
+                );
             }
             return (int)h;
         }

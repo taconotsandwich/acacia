@@ -1,3 +1,7 @@
 namespace Acacia.Engine;
 
-public enum InputResolution : byte { Bindings, Actions }
+public enum InputResolution : byte
+{
+    Bindings,
+    Actions,
+}

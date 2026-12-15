@@ -9,8 +9,4 @@ using Acacia.Engine;
 
 namespace Acacia.Editor;
 
-internal sealed record CommandDeclaration(
-    string Id,
-    string DisplayName,
-    string Category,
-    string Description);
+internal sealed record CommandDeclaration(string Id, string DisplayName, string Category, string Description);

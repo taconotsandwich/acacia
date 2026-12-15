@@ -2,8 +2,8 @@ using System.Collections;
 
 namespace Acacia.Engine;
 
-public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
-
+public sealed partial class AcaciaScriptDictionary<TKey, TValue>
+{
     private static void ValidateCopyTo<T>(T[]? array, int index, int count) =>
         Serialization.ScriptCollectionComparer.ValidateCopyTo(array, index, count);
 
@@ -16,9 +16,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
         private KeyValuePair<TKey, TValue> _current;
         private bool _hasCurrent;
 
-        internal Enumerator(
-            AcaciaScriptDictionary<TKey, TValue> dictionary,
-            bool dictionaryEntryMode = false)
+        internal Enumerator(AcaciaScriptDictionary<TKey, TValue> dictionary, bool dictionaryEntryMode = false)
         {
             _dictionary = dictionary;
             _version = dictionary.FieldVersion;
@@ -80,8 +78,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
             return false;
         }
 
-        void IEnumerator.Reset()
-            => Reset();
+        void IEnumerator.Reset() => Reset();
 
         internal void Reset()
         {
@@ -91,15 +88,12 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
             _hasCurrent = false;
         }
 
-        public readonly void Dispose()
-        {
-        }
+        public readonly void Dispose() { }
 
         private readonly void CheckVersion()
         {
             if (_version != _dictionary.FieldVersion)
-                throw new InvalidOperationException(
-                    "Collection was modified; enumeration operation may not execute.");
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
         }
 
         internal readonly void RequireCurrent()
@@ -186,8 +180,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
         {
             private AcaciaScriptDictionary<TKey, TValue>.Enumerator _inner;
 
-            internal Enumerator(AcaciaScriptDictionary<TKey, TValue> dictionary)
-                => _inner = new AcaciaScriptDictionary<TKey, TValue>.Enumerator(dictionary);
+            internal Enumerator(AcaciaScriptDictionary<TKey, TValue> dictionary) =>
+                _inner = new AcaciaScriptDictionary<TKey, TValue>.Enumerator(dictionary);
 
             public readonly TKey Current => _inner.Current.Key;
 
@@ -204,9 +198,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
 
             void IEnumerator.Reset() => _inner.Reset();
 
-            public readonly void Dispose()
-            {
-            }
+            public readonly void Dispose() { }
         }
     }
 
@@ -296,8 +288,8 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
         {
             private AcaciaScriptDictionary<TKey, TValue>.Enumerator _inner;
 
-            internal Enumerator(AcaciaScriptDictionary<TKey, TValue> dictionary)
-                => _inner = new AcaciaScriptDictionary<TKey, TValue>.Enumerator(dictionary);
+            internal Enumerator(AcaciaScriptDictionary<TKey, TValue> dictionary) =>
+                _inner = new AcaciaScriptDictionary<TKey, TValue>.Enumerator(dictionary);
 
             public readonly TValue Current => _inner.Current.Value;
 
@@ -314,9 +306,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
 
             void IEnumerator.Reset() => _inner.Reset();
 
-            public readonly void Dispose()
-            {
-            }
+            public readonly void Dispose() { }
         }
     }
 }

@@ -6,6 +6,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenCallbackDeliveryTests : IDisposable
 {
     public TweenCallbackDeliveryTests() => TweenCallbackRegistry.Clear();
+
     public void Dispose() => TweenCallbackRegistry.Clear();
 
     [Fact]
@@ -21,7 +22,8 @@ public sealed class TweenCallbackDeliveryTests : IDisposable
             records[i].SubjectU64 = TweenCallbackRegistry.Register(() =>
             {
                 invoked++;
-                if (index == 0) throw new InvalidOperationException("first callback");
+                if (index == 0)
+                    throw new InvalidOperationException("first callback");
             });
         }
 

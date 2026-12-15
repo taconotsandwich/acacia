@@ -18,7 +18,8 @@ public static class TweenMath
         RuntimeReferenceGuards.RequireFinite(a, nameof(a));
         RuntimeReferenceGuards.RequireFinite(b, nameof(b));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        if (MathF.Abs(b - a) < float.Epsilon) return 0f;
+        if (MathF.Abs(b - a) < float.Epsilon)
+            return 0f;
         return Math.Clamp((value - a) / (b - a), 0f, 1f);
     }
 

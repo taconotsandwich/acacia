@@ -24,19 +24,15 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
-
+public sealed partial class NetworkingIntegrationTests
+{
     [Fact]
     public void EcsIrBridge_AutomaticClientStopDiscardsRetainedInboundRecord()
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
-        NetworkClientOptions options = WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777));
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
+        NetworkClientOptions options = WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777));
 
         session.StartClient(options);
         backend.QueueConnected(1);
@@ -66,10 +62,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -91,14 +84,8 @@ public sealed partial class NetworkingIntegrationTests {
     public void EcsIrBridge_DisposeAbandonsLocalRoleWhenWorldIsUnavailable()
     {
         var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge
-        {
-            OfflineTransitionStatus = (uint)NetError.WorldUnavailable,
-        };
-        var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        var bridge = new FakeEcsIrBridge { OfflineTransitionStatus = (uint)NetError.WorldUnavailable };
+        var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -118,14 +105,8 @@ public sealed partial class NetworkingIntegrationTests {
     public void EcsIrBridge_StopRetriesOnlyPendingWorldDeactivation()
     {
         var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge
-        {
-            OfflineTransitionStatus = (uint)NetError.WorldUnavailable,
-        };
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        var bridge = new FakeEcsIrBridge { OfflineTransitionStatus = (uint)NetError.WorldUnavailable };
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
 
         NetException failure = Assert.Throws<NetException>(() => session.Stop());
@@ -133,8 +114,7 @@ public sealed partial class NetworkingIntegrationTests {
         Assert.Equal(NetError.WorldUnavailable, failure.Error);
         Assert.True(session.IsStopping);
         Assert.Equal(1, backend.StopCalls);
-        Assert.Throws<InvalidOperationException>(() =>
-            session.StartServer(WebSocketServer(7778)));
+        Assert.Throws<InvalidOperationException>(() => session.StartServer(WebSocketServer(7778)));
 
         bridge.OfflineTransitionStatus = (uint)NetError.None;
         session.Stop();
@@ -149,14 +129,8 @@ public sealed partial class NetworkingIntegrationTests {
     public void EcsIrBridge_StopContinuesAfterPeerClosedBeforeBridgeNotification()
     {
         var backend = new EcsIrFakeBackend();
-        var bridge = new FakeEcsIrBridge
-        {
-            FailNextPeerDisconnected = true,
-        };
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        var bridge = new FakeEcsIrBridge { FailNextPeerDisconnected = true };
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -181,10 +155,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -205,13 +176,9 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
         Assert.Equal(EcsIrBridgeRole.Client, Assert.Single(bridge.Transitions).Role);
 
         backend.QueueConnected(1);
@@ -231,10 +198,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartHost(WebSocketServer(7777));
         bridge.EnqueueOutbound(0, [1, 2, 3]);
 
@@ -249,10 +213,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: false,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: false, ecsIrBridge: bridge);
 
         session.StartServer(WebSocketServer(7777));
         session.Tick();
@@ -266,35 +227,42 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void EcsIrBridge_StandaloneSessionsDoNotOwnTheRuntimeWorldBridge()
     {
-        Assert.True(NetSession.IsRuntimeWorldBridgeOwner(
-            allowsNativeQuic: true,
-            standaloneHandle: 0));
-        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(
-            allowsNativeQuic: false,
-            standaloneHandle: 0));
-        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(
-            allowsNativeQuic: true,
-            standaloneHandle: 1));
+        Assert.True(NetSession.IsRuntimeWorldBridgeOwner(allowsNativeQuic: true, standaloneHandle: 0));
+        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(allowsNativeQuic: false, standaloneHandle: 0));
+        Assert.False(NetSession.IsRuntimeWorldBridgeOwner(allowsNativeQuic: true, standaloneHandle: 1));
     }
 
     [Fact]
     public void EcsIrBridge_LeaseAbiLayoutIsLocked()
     {
         Assert.Equal(24, Marshal.SizeOf<FfiReplicationBridgeLease>());
-        Assert.Equal(0, Marshal.OffsetOf<FfiReplicationBridgeLease>(
-            nameof(FfiReplicationBridgeLease.LeaseId)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiReplicationBridgeLease>(
-            nameof(FfiReplicationBridgeLease.Peer)).ToInt32());
-        Assert.Equal(16, Marshal.OffsetOf<FfiReplicationBridgeLease>(
-            nameof(FfiReplicationBridgeLease.PayloadLen)).ToInt32());
-        Assert.Equal(20, Marshal.OffsetOf<FfiReplicationBridgeLease>(
-            nameof(FfiReplicationBridgeLease.Reserved)).ToInt32());
+        Assert.Equal(
+            0,
+            Marshal.OffsetOf<FfiReplicationBridgeLease>(nameof(FfiReplicationBridgeLease.LeaseId)).ToInt32()
+        );
+        Assert.Equal(8, Marshal.OffsetOf<FfiReplicationBridgeLease>(nameof(FfiReplicationBridgeLease.Peer)).ToInt32());
+        Assert.Equal(
+            16,
+            Marshal.OffsetOf<FfiReplicationBridgeLease>(nameof(FfiReplicationBridgeLease.PayloadLen)).ToInt32()
+        );
+        Assert.Equal(
+            20,
+            Marshal.OffsetOf<FfiReplicationBridgeLease>(nameof(FfiReplicationBridgeLease.Reserved)).ToInt32()
+        );
 
         Assert.Equal(16, Marshal.SizeOf<FfiReplicationBridgeDisconnectLease>());
-        Assert.Equal(0, Marshal.OffsetOf<FfiReplicationBridgeDisconnectLease>(
-            nameof(FfiReplicationBridgeDisconnectLease.RequestId)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiReplicationBridgeDisconnectLease>(
-            nameof(FfiReplicationBridgeDisconnectLease.Peer)).ToInt32());
+        Assert.Equal(
+            0,
+            Marshal
+                .OffsetOf<FfiReplicationBridgeDisconnectLease>(nameof(FfiReplicationBridgeDisconnectLease.RequestId))
+                .ToInt32()
+        );
+        Assert.Equal(
+            8,
+            Marshal
+                .OffsetOf<FfiReplicationBridgeDisconnectLease>(nameof(FfiReplicationBridgeDisconnectLease.Peer))
+                .ToInt32()
+        );
     }
 
     [Fact]
@@ -302,10 +270,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         ulong previousGeneration;
         var firstBridge = new FakeEcsIrBridge();
-        using (var first = new NetSession(
-            new EcsIrFakeBackend(),
-            allowsNativeQuic: true,
-            ecsIrBridge: firstBridge))
+        using (var first = new NetSession(new EcsIrFakeBackend(), allowsNativeQuic: true, ecsIrBridge: firstBridge))
         {
             first.StartServer(WebSocketServer(7777));
             first.Stop();
@@ -316,11 +281,11 @@ public sealed partial class NetworkingIntegrationTests {
         using var replacement = new NetSession(
             new EcsIrFakeBackend(),
             allowsNativeQuic: true,
-            ecsIrBridge: replacementBridge);
+            ecsIrBridge: replacementBridge
+        );
         replacement.StartServer(WebSocketServer(7778));
 
-        Assert.True(
-            replacementBridge.Transitions[^1].Generation > previousGeneration);
+        Assert.True(replacementBridge.Transitions[^1].Generation > previousGeneration);
     }
 
     [Fact]
@@ -328,19 +293,12 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge { WorldAvailable = false };
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
 
         session.StartServer(WebSocketServer(7777));
         Assert.Empty(bridge.Transitions);
-        Assert.Contains(
-            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
-            backend.RegisteredSendTypes);
-        Assert.Contains(
-            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
-            backend.RegisteredReceiveTypes);
+        Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredSendTypes);
+        Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredReceiveTypes);
 
         backend.QueueConnected(12);
         backend.QueueInbound(bridge.MessageTypeId, 12, [1, 2, 3]);
@@ -352,9 +310,7 @@ public sealed partial class NetworkingIntegrationTests {
         session.Tick();
 
         Assert.Equal(EcsIrBridgeRole.Server, Assert.Single(bridge.Transitions).Role);
-        Assert.Contains(
-            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
-            backend.RegisteredSendTypes);
+        Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredSendTypes);
         Assert.Equal([12UL], bridge.ConnectedPeers);
         Assert.Collection(bridge.Inbound, inbound =>
         {
@@ -374,8 +330,7 @@ public sealed partial class NetworkingIntegrationTests {
         {
             Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
             Credentials = NewCredentials(),
-            CredentialTransportPolicy =
-                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
+            CredentialTransportPolicy = NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
         };
 
         session.StartClient(options);
@@ -404,8 +359,7 @@ public sealed partial class NetworkingIntegrationTests {
         bool sawError = false;
         session.ConnectionError += (_, error) => sawError = error == NetError.Transport;
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort)));
 
         for (int i = 0; i < 200 && !sawError; i++)
         {
@@ -430,8 +384,7 @@ public sealed partial class NetworkingIntegrationTests {
         client.ClientDisconnected += (_, _) => disconnected = true;
 
         server.StartServer(WebSocketServer((ushort)port));
-        client.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
         for (int i = 0; i < 200 && client.Connections.Count == 0; i++)
         {
@@ -462,8 +415,7 @@ public sealed partial class NetworkingIntegrationTests {
         using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         server.StartServer(WebSocketServer((ushort)port));
-        client.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
         for (int i = 0; i < 200 && server.Connections.Count == 0; i++)
         {

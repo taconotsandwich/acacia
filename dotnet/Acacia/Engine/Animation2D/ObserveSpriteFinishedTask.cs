@@ -16,7 +16,8 @@ public sealed class ObserveSpriteFinishedTask : BehaviorTask<ObserveSpriteFinish
     /// <param name="Mode">What to do while the signal is absent.</param>
     public readonly record struct Config(
         AnimatorTarget Target = default,
-        AnimationObservation Mode = AnimationObservation.Check);
+        AnimationObservation Mode = AnimationObservation.Check
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {

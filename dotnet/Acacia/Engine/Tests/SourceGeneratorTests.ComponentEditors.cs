@@ -23,9 +23,12 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(
-            new[] { "componentEditor script://GameAssembly/Game.Turret Game.TurretEditor Game.TurretEditor" },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[] { "componentEditor script://GameAssembly/Game.Turret Game.TurretEditor Game.TurretEditor" },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -46,9 +49,7 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA701");
-        Assert.Contains(
-            "'Game.OtherTurretEditor' and 'Game.TurretEditor' both edit 'Game.Turret'",
-            error.GetMessage());
+        Assert.Contains("'Game.OtherTurretEditor' and 'Game.TurretEditor' both edit 'Game.Turret'", error.GetMessage());
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 }

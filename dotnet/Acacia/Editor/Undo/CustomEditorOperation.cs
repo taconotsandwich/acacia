@@ -8,7 +8,8 @@ public sealed record CustomEditorOperation(
     string Label,
     string ApplyCommandId,
     string RevertCommandId,
-    IReadOnlyDictionary<string, string> Arguments) : EditorOperation(Label)
+    IReadOnlyDictionary<string, string> Arguments
+) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.Custom;
 }

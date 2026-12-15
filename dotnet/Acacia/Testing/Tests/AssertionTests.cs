@@ -27,7 +27,10 @@ public sealed class AssertionTests
             Assert.Equal("1.5", failure.Expected);
             Assert.Equal("2.5", failure.Actual);
         }
-        finally { CultureInfo.CurrentCulture = original; }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]
@@ -53,8 +56,7 @@ public sealed class AssertionTests
     {
         var expected = new InvalidOperationException("authored error");
         Assert.Same(expected, Expect.Throws<InvalidOperationException>(() => throw expected));
-        TestFailure failure = Assert.Throws<TestFailure>(() =>
-            Expect.Throws<ArgumentException>(() => throw expected));
+        TestFailure failure = Assert.Throws<TestFailure>(() => Expect.Throws<ArgumentException>(() => throw expected));
         Assert.Equal(typeof(ArgumentException).FullName, failure.Expected);
         Assert.Equal(typeof(InvalidOperationException).FullName, failure.Actual);
     }

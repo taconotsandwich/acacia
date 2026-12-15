@@ -26,30 +26,37 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         using JsonDocument manifest = JsonDocument.Parse(
-            ExtractGeneratedConstString(GeneratedSource(result, "GeneratedEcsFieldManifest.g.cs"), "Json"));
-        JsonElement[] fixedFields = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray())
+            ExtractGeneratedConstString(GeneratedSource(result, "GeneratedEcsFieldManifest.g.cs"), "Json")
+        );
+        JsonElement[] fixedFields = Assert
+            .Single(manifest.RootElement.GetProperty("types").EnumerateArray())
             .GetProperty("fixedFields")
             .EnumerateArray()
             .ToArray();
         Assert.Equal(
             new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy", "Own" },
-            fixedFields.Select(field => field.GetProperty("name").GetString()));
+            fixedFields.Select(field => field.GetProperty("name").GetString())
+        );
         Assert.True(fixedFields[2].GetProperty("hasInitializer").GetBoolean());
         Assert.Equal(1u, fixedFields[2].GetProperty("defaultValue").GetUInt32());
 
-        using JsonDocument descriptor = JsonDocument.Parse(ExtractGeneratedPropertyString(
-            GeneratedSource(result, "GeneratedDescriptorManifest.g.cs"),
-            "DescriptorManifestJson"));
-        Dictionary<string, JsonElement> descriptorFields = Assert.Single(
-                descriptor.RootElement.GetProperty("components").EnumerateArray())
+        using JsonDocument descriptor = JsonDocument.Parse(
+            ExtractGeneratedPropertyString(
+                GeneratedSource(result, "GeneratedDescriptorManifest.g.cs"),
+                "DescriptorManifestJson"
+            )
+        );
+        Dictionary<string, JsonElement> descriptorFields = Assert
+            .Single(descriptor.RootElement.GetProperty("components").EnumerateArray())
             .GetProperty("fields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
@@ -115,7 +122,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(new[] { "Health", "Speed" }, FixedFieldNames(entry));
 
         using JsonDocument manifest = JsonDocument.Parse(
-            ExtractGeneratedConstString(GeneratedSource(result, "GeneratedEcsFieldManifest.g.cs"), "Json"));
+            ExtractGeneratedConstString(GeneratedSource(result, "GeneratedEcsFieldManifest.g.cs"), "Json")
+        );
         JsonElement concrete = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal(new[] { "Health", "Speed", "Own" }, FixedFieldNames(concrete));
     }

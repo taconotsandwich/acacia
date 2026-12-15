@@ -71,14 +71,14 @@ internal static class FfiCallProfiler
         lock (Gate)
         {
             var metrics = Counters
-                .Values
-                .Select(counter => new FfiCallMetric(
+                .Values.Select(counter => new FfiCallMetric(
                     counter.Group,
                     counter.Mode,
                     counter.Name,
                     counter.Count,
                     ToTimeSpan(counter.TotalTicks),
-                    ToTimeSpan(counter.MaxTicks)))
+                    ToTimeSpan(counter.MaxTicks)
+                ))
                 .OrderByDescending(metric => metric.TotalTime)
                 .ThenBy(metric => metric.Name, StringComparer.Ordinal)
                 .ToArray();

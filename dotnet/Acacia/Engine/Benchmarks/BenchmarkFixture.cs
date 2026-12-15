@@ -6,10 +6,10 @@ internal sealed class BenchmarkFixture
 
     internal BenchmarkFixture(IReadOnlyDictionary<string, ulong> seeds) => _seeds = seeds;
 
-    internal ulong WorkloadSeed(string id) => _seeds.TryGetValue(id, out ulong seed)
-        ? seed
-        : throw new InvalidOperationException(
-            $"Sample '{id}' was not required during benchmark setup.");
+    internal ulong WorkloadSeed(string id) =>
+        _seeds.TryGetValue(id, out ulong seed)
+            ? seed
+            : throw new InvalidOperationException($"Sample '{id}' was not required during benchmark setup.");
 
     internal string WorkloadTag(string id) => $"sample-{WorkloadSeed(id):x16}";
 }

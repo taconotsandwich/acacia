@@ -10,15 +10,22 @@ public class AudioClipAnalysisTests
     {
         using var memory = AudioMemory.Create();
         using var clip = AudioClipAsset.Buffered([1f, 0.25f, -0.5f, 0.75f, 1f], 48_000, 1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, memory,
-            new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 }));
-        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset, memory,
-            new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 }));
-        using var analysis = AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions {
-            StartFrame = 1,
-            EndFrame = 4,
-            Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
-        });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 })
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 })
+        );
+        using var analysis = AudioClipAnalysis.Create(
+            clip.Asset,
+            memory,
+            new AudioClipAnalysisOptions
+            {
+                StartFrame = 1,
+                EndFrame = 4,
+                Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
+            }
+        );
         clip.Dispose();
         Assert.Equal(1UL, analysis.Progress.StartFrame);
         Assert.Equal(3UL, analysis.Progress.TotalFrames);
@@ -39,21 +46,41 @@ public class AudioClipAnalysisTests
     {
         using var analysisMemory = AudioMemory.Create();
         var handle = AudioClipAsset.Generated(AudioWaveform.Sine, 1500, 0.04);
-        using var analysis = AudioClipAnalysis.Create(handle.Asset, analysisMemory, new AudioClipAnalysisOptions {
-            Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
-            Spectrum = new AudioSpectrumOptions { WindowSize = 256, HopSize = 256, MinHz = 1125, MaxHz = 1875 },
-            ConstantQ = new AudioConstantQOptions { MinHz = 1500, Bands = 1, HopSize = 256 },
-            Onset = new AudioOnsetOptions(),
-        });
+        using var analysis = AudioClipAnalysis.Create(
+            handle.Asset,
+            analysisMemory,
+            new AudioClipAnalysisOptions
+            {
+                Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
+                Spectrum = new AudioSpectrumOptions
+                {
+                    WindowSize = 256,
+                    HopSize = 256,
+                    MinHz = 1125,
+                    MaxHz = 1875,
+                },
+                ConstantQ = new AudioConstantQOptions
+                {
+                    MinHz = 1500,
+                    Bands = 1,
+                    HopSize = 256,
+                },
+                Onset = new AudioOnsetOptions(),
+            }
+        );
         handle.Dispose();
         Assert.Equal(AudioClipAnalysisState.Ready, analysis.Progress.State);
         Assert.Null(analysis.Loudness);
         Assert.Throws<ArgumentOutOfRangeException>(() => analysis.Step(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => analysis.Step(65537));
         Assert.Equal(0ul, analysis.Progress.ProcessedFrames);
-        var progress = await Task.Run(() => {
+        var progress = await Task.Run(() =>
+        {
             AudioClipAnalysisProgress current;
-            do { current = analysis.Step(333); } while (current.State != AudioClipAnalysisState.Finished);
+            do
+            {
+                current = analysis.Step(333);
+            } while (current.State != AudioClipAnalysisState.Finished);
             return current;
         });
         Assert.Equal(1920ul, progress.ProcessedFrames);
@@ -100,17 +127,42 @@ public class AudioClipAnalysisTests
         using var analysisMemory = AudioMemory.Create();
         Assert.Equal(104, Marshal.SizeOf<FfiAudioClipAnalysisOptions>());
         Assert.Equal(40, Marshal.SizeOf<FfiAudioClipAnalysisProgress>());
-        Assert.Equal(22, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.State)).ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32());
+        Assert.Equal(
+            22,
+            Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.State)).ToInt32()
+        );
+        Assert.Equal(
+            24,
+            Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32()
+        );
         Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!, analysisMemory));
         using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
-        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
-            new AudioClipAnalysisOptions { Envelope = new AudioEnvelopeOptions { AttackMs = float.NaN } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
-            new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { WindowSize = -1 } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
-            new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { MaxHz = -1f } }));
-        using var noTaps = AudioClipAnalysis.Create(clip.Asset, analysisMemory, new AudioClipAnalysisOptions { Loudness = false });
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioClipAnalysis.Create(
+                clip.Asset,
+                analysisMemory,
+                new AudioClipAnalysisOptions { Envelope = new AudioEnvelopeOptions { AttackMs = float.NaN } }
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClipAnalysis.Create(
+                clip.Asset,
+                analysisMemory,
+                new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { WindowSize = -1 } }
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioClipAnalysis.Create(
+                clip.Asset,
+                analysisMemory,
+                new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { MaxHz = -1f } }
+            )
+        );
+        using var noTaps = AudioClipAnalysis.Create(
+            clip.Asset,
+            analysisMemory,
+            new AudioClipAnalysisOptions { Loudness = false }
+        );
         noTaps.Step();
         Assert.Null(noTaps.Loudness);
         Assert.Null(noTaps.Envelope);

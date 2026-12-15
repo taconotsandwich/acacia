@@ -1,13 +1,10 @@
-
 namespace Acacia.Engine.Networking;
 
 internal sealed class NativeNetBackendLifecycle : INativeNetBackendLifecycle
 {
     internal static readonly NativeNetBackendLifecycle Instance = new();
 
-    private NativeNetBackendLifecycle()
-    {
-    }
+    private NativeNetBackendLifecycle() { }
 
     public void Stop()
     {

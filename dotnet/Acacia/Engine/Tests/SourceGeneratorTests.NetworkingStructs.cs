@@ -3,10 +3,10 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 using Acacia.Engine.Networking;
+using Acacia.Shared;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -95,7 +95,11 @@ namespace Game
     [Fact]
     public void NestedSerializableStructsTravelInMessagesAndRpcParameters()
     {
-        RunNetworkingGenerator(NestedStructNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        RunNetworkingGenerator(
+            NestedStructNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
         var message = new PostcardWriter(64);
@@ -112,18 +116,27 @@ namespace Game
         WriteMember(ref rpc, 9, 1f, "y", 255);
         byte[] rpcPayload = rpc.ToArray();
 
-        var context = new AssemblyLoadContext(nameof(NestedSerializableStructsTravelInMessagesAndRpcParameters), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(NestedSerializableStructsTravelInMessagesAndRpcParameters),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
             Type codec = assembly.GetType("Game.PartyCodec", throwOnError: true)!;
             byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("EncodeSample")!.Invoke(null, null));
             Assert.Equal(expected, encoded);
-            Assert.Equal("5,0.5,a,2,0|-1,1,,3,0|0", codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+            Assert.Equal(
+                "5,0.5,a,2,0|-1,1,,3,0|0",
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             Type partyType = assembly.GetType("Game.Party", throwOnError: true)!;
             var party = (IGeneratedScriptMethods)Activator.CreateInstance(partyType)!;
-            party.InvokeScriptMethod(XxHash3.HashUtf8("Game::Party::Sync"), NetworkingIntegrationTests.RpcArguments(rpcPayload));
+            party.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Party::Sync"),
+                NetworkingIntegrationTests.RpcArguments(rpcPayload)
+            );
             Assert.Equal("7,0.25,lead,1,0|8,0,x,0,0;9,1,y,255,0", partyType.GetField("Received")!.GetValue(party));
         }
         finally
@@ -148,7 +161,8 @@ namespace Game
                     public float Speed;
                 }
             }
-            """);
+            """
+        );
         const string userCode = """
             using Acacia.Engine;
             using Acacia.Engine.Networking;
@@ -161,10 +175,16 @@ namespace Game
             """;
 
         GeneratorRunResult result = RunNetworkingGenerator(
-            userCode, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, shared);
+            userCode,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics,
+            shared
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains("value.@Strength", registration, StringComparison.Ordinal);
         Assert.Contains("value.@Speed", registration, StringComparison.Ordinal);
@@ -174,15 +194,33 @@ namespace Game
     [Theory]
     [InlineData("public Loadout Value;", "'Game.Loadout' is a class")]
     [InlineData("public System.Collections.Generic.HashSet<int> Value;", "HashSet<T> cannot be sent")]
-    [InlineData("public System.Collections.Generic.Dictionary<int, int> Value;", "Dictionary<TKey, TValue> cannot be sent")]
-    [InlineData("public System.Collections.Generic.List<System.Collections.Generic.List<int>> Value;", "a list directly inside a list cannot be sent")]
+    [InlineData(
+        "public System.Collections.Generic.Dictionary<int, int> Value;",
+        "Dictionary<TKey, TValue> cannot be sent"
+    )]
+    [InlineData(
+        "public System.Collections.Generic.List<System.Collections.Generic.List<int>> Value;",
+        "a list directly inside a list cannot be sent"
+    )]
     [InlineData("public int[][] Value;", "a list directly inside a list cannot be sent")]
     [InlineData("[Reference] public IAbility Value;", "[Reference] fields cannot be sent")]
     [InlineData("public Plain Value;", "'Game.Plain' is not marked [Serializable]")]
-    [InlineData("public Holder Value;", "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent")]
-    [InlineData("public Loop Value;", "'Game.Loop' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline")]
-    [InlineData("public Chain Value;", "field 'Next' of 'Game.Chain' has type 'System.Nullable<Game.Chain>': 'Game.Chain' holds itself outside any list or array")]
-    [InlineData("public Ping Value;", "field 'Back' of 'Game.Pong' has type 'System.Nullable<Game.Ping>': 'Game.Ping' holds itself outside any list or array")]
+    [InlineData(
+        "public Holder Value;",
+        "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent"
+    )]
+    [InlineData(
+        "public Loop Value;",
+        "'Game.Loop' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline"
+    )]
+    [InlineData(
+        "public Chain Value;",
+        "field 'Next' of 'Game.Chain' has type 'System.Nullable<Game.Chain>': 'Game.Chain' holds itself outside any list or array"
+    )]
+    [InlineData(
+        "public Ping Value;",
+        "field 'Back' of 'Game.Pong' has type 'System.Nullable<Game.Ping>': 'Game.Ping' holds itself outside any list or array"
+    )]
     [InlineData("public Grow<int> Value;", "nests generic type arguments more than 8 deep")]
     public void UnsupportedNetworkFieldNamesTheFieldTheTypeAndTheReason(string field, string reason)
     {
@@ -217,17 +255,24 @@ namespace Game
 
         GeneratorRunResult result = RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
-        Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Field ", StringComparison.Ordinal));
+        Diagnostic unsupported = Assert.Single(diagnostics, d =>
+            d.Id == "ACASER001" && d.GetMessage().StartsWith("Field ", StringComparison.Ordinal)
+        );
         string text = unsupported.GetMessage();
         Assert.StartsWith("Field 'Value' on 'Game.Broken' uses '", text, StringComparison.Ordinal);
         Assert.Contains("which a network message cannot store: ", text, StringComparison.Ordinal);
         Assert.Contains(reason, text, StringComparison.Ordinal);
 
-        Diagnostic parameter = Assert.Single(diagnostics, d => d.Id == "ACASER001" && d.GetMessage().StartsWith("Parameter ", StringComparison.Ordinal));
+        Diagnostic parameter = Assert.Single(diagnostics, d =>
+            d.Id == "ACASER001" && d.GetMessage().StartsWith("Parameter ", StringComparison.Ordinal)
+        );
         Assert.Equal(
             "Parameter 'loadout' on 'Game.Caster.Cast' uses 'Game.Loadout', which an RPC cannot store: 'Game.Loadout' is a class; the wire sends [Serializable] structs by value",
-            parameter.GetMessage());
-        Assert.DoesNotContain(result.GeneratedSources, source => source.SourceText.ToString().Contains("SendCast", StringComparison.Ordinal));
+            parameter.GetMessage()
+        );
+        Assert.DoesNotContain(result.GeneratedSources, source =>
+            source.SourceText.ToString().Contains("SendCast", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -254,7 +299,11 @@ namespace Game
         RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
-        Assert.Contains("'System.Numerics.Vector3' is not marked [Serializable]", unsupported.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(
+            "'System.Numerics.Vector3' is not marked [Serializable]",
+            unsupported.GetMessage(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -279,14 +328,22 @@ namespace Game
             """;
 
         GeneratorRunResult result = RunBehaviourGenerator(
-            userCode, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+            userCode,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA015");
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
-        string source = Assert.Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs").SourceText.ToString();
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
-        JsonElement[] fields = type.GetProperty("fixedFields").EnumerateArray()
+        JsonElement[] fields = type.GetProperty("fixedFields")
+            .EnumerateArray()
             .Concat(type.GetProperty("dynamicFields").EnumerateArray())
             .ToArray();
         static string Root(JsonElement field) =>

@@ -7,4 +7,5 @@ public sealed record ShippedMetadataTypeFingerprint(
     ulong TypeId,
     ulong LayoutFingerprint,
     ulong NetworkSchemaId,
-    bool IsReferenceType);
+    bool IsReferenceType
+);

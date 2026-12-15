@@ -8,7 +8,10 @@ public static partial class AudioMixer
         AudioPcmOptions resolved = options ?? new AudioPcmOptions();
         resolved.Validate();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_mixer_subscribe_pcm(bus.Value, resolved.CapacityFrames, (IntPtr)(&handle)), "PCM subscription failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_mixer_subscribe_pcm(bus.Value, resolved.CapacityFrames, (IntPtr)(&handle)),
+            "PCM subscription failed"
+        );
         return new AudioPcmSubscription(handle);
     }
 }

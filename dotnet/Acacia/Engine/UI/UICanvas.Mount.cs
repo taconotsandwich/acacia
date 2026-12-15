@@ -38,15 +38,14 @@ public sealed partial class UICanvas
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_ui_canvas_mount_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read UICanvas mount");
+                    "Failed to read UICanvas mount"
+                );
             }
             if (data.Host == 0)
                 return null;
             var host = new Entity { Bits = data.Host };
             EntityGuards.EnsureAlive(host);
-            return new UICanvasMount(
-                new EntityRef(host),
-                new UIElementId(data.ElementSlot, data.ElementGeneration));
+            return new UICanvasMount(new EntityRef(host), new UIElementId(data.ElementSlot, data.ElementGeneration));
         }
         set
         {
@@ -68,7 +67,9 @@ public sealed partial class UICanvas
             }
             if (status == StatusCode.InvalidArgument)
                 throw new ArgumentException(
-                    NativeErrors.Describe("A UICanvas cannot be mounted there", status), nameof(value));
+                    NativeErrors.Describe("A UICanvas cannot be mounted there", status),
+                    nameof(value)
+                );
             ThrowIfFailed(status, "Failed to write UICanvas mount");
         }
     }

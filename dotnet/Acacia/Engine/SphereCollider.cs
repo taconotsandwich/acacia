@@ -2,7 +2,8 @@ namespace Acacia.Engine;
 
 public sealed partial class SphereCollider : Collider3D
 {
-    internal SphereCollider(EntityRef entity) : base(entity) { }
+    internal SphereCollider(EntityRef entity)
+        : base(entity) { }
 
     public float Radius
     {
@@ -21,7 +22,8 @@ public sealed partial class SphereCollider : Collider3D
         FfiSphereCollider data;
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_sphere_collider_get(Entity.Inner, (nint)(&data)),
-            "Failed to read SphereCollider");
+            "Failed to read SphereCollider"
+        );
         return data;
     }
 
@@ -29,6 +31,7 @@ public sealed partial class SphereCollider : Collider3D
     {
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_sphere_collider_set(Entity.Inner, (nint)(&data)),
-            "Failed to write SphereCollider");
+            "Failed to write SphereCollider"
+        );
     }
 }

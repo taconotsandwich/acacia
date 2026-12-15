@@ -5,8 +5,7 @@ namespace Acacia.Engine.Tests;
 [AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Intensity))]
 public sealed partial class LampIntensityTrack
 {
-    void ITrackBinder<float>.Apply(EntityRef entity, float value) =>
-        Apply(PropertyTrackLamps.Placed[entity], value);
+    void ITrackBinder<float>.Apply(EntityRef entity, float value) => Apply(PropertyTrackLamps.Placed[entity], value);
 
     bool ITrackBinder<float>.TryRead(EntityRef entity, out float value)
     {

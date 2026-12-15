@@ -39,8 +39,7 @@ public sealed class NetworkCredentials : IDisposable
     {
         lock (_gate)
         {
-            byte[] ticket = _ticket
-                ?? throw new ObjectDisposedException(nameof(NetworkCredentials));
+            byte[] ticket = _ticket ?? throw new ObjectDisposedException(nameof(NetworkCredentials));
             return ticket.ToArray();
         }
     }

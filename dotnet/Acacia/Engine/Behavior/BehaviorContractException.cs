@@ -12,7 +12,8 @@ public sealed class BehaviorContractException : InvalidOperationException
     internal BehaviorContractException(
         Type brainType,
         BehaviorGraphAsset asset,
-        IReadOnlyList<BehaviorBindingProblem> problems)
+        IReadOnlyList<BehaviorBindingProblem> problems
+    )
         : base(BuildMessage(brainType, asset, problems))
     {
         BrainType = brainType;
@@ -39,11 +40,10 @@ public sealed class BehaviorContractException : InvalidOperationException
     private static string BuildMessage(
         Type brainType,
         BehaviorGraphAsset asset,
-        IReadOnlyList<BehaviorBindingProblem> problems)
+        IReadOnlyList<BehaviorBindingProblem> problems
+    )
     {
-        var target = asset.TargetBrain is { Length: > 0 } authored
-            ? $" (authored for '{authored}')"
-            : string.Empty;
+        var target = asset.TargetBrain is { Length: > 0 } authored ? $" (authored for '{authored}')" : string.Empty;
         var details = string.Join(" ", problems.Select(static problem => problem.Message));
         return $"Behavior graph{target} cannot bind to brain '{brainType.FullName}'. {details}";
     }

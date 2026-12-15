@@ -19,9 +19,17 @@ public class UICommandEncodingBenchmarks
         BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
         _canvas = 1 + (sample.WorkloadSeed("sample-core") & 0xffffUL);
         var text = "Health: 100 / 100 | Shield: 75 / 100 | 玩家状态: Ready";
-        var fields = Enumerable.Range(0, 16).Select(i => new UIBindingWrite(new((uint)i + 1), new UIValue.Number(i))).ToArray();
-        var rows = Enumerable.Range(0, 100).Select(i => new UICollectionRecord(new(UICollectionKeyKind.Integer, i, ""),
-            [new(new(1), new UIValue.Text($"Inventory item {i}")), new(new(2), new UIValue.Integer(i))])).ToArray();
+        var fields = Enumerable
+            .Range(0, 16)
+            .Select(i => new UIBindingWrite(new((uint)i + 1), new UIValue.Number(i)))
+            .ToArray();
+        var rows = Enumerable
+            .Range(0, 100)
+            .Select(i => new UICollectionRecord(
+                new(UICollectionKeyKind.Integer, i, ""),
+                [new(new(1), new UIValue.Text($"Inventory item {i}")), new(new(2), new UIValue.Integer(i))]
+            ))
+            .ToArray();
         var number = UIPropertyValue.Number(0.75);
         var label = UIPropertyValue.Text(text);
         _number = ControlProperty((uint)UIPropertyId.Value, number);
@@ -45,16 +53,24 @@ public class UICommandEncodingBenchmarks
             UIMessageBuilder.U32(a, UIAbi.UICommandBindingUpdates.updates, b.Push(values, UIAbi.UIBindingUpdate.Align));
             UIMessageBuilder.U32(a, UIAbi.UICommandBindingUpdates.updates + 4, (uint)fields.Length);
         });
-        _collection100 = new(UIAbi.UIPresentationCommand.ReplaceCollection, UIAbi.UICommandCollectionRecords.Size, (b, a) =>
-        {
-            UIMessageBuilder.U64(a, UIAbi.UICommandCollectionRecords.document_instance, 987);
-            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.collection, 1);
-            byte[] values = new byte[rows.Length * UIAbi.UICollectionRecord.Size];
-            for (int i = 0; i < rows.Length; i++)
-                b.Record(values, i * UIAbi.UICollectionRecord.Size, rows[i]);
-            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.records, b.Push(values, UIAbi.UICollectionRecord.Align));
-            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.records + 4, (uint)rows.Length);
-        });
+        _collection100 = new(
+            UIAbi.UIPresentationCommand.ReplaceCollection,
+            UIAbi.UICommandCollectionRecords.Size,
+            (b, a) =>
+            {
+                UIMessageBuilder.U64(a, UIAbi.UICommandCollectionRecords.document_instance, 987);
+                UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.collection, 1);
+                byte[] values = new byte[rows.Length * UIAbi.UICollectionRecord.Size];
+                for (int i = 0; i < rows.Length; i++)
+                    b.Record(values, i * UIAbi.UICollectionRecord.Size, rows[i]);
+                UIMessageBuilder.U32(
+                    a,
+                    UIAbi.UICommandCollectionRecords.records,
+                    b.Push(values, UIAbi.UICollectionRecord.Align)
+                );
+                UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.records + 4, (uint)rows.Length);
+            }
+        );
     }
 
     // Measure managed message construction, excluding native execution and rendering.
@@ -92,8 +108,5 @@ public class UICommandEncodingBenchmarks
             b.ControlProperty(a, UIAbi.UICommandTargetValue.value, value);
         });
 
-    private sealed record EncodingCase(
-        uint Kind,
-        int ArgumentBytes,
-        Action<UIMessageBuilder, Span<byte>> Write);
+    private sealed record EncodingCase(uint Kind, int ArgumentBytes, Action<UIMessageBuilder, Span<byte>> Write);
 }

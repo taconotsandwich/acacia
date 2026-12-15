@@ -28,15 +28,16 @@ public sealed class NetTypeRegistryUnloadTests
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName($"AcaciaCollectibleNetMessage{Guid.NewGuid():N}"),
-            AssemblyBuilderAccess.RunAndCollect);
+            AssemblyBuilderAccess.RunAndCollect
+        );
         ModuleBuilder module = assembly.DefineDynamicModule("Main");
-        Type messageType = module.DefineType(
+        Type messageType = module
+            .DefineType(
                 "CollectibleMessage",
-                TypeAttributes.Public
-                    | TypeAttributes.Sealed
-                    | TypeAttributes.SequentialLayout,
+                TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout,
                 typeof(ValueType),
-                [typeof(INetMessage)])
+                [typeof(INetMessage)]
+            )
             .CreateType()!;
 
         Type encodeType = typeof(EncodeDelegate<>).MakeGenericType(messageType);

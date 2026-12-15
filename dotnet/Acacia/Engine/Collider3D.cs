@@ -2,7 +2,11 @@ namespace Acacia.Engine;
 
 public abstract partial class Collider3D : Component3D
 {
-    internal Collider3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Collider3D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     /// <summary>The shape type of this collider (Box, Sphere, Capsule, etc.).</summary>
     public ColliderShapeType3D ShapeType
@@ -14,7 +18,8 @@ public abstract partial class Collider3D : Component3D
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_collider3d_get_type(Entity.Inner, (nint)(&t)),
-                    "Failed to read Collider3D.ShapeType");
+                    "Failed to read Collider3D.ShapeType"
+                );
                 var shape = (ColliderShapeType3D)t;
                 EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
                 return shape;
@@ -35,7 +40,12 @@ public abstract partial class Collider3D : Component3D
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
             ColliderProps data = ReadProps();
-            data.Offset = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
+            data.Offset = new Vec3
+            {
+                X = value.X,
+                Y = value.Y,
+                Z = value.Z,
+            };
             WriteProps(data);
         }
     }
@@ -94,7 +104,11 @@ public abstract partial class Collider3D : Component3D
 
     public CollisionFilter Filter
     {
-        get { var data = ReadProps(); return new(data.CollisionMembership, data.CollisionMask); }
+        get
+        {
+            var data = ReadProps();
+            return new(data.CollisionMembership, data.CollisionMask);
+        }
         set
         {
             var data = ReadProps();
@@ -130,7 +144,8 @@ public abstract partial class Collider3D : Component3D
 
     public CombineMode RestitutionCombine
     {
-        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
+        get =>
+            PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
         set
         {
             value = PhysicsGuards.RequireCombineMode(value, nameof(value));
@@ -145,7 +160,8 @@ public abstract partial class Collider3D : Component3D
         ColliderProps data;
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_collider_props3d_get(Entity.Inner, (nint)(&data)),
-            "Failed to read Collider3D properties");
+            "Failed to read Collider3D properties"
+        );
         return data;
     }
 
@@ -153,6 +169,7 @@ public abstract partial class Collider3D : Component3D
     {
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_collider_props3d_set(Entity.Inner, (nint)(&data)),
-            "Failed to write Collider3D properties");
+            "Failed to write Collider3D properties"
+        );
     }
 }

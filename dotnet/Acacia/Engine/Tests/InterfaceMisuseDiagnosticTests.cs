@@ -12,29 +12,26 @@ public class InterfaceMisuseDiagnosticTests
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
 
-        var references = new[]
-        {
-            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-        };
+        var references = new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) };
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Acacia.Engine",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
-        return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA001")
-            .ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACACIA001").ToImmutableArray();
     }
 
     // Stub declarations shared by all tests. The using directive must come
     // before the namespace block to avoid CS1529 in the synthetic compilation.
-    private const string Stubs = @"
+    private const string Stubs =
+        @"
 using Acacia.Engine;
 namespace Acacia.Engine
 {
@@ -70,7 +67,9 @@ namespace Acacia.Engine
     ";
 
     // Unified field model test harness.
-    private const string FieldStubs = Stubs + @"
+    private const string FieldStubs =
+        Stubs
+        + @"
 namespace Acacia.Engine
 {
     public sealed class SerializeFieldAttribute : System.Attribute { }
@@ -96,7 +95,8 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
@@ -122,15 +122,14 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
-        return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACASER001")
-            .ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACASER001").ToImmutableArray();
     }
 
     private static ImmutableArray<Diagnostic> RunGeneratorErrors(string source)
@@ -141,15 +140,14 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
-        return driver.GetRunResult().Diagnostics
-            .Where(d => d.Severity == DiagnosticSeverity.Error)
-            .ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToImmutableArray();
     }
 
     private static ImmutableArray<Diagnostic> RunGeneratorForAcacia005(string source)
@@ -160,21 +158,22 @@ namespace Acacia.Engine
             "Acacia.Engine",
             new[] { tree },
             GetCoreReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var generator = new BehaviourRegistrationGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
 
-        return driver.GetRunResult().Diagnostics
-            .Where(d => d.Id == "ACACIA005")
-            .ToImmutableArray();
+        return driver.GetRunResult().Diagnostics.Where(d => d.Id == "ACACIA005").ToImmutableArray();
     }
 
     [Fact]
     public void AcaciaScriptSubclass_WithIUpdate_NoDiagnostic()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class PlayerController : AcaciaScript, IUpdate
 {
     public void Update() {}
@@ -187,7 +186,9 @@ class PlayerController : AcaciaScript, IUpdate
     [Fact]
     public void NestedAcaciaScript_ReportsAcacia005()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class Outer
 {
     class InnerScript : AcaciaScript {}
@@ -202,7 +203,9 @@ class Outer
     [Fact]
     public void GenericAcaciaScript_ReportsAcacia005()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class GenericScript<T> : AcaciaScript {}
 ";
         var diagnostics = RunGeneratorForAcacia005(source);
@@ -214,7 +217,9 @@ class GenericScript<T> : AcaciaScript {}
     [Fact]
     public void PlainClass_WithIStart_ReportsAcacia001()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class Oops : IStart
 {
     public void Start() {}
@@ -233,7 +238,9 @@ class Oops : IStart
     [Fact]
     public void MultipleInterfaces_DifferentFamilies_OneErrorPerInterface()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class Confused : IUpdate, IStart
 {
     public void Update() {}
@@ -251,7 +258,9 @@ class Confused : IUpdate, IStart
     [Fact]
     public void AbstractClass_WithLifecycleInterface_NoDiagnostic()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 abstract class BaseScript : IUpdate
 {
     public abstract void Update();
@@ -264,7 +273,9 @@ abstract class BaseScript : IUpdate
     [Fact]
     public void ClassWithNoCallbackInterfaces_NoDiagnostic()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 class PlainOldClass
 {
     public void DoStuff() {}
@@ -277,7 +288,9 @@ class PlainOldClass
     [Fact]
     public void PlainClass_WithIHandle_ReportsAcacia001()
     {
-        string source = Stubs + @"
+        string source =
+            Stubs
+            + @"
 public struct DamageEvent {}
 class Oops : IHandle<DamageEvent>
 {
@@ -298,7 +311,9 @@ class Oops : IHandle<DamageEvent>
     [Fact]
     public void FixedFields_PublicWithoutAttribute_CollectedInManifest()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class PlayerController : AcaciaScript
 {
     public float Speed;
@@ -316,7 +331,9 @@ partial class PlayerController : AcaciaScript
     [Fact]
     public void FixedField_Bool_IsOneByteSlotInManifest()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class ToggleScript : AcaciaScript
 {
     public bool IsActive;
@@ -334,7 +351,9 @@ partial class ToggleScript : AcaciaScript
     [Fact]
     public void FixedField_NonSerialized_ExcludedFromManifest()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class MixedScript : AcaciaScript
 {
     public float Speed;
@@ -350,7 +369,9 @@ partial class MixedScript : AcaciaScript
     [Fact]
     public void NativeField_UnsupportedSerializedField_ReportsAcaser001()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 class BadScript : AcaciaScript
 {
     public object BadField;
@@ -367,7 +388,9 @@ class BadScript : AcaciaScript
     [Fact]
     public void FixedField_Enum_IsUnderlyingTypeSlotInManifest()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 enum MyState { Idle, Running, Jumping }
 partial class EnumScript : AcaciaScript
 {
@@ -385,7 +408,9 @@ partial class EnumScript : AcaciaScript
     [Fact]
     public void NativeField_EnumField_NoDiagnostic()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 enum MyState { Idle, Running }
 partial class EnumScript : AcaciaScript
 {
@@ -399,7 +424,9 @@ partial class EnumScript : AcaciaScript
     [Fact]
     public void FixedField_SerializeFieldPrivate_InManifest()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class PrivateFieldScript : AcaciaScript
 {
     [SerializeField] private int _hp;
@@ -414,7 +441,9 @@ partial class PrivateFieldScript : AcaciaScript
     [Fact]
     public void NativeField_PrivateSerializedFieldOnNonPartialClass_IsSerialized()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 class PlainPrivateFieldScript : AcaciaScript
 {
     [SerializeField] private int _hp;
@@ -430,7 +459,9 @@ class PlainPrivateFieldScript : AcaciaScript
     [Fact]
     public void FixedField_NonSerialized_ExcludedFromManifestEntirely()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class ExcludedScript : AcaciaScript
 {
     public float Speed;
@@ -446,7 +477,9 @@ partial class ExcludedScript : AcaciaScript
     [Fact]
     public void NativeField_SupportedDynamicField_NoDiagnostic()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class SafeScript : AcaciaScript
 {
     public float Speed;
@@ -460,7 +493,9 @@ partial class SafeScript : AcaciaScript
     [Fact]
     public void FixedField_AssetRef_IsSixteenByteBlobSlot()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class AssetSpawner : AcaciaScript
 {
     [SerializeField] private AssetRef<NodeAsset> _node_asset;
@@ -481,7 +516,9 @@ partial class AssetSpawner : AcaciaScript
     [Fact]
     public void DescriptorManifest_AssetRefField_EmitsAssetRefMetadata()
     {
-        string source = FieldStubs + @"
+        string source =
+            FieldStubs
+            + @"
 partial class AssetSpawner : AcaciaScript
 {
     [SerializeField] private AssetRef<NodeAsset> _node_asset;
@@ -493,5 +530,4 @@ partial class AssetSpawner : AcaciaScript
         Assert.Contains("asset_type", generated);
         Assert.Contains("Node", generated);
     }
-
 }

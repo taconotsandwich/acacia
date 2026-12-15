@@ -19,17 +19,14 @@ public sealed partial class Transform3D : Component3D
     }
 
     internal Transform3D(EntityRef entity)
-        : this(entity.Inner)
-    {
-    }
+        : this(entity.Inner) { }
 
     internal static Transform3D For(Entity entity)
     {
-        return (Transform3D)(NativeComponentCache.GetOrCreate(
-            entity,
-            ManagedComponentKind.Transform3D,
-            () => new Transform3D(entity)) ?? throw new InvalidOperationException(
-            "Cannot create a Transform3D wrapper for a null entity."));
+        return (Transform3D)(
+            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Transform3D, () => new Transform3D(entity))
+            ?? throw new InvalidOperationException("Cannot create a Transform3D wrapper for a null entity.")
+        );
     }
 
     /// <summary>Whether this transform's node is still alive.</summary>
@@ -50,7 +47,8 @@ public sealed partial class Transform3D : Component3D
             {
                 var unrotated = System.Numerics.Vector3.Transform(
                     value - parentPosition,
-                    System.Numerics.Quaternion.Inverse(parentRotation));
+                    System.Numerics.Quaternion.Inverse(parentRotation)
+                );
                 LocalPosition = Divide(unrotated, parentScale);
                 return;
             }
@@ -74,7 +72,11 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Get this node's full world-space transform.</summary>
-    public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetWorldTransform()
+    public (
+        System.Numerics.Vector3 Position,
+        System.Numerics.Quaternion Rotation,
+        System.Numerics.Vector3 Scale
+    ) GetWorldTransform()
     {
         EnsureAlive();
         if (TransformFrameCache.TryReadWorld3D(_entity, out var cached))
@@ -91,7 +93,11 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Get this node's full local-space transform.</summary>
-    public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetLocalTransform()
+    public (
+        System.Numerics.Vector3 Position,
+        System.Numerics.Quaternion Rotation,
+        System.Numerics.Vector3 Scale
+    ) GetLocalTransform()
     {
         EnsureAlive();
         if (TransformFrameCache.TryReadLocal3D(_entity, out var cached))
@@ -111,7 +117,8 @@ public sealed partial class Transform3D : Component3D
     public void SetLocalTransform(
         System.Numerics.Vector3 position,
         System.Numerics.Quaternion rotation,
-        System.Numerics.Vector3 scale)
+        System.Numerics.Vector3 scale
+    )
     {
         EnsureAlive();
         unsafe
@@ -133,7 +140,8 @@ public sealed partial class Transform3D : Component3D
     public void Teleport(
         System.Numerics.Vector3 position,
         System.Numerics.Quaternion rotation,
-        System.Numerics.Vector3 scale)
+        System.Numerics.Vector3 scale
+    )
     {
         EnsureAlive();
         TransformFrameCache.CommitPendingWritesForTeleport();
@@ -147,11 +155,17 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Read local-space positions for a batch of 3D transforms.</summary>
-    internal static void GetLocalPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    internal static void GetLocalPositions(
+        ReadOnlySpan<Transform3D> transforms,
+        Span<System.Numerics.Vector3> positions
+    )
     {
         var count = transforms.Length;
         if (positions.Length < count)
-            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+            throw new ArgumentException(
+                "Destination position span is shorter than the transform batch.",
+                nameof(positions)
+            );
         if (count == 0)
             return;
 
@@ -174,7 +188,8 @@ public sealed partial class Transform3D : Component3D
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local position batch");
                 }
             }
@@ -191,7 +206,10 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Set local-space positions for a batch of 3D transforms.</summary>
-    internal static void SetLocalPositions(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<System.Numerics.Vector3> positions)
+    internal static void SetLocalPositions(
+        ReadOnlySpan<Transform3D> transforms,
+        ReadOnlySpan<System.Numerics.Vector3> positions
+    )
     {
         if (transforms.Length != positions.Length)
             throw new ArgumentException("Transform and position batches must have the same length.", nameof(positions));
@@ -219,7 +237,8 @@ public sealed partial class Transform3D : Component3D
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local position batch");
                 }
             }
@@ -233,11 +252,17 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Read world-space positions for a batch of 3D transforms.</summary>
-    internal static void GetWorldPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    internal static void GetWorldPositions(
+        ReadOnlySpan<Transform3D> transforms,
+        Span<System.Numerics.Vector3> positions
+    )
     {
         var count = transforms.Length;
         if (positions.Length < count)
-            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+            throw new ArgumentException(
+                "Destination position span is shorter than the transform batch.",
+                nameof(positions)
+            );
         if (count == 0)
             return;
 
@@ -260,7 +285,8 @@ public sealed partial class Transform3D : Component3D
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world position batch");
                 }
             }
@@ -279,11 +305,15 @@ public sealed partial class Transform3D : Component3D
     /// <summary>Read world-space rotations for a batch of 3D transforms.</summary>
     internal static void GetWorldRotations(
         ReadOnlySpan<Transform3D> transforms,
-        Span<System.Numerics.Quaternion> rotations)
+        Span<System.Numerics.Quaternion> rotations
+    )
     {
         var count = transforms.Length;
         if (rotations.Length < count)
-            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+            throw new ArgumentException(
+                "Destination rotation span is shorter than the transform batch.",
+                nameof(rotations)
+            );
         if (count == 0)
             return;
 
@@ -306,7 +336,8 @@ public sealed partial class Transform3D : Component3D
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world rotation batch");
                 }
             }
@@ -356,7 +387,8 @@ public sealed partial class Transform3D : Component3D
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local transform batch");
                 }
             }

@@ -1,6 +1,6 @@
+using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.Passes;
 
 namespace Acacia.Weaver;
 
@@ -24,12 +24,8 @@ public static class Weaver
     /// stamped; the marker stays last so it doubles as the idempotency signal for
     /// a fully-woven assembly.
     /// </summary>
-    private static IReadOnlyList<IWeaverPass> Passes { get; } = new IWeaverPass[]
-    {
-        new Tier1FieldWeavePass(),
-        new LifecycleDescriptorPass(),
-        new MarkerPass(),
-    };
+    private static IReadOnlyList<IWeaverPass> Passes { get; } =
+        new IWeaverPass[] { new Tier1FieldWeavePass(), new LifecycleDescriptorPass(), new MarkerPass() };
 
     /// <summary>
     /// The ordered pass list for an import weave (see <see cref="WeaveOptions.Import"/>):
@@ -37,12 +33,8 @@ public static class Weaver
     /// pass runs first so it synthesizes the registration surface before the
     /// marker is stamped.
     /// </summary>
-    private static IReadOnlyList<IWeaverPass> ImportPasses { get; } = new IWeaverPass[]
-    {
-        new ImportFacadePass(),
-        new LifecycleDescriptorPass(),
-        new MarkerPass(),
-    };
+    private static IReadOnlyList<IWeaverPass> ImportPasses { get; } =
+        new IWeaverPass[] { new ImportFacadePass(), new LifecycleDescriptorPass(), new MarkerPass() };
 
     /// <summary>
     /// Weave <paramref name="options"/>'s assembly in place.
@@ -90,23 +82,27 @@ public static class Weaver
             if (existingVersion != Version)
             {
                 throw new WeaverException(
-                    $"target assembly '{module.Assembly.Name.Name}' carries " +
-                    $"{MarkerPass.MarkerFullName}: unsupported version {existingVersion}; expected {Version}. " +
-                    "Rebuild from an unweaved original so the weaver can " +
-                    "validate and rewrite the complete assembly.");
+                    $"target assembly '{module.Assembly.Name.Name}' carries "
+                        + $"{MarkerPass.MarkerFullName}: unsupported version {existingVersion}; expected {Version}. "
+                        + "Rebuild from an unweaved original so the weaver can "
+                        + "validate and rewrite the complete assembly."
+                );
             }
 
             return new WeaveResult(
-                WeaveOutcome.AlreadyWoven, existingVersion,
-                System.Array.Empty<string>(), System.Array.Empty<string>());
+                WeaveOutcome.AlreadyWoven,
+                existingVersion,
+                System.Array.Empty<string>(),
+                System.Array.Empty<string>()
+            );
         }
 
         var context = new WeaveContext(module, Version);
-        IReadOnlyList<IWeaverPass> passes = options.Import &&
-            !(ImportFacadePass.ContainsFacade(module) &&
-              ImportFacadePass.HasGeneratedEcsManifest(module))
-            ? ImportPasses
-            : Passes;
+        IReadOnlyList<IWeaverPass> passes =
+            options.Import
+            && !(ImportFacadePass.ContainsFacade(module) && ImportFacadePass.HasGeneratedEcsManifest(module))
+                ? ImportPasses
+                : Passes;
         var applied = new List<string>();
         var changed = false;
         foreach (var pass in passes)
@@ -120,15 +116,11 @@ public static class Weaver
 
         if (changed)
         {
-            var writerParameters = new WriterParameters
-            {
-                WriteSymbols = module.HasSymbols,
-            };
+            var writerParameters = new WriterParameters { WriteSymbols = module.HasSymbols };
             module.Write(assemblyPath, writerParameters);
         }
 
-        return new WeaveResult(
-            WeaveOutcome.Woven, Version, applied, new List<string>(context.Diagnostics));
+        return new WeaveResult(WeaveOutcome.Woven, Version, applied, new List<string>(context.Diagnostics));
     }
 
     /// <summary>
@@ -143,11 +135,7 @@ public static class Weaver
             throw new WeaverException($"assembly to inspect was not found: {fullPath}");
         }
 
-        var readerParameters = new ReaderParameters
-        {
-            ReadingMode = ReadingMode.Deferred,
-            InMemory = true,
-        };
+        var readerParameters = new ReaderParameters { ReadingMode = ReadingMode.Deferred, InMemory = true };
         using var assembly = AssemblyDefinition.ReadAssembly(fullPath, readerParameters);
         return MarkerPass.TryGetVersion(assembly, out var version) ? version : null;
     }

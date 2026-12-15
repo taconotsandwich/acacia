@@ -11,7 +11,8 @@ internal sealed record HttpBackendRequest(
     IReadOnlyDictionary<string, IReadOnlyList<string>> Headers,
     ReadOnlyMemory<byte> Body,
     string? RemoteAddress = null,
-    ulong RemainingTimeoutMilliseconds = ulong.MaxValue)
+    ulong RemainingTimeoutMilliseconds = ulong.MaxValue
+)
 {
     internal static HttpBackendRequest Create(
         string method,
@@ -21,7 +22,8 @@ internal sealed record HttpBackendRequest(
         IReadOnlyDictionary<string, IReadOnlyList<string>>? headers = null,
         string? remoteAddress = null,
         HttpBackendExecution execution = HttpBackendExecution.Service,
-        ulong remainingTimeoutMilliseconds = ulong.MaxValue)
+        ulong remainingTimeoutMilliseconds = ulong.MaxValue
+    )
     {
         return new HttpBackendRequest(
             method,
@@ -31,11 +33,13 @@ internal sealed record HttpBackendRequest(
             headers ?? EmptyHeaders,
             body,
             remoteAddress,
-            remainingTimeoutMilliseconds);
+            remainingTimeoutMilliseconds
+        );
     }
 
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyHeaders =
-        new ReadOnlyDictionary<string, IReadOnlyList<string>>(
-            new Dictionary<string, IReadOnlyList<string>>());
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyHeaders = new ReadOnlyDictionary<
+        string,
+        IReadOnlyList<string>
+    >(new Dictionary<string, IReadOnlyList<string>>());
 }
 #endif

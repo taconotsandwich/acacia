@@ -7,15 +7,18 @@ public class AudioPcmStreamTests
     [Fact]
     public void InvalidStreamConfigurationIsRejectedBeforeNativeCreation()
     {
-        foreach (AudioPcmStreamOptions options in new[] {
-            new AudioPcmStreamOptions { Channels = 0 },
-            new AudioPcmStreamOptions { Channels = 65 },
-            new AudioPcmStreamOptions { SampleRate = 0 },
-            new AudioPcmStreamOptions { LatencyMs = 0 },
-            new AudioPcmStreamOptions { LatencyMs = uint.MaxValue, SampleRate = uint.MaxValue },
-            new AudioPcmStreamOptions { Volume = float.NaN },
-            new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } },
-        })
+        foreach (
+            AudioPcmStreamOptions options in new[]
+            {
+                new AudioPcmStreamOptions { Channels = 0 },
+                new AudioPcmStreamOptions { Channels = 65 },
+                new AudioPcmStreamOptions { SampleRate = 0 },
+                new AudioPcmStreamOptions { LatencyMs = 0 },
+                new AudioPcmStreamOptions { LatencyMs = uint.MaxValue, SampleRate = uint.MaxValue },
+                new AudioPcmStreamOptions { Volume = float.NaN },
+                new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } },
+            }
+        )
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayPcmStream(options));
     }
 

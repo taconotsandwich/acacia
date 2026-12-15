@@ -4,10 +4,7 @@ namespace Acacia.Engine.Http;
 
 internal sealed class HttpRouteGroupDefinition
 {
-    internal HttpRouteGroupDefinition(
-        string prefix,
-        HttpRouteGroupDefinition? parent,
-        int routeEpoch)
+    internal HttpRouteGroupDefinition(string prefix, HttpRouteGroupDefinition? parent, int routeEpoch)
     {
         Prefix = prefix;
         Parent = parent;

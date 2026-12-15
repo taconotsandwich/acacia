@@ -107,7 +107,8 @@ public sealed partial class Zone3D : Component3D
                 ZoneErrorCode.InvalidValue,
                 "BlendDistance must be finite and not negative.",
                 typeName: nameof(Zone3D),
-                field: "blend_distance");
+                field: "blend_distance"
+            );
         }
         if (!float.IsFinite(data.Weight) || data.Weight < 0f || data.Weight > 1f)
         {
@@ -115,7 +116,8 @@ public sealed partial class Zone3D : Component3D
                 ZoneErrorCode.InvalidValue,
                 "Weight must be finite and in [0, 1].",
                 typeName: nameof(Zone3D),
-                field: "weight");
+                field: "weight"
+            );
         }
     }
 
@@ -134,23 +136,26 @@ public sealed partial class Zone3D : Component3D
             data.Revision,
             data.PointCount,
             NativeMethods.acacia_zone3d_get_points,
-            FailureMessage);
+            FailureMessage
+        );
     }
 
-    private static ZoneShape3D DecodeShape(Vector3[] points, FfiZone3D data) => data.Shape switch
-    {
-        FfiZoneShape3D.Global => new ZoneShape3D.Global(),
-        FfiZoneShape3D.Box => new ZoneShape3D.Box(new Vector3(data.Size.X, data.Size.Y, data.Size.Z)),
-        FfiZoneShape3D.Sphere => new ZoneShape3D.Sphere(data.Radius),
-        FfiZoneShape3D.Capsule => new ZoneShape3D.Capsule(data.Radius, data.HalfHeight),
-        FfiZoneShape3D.Cylinder => new ZoneShape3D.Cylinder(data.Radius, data.HalfHeight),
-        FfiZoneShape3D.ConvexHull => new ZoneShape3D.ConvexHull(points),
-        _ => throw new ZoneError(
-            ZoneErrorCode.InvalidShape,
-            "Unsupported 3D zone shape tag.",
-            typeName: nameof(Zone3D),
-            field: "shape"),
-    };
+    private static ZoneShape3D DecodeShape(Vector3[] points, FfiZone3D data) =>
+        data.Shape switch
+        {
+            FfiZoneShape3D.Global => new ZoneShape3D.Global(),
+            FfiZoneShape3D.Box => new ZoneShape3D.Box(new Vector3(data.Size.X, data.Size.Y, data.Size.Z)),
+            FfiZoneShape3D.Sphere => new ZoneShape3D.Sphere(data.Radius),
+            FfiZoneShape3D.Capsule => new ZoneShape3D.Capsule(data.Radius, data.HalfHeight),
+            FfiZoneShape3D.Cylinder => new ZoneShape3D.Cylinder(data.Radius, data.HalfHeight),
+            FfiZoneShape3D.ConvexHull => new ZoneShape3D.ConvexHull(points),
+            _ => throw new ZoneError(
+                ZoneErrorCode.InvalidShape,
+                "Unsupported 3D zone shape tag.",
+                typeName: nameof(Zone3D),
+                field: "shape"
+            ),
+        };
 
     private void WriteShape(FfiZone3D data, ZoneShape3D shape)
     {
@@ -166,7 +171,12 @@ public sealed partial class Zone3D : Component3D
                 break;
             case ZoneShape3D.Box box:
                 data.Shape = FfiZoneShape3D.Box;
-                data.Size = new Vec3 { X = box.Size.X, Y = box.Size.Y, Z = box.Size.Z };
+                data.Size = new Vec3
+                {
+                    X = box.Size.X,
+                    Y = box.Size.Y,
+                    Z = box.Size.Z,
+                };
                 break;
             case ZoneShape3D.Sphere sphere:
                 data.Shape = FfiZoneShape3D.Sphere;
@@ -192,7 +202,8 @@ public sealed partial class Zone3D : Component3D
                     ZoneErrorCode.InvalidShape,
                     "Unsupported 3D zone shape.",
                     typeName: nameof(Zone3D),
-                    field: "shape");
+                    field: "shape"
+                );
         }
         WriteData(data, points);
     }

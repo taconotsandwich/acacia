@@ -19,7 +19,8 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static void RewriteFieldTokens(
         IEnumerable<MethodDefinition> methods,
-        IReadOnlyDictionary<FieldDefinition, MethodDefinition?> getters)
+        IReadOnlyDictionary<FieldDefinition, MethodDefinition?> getters
+    )
     {
         foreach (MethodDefinition method in methods)
         {
@@ -45,27 +46,31 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method,
         Instruction token,
         FieldReference field,
-        MethodDefinition? getter)
+        MethodDefinition? getter
+    )
     {
         Instruction? lookup = token.Next;
         Instruction? factory = lookup?.Next;
         if (getter is null)
         {
             throw new WeaverException(
-                $"'{method.FullName}' names the woven field '{field.FullName}' by its token, as an " +
-                "expression tree does, but an array or collection field has no property to name it by. " +
-                "Read it in ordinary code instead.");
+                $"'{method.FullName}' names the woven field '{field.FullName}' by its token, as an "
+                    + "expression tree does, but an array or collection field has no property to name it by. "
+                    + "Read it in ordinary code instead."
+            );
         }
 
-        if (!IsStaticCall(lookup, "System.Reflection.FieldInfo", "GetFieldFromHandle", 1) ||
-            !IsStaticCall(factory, "System.Linq.Expressions.Expression", "Field", 2) ||
-            ((MethodReference)factory!.Operand).Parameters[1].ParameterType.FullName !=
-            "System.Reflection.FieldInfo")
+        if (
+            !IsStaticCall(lookup, "System.Reflection.FieldInfo", "GetFieldFromHandle", 1)
+            || !IsStaticCall(factory, "System.Linq.Expressions.Expression", "Field", 2)
+            || ((MethodReference)factory!.Operand).Parameters[1].ParameterType.FullName != "System.Reflection.FieldInfo"
+        )
         {
             throw new WeaverException(
-                $"'{method.FullName}' takes the token of the woven field '{field.FullName}' outside a " +
-                "member access in an expression tree (s => s.Field), the only use the weave can " +
-                "point at the field's property.");
+                $"'{method.FullName}' takes the token of the woven field '{field.FullName}' outside a "
+                    + "member access in an expression tree (s => s.Field), the only use the weave can "
+                    + "point at the field's property."
+            );
         }
 
         ModuleDefinition module = method.Module;
@@ -74,13 +79,11 @@ public sealed partial class Tier1FieldWeavePass
         IMetadataScope reflection = fieldLookup.DeclaringType.Scope;
         var methodBase = new TypeReference("System.Reflection", "MethodBase", module, reflection);
         var methodInfo = new TypeReference("System.Reflection", "MethodInfo", module, reflection);
-        var methodHandle = new TypeReference(
-            "System", "RuntimeMethodHandle", module, reflection, valueType: true);
+        var methodHandle = new TypeReference("System", "RuntimeMethodHandle", module, reflection, valueType: true);
 
         var methodLookup = new MethodReference("GetMethodFromHandle", methodBase, methodBase);
         methodLookup.Parameters.Add(new ParameterDefinition(methodHandle));
-        var propertyFactory = new MethodReference(
-            "Property", fieldFactory.ReturnType, fieldFactory.DeclaringType);
+        var propertyFactory = new MethodReference("Property", fieldFactory.ReturnType, fieldFactory.DeclaringType);
         propertyFactory.Parameters.Add(new ParameterDefinition(fieldFactory.Parameters[0].ParameterType));
         propertyFactory.Parameters.Add(new ParameterDefinition(methodInfo));
 
@@ -90,15 +93,11 @@ public sealed partial class Tier1FieldWeavePass
         factory.Operand = propertyFactory;
     }
 
-    private static bool IsStaticCall(
-        Instruction? instruction,
-        string declaringType,
-        string name,
-        int parameters) =>
-        instruction?.OpCode == OpCodes.Call &&
-        instruction.Operand is MethodReference method &&
-        !method.HasThis &&
-        method.Name == name &&
-        method.DeclaringType.FullName == declaringType &&
-        method.Parameters.Count == parameters;
+    private static bool IsStaticCall(Instruction? instruction, string declaringType, string name, int parameters) =>
+        instruction?.OpCode == OpCodes.Call
+        && instruction.Operand is MethodReference method
+        && !method.HasThis
+        && method.Name == name
+        && method.DeclaringType.FullName == declaringType
+        && method.Parameters.Count == parameters;
 }

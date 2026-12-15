@@ -24,18 +24,23 @@ internal partial class GameJsonContext : JsonSerializerContext
 }
 """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         CSharpCompilation compilation = CSharpCompilation.Create(
             "HttpGeneratorTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new HttpGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out _,
             out var diagnostics,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
@@ -44,13 +49,13 @@ internal partial class GameJsonContext : JsonSerializerContext
 
         Assert.Contains(
             "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)",
-            source);
-        Assert.Contains(
-            "global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();",
-            source);
+            source
+        );
+        Assert.Contains("global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();", source);
         Assert.Contains(
             "global::Acacia.Engine.Http.HttpTypeRegistry.Register(global::Game.GameJsonContext.Default);",
-            source);
+            source
+        );
     }
 
     [Fact]
@@ -87,14 +92,23 @@ namespace Game
 
     private static string GenerateRegistration(string userCode)
     {
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         CSharpCompilation compilation = CSharpCompilation.Create(
             "HttpGeneratorTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new HttpGenerator());
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _, TestContext.Current.CancellationToken);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out _,
+            TestContext.Current.CancellationToken
+        );
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         return Assert.Single(result.GeneratedSources).SourceText.ToString();
     }

@@ -6,4 +6,5 @@ public sealed record WorldNodeInfo(
     NodeRef? Parent,
     int SiblingIndex,
     bool IsActive,
-    IReadOnlyList<NodeRef> Children);
+    IReadOnlyList<NodeRef> Children
+);

@@ -8,60 +8,77 @@ namespace Acacia.Engine.Http;
 
 public static partial class AcaciaHttp
 {
-
     private static ValueTask<T?> SendWithoutBodyAsync<T>(
         HttpMethod method,
         Uri requestUri,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken) =>
-        new(TrackOutboundOperation(operation => SendWithoutBodyWorkerAsync(
-            method,
-            requestUri,
-            responseType,
-            cancellationToken,
-            operation.GenerationToken)));
+        CancellationToken cancellationToken
+    ) =>
+        new(
+            TrackOutboundOperation(operation =>
+                SendWithoutBodyWorkerAsync(
+                    method,
+                    requestUri,
+                    responseType,
+                    cancellationToken,
+                    operation.GenerationToken
+                )
+            )
+        );
 
     private static async Task<T?> SendWithoutBodyWorkerAsync<T>(
         HttpMethod method,
         Uri requestUri,
         JsonTypeInfo<T> responseType,
         CancellationToken cancellationToken,
-        CancellationToken generationToken)
+        CancellationToken generationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(requestUri);
         HttpClientState state = Volatile.Read(ref s_state);
         using var request = new HttpRequestMessage(method, requestUri);
         return await SendJsonWorkerAsync(
-            request,
-            responseType,
-            state,
-            cancellationToken,
-            generationToken,
-            requestBodyIsValidated: false).ConfigureAwait(false);
+                request,
+                responseType,
+                state,
+                cancellationToken,
+                generationToken,
+                requestBodyIsValidated: false
+            )
+            .ConfigureAwait(false);
     }
 
-    private static ValueTask<T?> SendJsonAsync<T>(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken) =>
-        new(TrackOutboundOperation(operation => SendJsonWorkerAsync(
-            request,
-            HttpTypeRegistry.Get<T>(),
-            Volatile.Read(ref s_state),
-            cancellationToken,
-            operation.GenerationToken,
-            requestBodyIsValidated: false)));
+    private static ValueTask<T?> SendJsonAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        new(
+            TrackOutboundOperation(operation =>
+                SendJsonWorkerAsync(
+                    request,
+                    HttpTypeRegistry.Get<T>(),
+                    Volatile.Read(ref s_state),
+                    cancellationToken,
+                    operation.GenerationToken,
+                    requestBodyIsValidated: false
+                )
+            )
+        );
 
     private static ValueTask<T?> SendJsonAsync<T>(
         HttpRequestMessage request,
         JsonTypeInfo<T> responseType,
-        CancellationToken cancellationToken) =>
-        new(TrackOutboundOperation(operation => SendJsonWorkerAsync(
-            request,
-            responseType,
-            Volatile.Read(ref s_state),
-            cancellationToken,
-            operation.GenerationToken,
-            requestBodyIsValidated: false)));
+        CancellationToken cancellationToken
+    ) =>
+        new(
+            TrackOutboundOperation(operation =>
+                SendJsonWorkerAsync(
+                    request,
+                    responseType,
+                    Volatile.Read(ref s_state),
+                    cancellationToken,
+                    operation.GenerationToken,
+                    requestBodyIsValidated: false
+                )
+            )
+        );
 
     private static async Task<T?> SendJsonWorkerAsync<T>(
         HttpRequestMessage request,
@@ -69,22 +86,26 @@ public static partial class AcaciaHttp
         HttpClientState state,
         CancellationToken cancellationToken,
         CancellationToken generationToken,
-        bool requestBodyIsValidated)
+        bool requestBodyIsValidated
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         using HttpResponseMessage response = await SendBoundedWorkerAsync(
-            request,
-            state,
-            cancellationToken,
-            generationToken,
-            requestBodyIsValidated).ConfigureAwait(false);
+                request,
+                state,
+                cancellationToken,
+                generationToken,
+                requestBodyIsValidated
+            )
+            .ConfigureAwait(false);
         ThrowIfOperationCanceled(cancellationToken, generationToken);
         if (!response.IsSuccessStatusCode)
         {
             throw new AcaciaHttpException(
                 AcaciaHttpError.NonSuccessStatus,
                 $"HTTP request failed with status {(int)response.StatusCode}.",
-                response.StatusCode);
+                response.StatusCode
+            );
         }
 
         byte[] payload = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
@@ -101,7 +122,8 @@ public static partial class AcaciaHttp
                 AcaciaHttpError.InvalidJson,
                 "HTTP response did not contain valid JSON for the requested type.",
                 response.StatusCode,
-                exception);
+                exception
+            );
         }
     }
 
@@ -110,7 +132,8 @@ public static partial class AcaciaHttp
         Uri requestUri,
         T body,
         JsonTypeInfo<T> requestType,
-        AcaciaHttpOptions options)
+        AcaciaHttpOptions options
+    )
     {
         byte[] payload = HttpTypeRegistry.Serialize(body, requestType);
         int maximumBodyBytes = options.MaxRequestBodyBytes;
@@ -118,13 +141,11 @@ public static partial class AcaciaHttp
         {
             throw new AcaciaHttpException(
                 AcaciaHttpError.RequestTooLarge,
-                $"HTTP request body exceeds the configured {maximumBodyBytes}-byte limit.");
+                $"HTTP request body exceeds the configured {maximumBodyBytes}-byte limit."
+            );
         }
         var content = new ByteArrayContent(payload);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json")
-        {
-            CharSet = "utf-8",
-        };
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
         return new HttpRequestMessage(method, requestUri) { Content = content };
     }
 
@@ -154,9 +175,11 @@ public static partial class AcaciaHttp
         lock (s_configurationGate)
         {
             HttpClientState current = Volatile.Read(ref s_state);
-            if (current.GameplayOwner is not null
+            if (
+                current.GameplayOwner is not null
                 && current.GameplayOwner.TryGetTarget(out AssemblyLoadContext? owner)
-                && ReferenceEquals(owner, context))
+                && ReferenceEquals(owner, context)
+            )
             {
                 Volatile.Write(ref s_state, s_hostState);
             }
@@ -166,25 +189,22 @@ public static partial class AcaciaHttp
     private static Task<HttpResponseMessage> SendOwnedRequestAsync(
         HttpMethod method,
         Uri requestUri,
-        CancellationToken cancellationToken) =>
-        TrackOutboundOperation(operation => SendOwnedRequestWorkerAsync(
-            method,
-            requestUri,
-            cancellationToken,
-            operation.GenerationToken));
+        CancellationToken cancellationToken
+    ) =>
+        TrackOutboundOperation(operation =>
+            SendOwnedRequestWorkerAsync(method, requestUri, cancellationToken, operation.GenerationToken)
+        );
 
     private static async Task<HttpResponseMessage> SendOwnedRequestWorkerAsync(
         HttpMethod method,
         Uri requestUri,
         CancellationToken cancellationToken,
-        CancellationToken generationToken)
+        CancellationToken generationToken
+    )
     {
         using var request = new HttpRequestMessage(method, requestUri);
-        return await SendBoundedWorkerAsync(
-            request,
-            Volatile.Read(ref s_state),
-            cancellationToken,
-            generationToken).ConfigureAwait(false);
+        return await SendBoundedWorkerAsync(request, Volatile.Read(ref s_state), cancellationToken, generationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task<HttpResponseMessage> SendBoundedWorkerAsync(
@@ -192,45 +212,46 @@ public static partial class AcaciaHttp
         HttpClientState state,
         CancellationToken cancellationToken,
         CancellationToken generationToken,
-        bool requestBodyIsValidated = false)
+        bool requestBodyIsValidated = false
+    )
     {
         HttpContent? originalRequestContent = request.Content;
         ByteArrayContent? bufferedRequestContent = null;
         HttpResponseMessage? response = null;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            generationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, generationToken);
         timeout.CancelAfter(state.Options.RequestTimeout);
         try
         {
             if (originalRequestContent is not null && !requestBodyIsValidated)
             {
                 byte[] requestBody = await ReadBoundedAsync(
-                    originalRequestContent,
-                    state.Options.MaxRequestBodyBytes,
-                    AcaciaHttpError.RequestTooLarge,
-                    "request",
-                    timeout.Token).ConfigureAwait(false);
-                bufferedRequestContent = CreateBufferedContent(
-                    requestBody,
-                    originalRequestContent.Headers);
+                        originalRequestContent,
+                        state.Options.MaxRequestBodyBytes,
+                        AcaciaHttpError.RequestTooLarge,
+                        "request",
+                        timeout.Token
+                    )
+                    .ConfigureAwait(false);
+                bufferedRequestContent = CreateBufferedContent(requestBody, originalRequestContent.Headers);
                 request.Content = bufferedRequestContent;
             }
 
-            response = await state.Client.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token).ConfigureAwait(false);
+            response = await state
+                .Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
             HttpContent originalResponseContent = response.Content;
             byte[] responseBody = await ReadBoundedAsync(
-                originalResponseContent,
-                state.Options.MaxResponseBodyBytes,
-                AcaciaHttpError.ResponseTooLarge,
-                "response",
-                timeout.Token).ConfigureAwait(false);
+                    originalResponseContent,
+                    state.Options.MaxResponseBodyBytes,
+                    AcaciaHttpError.ResponseTooLarge,
+                    "response",
+                    timeout.Token
+                )
+                .ConfigureAwait(false);
             ByteArrayContent bufferedResponseContent = CreateBufferedContent(
                 responseBody,
-                originalResponseContent.Headers);
+                originalResponseContent.Headers
+            );
             response.Content = bufferedResponseContent;
             originalResponseContent.Dispose();
 
@@ -240,27 +261,23 @@ public static partial class AcaciaHttp
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            throw new OperationCanceledException(
-                exception.Message,
-                exception,
-                cancellationToken);
+            throw new OperationCanceledException(exception.Message, exception, cancellationToken);
         }
         catch (OperationCanceledException exception) when (generationToken.IsCancellationRequested)
         {
-            throw new OperationCanceledException(
-                exception.Message,
-                exception,
-                generationToken);
+            throw new OperationCanceledException(exception.Message, exception, generationToken);
         }
-        catch (OperationCanceledException exception) when (
-            timeout.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested
-            && !generationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception)
+            when (timeout.IsCancellationRequested
+                && !cancellationToken.IsCancellationRequested
+                && !generationToken.IsCancellationRequested
+            )
         {
             throw new AcaciaHttpException(
                 AcaciaHttpError.Timeout,
                 "HTTP request exceeded its configured timeout.",
-                innerException: exception);
+                innerException: exception
+            );
         }
         finally
         {
@@ -273,23 +290,19 @@ public static partial class AcaciaHttp
         }
     }
 
-    private static void ThrowIfOperationCanceled(
-        CancellationToken cancellationToken,
-        CancellationToken generationToken)
+    private static void ThrowIfOperationCanceled(CancellationToken cancellationToken, CancellationToken generationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         generationToken.ThrowIfCancellationRequested();
     }
 
-    private static Task<T> TrackOutboundOperation<T>(
-        Func<OutboundOperation, Task<T>> workerFactory)
+    private static Task<T> TrackOutboundOperation<T>(Func<OutboundOperation, Task<T>> workerFactory)
     {
         ArgumentNullException.ThrowIfNull(workerFactory);
         OutboundOperation operation = BeginOutboundOperation();
         try
         {
-            var completion = new TaskCompletionSource<T>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
+            var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             Task<T> worker = workerFactory(operation)
                 ?? throw new InvalidOperationException("Outbound HTTP worker creation returned null.");
             var publicationState = new OutboundPublication<T>(completion, operation);
@@ -297,8 +310,7 @@ public static partial class AcaciaHttp
                 static (completed, state) =>
                 {
                     var publication = (OutboundPublication<T>)state!;
-                    using OutboundPublicationLease? lease =
-                        publication.Operation.TryBeginPublication();
+                    using OutboundPublicationLease? lease = publication.Operation.TryBeginPublication();
                     if (lease is null)
                     {
                         RetireStaleOutboundCompletion(completed);
@@ -309,13 +321,15 @@ public static partial class AcaciaHttp
                 publicationState,
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
             _ = publication.ContinueWith(
                 ReleaseTrackedOperation,
                 operation,
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
+                TaskScheduler.Default
+            );
             return completion.Task;
         }
         catch
@@ -328,7 +342,8 @@ public static partial class AcaciaHttp
     private static void PublishOutboundCompletion<T>(
         Task<T> completed,
         TaskCompletionSource<T> publicCompletion,
-        OutboundPublicationLease lease)
+        OutboundPublicationLease lease
+    )
     {
         Exception? publicationFailure = null;
         try
@@ -362,7 +377,8 @@ public static partial class AcaciaHttp
                         {
                             _ = completed.GetAwaiter().GetResult();
                             throw new InvalidOperationException(
-                                "A canceled HTTP worker completed without cancellation.");
+                                "A canceled HTTP worker completed without cancellation."
+                            );
                         }
                         catch (OperationCanceledException exception)
                         {

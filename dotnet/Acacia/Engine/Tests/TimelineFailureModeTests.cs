@@ -16,7 +16,9 @@ public class TimelineFailureModeTests
     private sealed class CapturingFloatBinder : ITrackBinder<float>
     {
         public List<float> Applies { get; } = new();
+
         public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+
         public void Apply(EntityRef _, float value) => Applies.Add(value);
     }
 
@@ -31,11 +33,9 @@ public class TimelineFailureModeTests
         var id = new TrackTypeId(49999);
         TimelineRegistry.Register<CapturingFloatBinder>(id);
         var track = Track("F", id, bindingId: new TimelineBindingId("Missing"));
-        track.AddClip(CurveClip(
-            "f",
-            0f,
-            1f,
-            new Curve<float>(new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear)));
+        track.AddClip(
+            CurveClip("f", 0f, 1f, new Curve<float>(new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear))
+        );
 
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(
@@ -44,15 +44,23 @@ public class TimelineFailureModeTests
                 tracks: new[] { track },
                 bindings: new[]
                 {
-                    new TimelineBindingSlot(new TimelineBindingId("Missing"), TimelineBindingKind.Entity, Required: true),
-                }),
-            new TimelineBindingSet());
+                    new TimelineBindingSlot(
+                        new TimelineBindingId("Missing"),
+                        TimelineBindingKind.Entity,
+                        Required: true
+                    ),
+                }
+            ),
+            new TimelineBindingSet()
+        );
         player.Play();
 
         // The clip enter and the evaluation each fail, and the tick reports both.
         var ex = Assert.Throws<AggregateException>(() => player.Tick(0.5f));
         Assert.Equal(2, ex.InnerExceptions.Count);
-        Assert.All(ex.InnerExceptions, inner => Assert.Contains("binding 'Missing' could not be resolved", inner.Message));
+        Assert.All(ex.InnerExceptions, inner =>
+            Assert.Contains("binding 'Missing' could not be resolved", inner.Message)
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -62,24 +70,29 @@ public class TimelineFailureModeTests
     [Fact]
     public void UnboundTrackTypeId_ValidatorReportsError()
     {
-        TimelineRegistry.Reset();   // no binders registered
+        TimelineRegistry.Reset(); // no binders registered
 
         var track = Track("Mystery", TrackTypeId.Unbound);
-        track.AddClip(CurveClip(
-            "mystery",
-            0f, 2f,
-            new Curve<float>(
-                new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(2f, 5f) },
-                CurveInterpolation.Linear)));
+        track.AddClip(
+            CurveClip(
+                "mystery",
+                0f,
+                2f,
+                new Curve<float>(
+                    new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(2f, 5f) },
+                    CurveInterpolation.Linear
+                )
+            )
+        );
 
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
-        Assert.Null(Assert.Single(player.Binders));  // resolver could not find a factory
+        Assert.Null(Assert.Single(player.Binders)); // resolver could not find a factory
 
         var diagnostics = player.Validate();
         Assert.Contains(diagnostics, d =>
-            d.Severity == TimelineDiagnosticSeverity.Error
-            && d.Message.Contains("unbound TrackTypeId"));
+            d.Severity == TimelineDiagnosticSeverity.Error && d.Message.Contains("unbound TrackTypeId")
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -113,7 +126,8 @@ public class TimelineFailureModeTests
         // needs a live Animator3D, so c1's snapshot is seeded directly.
         var curve = new Curve<float>(
             new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(1f, 2f) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         var c1 = AnimationOverrideClip("a", 0f, 1f, curve, "speed");
         var c2 = AnimationOverrideClip("b", 1f, 1f, curve, "speed");
 
@@ -121,7 +135,7 @@ public class TimelineFailureModeTests
         binder.Snapshots[c1.Id] = 3f;
 
         Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c2));
-        Assert.Equal(3f, binder.Snapshots[c1.Id]);  // a failed enter on c2 leaves c1 alone
+        Assert.Equal(3f, binder.Snapshots[c1.Id]); // a failed enter on c2 leaves c1 alone
         Assert.False(binder.Snapshots.ContainsKey(c2.Id));
 
         // c1's exit consumes its own snapshot even though the restore fails without an entity.
@@ -148,7 +162,7 @@ public class TimelineFailureModeTests
     {
         var player = TimelineTestPlayers.Create();
         player.Seek(5f);
-        Assert.Equal(5f, player.CurrentTime, Tol);   // Seek without a Timeline accepts the value
+        Assert.Equal(5f, player.CurrentTime, Tol); // Seek without a Timeline accepts the value
     }
 
     [Fact]
@@ -158,16 +172,15 @@ public class TimelineFailureModeTests
         // about TimelineCurveClip<T> instances with duration == 0. The override clip is a
         // sibling subclass; the validator must not falsely flag a real override clip that
         // happens to have zero duration (which is a no-op but legal).
-        var curve = new Curve<float>(
-            new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear);
+        var curve = new Curve<float>(new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear);
         var track = Track("Override", new TrackTypeId(7));
         track.AddClip(AnimationOverrideClip("override", 0f, 0f, curve, "x"));
 
         var asset = Asset(1f, new[] { track });
         var diagnostics = TimelineValidator.Validate(asset);
         Assert.DoesNotContain(diagnostics, d =>
-            d.Message.Contains("zero duration on a value track")
-            && d.Severity == TimelineDiagnosticSeverity.Warning);
+            d.Message.Contains("zero duration on a value track") && d.Severity == TimelineDiagnosticSeverity.Warning
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -184,7 +197,8 @@ public class TimelineFailureModeTests
 
         var curve = new Curve<float>(
             new[] { new CurveKey<float>(0f, 7f), new CurveKey<float>(2f, 7f) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         var track = Track("F", id);
         track.AddClip(CurveClip("f", 0f, 2f, curve));
         var asset = Asset(2f, new[] { track });
@@ -193,8 +207,10 @@ public class TimelineFailureModeTests
         var p2 = TimelineTestPlayers.Create(weight: 0f);
         p1.SetTimeline(asset, RootBindings());
         p2.SetTimeline(asset, RootBindings());
-        p1.Play(); p2.Play();
-        p1.Tick(1f); p2.Tick(1f);
+        p1.Play();
+        p2.Play();
+        p1.Tick(1f);
+        p2.Tick(1f);
         p1.LateUpdate();
 
         // Total weight 0 -> nothing applied -> no Apply call -> no divide-by-zero.

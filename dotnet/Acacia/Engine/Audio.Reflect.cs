@@ -12,7 +12,9 @@ public static partial class Audio
                 settings.MaxOrder,
                 settings.MaxReflections,
                 settings.MaxDistance,
-                settings.LevelDb),
-            "Reflection settings change failed");
+                settings.LevelDb
+            ),
+            "Reflection settings change failed"
+        );
     }
 }

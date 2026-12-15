@@ -2,8 +2,14 @@ namespace Acacia.Engine;
 
 public readonly struct InputControl
 {
-    internal InputControl(InputDevice device, InputControlPath path, InputValueKind valueKind,
-        InputControlBindingKind bindingKind, ulong customTypeId, ulong customSchemaHash)
+    internal InputControl(
+        InputDevice device,
+        InputControlPath path,
+        InputValueKind valueKind,
+        InputControlBindingKind bindingKind,
+        ulong customTypeId,
+        ulong customSchemaHash
+    )
     {
         InputGuards.RequireValueKind(valueKind, nameof(valueKind));
         InputGuards.RequireBindingKind(bindingKind, nameof(bindingKind));
@@ -33,11 +39,15 @@ public readonly struct InputControl
         get
         {
             int count = NativeMethods.acacia_input_device_control_usages(Device.Id.Value, Path.Id, IntPtr.Zero, 0);
-            if (count <= 0) return Array.Empty<InputUsage>();
+            if (count <= 0)
+                return Array.Empty<InputUsage>();
             uint[] ids = new uint[count];
             fixed (uint* ptr = ids)
             {
-                if (NativeMethods.acacia_input_device_control_usages(Device.Id.Value, Path.Id, (IntPtr)ptr, count) != count)
+                if (
+                    NativeMethods.acacia_input_device_control_usages(Device.Id.Value, Path.Id, (IntPtr)ptr, count)
+                    != count
+                )
                     throw new InvalidOperationException("Input usages changed while reading.");
             }
             return Array.AsReadOnly(Array.ConvertAll(ids, id => new InputUsage(id)));
@@ -48,6 +58,7 @@ public readonly struct InputControl
     {
         if (ValueKind != InputValueKind.Button)
             throw new InvalidOperationException($"Input control '{Path}' does not support button-frame queries.");
-        return NativeMethods.acacia_input_device_control_edge(Device.Id.Value, Path.Id, started ? (byte)1 : (byte)0) != 0;
+        return NativeMethods.acacia_input_device_control_edge(Device.Id.Value, Path.Id, started ? (byte)1 : (byte)0)
+            != 0;
     }
 }

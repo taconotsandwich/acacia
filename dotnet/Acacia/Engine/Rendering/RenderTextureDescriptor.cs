@@ -18,8 +18,11 @@ public readonly record struct RenderTextureDescriptor
     public int Width { get; }
     public int Height { get; }
     public RenderTextureFormat Format { get; }
-    public bool IsHdr => Format is RenderTextureFormat.Rgba16Float
-        or RenderTextureFormat.Rgba32Float or RenderTextureFormat.Rg11B10Ufloat;
+    public bool IsHdr =>
+        Format
+            is RenderTextureFormat.Rgba16Float
+                or RenderTextureFormat.Rgba32Float
+                or RenderTextureFormat.Rg11B10Ufloat;
 
     public static RenderTextureDescriptor Hdr(int width, int height)
     {

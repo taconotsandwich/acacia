@@ -18,8 +18,7 @@ public sealed class UIPropertyValueTests
         return (record, arena);
     }
 
-    private static uint UInt(byte[] bytes, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+    private static uint UInt(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
 
     private static int RecordSize(string name)
     {
@@ -35,10 +34,9 @@ public sealed class UIPropertyValueTests
         Assert.Equal(RecordSize("UIPropertyValue"), UIPropertyValue.ByteLength);
         Assert.Equal("入場", Encoding.UTF8.GetString(Encode(UIPropertyValue.Text("入場")).Arena));
 
-        (byte[] rangeRecord, byte[] rangeArena) = Encode(UIPropertyValue.Ranges([
-            new(0, 3, "kw"),
-            new(4, 6, string.Empty),
-        ]));
+        (byte[] rangeRecord, byte[] rangeArena) = Encode(
+            UIPropertyValue.Ranges([new(0, 3, "kw"), new(4, 6, string.Empty)])
+        );
         Assert.Equal((uint)UIPropertyValueKind.RangeList, UInt(rangeRecord, 0));
         Assert.Equal(2u, UInt(rangeRecord, 12));
         Assert.Equal(2 * RecordSize("UIRange") + 2, rangeArena.Length);
@@ -46,8 +44,7 @@ public sealed class UIPropertyValueTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => UIPropertyValue.Number(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => UIPropertyValue.Number(double.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            UIPropertyValue.Position(UIPosition2.Pixels(float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UIPropertyValue.Position(UIPosition2.Pixels(float.NaN, 0f)));
     }
 
     [Fact]

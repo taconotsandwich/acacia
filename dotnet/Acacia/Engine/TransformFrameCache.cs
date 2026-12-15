@@ -6,12 +6,15 @@ internal static class TransformFrameCache
 {
     [ThreadStatic]
     private static FrameState? t_state;
+
     [ThreadStatic]
     internal static Exception? EndFailureForTests;
+
     [ThreadStatic]
     internal static Action<
         IReadOnlyDictionary<ulong, FfiTransform2D>,
-        IReadOnlyDictionary<ulong, FfiTransform3D>>? FlushOverrideForTests;
+        IReadOnlyDictionary<ulong, FfiTransform3D>
+    >? FlushOverrideForTests;
 
     internal static bool IsActive => t_state is { Depth: > 0 };
 
@@ -252,11 +255,9 @@ internal static class TransformFrameCache
 
     internal static int PendingLocal3DWriteCountForTests => t_state?.DirtyLocal3D.Count ?? 0;
 
-    internal static int PendingPhaseLocal2DWriteCountForTests =>
-        t_state?.PhaseDirtyLocal2D.Count ?? 0;
+    internal static int PendingPhaseLocal2DWriteCountForTests => t_state?.PhaseDirtyLocal2D.Count ?? 0;
 
-    internal static int PendingPhaseLocal3DWriteCountForTests =>
-        t_state?.PhaseDirtyLocal3D.Count ?? 0;
+    internal static int PendingPhaseLocal3DWriteCountForTests => t_state?.PhaseDirtyLocal3D.Count ?? 0;
 
     internal static void FlushCommittedPhaseWritesForNativeRead()
     {
@@ -297,7 +298,8 @@ internal static class TransformFrameCache
 
     private static void Flush(
         IReadOnlyDictionary<ulong, FfiTransform2D> dirtyLocal2D,
-        IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D)
+        IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D
+    )
     {
         if (FlushOverrideForTests is { } flushOverride)
         {
@@ -315,7 +317,8 @@ internal static class TransformFrameCache
                 values[i] = (
                     new Vector2(transform.Position.X, transform.Position.Y),
                     transform.Rotation,
-                    new Vector2(transform.Scale.X, transform.Scale.Y));
+                    new Vector2(transform.Scale.X, transform.Scale.Y)
+                );
                 i++;
             }
 
@@ -332,8 +335,14 @@ internal static class TransformFrameCache
                 transforms[i] = Transform3D.For(new Entity { Bits = bits });
                 values[i] = new NodePose3D(
                     new Vector3(transform.Position.X, transform.Position.Y, transform.Position.Z),
-                    new Quaternion(transform.Rotation.X, transform.Rotation.Y, transform.Rotation.Z, transform.Rotation.W),
-                    new Vector3(transform.Scale.X, transform.Scale.Y, transform.Scale.Z));
+                    new Quaternion(
+                        transform.Rotation.X,
+                        transform.Rotation.Y,
+                        transform.Rotation.Z,
+                        transform.Rotation.W
+                    ),
+                    new Vector3(transform.Scale.X, transform.Scale.Y, transform.Scale.Z)
+                );
                 i++;
             }
 

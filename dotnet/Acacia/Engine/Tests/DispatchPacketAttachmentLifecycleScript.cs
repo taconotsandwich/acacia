@@ -1,8 +1,6 @@
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class DispatchPacketAttachmentLifecycleScript : AcaciaScript,
-    IAwake,
-    IOnEnable
+internal sealed partial class DispatchPacketAttachmentLifecycleScript : AcaciaScript, IAwake, IOnEnable
 {
     internal static ScriptOwnerKey? AwakeOwner;
     internal static ScriptOwnerKey? EnableOwner;

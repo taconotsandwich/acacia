@@ -40,16 +40,23 @@ public sealed class MethodCallBinderTests : IDisposable
 
     /// <summary>Rust tables that own <paramref name="typeName"/> with the given match kind and a <c>Fire</c> method.</summary>
     private static void RegisterRust(string typeName, ScriptMethodMatch match) =>
-        NativeScriptMethods.Lookup = (name, method) => name == typeName
-            ? new NativeMethodTarget(match, match is ScriptMethodMatch.FullName or ScriptMethodMatch.SimpleName ? RustScriptType : 0, method == "Fire")
-            : default;
+        NativeScriptMethods.Lookup = (name, method) =>
+            name == typeName
+                ? new NativeMethodTarget(
+                    match,
+                    match is ScriptMethodMatch.FullName or ScriptMethodMatch.SimpleName ? RustScriptType : 0,
+                    method == "Fire"
+                )
+                : default;
 
     private static void Register(string fullName, Action<MethodCallTargetScript>? fire = null) =>
-        ScriptRuntime.RegisterScriptMethods<MethodCallTargetScript>(SimpleName, fullName, method => method switch
-        {
-            "Fire" => fire ?? (static _ => { }),
-            _ => null,
-        });
+        ScriptRuntime.RegisterScriptMethods<MethodCallTargetScript>(SimpleName, fullName, method =>
+            method switch
+            {
+                "Fire" => fire ?? (static _ => { }),
+                _ => null,
+            }
+        );
 
     private static InvalidOperationException Enter(string typeName, string methodName, EntityRef entity = default) =>
         Assert.Throws<InvalidOperationException>(() => Fire(typeName, methodName, entity));

@@ -17,7 +17,8 @@ public sealed class TimelineMarker
         MarkerTypeId typeId,
         float time,
         TimelineBindingId? bindingId = null,
-        IReadOnlyDictionary<string, string>? payload = null)
+        IReadOnlyDictionary<string, string>? payload = null
+    )
     {
         if (typeId.IsUnbound)
             throw new ArgumentException("Marker type id must be bound.", nameof(typeId));

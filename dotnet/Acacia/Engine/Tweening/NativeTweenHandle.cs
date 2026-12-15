@@ -6,10 +6,12 @@ internal abstract class NativeTweenHandle : SafeHandle
 {
     private readonly ulong _id;
 
-    protected NativeTweenHandle(ulong id) : base(IntPtr.Zero, true)
+    protected NativeTweenHandle(ulong id)
+        : base(IntPtr.Zero, true)
     {
         _id = id;
-        if (id != 0) SetHandle(new IntPtr(1));
+        if (id != 0)
+            SetHandle(new IntPtr(1));
     }
 
     internal ulong Id => _id;

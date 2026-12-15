@@ -17,19 +17,16 @@ public sealed class GizmoAsset2D
     public GizmoScope2D WithStyle(GizmoStyle style) =>
         new(_writer, _writer.PushStyle(style, trackToken: true), isStyle: true);
 
-    public GizmoScope2D WithColor(Color color) =>
-        WithStyle(_writer.CurrentStyle.WithColor(color));
+    public GizmoScope2D WithColor(Color color) => WithStyle(_writer.CurrentStyle.WithColor(color));
 
-    public GizmoScope2D WithLineWidth(float lineWidthPx) =>
-        WithStyle(_writer.CurrentStyle.WithLineWidth(lineWidthPx));
+    public GizmoScope2D WithLineWidth(float lineWidthPx) => WithStyle(_writer.CurrentStyle.WithLineWidth(lineWidthPx));
 
     public GizmoScope2D WithPose(NodePose2D pose) =>
         new(_writer, _writer.PushMatrix(GizmoCommandWriter.Pose2DToMatrix(pose), trackToken: true), isStyle: false);
 
     public void Line(Vector2 a, Vector2 b, Color color) => _writer.WriteLine2D(a, b, color);
 
-    public void Ray(Vector2 origin, Vector2 direction, Color color) =>
-        _writer.WriteRay2D(origin, direction, color);
+    public void Ray(Vector2 origin, Vector2 direction, Color color) => _writer.WriteRay2D(origin, direction, color);
 
     public void Polyline(ReadOnlySpan<Vector2> points, bool closed, Color color) =>
         _writer.WritePolyline2D(points, closed, color);
@@ -55,8 +52,7 @@ public sealed class GizmoAsset2D
     public void Arrow(Vector2 start, Vector2 end, float headSize, Color color) =>
         _writer.WriteArrow2D(start, end, headSize, color);
 
-    public void Cross(Vector2 center, float size, Color color) =>
-        _writer.WriteCross2D(center, size, color);
+    public void Cross(Vector2 center, float size, Color color) => _writer.WriteCross2D(center, size, color);
 
     public void Marker(Vector2 position, float sizePx, GizmoMarkerShape shape, Color color) =>
         _writer.WriteMarker2D(position, sizePx, shape, color);

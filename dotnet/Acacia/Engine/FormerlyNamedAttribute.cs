@@ -10,7 +10,8 @@ namespace Acacia.Engine;
 [AttributeUsage(
     AttributeTargets.Field | AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Enum,
     AllowMultiple = false,
-    Inherited = false)]
+    Inherited = false
+)]
 public sealed class FormerlyNamedAttribute(params string[] names) : Attribute
 {
     /// <summary>The earlier names, in the order a read tries them.</summary>

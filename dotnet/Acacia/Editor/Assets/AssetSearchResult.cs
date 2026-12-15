@@ -2,6 +2,4 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Assets;
 
-public sealed record AssetSearchResult(
-    IReadOnlyList<AssetInfo> Assets,
-    int TotalCount);
+public sealed record AssetSearchResult(IReadOnlyList<AssetInfo> Assets, int TotalCount);

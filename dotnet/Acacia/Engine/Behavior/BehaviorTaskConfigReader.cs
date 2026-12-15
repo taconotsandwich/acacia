@@ -34,8 +34,7 @@ public readonly struct BehaviorTaskConfigReader
 
     /// <summary>Reads an asset reference field; empty only when the field is optional and has no value.</summary>
     public AssetRef<T> AssetRef<T>(string name)
-        where T : Asset =>
-        Find(name) is { } value ? new AssetRef<T>(new AssetId(value.AsAsset)) : default;
+        where T : Asset => Find(name) is { } value ? new AssetRef<T>(new AssetId(value.AsAsset)) : default;
 
     /// <summary>Reads a typed identifier field.</summary>
     public uint Identifier(string name) => Require(name).AsIdentifier;

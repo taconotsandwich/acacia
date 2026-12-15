@@ -101,8 +101,12 @@ public class CellOrientationTests
             foreach (Vector3Int axis in new[] { Vector3Int.Right, Vector3Int.Up, Vector3Int.Forward })
             {
                 Vector3 expected = orientation.Rotate(axis).ToVector3();
-                Assert.True(Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToMatrix())) < 1e-6f);
-                Assert.True(Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToRotation())) < 1e-5f);
+                Assert.True(
+                    Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToMatrix())) < 1e-6f
+                );
+                Assert.True(
+                    Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToRotation())) < 1e-5f
+                );
             }
             Assert.Equal(orientation, CellOrientation.FromRotation(orientation.ToRotation()));
         }

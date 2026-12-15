@@ -28,8 +28,7 @@ internal sealed class HttpHandlerExecutionScope : IDisposable
         State? state = s_current.Value;
         if (state is not null && Volatile.Read(ref state.Active) != 0)
         {
-            throw new InvalidOperationException(
-                "HTTP server lifecycle cannot be changed from inside an HTTP handler.");
+            throw new InvalidOperationException("HTTP server lifecycle cannot be changed from inside an HTTP handler.");
         }
     }
 

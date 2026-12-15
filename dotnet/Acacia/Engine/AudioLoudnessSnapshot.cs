@@ -33,4 +33,5 @@ public readonly record struct AudioLoudnessSnapshot(
     float Percentile95Lufs,
     uint SampleRate,
     ulong DspSample,
-    ulong Sequence);
+    ulong Sequence
+);

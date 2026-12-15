@@ -29,7 +29,11 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_AWrittenValueReadsBackAtItsOwnVersion()
     {
-        var hero = new TreeHero { level = 4, stat = new TreeStat { value = 2, bonus = 1 } };
+        var hero = new TreeHero
+        {
+            level = 4,
+            stat = new TreeStat { value = 2, bonus = 1 },
+        };
 
         TreeHero read = TreeSerializer.Read<TreeHero>(TreeSerializer.Write(hero), TreeLoadMode.Strict);
 
@@ -40,9 +44,14 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_ANewerStoredVersionIsAStrictError()
     {
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeHero>(Hero(4, ("level", 9L)), TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeValueException>(() =>
+            Read<TreeHero>(Hero(4, ("level", 9L)), TreeLoadMode.Strict)
+        );
 
-        Assert.Equal(("$version", "version 4 is newer than 3, the newest this build reads."), (error.Path, error.Detail));
+        Assert.Equal(
+            ("$version", "version 4 is newer than 3, the newest this build reads."),
+            (error.Path, error.Detail)
+        );
     }
 
     [Fact]
@@ -67,7 +76,11 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_ANewerNestedVersionKeepsTheNestedInitializerInLenientMode()
     {
-        var table = Hero(3, ("level", 2L), ("stat", new Dictionary<string, object> { ["$version"] = 5L, ["value"] = 1L }));
+        var table = Hero(
+            3,
+            ("level", 2L),
+            ("stat", new Dictionary<string, object> { ["$version"] = 5L, ["value"] = 1L })
+        );
 
         TreeHero hero = Read<TreeHero>(table, TreeLoadMode.Lenient);
 
@@ -93,7 +106,13 @@ public partial class TreeSerializerTests
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeQuiet>(table, TreeLoadMode.Strict));
 
-        Assert.Equal(("$version", $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."), (error.Path, error.Detail));
+        Assert.Equal(
+            (
+                "$version",
+                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."
+            ),
+            (error.Path, error.Detail)
+        );
     }
 
     [Fact]
@@ -103,7 +122,13 @@ public partial class TreeSerializerTests
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeLoose>(table, TreeLoadMode.Strict));
 
-        Assert.Equal(("$version", $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."), (error.Path, error.Detail));
+        Assert.Equal(
+            (
+                "$version",
+                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."
+            ),
+            (error.Path, error.Detail)
+        );
     }
 
     [Fact]
@@ -118,7 +143,10 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_TheExplicitDefaultVersionReadsOnAnUnversionedType()
     {
-        TreeQuiet quiet = Read<TreeQuiet>(new Dictionary<string, object> { ["$version"] = (long)TreeReader.DefaultVersion, ["value"] = 3L }, TreeLoadMode.Strict);
+        TreeQuiet quiet = Read<TreeQuiet>(
+            new Dictionary<string, object> { ["$version"] = (long)TreeReader.DefaultVersion, ["value"] = 3L },
+            TreeLoadMode.Strict
+        );
 
         Assert.Equal(3, quiet.value);
     }
@@ -188,7 +216,10 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_TryGetConvertsByTheStrictRules()
     {
-        TreeHero hero = Read<TreeHero>(new Dictionary<string, object> { ["level"] = 2L, ["rank"] = "4" }, TreeLoadMode.Strict);
+        TreeHero hero = Read<TreeHero>(
+            new Dictionary<string, object> { ["level"] = 2L, ["rank"] = "4" },
+            TreeLoadMode.Strict
+        );
 
         Assert.Equal(2, hero.level);
         Assert.False(hero.levelAsText);
@@ -227,8 +258,9 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_OtherBadValuesAreStillErrors()
     {
-        var error = Assert.Throws<TreeValueException>(
-            () => Read<TreeHero>(new Dictionary<string, object> { ["level"] = "high" }, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeValueException>(() =>
+            Read<TreeHero>(new Dictionary<string, object> { ["level"] = "high" }, TreeLoadMode.Strict)
+        );
 
         Assert.Equal("level", error.Path);
     }

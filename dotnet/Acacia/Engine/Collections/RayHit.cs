@@ -3,7 +3,8 @@ namespace Acacia.Engine.Collections;
 /// <summary>
 /// A single hit from a <see cref="BvhTree{T}"/> raycast, ordered by ascending <see cref="Distance"/>.
 /// </summary>
-public readonly struct RayHit<T> where T : unmanaged
+public readonly struct RayHit<T>
+    where T : unmanaged
 {
     /// <summary>The stored value attached to the hit element.</summary>
     public T Value { get; }

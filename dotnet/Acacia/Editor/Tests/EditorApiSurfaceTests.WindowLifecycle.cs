@@ -11,8 +11,10 @@ public sealed partial class EditorApiSurfaceTests
     public void WindowHost_RefusesRoutesItDoesNotOwn(string api)
     {
         var host = new ManagedEditorWindowHost();
-        var handled = host.TryDispatch(new EditorHostRequest(api,
-            new Dictionary<string, object?>(), ExpectedResultType: null), out var response);
+        var handled = host.TryDispatch(
+            new EditorHostRequest(api, new Dictionary<string, object?>(), ExpectedResultType: null),
+            out var response
+        );
         Assert.False(handled);
         Assert.Null(response.Value);
         Assert.NotNull(response.Error);
@@ -39,7 +41,8 @@ public sealed partial class EditorApiSurfaceTests
         {
             EditorWindowRegistry.Register(
                 new EditorWindowDescriptor("tests.callbacks", "Callbacks", "Tests", DockArea.Right),
-                () => new CallbackWindow());
+                () => new CallbackWindow()
+            );
             var window = EditorWindows.Open<CallbackWindow>();
             host.Events.Raise("""{"kind":"selectionChanged","previous":[],"current":["node"]}""");
             Assert.Equal(new[] { "selection" }, window.Calls);
@@ -57,7 +60,8 @@ public sealed partial class EditorApiSurfaceTests
         {
             EditorWindowRegistry.Register(
                 new EditorWindowDescriptor("tests.callbacks", "Callbacks", "Tests", DockArea.Right),
-                () => new CallbackWindow());
+                () => new CallbackWindow()
+            );
             var window = EditorWindows.Open<CallbackWindow>();
             host.Windows.SetVisibility(new[] { "tests.callbacks" });
             host.Windows.SetVisibility(new[] { "tests.callbacks" });
@@ -76,9 +80,13 @@ public sealed partial class EditorApiSurfaceTests
         internal readonly List<string> Calls = new();
 
         public override void OnSelectionChanged() => Calls.Add("selection");
+
         public override void OnFocus() => Calls.Add("focus");
+
         public override void OnLostFocus() => Calls.Add("lost");
+
         protected override void OnBecameVisible() => Calls.Add("visible");
+
         protected override void OnBecameInvisible() => Calls.Add("invisible");
     }
 }

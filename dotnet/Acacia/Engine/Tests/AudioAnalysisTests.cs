@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -24,12 +23,47 @@ public class AudioAnalysisTests
         Assert.Equal(48, Offset<FfiAudioOnsetSnapshot>(nameof(FfiAudioOnsetSnapshot.DroppedEvents)));
         Assert.Equal(16, Marshal.SizeOf<FfiAudioOnsetEvent>());
         Assert.Equal(8, Offset<FfiAudioOnsetEvent>(nameof(FfiAudioOnsetEvent.Strength)));
-        foreach (var invalid in new[] {
-            options with { WindowSize = 1000 }, options with { HopSize = 0 }, options with { HopSize = 1025 },
-            options with { Sensitivity = float.NaN }, options with { HistoryMs = 0f },
-            options with { MinIntervalMs = -1f }, options with { SilenceDb = float.PositiveInfinity },
-            options with { EventCapacity = 0 }, options with { EventCapacity = 4097 },
-        })
+        foreach (
+            var invalid in new[]
+            {
+                options with
+                {
+                    WindowSize = 1000,
+                },
+                options with
+                {
+                    HopSize = 0,
+                },
+                options with
+                {
+                    HopSize = 1025,
+                },
+                options with
+                {
+                    Sensitivity = float.NaN,
+                },
+                options with
+                {
+                    HistoryMs = 0f,
+                },
+                options with
+                {
+                    MinIntervalMs = -1f,
+                },
+                options with
+                {
+                    SilenceDb = float.PositiveInfinity,
+                },
+                options with
+                {
+                    EventCapacity = 0,
+                },
+                options with
+                {
+                    EventCapacity = 4097,
+                },
+            }
+        )
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartOnset(AudioBusId.Master, invalid));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartOnset(AudioBusId.Master, options));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopOnset(AudioBusId.Master));
@@ -50,12 +84,39 @@ public class AudioAnalysisTests
         Assert.Equal(24, Marshal.SizeOf<FfiAudioEnvelopeSnapshot>());
         Assert.Equal(8, Offset<FfiAudioEnvelopeSnapshot>(nameof(FfiAudioEnvelopeSnapshot.DspSample)));
         Assert.Equal(16, Offset<FfiAudioEnvelopeSnapshot>(nameof(FfiAudioEnvelopeSnapshot.Sequence)));
-        foreach (var invalid in new[] {
-            options with { AttackMs = float.NaN }, options with { AttackMs = -1f },
-            options with { ReleaseMs = float.PositiveInfinity }, options with { ReleaseMs = 60001f },
-            options with { HopSize = 0 }, options with { HopSize = 65537 },
-            options with { Mode = (AudioEnvelopeMode)2 },
-        })
+        foreach (
+            var invalid in new[]
+            {
+                options with
+                {
+                    AttackMs = float.NaN,
+                },
+                options with
+                {
+                    AttackMs = -1f,
+                },
+                options with
+                {
+                    ReleaseMs = float.PositiveInfinity,
+                },
+                options with
+                {
+                    ReleaseMs = 60001f,
+                },
+                options with
+                {
+                    HopSize = 0,
+                },
+                options with
+                {
+                    HopSize = 65537,
+                },
+                options with
+                {
+                    Mode = (AudioEnvelopeMode)2,
+                },
+            }
+        )
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, invalid));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, options));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopEnvelope(AudioBusId.Master));
@@ -72,19 +133,58 @@ public class AudioAnalysisTests
         Assert.Equal(84, options.Bands);
         Assert.Equal(12, options.BandsPerOctave);
         Assert.Equal(1024, options.HopSize);
-        var snapshot = new AudioConstantQSnapshot { MinHz = 55f, BandsPerOctave = 12, Magnitudes = [0.25f, 0.5f] };
+        var snapshot = new AudioConstantQSnapshot
+        {
+            MinHz = 55f,
+            BandsPerOctave = 12,
+            Magnitudes = [0.25f, 0.5f],
+        };
         Assert.Equal(110f, snapshot.BandHz(12));
         Assert.Equal((snapshot.BandHz(1), 0.5f), snapshot.Peak()!.Value);
         Assert.Null(new AudioConstantQSnapshot().Peak());
         Assert.Equal(32, Marshal.SizeOf<FfiAudioConstantQSnapshot>());
         Assert.Equal(16, Offset<FfiAudioConstantQSnapshot>(nameof(FfiAudioConstantQSnapshot.DspSample)));
-        foreach (var invalid in new[] {
-            options with { MinHz = float.NaN }, options with { MinHz = 0f },
-            options with { Bands = 0 }, options with { Bands = 257 },
-            options with { BandsPerOctave = 0 }, options with { BandsPerOctave = 97 },
-            options with { HopSize = 0 }, options with { HopSize = 65537 },
-            options with { Window = (AudioSpectrumWindow)6 },
-        })
+        foreach (
+            var invalid in new[]
+            {
+                options with
+                {
+                    MinHz = float.NaN,
+                },
+                options with
+                {
+                    MinHz = 0f,
+                },
+                options with
+                {
+                    Bands = 0,
+                },
+                options with
+                {
+                    Bands = 257,
+                },
+                options with
+                {
+                    BandsPerOctave = 0,
+                },
+                options with
+                {
+                    BandsPerOctave = 97,
+                },
+                options with
+                {
+                    HopSize = 0,
+                },
+                options with
+                {
+                    HopSize = 65537,
+                },
+                options with
+                {
+                    Window = (AudioSpectrumWindow)6,
+                },
+            }
+        )
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, invalid));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadConstantQ(AudioBusId.Master, null!));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, options));
@@ -142,23 +242,39 @@ public class AudioAnalysisTests
     public void StartSpectrum_BadOptions_ThrowBeforeNativeCall()
     {
         foreach (int windowSize in new[] { 0, -2048, 64, 1000, 32_768 })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { WindowSize = windowSize }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = -1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)6 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { WindowSize = windowSize })
+            );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = -1 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)6 })
+        );
         foreach (float minHz in new[] { -1f, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = minHz }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = minHz })
+            );
         foreach (float maxHz in new[] { 99f, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz })
+            );
         Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadSpectrum(AudioBusId.Master, null!));
     }
 
     [Fact]
     public void SelectedBins_UseTheirOriginalFrequencies()
     {
-        var snapshot = new AudioSpectrumSnapshot {
-            Magnitudes = [0.25f, 0.75f], Phases = [0.3f, -1f], FirstBin = 8,
-            SampleRate = 48000, WindowSize = 256,
+        var snapshot = new AudioSpectrumSnapshot
+        {
+            Magnitudes = [0.25f, 0.75f],
+            Phases = [0.3f, -1f],
+            FirstBin = 8,
+            SampleRate = 48000,
+            WindowSize = 256,
         };
         Assert.Equal(1500f, snapshot.BinHz(0));
         Assert.Equal((1687.5f, 0.75f), snapshot.Peak()!.Value);
@@ -177,7 +293,12 @@ public class AudioAnalysisTests
         Assert.Equal(0f, snapshot.MagnitudeAt(440f));
         Assert.Equal(0f, snapshot.CentroidHz());
 
-        snapshot = new AudioSpectrumSnapshot { Magnitudes = [0f, 1f, 0f], SampleRate = 8, WindowSize = 4 };
+        snapshot = new AudioSpectrumSnapshot
+        {
+            Magnitudes = [0f, 1f, 0f],
+            SampleRate = 8,
+            WindowSize = 4,
+        };
         Assert.Equal(2f, snapshot.BinWidthHz());
         var peak = snapshot.Peak();
         Assert.NotNull(peak);
@@ -192,17 +313,23 @@ public class AudioAnalysisTests
     [Fact]
     public void WithoutAWorld_EveryCallThrows()
     {
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions()));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions())
+        );
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopSpectrum(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.IsSpectrumRunning(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.Spectrum(AudioBusId.Master));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.ReadSpectrum(AudioBusId.Master, new AudioSpectrumSnapshot()));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioMixer.ReadSpectrum(AudioBusId.Master, new AudioSpectrumSnapshot())
+        );
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartLoudness(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopLoudness(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.IsLoudnessRunning(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetLoudness(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.Loudness(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.LoudnessHistogram(AudioBusId.Master));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.ReadLoudnessHistogram(AudioBusId.Master, new AudioLoudnessHistogram()));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioMixer.ReadLoudnessHistogram(AudioBusId.Master, new AudioLoudnessHistogram())
+        );
     }
 }

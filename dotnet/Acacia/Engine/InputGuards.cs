@@ -50,8 +50,7 @@ internal static class InputGuards
     internal static void RequireBindingKind(InputControlBindingKind value, string name) =>
         EnumGuards.ThrowIfUndefined(value, name);
 
-    internal static void RequireActionPhase(ActionPhase value, string name) =>
-        EnumGuards.ThrowIfUndefined(value, name);
+    internal static void RequireActionPhase(ActionPhase value, string name) => EnumGuards.ThrowIfUndefined(value, name);
 
     internal static void RequireBoolByte(byte value, string name)
     {
@@ -62,8 +61,16 @@ internal static class InputGuards
     internal static void RequireCustomSchema(ulong typeId, ulong schemaHash, string name)
     {
         if (typeId == 0UL)
-            throw new ArgumentOutOfRangeException($"{name}.typeId", typeId, "Custom input value type id must be non-zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{name}.typeId",
+                typeId,
+                "Custom input value type id must be non-zero."
+            );
         if (schemaHash == 0UL)
-            throw new ArgumentOutOfRangeException($"{name}.schemaHash", schemaHash, "Custom input value schema hash must be non-zero.");
+            throw new ArgumentOutOfRangeException(
+                $"{name}.schemaHash",
+                schemaHash,
+                "Custom input value schema hash must be non-zero."
+            );
     }
 }

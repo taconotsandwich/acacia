@@ -5,17 +5,14 @@ internal sealed unsafe class NativeScriptFixedBlobHost : IScriptFixedBlobHost
 {
     private readonly nuint[] _pageBases = new nuint[ScriptPacketWire.FixedArenaMaxPages];
 
-    private NativeScriptFixedBlobHost()
-    {
-    }
+    private NativeScriptFixedBlobHost() { }
 
     internal static NativeScriptFixedBlobHost Instance { get; } = new();
 
-    public bool IsLive(ScriptFixedBlob blob)
-        => TryResolveLiveSlot(blob, out _, out _);
+    public bool IsLive(ScriptFixedBlob blob) => TryResolveLiveSlot(blob, out _, out _);
 
-    public StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob)
-        => ScriptFixedBlobHostOperations.Lookup(owner, out blob);
+    public StatusCode Lookup(ScriptOwnerKey owner, out ScriptFixedBlob blob) =>
+        ScriptFixedBlobHostOperations.Lookup(owner, out blob);
 
     public bool TryRead(ScriptFixedBlob blob, int offset, Span<byte> destination)
     {
@@ -46,16 +43,17 @@ internal sealed unsafe class NativeScriptFixedBlobHost : IScriptFixedBlobHost
         return true;
     }
 
-    public void Publish(ReadOnlySpan<ulong> records)
-        => ScriptFixedBlobHostOperations.Publish(records);
+    public void Publish(ReadOnlySpan<ulong> records) => ScriptFixedBlobHostOperations.Publish(records);
 
     private bool TryResolveLiveSlot(ScriptFixedBlob blob, out byte* payload, out int payloadLength)
     {
         payload = null;
         payloadLength = 0;
-        if (blob.Generation == 0 ||
-            blob.Page >= ScriptPacketWire.FixedArenaMaxPages ||
-            blob.Length > ScriptPacketWire.MaxFixedBlobBytes)
+        if (
+            blob.Generation == 0
+            || blob.Page >= ScriptPacketWire.FixedArenaMaxPages
+            || blob.Length > ScriptPacketWire.MaxFixedBlobBytes
+        )
         {
             return false;
         }
@@ -68,9 +66,7 @@ internal sealed unsafe class NativeScriptFixedBlobHost : IScriptFixedBlobHost
         if (pageBase == 0)
         {
             ulong rawBase = 0;
-            StatusCode status = NativeMethods.acacia_script_fixed_arena_page_address(
-                blob.Page,
-                (IntPtr)(&rawBase));
+            StatusCode status = NativeMethods.acacia_script_fixed_arena_page_address(blob.Page, (IntPtr)(&rawBase));
             if (status != StatusCode.Ok || rawBase == 0)
                 return false;
             pageBase = checked((nuint)rawBase);

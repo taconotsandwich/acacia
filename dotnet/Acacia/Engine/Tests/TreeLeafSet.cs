@@ -38,4 +38,3 @@ public sealed class TreeLeafSet
     public int? maybe;
     public int? present = 4;
 }
-

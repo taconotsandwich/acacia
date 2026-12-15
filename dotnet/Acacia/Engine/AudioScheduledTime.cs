@@ -13,6 +13,7 @@ public readonly record struct AudioScheduledTime
     }
 
     public static AudioScheduledTime AtSample(ulong sample) => new(sample, null);
+
     public static AudioScheduledTime AtBeat(AudioSchedule schedule)
     {
         ArgumentNullException.ThrowIfNull(schedule);

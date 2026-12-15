@@ -53,9 +53,9 @@ public sealed class EditorWindowTreeStateTests
                 Console.SetError(previous);
             }
 
-            string warning = Assert.Single(
-                errors.ToString().Split(Environment.NewLine),
-                line => line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal));
+            string warning = Assert.Single(errors.ToString().Split(Environment.NewLine), line =>
+                line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal)
+            );
             Assert.Contains("'Layout.Columns'", warning, StringComparison.Ordinal);
         }
         finally
@@ -70,7 +70,8 @@ public sealed class EditorWindowTreeStateTests
     {
         EditorWindowEntry entry = Assert.Single(
             EditorDeclarationTable.Read(typeof(SplitWindow).Assembly, null)!.Windows,
-            candidate => candidate.WindowType == typeof(SplitWindow));
+            candidate => candidate.WindowType == typeof(SplitWindow)
+        );
         // `Kept` reads before `Spoiled`, whose integer becomes a float.
         byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "Spoiled", from: 1, to: 2);
         var window = new SplitWindow { Kept = 1, Spoiled = 2 };
@@ -96,7 +97,11 @@ public sealed class EditorWindowTreeStateTests
     private static string? Call(EditorWindow window, string method) =>
         (string?)window.GetType().GetMethod(method)!.Invoke(window, null);
 
-    public enum Mode { Edit, Play }
+    public enum Mode
+    {
+        Edit,
+        Play,
+    }
 
     [Serializable]
     public struct Layout

@@ -23,7 +23,8 @@ public readonly record struct TweenClock : IEquatable<TweenClock>
             throw TweenErrors.Create(
                 TweenError.InvalidValue,
                 nameof(name),
-                "Clock name must not have surrounding whitespace.");
+                "Clock name must not have surrounding whitespace."
+            );
         }
         if (System.Text.Encoding.UTF8.GetByteCount(name) > 64)
             throw TweenErrors.Create(TweenError.InvalidValue, nameof(name), "Clock name exceeds 64 UTF-8 bytes.");
@@ -37,7 +38,10 @@ public readonly record struct TweenClock : IEquatable<TweenClock>
     }
 
     public bool IsManual => _kind == 2;
-    public string? ClockId => _kind == 0 ? Time.GameClock : _kind == 1 ? Time.RealClock : _name;
+    public string? ClockId =>
+        _kind == 0 ? Time.GameClock
+        : _kind == 1 ? Time.RealClock
+        : _name;
     internal byte NativeKind => _kind;
 
     public bool Equals(TweenClock other) =>

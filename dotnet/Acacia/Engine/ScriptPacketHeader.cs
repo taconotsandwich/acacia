@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptPacketHeader(
@@ -13,4 +12,5 @@ internal readonly record struct ScriptPacketHeader(
     uint PayloadLength,
     ulong RequestId,
     ulong TransactionId,
-    ulong StorageEpoch);
+    ulong StorageEpoch
+);

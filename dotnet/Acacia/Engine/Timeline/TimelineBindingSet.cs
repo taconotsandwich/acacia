@@ -19,8 +19,7 @@ public sealed class TimelineBindingSet
     }
 
     /// <summary>Try to read an entity binding by authored binding slot id.</summary>
-    public bool TryGetEntity(TimelineBindingId id, out EntityRef entity) =>
-        _entities.TryGetValue(id, out entity);
+    public bool TryGetEntity(TimelineBindingId id, out EntityRef entity) => _entities.TryGetValue(id, out entity);
 
     /// <summary>Bind a timeline asset slot and return this set for fluent construction.</summary>
     public TimelineBindingSet BindTimeline(TimelineBindingId id, TimelineDefinition timeline)

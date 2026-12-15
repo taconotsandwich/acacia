@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptCommitBodyRecord(
@@ -9,4 +8,5 @@ internal readonly record struct ScriptCommitBodyRecord(
     uint HandlesOffset,
     uint HandleCount,
     uint ValidatedRetiredCount,
-    uint Flags);
+    uint Flags
+);

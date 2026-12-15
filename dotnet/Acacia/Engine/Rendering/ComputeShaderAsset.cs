@@ -66,7 +66,11 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             fixed (byte* ptr = bytes)
             {
                 var status = NativeMethods.acacia_compute_shader_find_kernel(
-                    handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
+                    handle,
+                    (nint)ptr,
+                    bytes.Length,
+                    (nint)(&foundIndex)
+                );
                 if (status == StatusCode.InvalidArgument)
                 {
                     index = -1;
@@ -92,7 +96,8 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_float(handle, (nint)ptr, bytes.Length, value),
-                    "failed to set compute shader float parameter");
+                    "failed to set compute shader float parameter"
+                );
             }
         }
     }
@@ -109,7 +114,8 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_int(handle, (nint)ptr, bytes.Length, value),
-                    "failed to set compute shader int parameter");
+                    "failed to set compute shader int parameter"
+                );
             }
         }
     }
@@ -127,8 +133,16 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_compute_shader_set_vector(
-                        handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W),
-                    "failed to set compute shader vector parameter");
+                        handle,
+                        (nint)ptr,
+                        bytes.Length,
+                        value.X,
+                        value.Y,
+                        value.Z,
+                        value.W
+                    ),
+                    "failed to set compute shader vector parameter"
+                );
             }
         }
     }
@@ -145,9 +159,9 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_buffer(
-                        handle, (nint)ptr, bytes.Length, buffer.Handle),
-                    "failed to bind compute shader buffer");
+                    NativeMethods.acacia_compute_shader_set_buffer(handle, (nint)ptr, bytes.Length, buffer.Handle),
+                    "failed to bind compute shader buffer"
+                );
             }
         }
     }
@@ -164,9 +178,9 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_texture(
-                        handle, (nint)ptr, bytes.Length, texture.Handle),
-                    "failed to bind compute shader texture");
+                    NativeMethods.acacia_compute_shader_set_texture(handle, (nint)ptr, bytes.Length, texture.Handle),
+                    "failed to bind compute shader texture"
+                );
             }
         }
     }
@@ -182,18 +196,40 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
     {
         ThrowIfDisposed();
         if (kernelIndex < 0)
-            throw new ArgumentOutOfRangeException(nameof(kernelIndex), kernelIndex, "Kernel index must be non-negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(kernelIndex),
+                kernelIndex,
+                "Kernel index must be non-negative."
+            );
         if (threadGroupsX <= 0)
-            throw new ArgumentOutOfRangeException(nameof(threadGroupsX), threadGroupsX, "Thread group count must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(threadGroupsX),
+                threadGroupsX,
+                "Thread group count must be positive."
+            );
         if (threadGroupsY <= 0)
-            throw new ArgumentOutOfRangeException(nameof(threadGroupsY), threadGroupsY, "Thread group count must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(threadGroupsY),
+                threadGroupsY,
+                "Thread group count must be positive."
+            );
         if (threadGroupsZ <= 0)
-            throw new ArgumentOutOfRangeException(nameof(threadGroupsZ), threadGroupsZ, "Thread group count must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(threadGroupsZ),
+                threadGroupsZ,
+                "Thread group count must be positive."
+            );
         ulong handle = Handle;
         ThrowIfFailed(
             NativeMethods.acacia_compute_shader_dispatch(
-                handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
-            "failed to dispatch compute shader");
+                handle,
+                kernelIndex,
+                threadGroupsX,
+                threadGroupsY,
+                threadGroupsZ
+            ),
+            "failed to dispatch compute shader"
+        );
     }
 
     /// <summary>Release the compute shader resources.</summary>
@@ -235,7 +271,8 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
         ulong handle;
         ThrowIfFailed(
             NativeMethods.acacia_compute_shader_instantiate(_asset.Handle, (nint)(&handle)),
-            "failed to instantiate baked compute shader");
+            "failed to instantiate baked compute shader"
+        );
         if (handle == 0)
             throw new InvalidOperationException("Compute shader instantiation returned an empty handle.");
         _handle = handle;

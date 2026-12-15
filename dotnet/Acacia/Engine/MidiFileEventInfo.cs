@@ -4,6 +4,7 @@ public readonly record struct MidiFileEventInfo(ulong Tick, uint ByteCount, Midi
 {
     public bool StartsMessage => Kind == MidiFileEventKind.SystemExclusive && Detail != 0;
     public byte? MetaType => Kind == MidiFileEventKind.Meta ? Detail : null;
+
     internal static MidiFileEventInfo FromNative(FfiMidiFileEventInfo value) =>
         new(value.Tick, value.ByteCount, (MidiFileEventKind)value.Kind, value.Detail);
 }

@@ -56,7 +56,12 @@ public class TimelineExtrapolationTests
     [InlineData(ClipExtrapolation.PingPong, 9.01f, 2.985f, 0.995f, 1f)]
     [InlineData(ClipExtrapolation.PingPong, 13.5f, 2.25f, 0.75f, 1f)]
     public void Mode_MapsTimeAroundTheClip(
-        ClipExtrapolation mode, float time, float local, float normalized, float weight)
+        ClipExtrapolation mode,
+        float time,
+        float local,
+        float normalized,
+        float weight
+    )
     {
         var clip = CurveClip("move", 7f, 2f, Ramp);
         clip.SpeedMultiplier = 1.5f;
@@ -161,9 +166,9 @@ public class TimelineExtrapolationTests
 
         Assert.Same(a, TimelineSampler.FindExtrapolatingClip(track, 3f));
 
-        var error = Assert.Single(
-            TimelineValidator.Validate(Asset(10f, new[] { track })),
-            d => d.Code == "ExtrapolationGapConflict");
+        var error = Assert.Single(TimelineValidator.Validate(Asset(10f, new[] { track })), d =>
+            d.Code == "ExtrapolationGapConflict"
+        );
         Assert.Equal(TimelineDiagnosticSeverity.Error, error.Severity);
         Assert.Equal(track.Id, error.TrackId);
         Assert.Contains("track 'Lane'", error.Message);
@@ -184,9 +189,9 @@ public class TimelineExtrapolationTests
 
         Assert.Same(a, TimelineSampler.FindExtrapolatingClip(track, 3f));
 
-        var error = Assert.Single(
-            TimelineValidator.Validate(Asset(10f, new[] { track })),
-            d => d.Code == "ExtrapolationGapConflict");
+        var error = Assert.Single(TimelineValidator.Validate(Asset(10f, new[] { track })), d =>
+            d.Code == "ExtrapolationGapConflict"
+        );
         Assert.Contains("'a' (post-extrapolation) and 'b' (post-extrapolation)", error.Message);
     }
 
@@ -247,7 +252,9 @@ public class TimelineExtrapolationTests
 
     /// <summary>Clip 'a' on [1, 2) and clip 'b' on [4, 5) on track 'Lane'.</summary>
     private static (TimelineTrack Track, TimelineClip A, TimelineClip B) TwoClips(
-        ClipExtrapolation aPost, ClipExtrapolation bPre)
+        ClipExtrapolation aPost,
+        ClipExtrapolation bPre
+    )
     {
         var a = CurveClip("a", 1f, 1f, Ramp);
         a.PostExtrapolation = aPost;

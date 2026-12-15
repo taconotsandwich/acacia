@@ -12,20 +12,19 @@ internal static partial class LifecycleDescriptorFixtureBuilder
 {
     private const string Namespace = "Acacia.Weaver.LifecycleFixtures";
 
-    internal static IReadOnlyList<string> ReferencePaths => new[]
-    {
-        Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-        Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
-    };
+    internal static IReadOnlyList<string> ReferencePaths =>
+        new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
+        };
 
     internal static string Stage()
     {
         string directory = Directory.CreateTempSubdirectory("acacia-lifecycle-").FullName;
         string target = Path.Combine(directory, "LifecycleFixtures.dll");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "TestFixtures.dll"), target);
-        using var assembly = AssemblyDefinition.ReadAssembly(
-            target,
-            new ReaderParameters { InMemory = true });
+        using var assembly = AssemblyDefinition.ReadAssembly(target, new ReaderParameters { InMemory = true });
         AddRuntimeSurface(assembly.MainModule);
         AddPureScript(assembly.MainModule);
         AddOpaqueScript(assembly.MainModule);
@@ -45,23 +44,24 @@ internal static partial class LifecycleDescriptorFixtureBuilder
     internal static IReadOnlyList<EmittedLifecycleDescriptor> ReadDescriptors(string path)
     {
         using var assembly = AssemblyDefinition.ReadAssembly(path);
-        TypeDefinition facade = assembly.MainModule.GetTypes().Single(type =>
-            type.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
-        MethodDefinition registration = facade.Methods.Single(method =>
-            method.Name == "RegisterScriptsForNativeHost");
+        TypeDefinition facade = assembly
+            .MainModule.GetTypes()
+            .Single(type => type.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
+        MethodDefinition registration = facade.Methods.Single(method => method.Name == "RegisterScriptsForNativeHost");
         var result = new List<EmittedLifecycleDescriptor>();
         IList<Instruction> instructions = registration.Body.Instructions;
         for (int index = 0; index < instructions.Count; index++)
         {
-            if (instructions[index].Operand is not MethodReference called ||
-                called.Name != "SetScriptLifecycleDescriptor")
+            if (
+                instructions[index].Operand is not MethodReference called
+                || called.Name != "SetScriptLifecycleDescriptor"
+            )
             {
                 continue;
             }
 
             int previousCall = index - 1;
-            while (previousCall >= 0 &&
-                   instructions[previousCall].OpCode.Code is not Code.Call and not Code.Callvirt)
+            while (previousCall >= 0 && instructions[previousCall].OpCode.Code is not Code.Call and not Code.Callvirt)
             {
                 previousCall--;
             }
@@ -81,11 +81,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
                 if (writeValues[cursor] == LifecycleDescriptorModel.ManagedScriptStateDomain)
                     managedStateTypeIds.Add(writeValues[cursor + 1]);
             }
-            result.Add(new EmittedLifecycleDescriptor(
-                typeId,
-                callback,
-                mode,
-                managedStateTypeIds));
+            result.Add(new EmittedLifecycleDescriptor(typeId, callback, mode, managedStateTypeIds));
         }
         return result;
     }
@@ -96,11 +92,13 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             "Acacia.Engine",
             "ScriptRuntime",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         var method = new MethodDefinition(
             "SetScriptLifecycleDescriptor",
             MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
+            module.TypeSystem.Void
+        );
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt64));
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.UInt16));
         method.Parameters.Add(new ParameterDefinition(module.TypeSystem.Byte));
@@ -118,7 +116,8 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         var frozen = new FieldDefinition(
             "Frozen",
             FieldAttributes.Private | FieldAttributes.Static | FieldAttributes.InitOnly,
-            module.TypeSystem.Int32);
+            module.TypeSystem.Int32
+        );
         script.Fields.Add(counter);
         script.Fields.Add(frozen);
 
@@ -135,20 +134,17 @@ internal static partial class LifecycleDescriptorFixtureBuilder
 
         MethodDefinition update = AddCallback(module, script, typeof(IUpdate), "Update");
         ILProcessor updateIl = update.Body.GetILProcessor();
-        updateIl.Emit(OpCodes.Newobj, module.ImportReference(
-            typeof(object).GetConstructor(Type.EmptyTypes)!));
+        updateIl.Emit(OpCodes.Newobj, module.ImportReference(typeof(object).GetConstructor(Type.EmptyTypes)!));
         updateIl.Emit(OpCodes.Pop);
         updateIl.Emit(OpCodes.Ret);
 
-        MethodDefinition fixedUpdate = AddCallback(
-            module,
-            script,
-            typeof(IFixedUpdate),
-            "FixedUpdate");
+        MethodDefinition fixedUpdate = AddCallback(module, script, typeof(IFixedUpdate), "FixedUpdate");
         ILProcessor fixedIl = fixedUpdate.Body.GetILProcessor();
         fixedIl.Emit(OpCodes.Ldc_I4_M1);
-        fixedIl.Emit(OpCodes.Call, module.ImportReference(
-            typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(int) })!));
+        fixedIl.Emit(
+            OpCodes.Call,
+            module.ImportReference(typeof(Math).GetMethod(nameof(Math.Abs), new[] { typeof(int) })!)
+        );
         fixedIl.Emit(OpCodes.Pop);
         fixedIl.Emit(OpCodes.Ret);
 
@@ -163,8 +159,12 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         ILProcessor disableIl = disable.Body.GetILProcessor();
         disableIl.Emit(OpCodes.Ldstr, "a");
         disableIl.Emit(OpCodes.Ldstr, "b");
-        disableIl.Emit(OpCodes.Call, module.ImportReference(
-            typeof(string).GetMethod(nameof(string.Concat), new[] { typeof(string), typeof(string) })!));
+        disableIl.Emit(
+            OpCodes.Call,
+            module.ImportReference(
+                typeof(string).GetMethod(nameof(string.Concat), new[] { typeof(string), typeof(string) })!
+            )
+        );
         disableIl.Emit(OpCodes.Pop);
         disableIl.Emit(OpCodes.Ret);
 
@@ -173,16 +173,8 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         // Bodies as pure as they get: these three are exclusive because the
         // callback table says so, never because their IL forced it.
         AddEmptyCallback(module, script, typeof(IOnApplicationQuit), "OnApplicationQuit");
-        AddEmptyCallback(
-            module,
-            script,
-            typeof(IOnApplicationFocusGained),
-            "OnApplicationFocusGained");
-        AddEmptyCallback(
-            module,
-            script,
-            typeof(IOnApplicationFocusLost),
-            "OnApplicationFocusLost");
+        AddEmptyCallback(module, script, typeof(IOnApplicationFocusGained), "OnApplicationFocusGained");
+        AddEmptyCallback(module, script, typeof(IOnApplicationFocusLost), "OnApplicationFocusLost");
     }
 
     private static void AddOpaqueScript(ModuleDefinition module)
@@ -191,13 +183,15 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         var shared = new FieldDefinition(
             "Shared",
             FieldAttributes.Private | FieldAttributes.Static,
-            module.TypeSystem.Int32);
+            module.TypeSystem.Int32
+        );
         script.Fields.Add(shared);
 
         MethodDefinition native = new(
             "NativeProbe",
             MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.PInvokeImpl,
-            module.TypeSystem.Int32);
+            module.TypeSystem.Int32
+        );
         var nativeModule = new ModuleReference("libc");
         module.ModuleReferences.Add(nativeModule);
         native.PInvokeInfo = new PInvokeInfo(PInvokeAttributes.CallConvCdecl, "getpid", nativeModule);
@@ -205,44 +199,50 @@ internal static partial class LifecycleDescriptorFixtureBuilder
 
         MethodDefinition transitive = AddMethod(script, "TouchesEngine", MethodAttributes.Private);
         ILProcessor transitiveIl = transitive.Body.GetILProcessor();
-        transitiveIl.Emit(OpCodes.Call, module.ImportReference(
-            typeof(Time).GetProperty(nameof(Time.DeltaTime))!.GetMethod!));
+        transitiveIl.Emit(
+            OpCodes.Call,
+            module.ImportReference(typeof(Time).GetProperty(nameof(Time.DeltaTime))!.GetMethod!)
+        );
         transitiveIl.Emit(OpCodes.Pop);
         transitiveIl.Emit(OpCodes.Ret);
 
-        EmitExternalCall(AddCallback(module, script, typeof(IAwake), "Awake"),
-            module.ImportReference(typeof(Guid).GetMethod(nameof(Guid.NewGuid), Type.EmptyTypes)!));
-        EmitExternalCall(AddCallback(module, script, typeof(IStart), "Start"),
-            module.ImportReference(typeof(Task).GetProperty(nameof(Task.CompletedTask))!.GetMethod!));
+        EmitExternalCall(
+            AddCallback(module, script, typeof(IAwake), "Awake"),
+            module.ImportReference(typeof(Guid).GetMethod(nameof(Guid.NewGuid), Type.EmptyTypes)!)
+        );
+        EmitExternalCall(
+            AddCallback(module, script, typeof(IStart), "Start"),
+            module.ImportReference(typeof(Task).GetProperty(nameof(Task.CompletedTask))!.GetMethod!)
+        );
 
         MethodDefinition update = AddCallback(module, script, typeof(IUpdate), "Update");
         MethodDefinition target = AddMethod(
             script,
             "DelegateTarget",
-            MethodAttributes.Private | MethodAttributes.Static);
+            MethodAttributes.Private | MethodAttributes.Static
+        );
         target.Body.GetILProcessor().Emit(OpCodes.Ret);
         ILProcessor updateIl = update.Body.GetILProcessor();
         updateIl.Emit(OpCodes.Ldnull);
         updateIl.Emit(OpCodes.Ldftn, target);
-        updateIl.Emit(OpCodes.Newobj, module.ImportReference(
-            typeof(Action).GetConstructor(new[] { typeof(object), typeof(IntPtr) })!));
+        updateIl.Emit(
+            OpCodes.Newobj,
+            module.ImportReference(typeof(Action).GetConstructor(new[] { typeof(object), typeof(IntPtr) })!)
+        );
         updateIl.Emit(OpCodes.Pop);
         updateIl.Emit(OpCodes.Ret);
 
-        MethodDefinition fixedUpdate = AddCallback(
-            module,
-            script,
-            typeof(IFixedUpdate),
-            "FixedUpdate");
+        MethodDefinition fixedUpdate = AddCallback(module, script, typeof(IFixedUpdate), "FixedUpdate");
         ILProcessor fixedIl = fixedUpdate.Body.GetILProcessor();
         fixedIl.Emit(OpCodes.Ldtoken, script);
-        fixedIl.Emit(OpCodes.Call, module.ImportReference(
-            typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!));
+        fixedIl.Emit(OpCodes.Call, module.ImportReference(typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!));
         fixedIl.Emit(OpCodes.Pop);
         fixedIl.Emit(OpCodes.Ret);
 
-        EmitExternalCall(AddCallback(module, script, typeof(ILateUpdate), "LateUpdate"),
-            module.ImportReference(typeof(Thread).GetMethod(nameof(Thread.Yield))!));
+        EmitExternalCall(
+            AddCallback(module, script, typeof(ILateUpdate), "LateUpdate"),
+            module.ImportReference(typeof(Thread).GetMethod(nameof(Thread.Yield))!)
+        );
 
         MethodDefinition enable = AddCallback(module, script, typeof(IOnEnable), "OnEnable");
         ILProcessor enableIl = enable.Body.GetILProcessor();
@@ -263,23 +263,15 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         destroy.Body.GetILProcessor().Emit(OpCodes.Ret);
     }
 
-    private static void AddStateMachineScript(
-        ModuleDefinition module,
-        string name,
-        bool async)
+    private static void AddStateMachineScript(ModuleDefinition module, string name, bool async)
     {
         TypeDefinition script = AddScript(module, name);
         MethodDefinition callback = AddCallback(module, script, typeof(IUpdate), "Update");
         callback.Body.GetILProcessor().Emit(OpCodes.Ret);
-        Type attributeType = async
-            ? typeof(AsyncStateMachineAttribute)
-            : typeof(IteratorStateMachineAttribute);
-        System.Reflection.ConstructorInfo constructor =
-            attributeType.GetConstructor(new[] { typeof(Type) })!;
+        Type attributeType = async ? typeof(AsyncStateMachineAttribute) : typeof(IteratorStateMachineAttribute);
+        System.Reflection.ConstructorInfo constructor = attributeType.GetConstructor(new[] { typeof(Type) })!;
         var attribute = new CustomAttribute(module.ImportReference(constructor));
-        attribute.ConstructorArguments.Add(new CustomAttributeArgument(
-            module.ImportReference(typeof(Type)),
-            script));
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.ImportReference(typeof(Type)), script));
         callback.CustomAttributes.Add(attribute);
     }
 
@@ -289,7 +281,8 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             Namespace,
             "ForeignState",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         state.Fields.Add(new FieldDefinition("Value", FieldAttributes.Public, module.TypeSystem.Int32));
         module.Types.Add(state);
 
@@ -311,19 +304,24 @@ internal static partial class LifecycleDescriptorFixtureBuilder
             Namespace,
             name,
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed,
-            module.ImportReference(typeof(AcaciaScript)));
+            module.ImportReference(typeof(AcaciaScript))
+        );
         System.Reflection.ConstructorInfo baseConstructor = typeof(AcaciaScript).GetConstructor(
-            System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.NonPublic,
+            System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.NonPublic,
             binder: null,
             Type.EmptyTypes,
-            modifiers: null)!;
+            modifiers: null
+        )!;
         var constructor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         ILProcessor il = constructor.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Call, module.ImportReference(baseConstructor));
@@ -337,32 +335,30 @@ internal static partial class LifecycleDescriptorFixtureBuilder
         ModuleDefinition module,
         TypeDefinition script,
         Type interfaceType,
-        string name)
+        string name
+    )
     {
         script.Interfaces.Add(new InterfaceImplementation(module.ImportReference(interfaceType)));
-        return AddMethod(script, name,
-            MethodAttributes.Public | MethodAttributes.Final |
-            MethodAttributes.Virtual | MethodAttributes.NewSlot);
+        return AddMethod(
+            script,
+            name,
+            MethodAttributes.Public | MethodAttributes.Final | MethodAttributes.Virtual | MethodAttributes.NewSlot
+        );
     }
 
     private static void AddEmptyCallback(
         ModuleDefinition module,
         TypeDefinition script,
         Type interfaceType,
-        string name)
+        string name
+    )
     {
         AddCallback(module, script, interfaceType, name).Body.GetILProcessor().Emit(OpCodes.Ret);
     }
 
-    private static MethodDefinition AddMethod(
-        TypeDefinition type,
-        string name,
-        MethodAttributes attributes)
+    private static MethodDefinition AddMethod(TypeDefinition type, string name, MethodAttributes attributes)
     {
-        var method = new MethodDefinition(
-            name,
-            attributes | MethodAttributes.HideBySig,
-            type.Module.TypeSystem.Void);
+        var method = new MethodDefinition(name, attributes | MethodAttributes.HideBySig, type.Module.TypeSystem.Void);
         type.Methods.Add(method);
         return method;
     }

@@ -6,10 +6,15 @@ public readonly record struct AudioVoiceStatus(
     double PositionSeconds,
     double PlayedSeconds,
     bool Sustaining,
-    ulong DroppedMarkers)
+    ulong DroppedMarkers
+)
 {
-    public bool IsTerminal => State is AudioRenderState.Finished or AudioRenderState.Stopped
-        or AudioRenderState.Rejected or AudioRenderState.Evicted;
+    public bool IsTerminal =>
+        State
+            is AudioRenderState.Finished
+                or AudioRenderState.Stopped
+                or AudioRenderState.Rejected
+                or AudioRenderState.Evicted;
 
     internal static AudioVoiceStatus FromNative(in FfiAudioVoiceStatus value)
     {
@@ -17,7 +22,13 @@ public readonly record struct AudioVoiceStatus(
         EnumGuards.ThrowIfUndefined(state, nameof(value.State));
         AudioGuards.RequireNonNegative(value.PositionSeconds, nameof(value.PositionSeconds));
         AudioGuards.RequireNonNegative(value.PlayedSeconds, nameof(value.PlayedSeconds));
-        return new AudioVoiceStatus(state, value.DspSample, value.PositionSeconds, value.PlayedSeconds,
-            AudioInterop.ReadBool(value.Sustaining, "Audio monitor sustaining state is invalid"), value.DroppedMarkers);
+        return new AudioVoiceStatus(
+            state,
+            value.DspSample,
+            value.PositionSeconds,
+            value.PlayedSeconds,
+            AudioInterop.ReadBool(value.Sustaining, "Audio monitor sustaining state is invalid"),
+            value.DroppedMarkers
+        );
     }
 }

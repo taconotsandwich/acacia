@@ -12,4 +12,5 @@ internal sealed record GizmoDrawerEntry(
     string TypeName,
     string MethodName,
     GizmoType Type,
-    Action<GizmoBatchTarget> Draw);
+    Action<GizmoBatchTarget> Draw
+);

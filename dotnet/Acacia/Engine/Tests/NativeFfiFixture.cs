@@ -10,10 +10,11 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 internal static class NativeFfiFixture
 {
-    private static readonly INativeLibraryProbe NativeLibraryProbe =
-        SystemNativeLibraryProbe.Instance;
-    private static readonly Lazy<NativeFfiRuntimeState> Runtime =
-        new(ProbeRuntime, LazyThreadSafetyMode.ExecutionAndPublication);
+    private static readonly INativeLibraryProbe NativeLibraryProbe = SystemNativeLibraryProbe.Instance;
+    private static readonly Lazy<NativeFfiRuntimeState> Runtime = new(
+        ProbeRuntime,
+        LazyThreadSafetyMode.ExecutionAndPublication
+    );
 
     internal static IntPtr LoadedHandle => Runtime.Value.Handle;
 
@@ -27,20 +28,14 @@ internal static class NativeFfiFixture
         _ = Runtime.Value;
     }
 
-    internal static bool IsAvailable(
-        string capability,
-        params string[] requiredExports) =>
-        NativeFfiRequirement.Check(
-            capability,
-            () => Runtime.Value.ProbeExports(
-                capability,
-                requiredExports,
-                NativeLibraryProbe));
+    internal static bool IsAvailable(string capability, params string[] requiredExports) =>
+        NativeFfiRequirement.Check(capability, () =>
+            Runtime.Value.ProbeExports(capability, requiredExports, NativeLibraryProbe)
+        );
 
     private static unsafe NativeFfiRuntimeState ProbeRuntime()
     {
-        string? assemblyDirectory = Path.GetDirectoryName(
-            typeof(NativeFfiFixture).Assembly.Location);
+        string? assemblyDirectory = Path.GetDirectoryName(typeof(NativeFfiFixture).Assembly.Location);
         if (string.IsNullOrEmpty(assemblyDirectory))
         {
             return new NativeFfiRuntimeState(
@@ -52,14 +47,17 @@ internal static class NativeFfiFixture
                     null,
                     [],
                     null,
-                    "test assembly location has no directory"));
+                    "test assembly location has no directory"
+                )
+            );
         }
 
         NativeFfiRuntimeState state = NativeFfiRuntimeProbe.Probe(
             assemblyDirectory,
             PlatformLibraryFileName(),
             File.Exists,
-            NativeLibraryProbe);
+            NativeLibraryProbe
+        );
         if (!state.Bootstrap.IsAvailable)
             return state;
 
@@ -78,8 +76,10 @@ internal static class NativeFfiFixture
                     state.SelectedPath,
                     state.Bootstrap.AttemptedPaths,
                     NativeFfiRuntimeProbe.BootstrapExport,
-                    $"installing the acacia_ffi resolver handle threw: " +
-                    $"{error.GetType().FullName}: {error.Message}"));
+                    $"installing the acacia_ffi resolver handle threw: "
+                        + $"{error.GetType().FullName}: {error.Message}"
+                )
+            );
         }
 
         // An engine host registers its packages' FFI hooks when it builds the
@@ -88,10 +88,13 @@ internal static class NativeFfiFixture
         // test fixtures, such as the network profile's, has no such export.
         // Call the loaded export directly: browser contract assemblies do
         // not install the acacia_ffi resolver.
-        if (NativeLibraryProbe.TryGetExport(
+        if (
+            NativeLibraryProbe.TryGetExport(
                 state.Handle,
                 "acacia_test_package_ffi_register",
-                out IntPtr registerPackageFfi))
+                out IntPtr registerPackageFfi
+            )
+        )
         {
             ((delegate* unmanaged[Cdecl]<void>)registerPackageFfi)();
         }

@@ -25,7 +25,8 @@ public static class NavDebugConfig
         {
             NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_enabled(value ? (byte)1 : (byte)0),
-                "Navigation debug enabled change failed");
+                "Navigation debug enabled change failed"
+            );
             _enabled = value;
         }
     }
@@ -44,7 +45,8 @@ public static class NavDebugConfig
                 uint bits;
                 NavigationGuards.ThrowIfFailed(
                     NativeMethods.acacia_nav_debug_get_flags((IntPtr)(&bits)),
-                    "Navigation debug flags read failed");
+                    "Navigation debug flags read failed"
+                );
                 _flags = (NavDebugFlags)bits;
             }
             return _flags;
@@ -53,7 +55,8 @@ public static class NavDebugConfig
         {
             NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_flags((uint)value),
-                "Navigation debug flags change failed");
+                "Navigation debug flags change failed"
+            );
             _flags = value;
         }
     }
@@ -71,7 +74,8 @@ public static class NavDebugConfig
                 float native;
                 NavigationGuards.ThrowIfFailed(
                     NativeMethods.acacia_nav_debug_get_overlay_alpha((IntPtr)(&native)),
-                    "Navigation debug overlay alpha read failed");
+                    "Navigation debug overlay alpha read failed"
+                );
                 NavigationGuards.RequireFinite(native, nameof(OverlayAlpha));
                 if (native is < 0f or > 1f)
                     throw new InvalidOperationException("Navigation debug overlay alpha must be between 0 and 1.");
@@ -84,7 +88,8 @@ public static class NavDebugConfig
             NavigationGuards.RequireFinite(value, nameof(value));
             NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_overlay_alpha(value),
-                "Navigation debug overlay alpha change failed");
+                "Navigation debug overlay alpha change failed"
+            );
             _overlayAlpha = Math.Clamp(value, 0f, 1f);
         }
     }

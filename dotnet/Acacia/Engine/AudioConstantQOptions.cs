@@ -3,6 +3,7 @@ namespace Acacia.Engine;
 public readonly record struct AudioConstantQOptions
 {
     public AudioConstantQOptions() { }
+
     public float MinHz { get; init; } = 55f;
     public int Bands { get; init; } = 84;
     public int BandsPerOctave { get; init; } = 12;

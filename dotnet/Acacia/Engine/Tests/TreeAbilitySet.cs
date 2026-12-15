@@ -4,6 +4,9 @@ namespace Acacia.Engine.Tests;
 [Serializable]
 public sealed class TreeAbilitySet
 {
-    [Reference] public List<ITreeAbility> owned = new();
-    [Reference] public HashSet<ITreeAbility> set = new();
+    [Reference]
+    public List<ITreeAbility> owned = new();
+
+    [Reference]
+    public HashSet<ITreeAbility> set = new();
 }

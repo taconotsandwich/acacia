@@ -25,9 +25,25 @@ public class TransformFrameCacheTests
         };
         var transform3D = new FfiTransform3D
         {
-            Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
-            Rotation = new Quat { X = 0f, Y = 0f, Z = 0f, W = 1f },
-            Scale = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+            Position = new Vec3
+            {
+                X = 1f,
+                Y = 2f,
+                Z = 3f,
+            },
+            Rotation = new Quat
+            {
+                X = 0f,
+                Y = 0f,
+                Z = 0f,
+                W = 1f,
+            },
+            Scale = new Vec3
+            {
+                X = 1f,
+                Y = 2f,
+                Z = 3f,
+            },
         };
 
         Assert.False(TransformFrameCache.TryQueueLocal2D(entity2D, transform2D));
@@ -94,9 +110,25 @@ public class TransformFrameCacheTests
         var entity = new Entity { Bits = 0x0000000100000400UL };
         var transform = new FfiTransform3D
         {
-            Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
-            Rotation = new Quat { X = 0f, Y = 0f, Z = 0f, W = 1f },
-            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+            Position = new Vec3
+            {
+                X = 1f,
+                Y = 2f,
+                Z = 3f,
+            },
+            Rotation = new Quat
+            {
+                X = 0f,
+                Y = 0f,
+                Z = 0f,
+                W = 1f,
+            },
+            Scale = new Vec3
+            {
+                X = 1f,
+                Y = 1f,
+                Z = 1f,
+            },
         };
 
         TransformFrameCache.Begin();
@@ -162,9 +194,19 @@ public class TransformFrameCacheTests
         var failedEntity = new Entity { Bits = 0x0000000100000700UL };
         var transform = new FfiTransform3D
         {
-            Position = new Vec3 { X = 3f, Y = 4f, Z = 5f },
+            Position = new Vec3
+            {
+                X = 3f,
+                Y = 4f,
+                Z = 5f,
+            },
             Rotation = new Quat { W = 1f },
-            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+            Scale = new Vec3
+            {
+                X = 1f,
+                Y = 1f,
+                Z = 1f,
+            },
         };
 
         TransformFrameCache.BeginPhase();
@@ -309,8 +351,7 @@ public class TransformFrameCacheTests
 
         try
         {
-            Assert.IsType<ScriptDispatchFatalException>(
-                ScriptBridge.CompleteTransformPhase(null));
+            Assert.IsType<ScriptDispatchFatalException>(ScriptBridge.CompleteTransformPhase(null));
         }
         finally
         {
@@ -318,6 +359,7 @@ public class TransformFrameCacheTests
             TransformFrameCache.Discard();
         }
     }
+
     [Fact]
     public void TeleportCheckpointPreservesOrderAndInvalidatesDescendantWorldCache()
     {
@@ -327,7 +369,12 @@ public class TransformFrameCacheTests
         {
             Position = new Vec3 { X = 1f },
             Rotation = new Quat { W = 1f },
-            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+            Scale = new Vec3
+            {
+                X = 1f,
+                Y = 1f,
+                Z = 1f,
+            },
         };
         var flushes = new List<float>();
         TransformFrameCache.FlushOverrideForTests = (_, local3D) =>
@@ -376,5 +423,4 @@ public class TransformFrameCacheTests
             TransformFrameCache.Discard();
         }
     }
-
 }

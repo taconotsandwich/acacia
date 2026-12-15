@@ -15,18 +15,22 @@ public sealed partial class EditorApiSurfaceTests
     public void ComponentEditor_RunsItsHooksOnTypedFields()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(CameraFollowTestEditor).Assembly.Location });
+            new[] { typeof(CameraFollowTestEditor).Assembly.Location }
+        );
         session.Invoke(() =>
         {
-            var declaration = Assert.Single(
-                session.Declarations.ComponentEditors,
-                editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
+            var declaration = Assert.Single(session.Declarations.ComponentEditors, editor =>
+                editor.EditorType == typeof(CameraFollowTestEditor).FullName
+            );
             ComponentEditorReply Run(string hook, string? changed, float x, float y, float damping) =>
-                session.ComponentEditors.Run(new ComponentEditorRequest(
-                    hook,
-                    declaration.ComponentType,
-                    changed,
-                    new JsonObject { ["Offset"] = new JsonArray(x, y), ["Damping"] = damping }));
+                session.ComponentEditors.Run(
+                    new ComponentEditorRequest(
+                        hook,
+                        declaration.ComponentType,
+                        changed,
+                        new JsonObject { ["Offset"] = new JsonArray(x, y), ["Damping"] = damping }
+                    )
+                );
 
             var added = Run(ComponentEditorRequest.AddedHook, null, 1, 0, 12);
             Assert.Equal(new[] { new ComponentFieldEdit("Offset", "1,2") }, added.Edits);
@@ -54,12 +58,16 @@ public sealed partial class EditorApiSurfaceTests
     public void ComponentEditor_BuildsItsInspectorGuiPerSection()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(InspectorGuiTurretEditor).Assembly.Location });
+            new[] { typeof(InspectorGuiTurretEditor).Assembly.Location }
+        );
         session.Invoke(() =>
         {
-            string Edited(Type editor) => Assert.Single(
-                session.Declarations.ComponentEditors,
-                declaration => declaration.EditorType == editor.FullName).ComponentType;
+            string Edited(Type editor) =>
+                Assert
+                    .Single(session.Declarations.ComponentEditors, declaration =>
+                        declaration.EditorType == editor.FullName
+                    )
+                    .ComponentType;
             ComponentEditorSection Section(string id, Type editor) => new(id, "node", ["node"], Edited(editor));
             var turret = Section("turret", typeof(InspectorGuiTurretEditor));
             var camera = Section("camera", typeof(CameraFollowTestEditor));
@@ -73,7 +81,8 @@ public sealed partial class EditorApiSurfaceTests
                     ("camera", null, ComponentEditorGuiLayout.BeforeDocument),
                     ("broken", null, ComponentEditorGuiLayout.BeforeDocument),
                 },
-                shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields)));
+                shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields))
+            );
             Assert.Equal(3, shown.Select(layout => layout.Instance).Distinct().Count());
 
             var again = session.ComponentEditors.Show(new[] { turret, camera, broken });
@@ -84,11 +93,14 @@ public sealed partial class EditorApiSurfaceTests
             Assert.NotEqual(shown[0].Instance, reshown.Instance);
 
             // The editor that built both GUIs is the one its hooks run on.
-            var added = session.ComponentEditors.Run(new ComponentEditorRequest(
-                ComponentEditorRequest.AddedHook,
-                turret.ComponentType,
-                null,
-                new JsonObject { ["Range"] = 0f }));
+            var added = session.ComponentEditors.Run(
+                new ComponentEditorRequest(
+                    ComponentEditorRequest.AddedHook,
+                    turret.ComponentType,
+                    null,
+                    new JsonObject { ["Range"] = 0f }
+                )
+            );
             Assert.Equal(new[] { new ComponentFieldEdit("Range", "2") }, added.Edits);
         });
     }
@@ -100,35 +112,42 @@ public sealed partial class EditorApiSurfaceTests
         int Counter(Type fixture, string property) =>
             (int)pluginAssembly!.GetType(fixture.FullName!)!.GetProperty(property)!.GetValue(null)!;
 
-        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(StartupPlugin).Assembly.Location }))
+        using (
+            var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                new[] { typeof(StartupPlugin).Assembly.Location }
+            )
+        )
         {
             session.Invoke(() =>
             {
-                pluginAssembly = session.BuildProcessorTypes
-                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                pluginAssembly = session
+                    .BuildProcessorTypes.Single(type => type.FullName == typeof(SampleBuildProcessor).FullName)
+                    .Assembly;
                 Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
                 Assert.True(pluginAssembly.IsCollectible);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.EnableCount)));
                 Assert.Equal(0, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
                 Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
                 Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
-                Assert.Contains(
-                    session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.Shortcuts, shortcut =>
+                    shortcut.CommandId == StartupPlugin.CommandId
+                );
                 Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
-                Assert.Contains(
-                    session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
+                Assert.Contains(session.Declarations.NodeCreations, creation =>
+                    creation.Id == StartupPlugin.CreateNodeId
+                );
                 Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
                 Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
-                Assert.Contains(
-                    session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
+                Assert.Contains(session.Declarations.AssetPreviewProviders, provider =>
+                    provider.Id == "acacia.tests.preview"
+                );
                 Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-                Assert.Contains(
-                    session.Declarations.ComponentEditors,
-                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
-                Assert.Contains(
-                    session.Declarations.BuildProcessors,
-                    processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
+                Assert.Contains(session.Declarations.ComponentEditors, editor =>
+                    editor.EditorType == typeof(CameraFollowTestEditor).FullName
+                );
+                Assert.Contains(session.Declarations.BuildProcessors, processor =>
+                    processor.TypeName == typeof(SampleBuildProcessor).FullName
+                );
 
                 EditorCommands.Execute(StartupPlugin.CommandId);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
@@ -142,22 +161,30 @@ public sealed partial class EditorApiSurfaceTests
                     {"target":"macos","label":"macOS","profile":"dev","outputPath":"","startupNodeAsset":"","aot":false}
                     """;
                 Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
-                Assert.Empty(session.RunBuildProcessors(
-                    $$"""{"stage":"postprocess","build":{{build}}""" +
-                    $$""","result":"succeeded","durationMs":125,"errors":[]}"""));
+                Assert.Empty(
+                    session.RunBuildProcessors(
+                        $$"""{"stage":"postprocess","build":{{build}}"""
+                            + $$""","result":"succeeded","durationMs":125,"errors":[]}"""
+                    )
+                );
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
 
-                Assert.Contains(
-                    session.AssetPostprocessorTypes,
-                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
-                Assert.Empty(session.RunAssetPostprocessors(
-                    $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/""" +
-                    """first.test","oldPath":null},""" +
-                    $$"""{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/""" +
-                    """second.test","oldPath":null}]"""));
+                Assert.Contains(session.AssetPostprocessorTypes, type =>
+                    type.FullName == typeof(SampleAssetPostprocessor).FullName
+                );
+                Assert.Empty(
+                    session.RunAssetPostprocessors(
+                        $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/"""
+                            + """first.test","oldPath":null},"""
+                            + $$"""{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/"""
+                            + """second.test","oldPath":null}]"""
+                    )
+                );
                 Assert.Equal(
-                    2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
+                    2,
+                    Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount))
+                );
             });
         }
 
@@ -170,21 +197,28 @@ public sealed partial class EditorApiSurfaceTests
     public void ComponentEditor_GivesFrameBoundsOnlyWhenItHasThem()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(FramedTestEditor).Assembly.Location });
+            new[] { typeof(FramedTestEditor).Assembly.Location }
+        );
         session.Invoke(() =>
         {
             ComponentEditorReply Frame(Type editor, JsonObject values) =>
-                session.ComponentEditors.Run(new ComponentEditorRequest(
-                    ComponentEditorRequest.FrameBoundsHook,
-                    Assert.Single(
-                        session.Declarations.ComponentEditors,
-                        declaration => declaration.EditorType == editor.FullName).ComponentType,
-                    null,
-                    values));
+                session.ComponentEditors.Run(
+                    new ComponentEditorRequest(
+                        ComponentEditorRequest.FrameBoundsHook,
+                        Assert
+                            .Single(session.Declarations.ComponentEditors, declaration =>
+                                declaration.EditorType == editor.FullName
+                            )
+                            .ComponentType,
+                        null,
+                        values
+                    )
+                );
 
             var unframed = Frame(
                 typeof(CameraFollowTestEditor),
-                new JsonObject { ["Offset"] = new JsonArray(1f, 2f), ["Damping"] = 3f });
+                new JsonObject { ["Offset"] = new JsonArray(1f, 2f), ["Damping"] = 3f }
+            );
             Assert.Null(unframed.FrameBounds);
             Assert.Empty(unframed.Edits);
 
@@ -201,7 +235,8 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Null(framed.Refusal);
 
             var setting = Assert.Throws<InvalidOperationException>(() =>
-                Frame(typeof(FramedTestEditor), new JsonObject { ["Size"] = new JsonArray(0f, 0f, 0f) }));
+                Frame(typeof(FramedTestEditor), new JsonObject { ["Size"] = new JsonArray(0f, 0f, 0f) })
+            );
             Assert.Contains("GetFrameBounds may not set fields", setting.Message);
         });
     }
@@ -209,11 +244,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void InspectorTarget_NamesFieldsOnTheScriptWithoutConstructingIt()
     {
-        var values = new JsonObject
-        {
-            ["Offset"] = new JsonArray(1.5f, -2f),
-            ["Damping"] = 3,
-        };
+        var values = new JsonObject { ["Offset"] = new JsonArray(1.5f, -2f), ["Damping"] = 3 };
         var target = new InspectorTarget<CameraFollow2D>(values);
 
         Assert.Equal(new Vector2(1.5f, -2f), target.Get(s => s.Offset));
@@ -223,9 +254,7 @@ public sealed partial class EditorApiSurfaceTests
         target.Set(s => s.Damping, 0.25f);
         target.Set(s => s.Damping, 0.5f);
         Assert.Equal(0.5f, target.Get(s => s.Damping));
-        Assert.Equal(
-            new[] { new ComponentFieldEdit("Damping", "0.5") },
-            target.Reply(null).Edits);
+        Assert.Equal(new[] { new ComponentFieldEdit("Damping", "0.5") }, target.Reply(null).Edits);
 
         Assert.Throws<ArgumentException>(() => target.Get(s => s.Damping * 2));
         var missing = Assert.Throws<ArgumentException>(() => target.Get(s => s.Target));
@@ -245,12 +274,17 @@ public sealed partial class EditorApiSurfaceTests
         var registry = ComponentEditorRegistry.Create(
             new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
             {
-                (ComponentEditorLevel.Engine, "Engine", [Entry("a", "EngineA"), Entry("b", "EngineB"), Entry("c", "EngineC")]),
+                (
+                    ComponentEditorLevel.Engine,
+                    "Engine",
+                    [Entry("a", "EngineA"), Entry("b", "EngineB"), Entry("c", "EngineC")]
+                ),
                 (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB"), Entry("c", "PackageOneC")]),
                 (ComponentEditorLevel.Package, "PackageTwo", [Entry("c", "PackageTwoC")]),
                 (ComponentEditorLevel.Project, "Project", [Entry("c", "ProjectC")]),
             },
-            []);
+            []
+        );
         Assert.Equal(
             new[]
             {
@@ -258,19 +292,24 @@ public sealed partial class EditorApiSurfaceTests
                 new ComponentEditorDeclaration("b", "PackageOneB", "package", false),
                 new ComponentEditorDeclaration("c", "ProjectC", "project", false),
             },
-            registry.Declarations);
+            registry.Declarations
+        );
 
-        var error = Assert.Throws<InvalidOperationException>(() => ComponentEditorRegistry.Create(
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
-            {
-                (ComponentEditorLevel.Engine, "Engine", [Entry("b", "EngineB")]),
-                (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
-                (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
-            },
-            []));
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            ComponentEditorRegistry.Create(
+                new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
+                {
+                    (ComponentEditorLevel.Engine, "Engine", [Entry("b", "EngineB")]),
+                    (ComponentEditorLevel.Package, "PackageOne", [Entry("b", "PackageOneB")]),
+                    (ComponentEditorLevel.Package, "PackageTwo", [Entry("b", "PackageTwoB")]),
+                },
+                []
+            )
+        );
         Assert.Equal(
-            "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both edit 'b' at the package level; " +
-            "one ComponentEditor<T> per component type may be declared there.",
-            error.Message);
+            "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both edit 'b' at the package level; "
+                + "one ComponentEditor<T> per component type may be declared there.",
+            error.Message
+        );
     }
 }

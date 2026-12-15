@@ -18,4 +18,5 @@ public sealed record AssetPreviewProviderDescriptor(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     int Order,
-    IReadOnlyList<string>? DataTypes = null);
+    IReadOnlyList<string>? DataTypes = null
+);

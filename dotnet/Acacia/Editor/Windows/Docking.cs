@@ -11,12 +11,12 @@ public static class Docking
     public static void LoadLayout(string id) =>
         EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT, EditorApi.Arg("id", id));
 
-    public static void ResetLayout() =>
-        EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT);
+    public static void ResetLayout() => EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT);
 
     public static void MoveWindow(string windowId, DockTarget target) =>
         EditorApi.Invoke(
             EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW,
             EditorApi.Arg("windowId", windowId),
-            EditorApi.Arg("target", target));
+            EditorApi.Arg("target", target)
+        );
 }

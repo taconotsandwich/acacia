@@ -10,11 +10,14 @@ public sealed class TweenUITargetTests
     [Fact]
     public void CanvasClockDefaultsBySpaceAndSupportsOverrideAndReset()
     {
-        if (!NativeFfiFixture.IsAvailable(
-            "UI canvas clock",
-            "acacia_test_world_install",
-            "acacia_entity_create",
-            "acacia_ui_canvas_add"))
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "UI canvas clock",
+                "acacia_test_world_install",
+                "acacia_entity_create",
+                "acacia_ui_canvas_add"
+            )
+        )
         {
             return;
         }
@@ -30,7 +33,8 @@ public sealed class TweenUITargetTests
                 CanvasScaleMode.ConstantPixelSize,
                 new Vector2(800, 600),
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f);
+                0.5f
+            );
             Assert.Null(ui.Clock);
             Assert.Equal(Time.RealClock, ui.EffectiveClock);
 

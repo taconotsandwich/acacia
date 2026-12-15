@@ -30,9 +30,9 @@ public static partial class EditorPluginBootstrap
             {
                 componentEditorReply = null;
                 var hook = JsonSerializer.Deserialize<ComponentEditorRequest>(
-                        DecodeString(request, requestLength),
-                        JsonOptions)
-                    ?? throw new ArgumentException("The component editor request was empty.");
+                    DecodeString(request, requestLength),
+                    JsonOptions
+                ) ?? throw new ArgumentException("The component editor request was empty.");
                 componentEditorReply = JsonSerializer.SerializeToUtf8Bytes(RunComponentEditor(hook), JsonOptions);
             }
 
@@ -70,15 +70,18 @@ public static partial class EditorPluginBootstrap
         byte* sectionsJsonPtr,
         int sectionsJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         IReadOnlyList<ComponentEditorGuiLayout> layouts = Array.Empty<ComponentEditorGuiLayout>();
-        var code = WithStartupSession(
-            sectionsJsonPtr,
-            sectionsJsonLen,
-            (session, json) => session.Invoke(() => layouts = session.ComponentEditors.Show(
-                JsonSerializer.Deserialize<ComponentEditorSection[]>(json, JsonOptions)
-                    ?? throw new ArgumentException("Component editor sections must be an array."))));
+        var code = WithStartupSession(sectionsJsonPtr, sectionsJsonLen, (session, json) =>
+            session.Invoke(() =>
+                layouts = session.ComponentEditors.Show(
+                    JsonSerializer.Deserialize<ComponentEditorSection[]>(json, JsonOptions)
+                        ?? throw new ArgumentException("Component editor sections must be an array.")
+                )
+            )
+        );
         if (code == 0)
         {
             PinJson(ref componentEditorSectionsHandle, layouts, resultJsonPtr, resultJsonLen);

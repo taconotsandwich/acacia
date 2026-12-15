@@ -15,12 +15,17 @@ internal sealed class FieldPath
     private FieldPath(IReadOnlyList<(string? Name, int Index)> segments)
     {
         this.segments = segments;
-        Text = string.Concat(segments.Select((segment, position) => segment.Name switch
-        {
-            null => $"[{segment.Index.ToString(CultureInfo.InvariantCulture)}]",
-            var name when position == 0 => name,
-            var name => "." + name,
-        }));
+        Text = string.Concat(
+            segments.Select(
+                (segment, position) =>
+                    segment.Name switch
+                    {
+                        null => $"[{segment.Index.ToString(CultureInfo.InvariantCulture)}]",
+                        var name when position == 0 => name,
+                        var name => "." + name,
+                    }
+            )
+        );
     }
 
     public string Text { get; }
@@ -93,15 +98,15 @@ internal sealed class FieldPath
         }
     }
 
-    private JsonNode? Child(JsonNode? parent, (string? Name, int Index) segment) => (parent, segment.Name) switch
-    {
-        (JsonObject container, string name) when container.TryGetPropertyValue(name, out var child) => child,
-        (JsonArray items, null) when segment.Index < items.Count => items[segment.Index],
-        _ => throw Missing(),
-    };
+    private JsonNode? Child(JsonNode? parent, (string? Name, int Index) segment) =>
+        (parent, segment.Name) switch
+        {
+            (JsonObject container, string name) when container.TryGetPropertyValue(name, out var child) => child,
+            (JsonArray items, null) when segment.Index < items.Count => items[segment.Index],
+            _ => throw Missing(),
+        };
 
-    private ArgumentException Missing() =>
-        new($"The component has no serialized field '{Text}'.");
+    private ArgumentException Missing() => new($"The component has no serialized field '{Text}'.");
 
     private static int Index(Expression index, LambdaExpression field)
     {
@@ -123,6 +128,8 @@ internal sealed class FieldPath
     }
 
     private static ArgumentException Unsupported(LambdaExpression field) =>
-        new($"'{field}' must name a field of the script: s => s.Range, s => s.Settings.Range or s => s.Points[0].",
-            nameof(field));
+        new(
+            $"'{field}' must name a field of the script: s => s.Range, s => s.Settings.Range or s => s.Points[0].",
+            nameof(field)
+        );
 }

@@ -28,7 +28,6 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class NetworkingIntegrationTests
 {
-
     /// <summary>
     /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
     /// etc. canonically. A consumer assembly should use the engine-owned
@@ -40,26 +39,27 @@ public sealed partial class NetworkingIntegrationTests
     {
         // Resolve every attribute by name from the engine assembly.
         var engineAssembly = typeof(NetSession).Assembly;
-        foreach (string name in new[]
-        {
-            "NetMessageAttribute",
-            "ReplicatedAttribute",
-            "ServerRpcAttribute",
-            "ClientRpcAttribute",
-            "ServerOnlyAttribute",
-            "ClientOnlyAttribute",
-            "ServerAttribute",
-            "ClientAttribute",
-            "RpcTarget",
-        })
+        foreach (
+            string name in new[]
+            {
+                "NetMessageAttribute",
+                "ReplicatedAttribute",
+                "ServerRpcAttribute",
+                "ClientRpcAttribute",
+                "ServerOnlyAttribute",
+                "ClientOnlyAttribute",
+                "ServerAttribute",
+                "ClientAttribute",
+                "RpcTarget",
+            }
+        )
         {
             Type? t = engineAssembly.GetType("Acacia.Engine." + name);
             Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
         }
 
-        var usage = (AttributeUsageAttribute?)Attribute.GetCustomAttribute(
-            typeof(NetMessageAttribute),
-            typeof(AttributeUsageAttribute));
+        var usage = (AttributeUsageAttribute?)
+            Attribute.GetCustomAttribute(typeof(NetMessageAttribute), typeof(AttributeUsageAttribute));
         Assert.NotNull(usage);
         Assert.Equal(AttributeTargets.Struct, usage.ValidOn);
     }
@@ -160,11 +160,14 @@ public sealed partial class NetworkingIntegrationTests
 
     private static byte[] DecodeManagedPayload(ControlledSend send)
     {
-        Assert.True(ManagedNetWire.TryDecode(
-            send.Buffer.AsSpan(send.Offset, send.Count),
-            out _,
-            out ChannelKind channel,
-            out byte[] payload));
+        Assert.True(
+            ManagedNetWire.TryDecode(
+                send.Buffer.AsSpan(send.Offset, send.Count),
+                out _,
+                out ChannelKind channel,
+                out byte[] payload
+            )
+        );
         Assert.Equal(ChannelKind.ReliableOrdered, channel);
         return payload;
     }
@@ -178,8 +181,7 @@ public sealed partial class NetworkingIntegrationTests
 
     private sealed class ControlledSend
     {
-        private readonly TaskCompletionSource _completion =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         internal ControlledSend(byte[] buffer, int offset, int count)
         {
@@ -204,7 +206,8 @@ public sealed partial class NetworkingIntegrationTests
                 SingleReader = true,
                 SingleWriter = true,
                 AllowSynchronousContinuations = false,
-            });
+            }
+        );
         private WebSocketState _state = WebSocketState.Open;
 
         public override WebSocketCloseStatus? CloseStatus => null;
@@ -221,7 +224,8 @@ public sealed partial class NetworkingIntegrationTests
         public override Task CloseAsync(
             WebSocketCloseStatus closeStatus,
             string? statusDescription,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _state = WebSocketState.Closed;
             return Task.CompletedTask;
@@ -230,7 +234,8 @@ public sealed partial class NetworkingIntegrationTests
         public override Task CloseOutputAsync(
             WebSocketCloseStatus closeStatus,
             string? statusDescription,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _state = WebSocketState.CloseSent;
             return Task.CompletedTask;
@@ -244,14 +249,15 @@ public sealed partial class NetworkingIntegrationTests
 
         public override Task<WebSocketReceiveResult> ReceiveAsync(
             ArraySegment<byte> buffer,
-            CancellationToken cancellationToken) =>
-            Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
+            CancellationToken cancellationToken
+        ) => Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
 
         public override Task SendAsync(
             ArraySegment<byte> buffer,
             WebSocketMessageType messageType,
             bool endOfMessage,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             if (buffer.Array is null)
                 return Task.FromException(new ArgumentException("Send buffer has no backing array."));
@@ -262,26 +268,17 @@ public sealed partial class NetworkingIntegrationTests
             ReadOnlyMemory<byte> buffer,
             WebSocketMessageType messageType,
             bool endOfMessage,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
-            if (!MemoryMarshal.TryGetArray(buffer, out ArraySegment<byte> segment)
-                || segment.Array is null)
+            if (!MemoryMarshal.TryGetArray(buffer, out ArraySegment<byte> segment) || segment.Array is null)
             {
-                return ValueTask.FromException(
-                    new ArgumentException("Send buffer has no backing array."));
+                return ValueTask.FromException(new ArgumentException("Send buffer has no backing array."));
             }
-            return new ValueTask(EnqueueSendAsync(
-                segment.Array,
-                segment.Offset,
-                segment.Count,
-                cancellationToken));
+            return new ValueTask(EnqueueSendAsync(segment.Array, segment.Offset, segment.Count, cancellationToken));
         }
 
-        private Task EnqueueSendAsync(
-            byte[] buffer,
-            int offset,
-            int count,
-            CancellationToken cancellationToken)
+        private Task EnqueueSendAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
             var send = new ControlledSend(buffer, offset, count);
             if (!_sends.Writer.TryWrite(send))
@@ -292,10 +289,10 @@ public sealed partial class NetworkingIntegrationTests
 
     private sealed class FailingSendWebSocket : WebSocket
     {
-        private readonly TaskCompletionSource<bool> _aborted = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _aborted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource<WebSocketReceiveResult> _receive = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private WebSocketState _state = WebSocketState.Open;
 
         public override WebSocketCloseStatus? CloseStatus => null;
@@ -315,7 +312,8 @@ public sealed partial class NetworkingIntegrationTests
         public override Task CloseAsync(
             WebSocketCloseStatus closeStatus,
             string? statusDescription,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _state = WebSocketState.Closed;
             return Task.CompletedTask;
@@ -324,7 +322,8 @@ public sealed partial class NetworkingIntegrationTests
         public override Task CloseOutputAsync(
             WebSocketCloseStatus closeStatus,
             string? statusDescription,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _state = WebSocketState.CloseSent;
             return Task.CompletedTask;
@@ -339,22 +338,21 @@ public sealed partial class NetworkingIntegrationTests
 
         public override Task<WebSocketReceiveResult> ReceiveAsync(
             ArraySegment<byte> buffer,
-            CancellationToken cancellationToken) => _receive.Task.WaitAsync(cancellationToken);
+            CancellationToken cancellationToken
+        ) => _receive.Task.WaitAsync(cancellationToken);
 
         public override Task SendAsync(
             ArraySegment<byte> buffer,
             WebSocketMessageType messageType,
             bool endOfMessage,
-            CancellationToken cancellationToken) =>
-            Task.FromException(new WebSocketException("controlled send failure"));
+            CancellationToken cancellationToken
+        ) => Task.FromException(new WebSocketException("controlled send failure"));
 
         public override ValueTask SendAsync(
             ReadOnlyMemory<byte> buffer,
             WebSocketMessageType messageType,
             bool endOfMessage,
-            CancellationToken cancellationToken) =>
-            ValueTask.FromException(new WebSocketException("controlled send failure"));
+            CancellationToken cancellationToken
+        ) => ValueTask.FromException(new WebSocketException("controlled send failure"));
     }
-
-
 }

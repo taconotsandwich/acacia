@@ -4,6 +4,7 @@ namespace Acacia.Engine;
 public readonly record struct AudioGranularOptions
 {
     public AudioGranularOptions() { }
+
     /// <summary>Preallocated pool size, 1..1024; fixed for this voice's lifetime.</summary>
     public ushort MaxGrains { get; init; } = 64;
     public float GrainsPerSecond { get; init; } = 20;
@@ -24,8 +25,10 @@ public readonly record struct AudioGranularOptions
 
     internal FfiAudioGranularOptions ToNative()
     {
-        if (MaxGrains is < 1 or > 1024) throw new ArgumentOutOfRangeException(nameof(MaxGrains));
-        if (!EnumGuards.IsDefined(Envelope)) throw new ArgumentOutOfRangeException(nameof(Envelope));
+        if (MaxGrains is < 1 or > 1024)
+            throw new ArgumentOutOfRangeException(nameof(MaxGrains));
+        if (!EnumGuards.IsDefined(Envelope))
+            throw new ArgumentOutOfRangeException(nameof(Envelope));
         Range(GrainsPerSecond, 0f, 1000f, nameof(GrainsPerSecond));
         Range(GrainSeconds, 0.001f, 10f, nameof(GrainSeconds));
         Range(DurationSpread, 0f, 1f, nameof(DurationSpread));
@@ -38,7 +41,8 @@ public readonly record struct AudioGranularOptions
         Range(VolumeSpread, 0f, 4f, nameof(VolumeSpread));
         Range(Probability, 0f, 1f, nameof(Probability));
         Range(PlaybackRate, -16f, 16f, nameof(PlaybackRate));
-        return new FfiAudioGranularOptions {
+        return new FfiAudioGranularOptions
+        {
             GrainsPerSecond = GrainsPerSecond,
             GrainSeconds = GrainSeconds,
             DurationSpread = DurationSpread,
@@ -58,26 +62,30 @@ public readonly record struct AudioGranularOptions
         };
     }
 
-    internal static AudioGranularOptions From(FfiAudioGranularOptions value) => new() {
-        GrainsPerSecond = value.GrainsPerSecond,
-        GrainSeconds = value.GrainSeconds,
-        DurationSpread = value.DurationSpread,
-        PositionSpreadSeconds = value.PositionSpreadSeconds,
-        GrainPitch = value.GrainPitch,
-        PitchSpreadSemitones = value.PitchSpreadSemitones,
-        Pan = value.Pan,
-        PanSpread = value.PanSpread,
-        Volume = value.Volume,
-        VolumeSpread = value.VolumeSpread,
-        Probability = value.Probability,
-        PlaybackRate = value.PlaybackRate,
-        Seed = value.Seed,
-        MaxGrains = value.MaxGrains,
-        Envelope = (AudioGrainEnvelope)value.Envelope,
-        Looping = value.Looping != 0,
-    };
+    internal static AudioGranularOptions From(FfiAudioGranularOptions value) =>
+        new()
+        {
+            GrainsPerSecond = value.GrainsPerSecond,
+            GrainSeconds = value.GrainSeconds,
+            DurationSpread = value.DurationSpread,
+            PositionSpreadSeconds = value.PositionSpreadSeconds,
+            GrainPitch = value.GrainPitch,
+            PitchSpreadSemitones = value.PitchSpreadSemitones,
+            Pan = value.Pan,
+            PanSpread = value.PanSpread,
+            Volume = value.Volume,
+            VolumeSpread = value.VolumeSpread,
+            Probability = value.Probability,
+            PlaybackRate = value.PlaybackRate,
+            Seed = value.Seed,
+            MaxGrains = value.MaxGrains,
+            Envelope = (AudioGrainEnvelope)value.Envelope,
+            Looping = value.Looping != 0,
+        };
+
     private static void Range(float value, float min, float max, string name)
     {
-        if (!float.IsFinite(value) || value < min || value > max) throw new ArgumentOutOfRangeException(name);
+        if (!float.IsFinite(value) || value < min || value > max)
+            throw new ArgumentOutOfRangeException(name);
     }
 }

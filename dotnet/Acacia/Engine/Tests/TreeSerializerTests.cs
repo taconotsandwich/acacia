@@ -54,16 +54,31 @@ public partial class TreeSerializerTests
         TreeLeafSet copy = TreeSerializer.Read<TreeLeafSet>(TreeSerializer.Write(source), TreeLoadMode.Strict);
 
         Assert.Equal(
-            (source.flag, source.tiny, source.small, source.shortValue, source.ushortValue, source.count, source.unsignedCount),
-            (copy.flag, copy.tiny, copy.small, copy.shortValue, copy.ushortValue, copy.count, copy.unsignedCount));
+            (
+                source.flag,
+                source.tiny,
+                source.small,
+                source.shortValue,
+                source.ushortValue,
+                source.count,
+                source.unsignedCount
+            ),
+            (copy.flag, copy.tiny, copy.small, copy.shortValue, copy.ushortValue, copy.count, copy.unsignedCount)
+        );
         Assert.Equal((source.big, source.huge, source.letter), (copy.big, copy.huge, copy.letter));
-        Assert.Equal((source.speed, source.precise, source.title, source.damage), (copy.speed, copy.precise, copy.title, copy.damage));
+        Assert.Equal(
+            (source.speed, source.precise, source.title, source.damage),
+            (copy.speed, copy.precise, copy.title, copy.damage)
+        );
         Assert.Equal(source.id, copy.id);
         Assert.Equal((source.v2, source.v3, source.v4), (copy.v2, copy.v3, copy.v4));
         Assert.Equal(Quaternion.Normalize(source.rotation), copy.rotation);
         Assert.Equal(source.matrix, copy.matrix);
         Assert.Equal((source.color, source.color32, source.rect), (copy.color, copy.color32, copy.rect));
-        Assert.Equal((source.rectInt, source.range, source.v2i, source.v3i), (copy.rectInt, copy.range, copy.v2i, copy.v3i));
+        Assert.Equal(
+            (source.rectInt, source.range, source.v2i, source.v3i),
+            (copy.rectInt, copy.range, copy.v2i, copy.v3i)
+        );
         Assert.Equal(source.entity, copy.entity);
         Assert.Equal(source.texture, copy.texture);
         Assert.Equal(-9, copy.maybe);
@@ -73,7 +88,13 @@ public partial class TreeSerializerTests
     [Fact]
     public void Leaves_WriteTheTreeEncoding()
     {
-        var source = new TreeLeafSet { title = null, maybe = null, present = 12, letter = 'q' };
+        var source = new TreeLeafSet
+        {
+            title = null,
+            maybe = null,
+            present = 12,
+            letter = 'q',
+        };
 
         Dictionary<string, object> table = TreeSerializer.WriteTable(source);
 
@@ -96,13 +117,26 @@ public partial class TreeSerializerTests
     [Fact]
     public void Read_MissingKeysKeepTheInitializers()
     {
-        TreeLeafSet copy = TreeSerializer.Read<TreeLeafSet>(BinaryValueWriter.EncodeTable(new Dictionary<string, object>()), TreeLoadMode.Strict);
+        TreeLeafSet copy = TreeSerializer.Read<TreeLeafSet>(
+            BinaryValueWriter.EncodeTable(new Dictionary<string, object>()),
+            TreeLoadMode.Strict
+        );
 
         var fresh = new TreeLeafSet();
-        Assert.Equal((fresh.count, fresh.title, fresh.damage, fresh.present), (copy.count, copy.title, copy.damage, copy.present));
+        Assert.Equal(
+            (fresh.count, fresh.title, fresh.damage, fresh.present),
+            (copy.count, copy.title, copy.damage, copy.present)
+        );
 
-        var target = new TreeHolder { stats = new TreeStats { health = 3, speed = 9f } };
-        TreeSerializer.ReadInto(ref target, new Dictionary<string, object> { ["stats"] = new Dictionary<string, object> { ["speed"] = 2.0 } }, TreeLoadMode.Strict);
+        var target = new TreeHolder
+        {
+            stats = new TreeStats { health = 3, speed = 9f },
+        };
+        TreeSerializer.ReadInto(
+            ref target,
+            new Dictionary<string, object> { ["stats"] = new Dictionary<string, object> { ["speed"] = 2.0 } },
+            TreeLoadMode.Strict
+        );
         Assert.Equal(3, target.stats.health);
         Assert.Equal(2f, target.stats.speed);
     }
@@ -121,19 +155,29 @@ public partial class TreeSerializerTests
     [Fact]
     public void Write_RejectsAQuaternionThatReadingCouldNotNormalise()
     {
-        foreach (Quaternion rotation in new[] { new Quaternion(float.NaN, 0f, 0f, 1f), new Quaternion(0f, 0f, 0f, 1e-4f) })
+        foreach (
+            Quaternion rotation in new[] { new Quaternion(float.NaN, 0f, 0f, 1f), new Quaternion(0f, 0f, 0f, 1e-4f) }
+        )
         {
-            var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(new TreeLeafSet { rotation = rotation }));
+            var error = Assert.Throws<TreeValueException>(() =>
+                TreeSerializer.Write(new TreeLeafSet { rotation = rotation })
+            );
 
             Assert.Equal("rotation", error.Path);
-            Assert.Contains("must be a non-zero quaternion with a finite length", error.Detail, StringComparison.Ordinal);
+            Assert.Contains(
+                "must be a non-zero quaternion with a finite length",
+                error.Detail,
+                StringComparison.Ordinal
+            );
         }
     }
 
     [Fact]
     public void Write_RejectsAnEnumValueThatIsNotDeclared()
     {
-        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.Write(new TreeLeafSet { damage = (TreeDamage)2 }));
+        var error = Assert.Throws<TreeValueException>(() =>
+            TreeSerializer.Write(new TreeLeafSet { damage = (TreeDamage)2 })
+        );
 
         Assert.Equal("damage", error.Path);
     }
@@ -181,7 +225,9 @@ public partial class TreeSerializerTests
     [Fact]
     public void Strict_AnUnknownEnumInsideAListNamesItsPath()
     {
-        var error = Assert.Throws<TreeValueException>(() => Read<TreeCollections>(ActionsWithBadEnum(), TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeValueException>(() =>
+            Read<TreeCollections>(ActionsWithBadEnum(), TreeLoadMode.Strict)
+        );
 
         Assert.Equal("actions[2].damageType", error.Path);
         Assert.StartsWith("actions[2].damageType: ", error.Message, StringComparison.Ordinal);
@@ -200,8 +246,9 @@ public partial class TreeSerializerTests
     [Fact]
     public void Strict_AWrongValueTypeNamesItsPath()
     {
-        var error = Assert.Throws<TreeValueException>(
-            () => Read<TreeLeafSet>(new Dictionary<string, object> { ["count"] = "seven" }, TreeLoadMode.Strict));
+        var error = Assert.Throws<TreeValueException>(() =>
+            Read<TreeLeafSet>(new Dictionary<string, object> { ["count"] = "seven" }, TreeLoadMode.Strict)
+        );
 
         Assert.Equal("count", error.Path);
         Assert.Equal("count: Expected an integer, found the string 'seven'.", error.Message);
@@ -210,7 +257,12 @@ public partial class TreeSerializerTests
     [Fact]
     public void Lenient_AWrongValueTypeKeepsTheFieldValue()
     {
-        var table = new Dictionary<string, object> { ["count"] = "seven", ["small"] = 300L, ["flag"] = false };
+        var table = new Dictionary<string, object>
+        {
+            ["count"] = "seven",
+            ["small"] = 300L,
+            ["flag"] = false,
+        };
 
         TreeLeafSet leaves = Read<TreeLeafSet>(table, TreeLoadMode.Lenient);
 
@@ -222,7 +274,10 @@ public partial class TreeSerializerTests
     [Fact]
     public void AVectorComponentOutOfSingleRangeIsAValueError()
     {
-        var table = new Dictionary<string, object> { ["v2"] = new List<object> { 1.0, 1e39 } };
+        var table = new Dictionary<string, object>
+        {
+            ["v2"] = new List<object> { 1.0, 1e39 },
+        };
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeLeafSet>(table, TreeLoadMode.Strict));
         TreeLeafSet leaves = Read<TreeLeafSet>(table, TreeLoadMode.Lenient);
@@ -237,7 +292,8 @@ public partial class TreeSerializerTests
     {
         TreeLeafSet leaves = Read<TreeLeafSet>(
             new Dictionary<string, object> { ["title"] = Null(), ["present"] = Null() },
-            TreeLoadMode.Strict);
+            TreeLoadMode.Strict
+        );
 
         Assert.Null(leaves.title);
         Assert.Null(leaves.present);
@@ -248,8 +304,18 @@ public partial class TreeSerializerTests
     {
         var source = new TreeHolder
         {
-            span = new TreeRange<int> { min = -1, max = 9, Step = 2 },
-            ratio = new TreeRange<float> { min = 0.5f, max = 1.5f, Step = 0.25f },
+            span = new TreeRange<int>
+            {
+                min = -1,
+                max = 9,
+                Step = 2,
+            },
+            ratio = new TreeRange<float>
+            {
+                min = 0.5f,
+                max = 1.5f,
+                Step = 0.25f,
+            },
             child = new TreeHolder(),
         };
         source.secret.Hidden = 42;
@@ -258,7 +324,15 @@ public partial class TreeSerializerTests
         Dictionary<string, object> table = TreeSerializer.WriteTable(source);
         TreeHolder copy = Read<TreeHolder>(table, TreeLoadMode.Strict);
 
-        Assert.Equal(new Dictionary<string, object> { ["max"] = 9L, ["min"] = -1L, ["step"] = 2L }, table["span"]);
+        Assert.Equal(
+            new Dictionary<string, object>
+            {
+                ["max"] = 9L,
+                ["min"] = -1L,
+                ["step"] = 2L,
+            },
+            table["span"]
+        );
         Assert.Equal((-1, 9, 2), (copy.span.min, copy.span.max, copy.span.Step));
         Assert.Equal((0.5f, 1.5f, 0.25f), (copy.ratio.min, copy.ratio.max, copy.ratio.Step));
         Assert.Equal((42, "kept"), (copy.secret.Hidden, copy.secret.note));
@@ -271,7 +345,10 @@ public partial class TreeSerializerTests
     {
         Assert.True(TreeSerializer.CanSerialize<TestDataAsset>());
 
-        TestDataAsset asset = Read<TestDataAsset>(new Dictionary<string, object> { ["Level"] = 3L }, TreeLoadMode.Strict);
+        TestDataAsset asset = Read<TestDataAsset>(
+            new Dictionary<string, object> { ["Level"] = 3L },
+            TreeLoadMode.Strict
+        );
 
         Assert.Equal((3, 10f, "Default"), (asset.Level, asset.Damage, asset.Name));
     }
@@ -283,16 +360,21 @@ public partial class TreeSerializerTests
 
         var error = Assert.Throws<InvalidOperationException>(() => TreeSerializer.Write(new TreeBlink()));
 
-        Assert.Contains("No tree codec is registered for 'Acacia.Engine.Tests.TreeBlink'", error.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "No tree codec is registered for 'Acacia.Engine.Tests.TreeBlink'",
+            error.Message,
+            StringComparison.Ordinal
+        );
     }
 
-    private static Dictionary<string, object> ActionsWithBadEnum() => new()
-    {
-        ["actions"] = new List<object>
+    private static Dictionary<string, object> ActionsWithBadEnum() =>
+        new()
         {
-            new Dictionary<string, object> { ["name"] = "jab" },
-            new Dictionary<string, object> { ["damageType"] = "Fire" },
-            new Dictionary<string, object> { ["damageType"] = "Lightning", ["power"] = 9L },
-        },
-    };
+            ["actions"] = new List<object>
+            {
+                new Dictionary<string, object> { ["name"] = "jab" },
+                new Dictionary<string, object> { ["damageType"] = "Fire" },
+                new Dictionary<string, object> { ["damageType"] = "Lightning", ["power"] = 9L },
+            },
+        };
 }

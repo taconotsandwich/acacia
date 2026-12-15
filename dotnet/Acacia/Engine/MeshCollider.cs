@@ -4,7 +4,8 @@ namespace Acacia.Engine;
 
 public sealed partial class MeshCollider : Collider3D
 {
-    internal MeshCollider(EntityRef entity) : base(entity) { }
+    internal MeshCollider(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>
     /// Replace this collider's geometry with a triangle mesh. <paramref name="vertices"/>
@@ -37,7 +38,8 @@ public sealed partial class MeshCollider : Collider3D
             if (index >= (uint)vertexCount)
                 throw new ArgumentException(
                     $"MeshCollider indices contains {index}, out of range for {vertexCount} vertices.",
-                    nameof(indices));
+                    nameof(indices)
+                );
         }
 
         fixed (Vector3* vPtr = vertices)
@@ -49,8 +51,10 @@ public sealed partial class MeshCollider : Collider3D
                     (IntPtr)vPtr,
                     vertices.Length,
                     (IntPtr)iPtr,
-                    indices.Length / 3),
-                "Failed to set MeshCollider mesh");
+                    indices.Length / 3
+                ),
+                "Failed to set MeshCollider mesh"
+            );
         }
     }
 }

@@ -33,7 +33,11 @@ public sealed class TweenTypedBindingTests
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Nested { public float Amount; }
+    private struct Nested
+    {
+        public float Amount;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Values
     {
@@ -56,7 +60,10 @@ public sealed class TweenTypedBindingTests
             var v2 = TweenBinding<Vector2>.Resolve(id, nameof(Values.V2));
             var v3 = TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
             var v4 = TweenBinding<Vector4>.Resolve(id, nameof(Values.V4));
-            Assert.Equal(TweenError.TypeMismatch, Assert.Throws<TweenException>(() => TweenBinding<Color>.Resolve(id, nameof(Values.V4))).Error);
+            Assert.Equal(
+                TweenError.TypeMismatch,
+                Assert.Throws<TweenException>(() => TweenBinding<Color>.Resolve(id, nameof(Values.V4))).Error
+            );
             var rotation = TweenBinding<Quaternion>.Resolve(id, nameof(Values.Rotation));
             var color = TweenBinding<Color>.Resolve(id, nameof(Values.Tint));
             var nested = TweenBinding<float>.Of<Values>(v => v.Inner.Amount);
@@ -68,7 +75,12 @@ public sealed class TweenTypedBindingTests
             Tween.To(TweenTargets.Component(entity, v2), new Vector2(4), 1, settings);
             Tween.To(TweenTargets.Component(entity, v3), new Vector3(6), 1, settings);
             Tween.To(TweenTargets.Component(entity, v4), Vector4.One, 1, settings);
-            Tween.To(TweenTargets.Component(entity, rotation), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1), 1, settings);
+            Tween.To(
+                TweenTargets.Component(entity, rotation),
+                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1),
+                1,
+                settings
+            );
             Tween.Color(entity, color, Color.White, 1, settings);
             Tween.Float(entity, nested, 8, 1, settings);
             AddUnrelatedComponent(entity);
@@ -78,14 +90,19 @@ public sealed class TweenTypedBindingTests
             Assert.Equal(new Vector2(2), values.V2);
             Assert.Equal(new Vector3(3), values.V3);
             Assert.Equal(new Vector4(0.5f), values.V4);
-            Assert.True(Quaternion.Dot(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f), values.Rotation) > 0.99999f);
+            Assert.True(
+                Quaternion.Dot(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f), values.Rotation) > 0.99999f
+            );
             Assert.Equal(0.735357f, values.Tint.R, 5);
             Assert.Equal(0.735357f, values.Tint.G, 5);
             Assert.Equal(0.735357f, values.Tint.B, 5);
             Assert.Equal(0.5f, values.Tint.A);
             Assert.Equal(4, values.Inner.Amount);
             active.Pause();
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_remove_component(entity.Inner, new ComponentTypeId { Id = (UIntPtr)id }));
+            Assert.Equal(
+                StatusCode.Ok,
+                NativeMethods.acacia_entity_remove_component(entity.Inner, new ComponentTypeId { Id = (UIntPtr)id })
+            );
             TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.BindingInvalidated, activeWait.Outcome());
             Assert.Equal(0u, Tween.ActiveCount);
@@ -120,24 +137,55 @@ public sealed class TweenTypedBindingTests
         Ecs.RegisterComponentTypeId<Values>((UIntPtr)id);
         var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
         Values values = new() { Rotation = Quaternion.Identity };
-        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_add_component(entity.Inner,
-            new ComponentTypeId { Id = (UIntPtr)id }, (IntPtr)(&values), (UIntPtr)sizeof(Values)));
+        Assert.Equal(
+            StatusCode.Ok,
+            NativeMethods.acacia_entity_add_component(
+                entity.Inner,
+                new ComponentTypeId { Id = (UIntPtr)id },
+                (IntPtr)(&values),
+                (UIntPtr)sizeof(Values)
+            )
+        );
         return (entity, id);
     }
+
     private static unsafe void AddUnrelatedComponent(EntityRef entity)
     {
         uint id = NativeTestFixtures.acacia_test_world_register_component(4, 4);
         uint value = 123;
-        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_add_component(entity.Inner,
-            new ComponentTypeId { Id = (UIntPtr)id }, (IntPtr)(&value), (UIntPtr)4));
+        Assert.Equal(
+            StatusCode.Ok,
+            NativeMethods.acacia_entity_add_component(
+                entity.Inner,
+                new ComponentTypeId { Id = (UIntPtr)id },
+                (IntPtr)(&value),
+                (UIntPtr)4
+            )
+        );
     }
+
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("typed tween bindings", "acacia_tween_binding_resolve", "acacia_test_world_register_component")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "typed tween bindings",
+                "acacia_tween_binding_resolve",
+                "acacia_test_world_register_component"
+            )
+        )
+            return;
         TweenCallbackRegistry.Clear();
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { TweenPlugin.Initialize(16); action(); }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            TweenPlugin.Initialize(16);
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

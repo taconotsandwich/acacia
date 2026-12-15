@@ -20,18 +20,20 @@ public sealed class InputHandlerOwnershipTests
         var log = new List<string>();
         var script = new InputOwnershipListenerScript { Label = "listener", Log = log };
 
-        RunWithScripts((world, scripts) =>
-        {
-            ulong handle = scripts.Add(script);
-            scripts.Enable(handle);
-            Jump().Started += script.OnJump;
+        RunWithScripts(
+            (world, scripts) =>
+            {
+                ulong handle = scripts.Add(script);
+                scripts.Enable(handle);
+                Jump().Started += script.OnJump;
 
-            Press(world);
-            scripts.Disable(handle);
-            Press(world);
-            scripts.Enable(handle);
-            Press(world);
-        });
+                Press(world);
+                scripts.Disable(handle);
+                Press(world);
+                scripts.Enable(handle);
+                Press(world);
+            }
+        );
 
         Assert.Equal(new[] { "listener", "listener" }, log);
     }
@@ -48,23 +50,25 @@ public sealed class InputHandlerOwnershipTests
         InputHandlerTable.WarningSink = warnings.Add;
         try
         {
-            RunWithScripts((world, scripts) =>
-            {
-                ulong handle = scripts.Add(script);
-                scripts.Enable(handle);
-                InputAction<bool> jump = Jump();
-                jump.Started += script.OnJump;
-                jump.Performed += script.OnJump;
-                scripts.Destroy(handle);
+            RunWithScripts(
+                (world, scripts) =>
+                {
+                    ulong handle = scripts.Add(script);
+                    scripts.Enable(handle);
+                    InputAction<bool> jump = Jump();
+                    jump.Started += script.OnJump;
+                    jump.Performed += script.OnJump;
+                    scripts.Destroy(handle);
 
-                Press(world);
-                world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Performed);
-                InputCallbackDispatcher.DrainAndDispatch();
-                Press(world);
+                    Press(world);
+                    world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Performed);
+                    InputCallbackDispatcher.DrainAndDispatch();
+                    Press(world);
 
-                // Both of its handlers left the table, so no user is drained.
-                Assert.Empty(InputSession.Current.Handlers.ActionUsers);
-            });
+                    // Both of its handlers left the table, so no user is drained.
+                    Assert.Empty(InputSession.Current.Handlers.ActionUsers);
+                }
+            );
         }
         finally
         {
@@ -87,20 +91,22 @@ public sealed class InputHandlerOwnershipTests
         var second = new InputOwnershipListenerScript { Label = "second", Log = log };
         var early = new InputOwnershipEarlyScript { Log = log };
 
-        RunWithScripts((world, scripts) =>
-        {
-            foreach (AcaciaScript script in new AcaciaScript[] { late, first, second, early })
-                scripts.Enable(scripts.Add(script));
-            InputAction<bool> jump = Jump();
-            jump.Started += late.OnJump;
-            jump.Started += first.OnJump;
-            // Subscribed outside any script, so the session owns it at order 0.
-            jump.Started += (in InputActionContext<bool> context) => log.Add("session");
-            jump.Started += second.OnJump;
-            jump.Started += early.OnJump;
+        RunWithScripts(
+            (world, scripts) =>
+            {
+                foreach (AcaciaScript script in new AcaciaScript[] { late, first, second, early })
+                    scripts.Enable(scripts.Add(script));
+                InputAction<bool> jump = Jump();
+                jump.Started += late.OnJump;
+                jump.Started += first.OnJump;
+                // Subscribed outside any script, so the session owns it at order 0.
+                jump.Started += (in InputActionContext<bool> context) => log.Add("session");
+                jump.Started += second.OnJump;
+                jump.Started += early.OnJump;
 
-            Press(world);
-        });
+                Press(world);
+            }
+        );
 
         Assert.Equal(new[] { "early", "first", "session", "second", "late" }, log);
     }
@@ -113,17 +119,19 @@ public sealed class InputHandlerOwnershipTests
         var script = new InputOwnershipAwakeScript();
         int whileEnabled = -1;
 
-        RunWithScripts((world, scripts) =>
-        {
-            ulong handle = scripts.Add(script);
-            scripts.Awake(handle);
-            scripts.Enable(handle);
-            Press(world);
-            whileEnabled = script.Starts;
+        RunWithScripts(
+            (world, scripts) =>
+            {
+                ulong handle = scripts.Add(script);
+                scripts.Awake(handle);
+                scripts.Enable(handle);
+                Press(world);
+                whileEnabled = script.Starts;
 
-            scripts.Disable(handle);
-            Press(world);
-        });
+                scripts.Disable(handle);
+                Press(world);
+            }
+        );
 
         Assert.Equal(1, whileEnabled);
         Assert.Equal(1, script.Starts);

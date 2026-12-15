@@ -29,39 +29,67 @@ public sealed class QueuePoseStateTask : BehaviorTask<QueuePoseStateTask.Config>
     /// <param name="OnExit">How the follow-on leaves when the task ends first.</param>
     /// <param name="Graph">The graph whose channels and states the editor offers; the task never reads it.</param>
     public readonly record struct Config(
-        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        PlaybackKey Playback,
-        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Channels, nameof(Graph))]
-        AnimationNodeId Channel,
-        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.States, nameof(Graph), FilterFrom = nameof(Channel))]
-        AnimationStateIndex State,
+        [BehaviorTaskClaim(
+            AnimationTasks.PlaybackKeyClaim,
+            ZeroIsFree = true,
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            PlaybackKey Playback,
+        [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Channels, nameof(Graph))] AnimationNodeId Channel,
+        [BehaviorTaskChoices(
+            PoseTaskChoices.Domain,
+            PoseTaskChoices.States,
+            nameof(Graph),
+            FilterFrom = nameof(Channel)
+        )]
+            AnimationStateIndex State,
         float FadeSeconds = 0f,
         Ease Curve = default,
         float EarlyFadeSeconds = 0f,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
         PlaybackStop OnExit = PlaybackStop.BlendOut,
-        AssetRef<AnimationGraphAsset> Graph = default);
+        AssetRef<AnimationGraphAsset> Graph = default
+    );
 
-    protected override LayerStatus Tick(BehaviorTaskContext context) =>
-        _run?.Tick(context) ?? Start(context);
+    protected override LayerStatus Tick(BehaviorTaskContext context) => _run?.Tick(context) ?? Start(context);
 
-    protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
-        _run?.Exit(Configuration.OnExit);
+    protected override void Exit(BehaviorTaskContext context, ExitCause cause) => _run?.Exit(Configuration.OnExit);
 
     private LayerStatus Start(BehaviorTaskContext context)
     {
         Config config = Configuration;
         if (config.Playback.IsNone)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.InvalidConfiguration, "No key to queue on.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.InvalidConfiguration,
+                "No key to queue on."
+            );
 
         KeyedPlayback keyed = context.Blackboard.Tasks().Keyed(config.Playback);
         if (keyed.HeldByTask)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.PlaybackHeldByTask, "A running task holds this key's playback.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.PlaybackHeldByTask,
+                "A running task holds this key's playback."
+            );
         if (keyed.Current is null)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.NoPlayback, $"Key {config.Playback.Value} holds nothing to follow.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.NoPlayback,
+                $"Key {config.Playback.Value} holds nothing to follow."
+            );
         if (keyed.Current is not PoseTaskPlayback predecessor)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.IncompatiblePlayback, $"Key {config.Playback.Value} does not hold a pose state.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.IncompatiblePlayback,
+                $"Key {config.Playback.Value} does not hold a pose state."
+            );
 
         try
         {
@@ -69,7 +97,8 @@ public sealed class QueuePoseStateTask : BehaviorTask<QueuePoseStateTask.Config>
                 PoseTasks.State(config.Channel, config.State),
                 new AnimationFade(config.FadeSeconds, config.Curve),
                 config.EarlyFadeSeconds,
-                config.Sync);
+                config.Sync
+            );
             _run = new TaskPlaybackRun(context, Id, config.Playback, config.Completion);
             return _run.Begin(context, follower);
         }

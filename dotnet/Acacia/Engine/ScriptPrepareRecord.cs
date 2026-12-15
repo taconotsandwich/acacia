@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptPrepareRecord(
@@ -11,4 +10,5 @@ internal readonly record struct ScriptPrepareRecord(
     uint NodesOffset,
     uint NodeCount,
     uint NodeFieldsOffset,
-    uint NodeFieldCount);
+    uint NodeFieldCount
+);

@@ -5,4 +5,5 @@ public sealed record LauncherProjectInfo(
     string Name,
     string EngineVersion,
     DateTimeOffset LastOpened,
-    LauncherProjectStatusKind Status);
+    LauncherProjectStatusKind Status
+);

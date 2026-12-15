@@ -20,13 +20,20 @@ namespace Acacia.SourceGenerator
         {
             switch (name)
             {
-                case "displayName": return "displayName";
-                case "minLines": return "minLines";
-                case "maxLines": return "maxLines";
-                case "showAlpha": return "showAlpha";
-                case "conditionField": return "field";
-                case "assetType": return "assetType";
-                default: return name;
+                case "displayName":
+                    return "displayName";
+                case "minLines":
+                    return "minLines";
+                case "maxLines":
+                    return "maxLines";
+                case "showAlpha":
+                    return "showAlpha";
+                case "conditionField":
+                    return "field";
+                case "assetType":
+                    return "assetType";
+                default:
+                    return name;
             }
         }
 

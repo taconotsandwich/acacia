@@ -102,7 +102,11 @@ public partial class SourceGeneratorTests
     [Fact]
     public void GeneratorSnapshot_TreeCodecs()
     {
-        GeneratorRunResult result = RunTreeCodecGenerator(TreeCodecSource, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            TreeCodecSource,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         AssertRunSnapshot("TreeCodecs", result.GeneratedSources.Select(g => g.HintName), diagnostics);
@@ -132,7 +136,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void TreeCodecs_TakeCollectionsAsInterfacesALiveViewImplements()
     {
-        GeneratorRunResult result = RunTreeCodecGenerator("""
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            """
             using System;
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -150,46 +155,68 @@ public partial class SourceGeneratorTests
                 public int[] Steps = Array.Empty<int>();
                 [Reference] public HashSet<IAbility>? Peers;
             }
-            """, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+            """,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         const string Generic = "global::System.Collections.Generic.";
-        foreach (string parameter in new[]
-                 {
-                     "IReadOnlyList<int>", "IReadOnlySet<string>", "IReadOnlyDictionary<string, int>",
-                     "IReadOnlySet<global::Woven.IAbility>",
-                 })
+        foreach (
+            string parameter in new[]
+            {
+                "IReadOnlyList<int>",
+                "IReadOnlySet<string>",
+                "IReadOnlyDictionary<string, int>",
+                "IReadOnlySet<global::Woven.IAbility>",
+            }
+        )
             Assert.Matches($@"private static object WV_\d+\({Regex.Escape(parameter)} value, TreeWriter w\)", source);
-        Assert.Equal(2, Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count);
+        Assert.Equal(
+            2,
+            Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count
+        );
         Assert.DoesNotMatch(@"WV_\d+\(int\[\] value", source);
         Assert.Matches($@"private static {Regex.Escape(Generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(
             $@"private static {Regex.Escape(Generic)}HashSet<string> RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
-            source);
+            source
+        );
         Assert.Matches(
             $@"private static {Regex.Escape(Generic)}Dictionary<string, int> RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
-            source);
+            source
+        );
         Assert.Contains(
             $"var result = current is {Generic}HashSet<string> existing ? new {Generic}HashSet<string>(existing.Comparer) : new {Generic}HashSet<string>();",
             source,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             $"var result = current is {Generic}Dictionary<string, int> existing ? new {Generic}Dictionary<string, int>(table.Count, existing.Comparer) : new {Generic}Dictionary<string, int>(table.Count);",
             source,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.DoesNotMatch($@"(WV_\d+\(|RV_\d+\(object v, ){Regex.Escape(Generic)}", source);
         Assert.Equal(
             5,
-            Regex.Matches(
-                source,
-                @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);").Count);
+            Regex
+                .Matches(
+                    source,
+                    @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);"
+                )
+                .Count
+        );
     }
 
     [Theory]
     [InlineData("[Serializable, Version(-1)] public sealed class Stat { public int value; }", "Stat", "a value tree")]
-    [InlineData("[Version(-2)] public sealed class Weapon : AcaciaDataAsset { public int Level; }", "Weapon", "a data asset")]
+    [InlineData(
+        "[Version(-2)] public sealed class Weapon : AcaciaDataAsset { public int Level; }",
+        "Weapon",
+        "a data asset"
+    )]
     public void TreeCodecs_AVersionBelowOneIsAnErrorAtTheType(string declaration, string type, string storage)
     {
         string source = $$"""
@@ -208,7 +235,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(("ACASER005", DiagnosticSeverity.Error), (error.Id, error.Severity));
         Assert.Equal(
             $"'Game.{type}' cannot be stored as {storage}: the type's [Version] must be non-negative",
-            error.GetMessage(CultureInfo.InvariantCulture));
+            error.GetMessage(CultureInfo.InvariantCulture)
+        );
         Assert.Equal(type, LocationText(error));
     }
 
@@ -243,16 +271,18 @@ public partial class SourceGeneratorTests
             }
             """,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains(
-            "TreeSerializer.Register<global::ExternalLib.Foreign>(W_1, static (ref global::ExternalLib.Foreign value, " +
-            "Dictionary<string, object> table, TreeReader r) => R_1(ref value, table, r, 0), " +
-            "static () => new global::ExternalLib.Foreign(), owned: false);",
+            "TreeSerializer.Register<global::ExternalLib.Foreign>(W_1, static (ref global::ExternalLib.Foreign value, "
+                + "Dictionary<string, object> table, TreeReader r) => R_1(ref value, table, r, 0), "
+                + "static () => new global::ExternalLib.Foreign(), owned: false);",
             source,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains("private static readonly string[] K_1 = { \"Shown\" };", source, StringComparison.Ordinal);
     }
 
@@ -268,7 +298,8 @@ public partial class SourceGeneratorTests
             "LibraryConsumer",
             new[]
             {
-                CSharpSyntaxTree.ParseText("""
+                CSharpSyntaxTree.ParseText(
+                    """
                     using System;
                     using Acacia.Engine;
 
@@ -282,16 +313,28 @@ public partial class SourceGeneratorTests
                     {
                         [Reference] public Library.IAbility? Ability;
                     }
-                    """, cancellationToken: TestContext.Current.CancellationToken),
+                    """,
+                    cancellationToken: TestContext.Current.CancellationToken
+                ),
             },
             PlatformReferences().Append(CompileLibraryImage("AbilityLibrary", AbilityLibrary)),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable
+            )
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
         driver = driver.RunGeneratorsAndUpdateCompilation(
-            compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, TestContext.Current.CancellationToken);
+            compilation,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         AssertNoErrors(diagnostics, output);
-        string source = Assert.Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources).SourceText.ToString();
+        string source = Assert
+            .Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources)
+            .SourceText.ToString();
         foreach (string implementer in new[] { "Game.Parry", "Library.Heavy", "Library.Silent", "Library.Slash" })
             Assert.Contains($"TreeSerializer.Register<global::{implementer}>(", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Secret", source, StringComparison.Ordinal);

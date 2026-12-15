@@ -5,7 +5,8 @@ namespace Acacia.Engine.Http;
 internal readonly record struct HttpBackendResponse(
     int StatusCode,
     ReadOnlyMemory<byte> Body,
-    IReadOnlyDictionary<string, IReadOnlyList<string>> Headers)
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Headers
+)
 {
     internal static HttpBackendResponse FromResult(HttpResult result)
     {

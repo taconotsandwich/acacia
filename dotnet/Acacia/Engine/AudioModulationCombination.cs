@@ -1,3 +1,8 @@
 namespace Acacia.Engine;
 
-public enum AudioModulationCombination : byte { Multiply, Add, Replace }
+public enum AudioModulationCombination : byte
+{
+    Multiply,
+    Add,
+    Replace,
+}

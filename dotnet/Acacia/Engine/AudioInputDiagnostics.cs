@@ -5,4 +5,5 @@ public readonly record struct AudioInputDiagnostics(
     ulong OverflowFrames,
     ulong Overflows,
     ulong MonitorOverflowFrames,
-    ulong MonitorUnderrunFrames);
+    ulong MonitorUnderrunFrames
+);

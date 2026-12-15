@@ -30,21 +30,17 @@ public abstract class Material
         {
             unsafe
             {
-                float r, g, b, a;
-                ThrowIfFailed(NativeMethods.acacia_material_get_color(
-                    IdLo,
-                    IdHi,
-                    (nint)(&r),
-                    (nint)(&g),
-                    (nint)(&b),
-                    (nint)(&a)));
+                float r,
+                    g,
+                    b,
+                    a;
+                ThrowIfFailed(
+                    NativeMethods.acacia_material_get_color(IdLo, IdHi, (nint)(&r), (nint)(&g), (nint)(&b), (nint)(&a))
+                );
                 return new Color(r, g, b, a);
             }
         }
-        set
-        {
-            ThrowIfFailed(NativeMethods.acacia_material_set_color(IdLo, IdHi, value.R, value.G, value.B, value.A));
-        }
+        set { ThrowIfFailed(NativeMethods.acacia_material_set_color(IdLo, IdHi, value.R, value.G, value.B, value.A)); }
     }
 
     /// <summary>The shared texture asset sampled by Unlit and Lit materials.</summary>
@@ -56,7 +52,9 @@ public abstract class Material
             {
                 byte* assetId = stackalloc byte[16];
                 ThrowIfFailed(NativeMethods.acacia_material_get_base_texture(IdLo, IdHi, (nint)assetId));
-                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16))));
+                return AssetRef<TextureAsset>.From(
+                    AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16)))
+                );
             }
         }
         set
@@ -78,20 +76,11 @@ public abstract class Material
             unsafe
             {
                 ulong handle;
-                ThrowIfFailed(NativeMethods.acacia_material_get_base_runtime_texture(
-                    IdLo,
-                    IdHi,
-                    (nint)(&handle)));
+                ThrowIfFailed(NativeMethods.acacia_material_get_base_runtime_texture(IdLo, IdHi, (nint)(&handle)));
                 return handle == 0 ? null : RuntimeTexture.WrapBorrowed(handle);
             }
         }
-        set
-        {
-            ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(
-                IdLo,
-                IdHi,
-                value?.Handle ?? 0));
-        }
+        set { ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(IdLo, IdHi, value?.Handle ?? 0)); }
     }
 
     /// <summary>The alpha blending mode of this material.</summary>
@@ -146,15 +135,13 @@ public abstract class Material
         {
             unsafe
             {
-                float x, y;
+                float x,
+                    y;
                 ThrowIfFailed(NativeMethods.acacia_material_get_tiling(IdLo, IdHi, (nint)(&x), (nint)(&y)));
                 return new Vector2(x, y);
             }
         }
-        set
-        {
-            ThrowIfFailed(NativeMethods.acacia_material_set_tiling(IdLo, IdHi, value.X, value.Y));
-        }
+        set { ThrowIfFailed(NativeMethods.acacia_material_set_tiling(IdLo, IdHi, value.X, value.Y)); }
     }
 
     /// <summary>UV offset applied to material texture coordinates.</summary>
@@ -164,15 +151,13 @@ public abstract class Material
         {
             unsafe
             {
-                float x, y;
+                float x,
+                    y;
                 ThrowIfFailed(NativeMethods.acacia_material_get_offset(IdLo, IdHi, (nint)(&x), (nint)(&y)));
                 return new Vector2(x, y);
             }
         }
-        set
-        {
-            ThrowIfFailed(NativeMethods.acacia_material_set_offset(IdLo, IdHi, value.X, value.Y));
-        }
+        set { ThrowIfFailed(NativeMethods.acacia_material_set_offset(IdLo, IdHi, value.X, value.Y)); }
     }
 
     /// <summary>Remove this material from the MaterialStore.</summary>
@@ -189,8 +174,7 @@ public abstract class Material
     /// so the returned reference is assignable to material slots but is not loadable via
     /// <see cref="Assets.Load{T}(AssetRef{T})"/>.
     /// </summary>
-    public AssetRef<MaterialAsset> ToAssetRef() =>
-        AssetRef<MaterialAsset>.From(LoHiToGuid(IdLo, IdHi));
+    public AssetRef<MaterialAsset> ToAssetRef() => AssetRef<MaterialAsset>.From(LoHiToGuid(IdLo, IdHi));
 
     /// <summary>
     /// Convert a .NET Guid to the lo/hi u64 pair that matches

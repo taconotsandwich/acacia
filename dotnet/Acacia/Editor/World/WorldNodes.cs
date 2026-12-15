@@ -11,7 +11,10 @@ public static class WorldNodes
         EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_ROOT_NODES);
 
     public static IReadOnlyList<WorldNodeInfo> GetChildren(NodeRef node) =>
-        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_CHILDREN, EditorApi.Arg("node", node));
+        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(
+            EditorRoutes.WORLD_WORLD_NODES_GET_CHILDREN,
+            EditorApi.Arg("node", node)
+        );
 
     public static WorldNodeInfo GetNode(NodeRef node) =>
         EditorApi.Invoke<WorldNodeInfo>(EditorRoutes.WORLD_WORLD_NODES_GET_NODE, EditorApi.Arg("node", node));
@@ -23,7 +26,8 @@ public static class WorldNodes
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_DELETE,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("options", options));
+            EditorApi.Arg("options", options)
+        );
 
     public static NodeRef Duplicate(NodeRef node) =>
         EditorApi.Invoke<NodeRef>(EditorRoutes.WORLD_WORLD_NODES_DUPLICATE, EditorApi.Arg("node", node));
@@ -32,35 +36,43 @@ public static class WorldNodes
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_RENAME,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("name", name));
+            EditorApi.Arg("name", name)
+        );
 
     public static void Reparent(NodeRef node, NodeRef? newParent, ReparentOptions options) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_REPARENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("newParent", newParent),
-            EditorApi.Arg("options", options));
+            EditorApi.Arg("options", options)
+        );
 
     public static void Reorder(NodeRef node, int siblingIndex) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_REORDER,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("siblingIndex", siblingIndex));
+            EditorApi.Arg("siblingIndex", siblingIndex)
+        );
 
     public static void SetEnabled(NodeRef node, bool enabled) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_ENABLED,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("enabled", enabled));
+            EditorApi.Arg("enabled", enabled)
+        );
 
     public static NodeViewportState GetViewportState(NodeRef node) =>
-        EditorApi.Invoke<NodeViewportState>(EditorRoutes.WORLD_WORLD_NODES_GET_VIEWPORT_STATE, EditorApi.Arg("node", node));
+        EditorApi.Invoke<NodeViewportState>(
+            EditorRoutes.WORLD_WORLD_NODES_GET_VIEWPORT_STATE,
+            EditorApi.Arg("node", node)
+        );
 
     public static void SetViewportState(NodeRef node, NodeViewportState state) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_VIEWPORT_STATE,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("state", state));
+            EditorApi.Arg("state", state)
+        );
 
     /// <summary>Get a 2D node's planar transform.</summary>
     public static NodePose2D GetTransform2D(NodeRef node) =>
@@ -71,7 +83,8 @@ public static class WorldNodes
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM2_D,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("transform", transform));
+            EditorApi.Arg("transform", transform)
+        );
 
     /// <summary>Get a 3D node's transform.</summary>
     public static NodePose3D GetTransform3D(NodeRef node) =>
@@ -82,7 +95,8 @@ public static class WorldNodes
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM3_D,
             EditorApi.Arg("node", node),
-            EditorApi.Arg("transform", transform));
+            EditorApi.Arg("transform", transform)
+        );
 
     public static NodeRef? FindByName(string name) =>
         EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_WORLD_NODES_FIND_BY_NAME, EditorApi.Arg("name", name));

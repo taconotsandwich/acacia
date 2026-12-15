@@ -3,7 +3,8 @@ namespace Acacia.Editor;
 internal sealed record EditorHostRequest(
     string Api,
     IReadOnlyDictionary<string, object?> Arguments,
-    Type? ExpectedResultType)
+    Type? ExpectedResultType
+)
 {
     internal T RequiredArgument<T>(string name)
     {
@@ -18,6 +19,7 @@ internal sealed record EditorHostRequest(
         }
 
         throw new ArgumentException(
-            $"Editor host route '{Api}' expected argument '{name}' to be {typeof(T).FullName}.");
+            $"Editor host route '{Api}' expected argument '{name}' to be {typeof(T).FullName}."
+        );
     }
 }

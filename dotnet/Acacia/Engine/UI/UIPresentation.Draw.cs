@@ -10,10 +10,12 @@ public sealed partial class UIPresentation
     public bool ReplaceDrawList(UIElementId element, IReadOnlyList<UIDrawItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return Call(UIAbi.UIPresentationCommand.ReplaceDrawList, UIAbi.UICommandDrawList.Size, (b, a) => {
+        return Call(UIAbi.UIPresentationCommand.ReplaceDrawList, UIAbi.UICommandDrawList.Size, (b, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandDrawList.element, element);
             byte[] records = new byte[checked(items.Count * UIAbi.UIDrawRecord.Size)];
-            for (int i = 0; i < items.Count; i++) items[i].Write(b, records, i * UIAbi.UIDrawRecord.Size);
+            for (int i = 0; i < items.Count; i++)
+                items[i].Write(b, records, i * UIAbi.UIDrawRecord.Size);
             UIMessageBuilder.U32(a, UIAbi.UICommandDrawList.records, b.Push(records, UIAbi.UIDrawRecord.Align));
             UIMessageBuilder.U32(a, UIAbi.UICommandDrawList.records + 4, (uint)items.Count);
         }).Success;

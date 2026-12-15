@@ -19,7 +19,12 @@ namespace Acacia.SourceGenerator
         /// Returns the write expression for a single element value given its category and a variable expression.
         /// The expression writes the raw value to "tw" (no field name or length prefix).
         /// </summary>
-        private static string GetElementWriteExpression(string varExpr, string? category, string? typeName, string? enumUnderlyingType)
+        private static string GetElementWriteExpression(
+            string varExpr,
+            string? category,
+            string? typeName,
+            string? enumUnderlyingType
+        )
         {
             switch (category)
             {
@@ -66,19 +71,32 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string GetEnumElementWriteExpression(string varExpr, string? typeName, string? enumUnderlyingType)
+        private static string GetEnumElementWriteExpression(
+            string varExpr,
+            string? typeName,
+            string? enumUnderlyingType
+        )
         {
             switch (enumUnderlyingType)
             {
-                case "System.Byte": return $"tw.Write((byte){varExpr})";
-                case "System.SByte": return $"tw.Write((sbyte){varExpr})";
-                case "System.Int16": return $"tw.Write((short){varExpr})";
-                case "System.UInt16": return $"tw.Write((ushort){varExpr})";
-                case "System.Int32": return $"tw.Write((int){varExpr})";
-                case "System.UInt32": return $"tw.Write((uint){varExpr})";
-                case "System.Int64": return $"tw.Write((long){varExpr})";
-                case "System.UInt64": return $"tw.Write((ulong){varExpr})";
-                default: return $"tw.Write((int){varExpr})";
+                case "System.Byte":
+                    return $"tw.Write((byte){varExpr})";
+                case "System.SByte":
+                    return $"tw.Write((sbyte){varExpr})";
+                case "System.Int16":
+                    return $"tw.Write((short){varExpr})";
+                case "System.UInt16":
+                    return $"tw.Write((ushort){varExpr})";
+                case "System.Int32":
+                    return $"tw.Write((int){varExpr})";
+                case "System.UInt32":
+                    return $"tw.Write((uint){varExpr})";
+                case "System.Int64":
+                    return $"tw.Write((long){varExpr})";
+                case "System.UInt64":
+                    return $"tw.Write((ulong){varExpr})";
+                default:
+                    return $"tw.Write((int){varExpr})";
             }
         }
 
@@ -90,35 +108,56 @@ namespace Acacia.SourceGenerator
         {
             switch (category)
             {
-                case "int": return "r.ReadInt32()";
-                case "float": return "r.ReadSingle()";
-                case "double": return "r.ReadDouble()";
-                case "bool": return "r.ReadBoolean()";
-                case "long": return "r.ReadInt64()";
-                case "byte": return "r.ReadByte()";
-                case "sbyte": return "r.ReadSByte()";
-                case "char": return "(char)r.ReadUInt16()";
-                case "short": return "r.ReadInt16()";
-                case "ushort": return "r.ReadUInt16()";
-                case "uint": return "r.ReadUInt32()";
-                case "ulong": return "r.ReadUInt64()";
+                case "int":
+                    return "r.ReadInt32()";
+                case "float":
+                    return "r.ReadSingle()";
+                case "double":
+                    return "r.ReadDouble()";
+                case "bool":
+                    return "r.ReadBoolean()";
+                case "long":
+                    return "r.ReadInt64()";
+                case "byte":
+                    return "r.ReadByte()";
+                case "sbyte":
+                    return "r.ReadSByte()";
+                case "char":
+                    return "(char)r.ReadUInt16()";
+                case "short":
+                    return "r.ReadInt16()";
+                case "ushort":
+                    return "r.ReadUInt16()";
+                case "uint":
+                    return "r.ReadUInt32()";
+                case "ulong":
+                    return "r.ReadUInt64()";
                 case "string":
                     return "((Func<string?>)(() => { int __slen = r.ReadInt32(); if (__slen < 0) return null; if (__slen == 0) return \"\"; return Encoding.UTF8.GetString(r.ReadBytes(__slen)); }))()";
-                case "Vector2": return "new Vector2(r.ReadSingle(), r.ReadSingle())";
-                case "Vector3": return "new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
-                case "Vector4": return "new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
-                case "Quaternion": return "new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                case "Vector2":
+                    return "new Vector2(r.ReadSingle(), r.ReadSingle())";
+                case "Vector3":
+                    return "new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                case "Vector4":
+                    return "new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                case "Quaternion":
+                    return "new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
                 case "Matrix4x4":
                     return "new Matrix4x4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
-                case "Color": return "new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
-                case "Color32": return "new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte())";
-                case "Rect": return "new Rect(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
-                case "RangeInt": return "new RangeInt(r.ReadInt32(), r.ReadInt32())";
+                case "Color":
+                    return "new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                case "Color32":
+                    return "new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte())";
+                case "Rect":
+                    return "new Rect(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                case "RangeInt":
+                    return "new RangeInt(r.ReadInt32(), r.ReadInt32())";
                 case "enum":
                     return GetEnumElementReadExpression(typeName, enumUnderlyingType);
                 case "assetRef":
                     return $"((Func<{typeName}>)(() => {{ int __len = r.ReadInt32(); if (__len <= 0) return {typeName}.Empty; return {typeName}.Parse(Encoding.UTF8.GetString(r.ReadBytes(__len))); }}))()";
-                default: return "default";
+                default:
+                    return "default";
             }
         }
 
@@ -127,15 +166,33 @@ namespace Acacia.SourceGenerator
             string readCall;
             switch (enumUnderlyingType)
             {
-                case "System.Byte": readCall = "r.ReadByte()"; break;
-                case "System.SByte": readCall = "r.ReadSByte()"; break;
-                case "System.Int16": readCall = "r.ReadInt16()"; break;
-                case "System.UInt16": readCall = "r.ReadUInt16()"; break;
-                case "System.Int32": readCall = "r.ReadInt32()"; break;
-                case "System.UInt32": readCall = "r.ReadUInt32()"; break;
-                case "System.Int64": readCall = "r.ReadInt64()"; break;
-                case "System.UInt64": readCall = "r.ReadUInt64()"; break;
-                default: readCall = "r.ReadInt32()"; break;
+                case "System.Byte":
+                    readCall = "r.ReadByte()";
+                    break;
+                case "System.SByte":
+                    readCall = "r.ReadSByte()";
+                    break;
+                case "System.Int16":
+                    readCall = "r.ReadInt16()";
+                    break;
+                case "System.UInt16":
+                    readCall = "r.ReadUInt16()";
+                    break;
+                case "System.Int32":
+                    readCall = "r.ReadInt32()";
+                    break;
+                case "System.UInt32":
+                    readCall = "r.ReadUInt32()";
+                    break;
+                case "System.Int64":
+                    readCall = "r.ReadInt64()";
+                    break;
+                case "System.UInt64":
+                    readCall = "r.ReadUInt64()";
+                    break;
+                default:
+                    readCall = "r.ReadInt32()";
+                    break;
             }
             return $"({typeName}){readCall}";
         }

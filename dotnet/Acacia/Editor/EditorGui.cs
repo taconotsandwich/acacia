@@ -36,7 +36,8 @@ public class EditorGui
         {
             throw new ArgumentException(
                 $"Editor UI document '{documentPath}' must be a project-relative path or package://<package>/<path>, separated by '/'.",
-                nameof(documentPath));
+                nameof(documentPath)
+            );
         }
 
         DocumentPath = documentPath;
@@ -59,8 +60,7 @@ public class EditorGui
         string asset = path[prefix.Length..];
         int separator = asset.IndexOf('/');
         return separator > 0
-            && asset[..separator].All(character =>
-                character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
+            && asset[..separator].All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
             && IsRelativeDocumentPath(asset[(separator + 1)..]);
     }
 

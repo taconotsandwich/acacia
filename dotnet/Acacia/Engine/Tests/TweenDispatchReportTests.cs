@@ -15,13 +15,25 @@ public sealed class TweenDispatchReportTests
             for (int i = 0; i < 64; i++)
             {
                 int index = i;
-                var handle = TweenClip.Delay(1).Append(TweenClip.Callback(() =>
+                var handle = TweenClip
+                    .Delay(1)
+                    .Append(
+                        TweenClip.Callback(() =>
+                        {
+                            calls++;
+                            if (index == 0)
+                                throw new InvalidOperationException("first marker");
+                        })
+                    )
+                    .With(new() { Clock = TweenClock.Manual })
+                    .Play();
+                ids.Add(handle.Id);
+                handle.OnComplete(() =>
                 {
                     calls++;
-                    if (index == 0) throw new InvalidOperationException("first marker");
-                })).With(new() { Clock = TweenClock.Manual }).Play();
-                ids.Add(handle.Id);
-                handle.OnComplete(() => { calls++; if (index == 0) throw new InvalidOperationException("first completion"); });
+                    if (index == 0)
+                        throw new InvalidOperationException("first completion");
+                });
                 handle.OnTerminated(_ => calls++);
             }
             TweenPlugin.AdvanceManual(1);
@@ -43,10 +55,16 @@ public sealed class TweenDispatchReportTests
         {
             foreach (bool kill in new[] { false, true })
             {
-                var handle = TweenClip.Delay(0.25).Append(TweenClip.Callback(() => { }))
-                    .With(new() { Repeat = TweenRepeat.Restart(3) }).Play();
+                var handle = TweenClip
+                    .Delay(0.25)
+                    .Append(TweenClip.Callback(() => { }))
+                    .With(new() { Repeat = TweenRepeat.Restart(3) })
+                    .Play();
                 handle.OnComplete(() => { }).OnTerminated(_ => { });
-                if (kill) handle.Kill(); else handle.Complete();
+                if (kill)
+                    handle.Kill();
+                else
+                    handle.Complete();
                 var report = TweenPlugin.DrainCallbacks();
                 Assert.Equal(kill ? 1u : 5u, report.Invoked);
                 Assert.Equal(3u, report.Released);
@@ -61,12 +79,15 @@ public sealed class TweenDispatchReportTests
         WithWorld(() =>
         {
             int calls = 0;
-            TweenClip.Callback(() =>
-            {
-                TweenClip.Callback(() => calls++).Play().Complete();
-                Assert.Equal(0u, TweenPlugin.DrainCallbacks().Invoked);
-                TweenPlugin.DrainCompletions();
-            }).Play().Complete();
+            TweenClip
+                .Callback(() =>
+                {
+                    TweenClip.Callback(() => calls++).Play().Complete();
+                    Assert.Equal(0u, TweenPlugin.DrainCallbacks().Invoked);
+                    TweenPlugin.DrainCompletions();
+                })
+                .Play()
+                .Complete();
             var report = TweenPlugin.DrainCallbacks();
             Assert.Equal(1u, report.Invoked);
             Assert.Equal(1u, report.Released);
@@ -99,10 +120,24 @@ public sealed class TweenDispatchReportTests
 
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("tween dispatch reports", "acacia_tween_drain_callbacks", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "tween dispatch reports",
+                "acacia_tween_drain_callbacks",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { action(); }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

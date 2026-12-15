@@ -31,7 +31,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(4f, runtime.Duration);
         Assert.Equal(
             new[] { "Transform3DPosition", "Transform3DRotation", "Transform3DScale" },
-            runtime.Tracks.Select(track => ((BuiltinTrackTypeId)track.TypeId.Value).ToString()));
+            runtime.Tracks.Select(track => ((BuiltinTrackTypeId)track.TypeId.Value).ToString())
+        );
         var rotation = Assert.IsType<TimelineCurveClip<Quaternion>>(Assert.Single(runtime.Tracks[1].Clips));
         Assert.Equal(new Quaternion(0f, 0.70710677f, 0f, 0.70710677f), rotation.Curve.Keys[^1].Value);
     }
@@ -58,10 +59,15 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(
             new[]
             {
-                typeof(TimelineCurveClip<float>), typeof(TimelineCurveClip<Vector2>), typeof(TimelineCurveClip<Vector3>),
-                typeof(TimelineCurveClip<Vector4>), typeof(TimelineCurveClip<Quaternion>), typeof(TimelineCurveClip<Color>),
+                typeof(TimelineCurveClip<float>),
+                typeof(TimelineCurveClip<Vector2>),
+                typeof(TimelineCurveClip<Vector3>),
+                typeof(TimelineCurveClip<Vector4>),
+                typeof(TimelineCurveClip<Quaternion>),
+                typeof(TimelineCurveClip<Color>),
             },
-            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
+            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType())
+        );
         // Colors keep the authored sRGB components.
         var tint = (TimelineCurveClip<Color>)runtime.Tracks[5].Clips[0];
         Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), tint.Curve.Keys[^1].Value);
@@ -75,13 +81,17 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         Assert.Equal(
             new[]
             {
-                typeof(TimelineCurveClip<bool>), typeof(TimelineCurveClip<int>),
-                typeof(TimelineCurveClip<PropertyTrackLampMode>), typeof(TimelineCurveClip<AssetRef<PropertyTrackGlow>>),
+                typeof(TimelineCurveClip<bool>),
+                typeof(TimelineCurveClip<int>),
+                typeof(TimelineCurveClip<PropertyTrackLampMode>),
+                typeof(TimelineCurveClip<AssetRef<PropertyTrackGlow>>),
             },
-            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
+            runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType())
+        );
         // The document leaves the interpolation mode out.
         Assert.All(runtime.Tracks, track =>
-            Assert.Equal(CurveInterpolation.Step, ((ITimelineCurveClip)track.Clips[0]).Interpolation));
+            Assert.Equal(CurveInterpolation.Step, ((ITimelineCurveClip)track.Clips[0]).Interpolation)
+        );
         var glow = (TimelineCurveClip<AssetRef<PropertyTrackGlow>>)runtime.Tracks[3].Clips[0];
         Assert.Equal(
             new[]
@@ -90,7 +100,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
                 AssetRef<PropertyTrackGlow>.Empty,
                 AssetRef<PropertyTrackGlow>.Parse("0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e"),
             },
-            glow.Curve.Keys.Select(key => key.Value));
+            glow.Curve.Keys.Select(key => key.Value)
+        );
     }
 
     [Theory]
@@ -108,7 +119,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
         var baked = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         Assert.Contains($"'value' expected {count} values", text.Message);
         Assert.Equal(text.Message, baked.Message);
@@ -138,7 +150,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
         var baked = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         Assert.Equal($"timeline TOML: invalid sound asset id '{sound}'", text.Message);
         Assert.Equal(text.Message, baked.Message);
@@ -147,10 +160,14 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Fact]
     public void ColorOutsideTheUnitRange_FailsNamingTheKey()
     {
-        string toml = TimelineAuthoredDocuments.OneKeyframe("Acacia.Engine.Tests.LampTintTrack", "[1.0, 1.5, 0.0, 1.0]");
+        string toml = TimelineAuthoredDocuments.OneKeyframe(
+            "Acacia.Engine.Tests.LampTintTrack",
+            "[1.0, 1.5, 0.0, 1.0]"
+        );
 
         var error = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         Assert.Contains("'value' color components must be within [0, 1]", error.Message);
     }
@@ -164,7 +181,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         Assert.Equal(
             0,
-            DataBridge.ReloadCachedDataAsset(id, TimelineAuthoredDocuments.Bake(TimelineAuthoredDocuments.FullSchema)));
+            DataBridge.ReloadCachedDataAsset(id, TimelineAuthoredDocuments.Bake(TimelineAuthoredDocuments.FullSchema))
+        );
 
         Assert.Same(cached, DataBridge.GetCached(id));
         Assert.NotSame(before, cached.Timeline);
@@ -188,7 +206,9 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
                 if (method.Parent is TypeDeclarationSyntax owner)
                     methods.Add($"{owner.Identifier.Text}.{method.Identifier.Text}");
             }
-            identifiers.UnionWith(root.DescendantNodes().OfType<IdentifierNameSyntax>().Select(name => name.Identifier.Text));
+            identifiers.UnionWith(
+                root.DescendantNodes().OfType<IdentifierNameSyntax>().Select(name => name.Identifier.Text)
+            );
         }
 
         Assert.Contains("TimelineTomlLoader.Load", methods);
@@ -402,11 +422,12 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
         var baked = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         const string expected =
-            "TimelineAsset: track 'track-16', clip 'clip-16' (tracks[0].clips[0]): " +
-            "UiProperty clips were removed. Animate the element in CSS.";
+            "TimelineAsset: track 'track-16', clip 'clip-16' (tracks[0].clips[0]): "
+            + "UiProperty clips were removed. Animate the element in CSS.";
         Assert.Equal(expected, text.Message);
         Assert.Equal(expected, baked.Message);
     }
@@ -431,11 +452,12 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         var text = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(document));
         var baked = Assert.Throws<FormatException>(() =>
-            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml)));
+            DataBridge.CacheDataAsset(AssetId.New(), TimelineAuthoredDocuments.Bake(toml))
+        );
 
         const string expected =
-            "TimelineAsset: track 'track-empty' (tracks[0]): empty track; " +
-            "UiProperty tracks were removed. Animate the element in CSS.";
+            "TimelineAsset: track 'track-empty' (tracks[0]): empty track; "
+            + "UiProperty tracks were removed. Animate the element in CSS.";
         Assert.Equal(expected, text.Message);
         Assert.Equal(expected, baked.Message);
     }
@@ -445,7 +467,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     {
         var customId = new TrackTypeId(60_199);
         var error = Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register("UiProperty", customId, static () => new MethodCallBinder()));
+            TimelineRegistry.Register("UiProperty", customId, static () => new MethodCallBinder())
+        );
         Assert.Contains("retired", error.Message);
     }
 }

@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tweening;
 
 public static partial class TweenTargets
 {
-    public static TweenTarget<T> Component<T>(EntityRef entity, TweenBinding<T> binding) where T : unmanaged
+    public static TweenTarget<T> Component<T>(EntityRef entity, TweenBinding<T> binding)
+        where T : unmanaged
     {
         RequireEntityIdentity(entity);
         binding.Validate();
@@ -13,32 +14,73 @@ public static partial class TweenTargets
     }
 
     public static TweenTarget<float> Axis(TweenTarget<Vector2> target, TweenAxis axis)
-    { TweenErrors.RequireEnum(axis, nameof(axis)); if (axis == TweenAxis.Z) throw TweenErrors.Create(TweenError.TypeMismatch, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    {
+        TweenErrors.RequireEnum(axis, nameof(axis));
+        if (axis == TweenAxis.Z)
+            throw TweenErrors.Create(TweenError.TypeMismatch, nameof(axis));
+        return Channels(target, (byte)(1 << (byte)axis));
+    }
+
     public static TweenTarget<float> Axis(TweenTarget<Vector3> target, TweenAxis axis)
-    { TweenErrors.RequireEnum(axis, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    {
+        TweenErrors.RequireEnum(axis, nameof(axis));
+        return Channels(target, (byte)(1 << (byte)axis));
+    }
+
     public static TweenTarget<float> UniformScale2D(EntityRef entity) => Channels(LocalScale2D(entity), 3);
+
     public static TweenTarget<float> UniformScale3D(EntityRef entity) => Channels(LocalScale3D(entity), 7);
 
-    private static TweenTarget<float> Channels<T>(TweenTarget<T> target, byte mask) where T : unmanaged
+    private static TweenTarget<float> Channels<T>(TweenTarget<T> target, byte mask)
+        where T : unmanaged
     {
-        if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A channel target needs a valid vector source.", nameof(target));
+        if (target.Binding is null)
+            throw TweenErrors.Create(
+                TweenError.MissingBinding,
+                "A channel target needs a valid vector source.",
+                nameof(target)
+            );
         return new(new(default, Source: target.Binding, SourceShape: TweenTypedValue<T>.Shape, Mask: mask));
     }
 
-    public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
-    public static TweenTarget<Vector3> LocalPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalPosition3D);
-    public static TweenTarget<float> LocalRotation2D(EntityRef entity) => Transform<float>(entity, TweenTransformProperty.LocalRotation2D);
-    public static TweenTarget<Quaternion> LocalRotation3D(EntityRef entity) => Transform<Quaternion>(entity, TweenTransformProperty.LocalRotation3D);
-    public static TweenTarget<Vector2> LocalScale2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalScale2D);
-    public static TweenTarget<Vector3> LocalScale3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalScale3D);
-    public static TweenTarget<Vector2> WorldPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.WorldPosition2D);
-    public static TweenTarget<Vector3> WorldPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.WorldPosition3D);
-    public static TweenTarget<float> WorldRotation2D(EntityRef entity) => Transform<float>(entity, TweenTransformProperty.WorldRotation2D);
-    public static TweenTarget<Quaternion> WorldRotation3D(EntityRef entity) => Transform<Quaternion>(entity, TweenTransformProperty.WorldRotation3D);
-    public static TweenTarget<Vector2> WorldScale2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.WorldScale2D);
-    public static TweenTarget<Vector3> WorldScale3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.WorldScale3D);
+    public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) =>
+        Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
 
-    private static TweenTarget<T> Transform<T>(EntityRef entity, TweenTransformProperty property) where T : unmanaged
+    public static TweenTarget<Vector3> LocalPosition3D(EntityRef entity) =>
+        Transform<Vector3>(entity, TweenTransformProperty.LocalPosition3D);
+
+    public static TweenTarget<float> LocalRotation2D(EntityRef entity) =>
+        Transform<float>(entity, TweenTransformProperty.LocalRotation2D);
+
+    public static TweenTarget<Quaternion> LocalRotation3D(EntityRef entity) =>
+        Transform<Quaternion>(entity, TweenTransformProperty.LocalRotation3D);
+
+    public static TweenTarget<Vector2> LocalScale2D(EntityRef entity) =>
+        Transform<Vector2>(entity, TweenTransformProperty.LocalScale2D);
+
+    public static TweenTarget<Vector3> LocalScale3D(EntityRef entity) =>
+        Transform<Vector3>(entity, TweenTransformProperty.LocalScale3D);
+
+    public static TweenTarget<Vector2> WorldPosition2D(EntityRef entity) =>
+        Transform<Vector2>(entity, TweenTransformProperty.WorldPosition2D);
+
+    public static TweenTarget<Vector3> WorldPosition3D(EntityRef entity) =>
+        Transform<Vector3>(entity, TweenTransformProperty.WorldPosition3D);
+
+    public static TweenTarget<float> WorldRotation2D(EntityRef entity) =>
+        Transform<float>(entity, TweenTransformProperty.WorldRotation2D);
+
+    public static TweenTarget<Quaternion> WorldRotation3D(EntityRef entity) =>
+        Transform<Quaternion>(entity, TweenTransformProperty.WorldRotation3D);
+
+    public static TweenTarget<Vector2> WorldScale2D(EntityRef entity) =>
+        Transform<Vector2>(entity, TweenTransformProperty.WorldScale2D);
+
+    public static TweenTarget<Vector3> WorldScale3D(EntityRef entity) =>
+        Transform<Vector3>(entity, TweenTransformProperty.WorldScale3D);
+
+    private static TweenTarget<T> Transform<T>(EntityRef entity, TweenTransformProperty property)
+        where T : unmanaged
     {
         RequireEntityIdentity(entity);
         return new(new(entity, Transform: property));
@@ -50,7 +92,8 @@ public static partial class TweenTargets
             throw TweenErrors.Create(TweenError.MissingBinding, "A target must identify an entity.", nameof(entity));
     }
 
-    private static void RequireRgba<T>() where T : unmanaged
+    private static void RequireRgba<T>()
+        where T : unmanaged
     {
         if (typeof(T) != typeof(Color) && typeof(T) != typeof(Vector4))
             throw TweenErrors.Create(TweenError.TypeMismatch, "An RGBA target requires Color or Vector4.");

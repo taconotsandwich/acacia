@@ -71,12 +71,15 @@ namespace Acacia.Shared
 
                 do
                 {
-                    v1 = Round(v1, ReadU64(data, pos)); pos += 8;
-                    v2 = Round(v2, ReadU64(data, pos)); pos += 8;
-                    v3 = Round(v3, ReadU64(data, pos)); pos += 8;
-                    v4 = Round(v4, ReadU64(data, pos)); pos += 8;
-                }
-                while (pos <= len - 32);
+                    v1 = Round(v1, ReadU64(data, pos));
+                    pos += 8;
+                    v2 = Round(v2, ReadU64(data, pos));
+                    pos += 8;
+                    v3 = Round(v3, ReadU64(data, pos));
+                    pos += 8;
+                    v4 = Round(v4, ReadU64(data, pos));
+                    pos += 8;
+                } while (pos <= len - 32);
 
                 acc = unchecked(Rotl(v1, 1) + Rotl(v2, 7) + Rotl(v3, 12) + Rotl(v4, 18));
                 acc = MergeAcc(acc, v1);
