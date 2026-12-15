@@ -397,7 +397,7 @@ pub fn register() {
     struct Package;
     acacia_scripting_core::requested_assets::register::<Package>(&[
         <acacia_audio_core::clip::AudioClip as acacia_core::Asset>::TYPE_NAME,
-        <acacia_audio_event_model::AudioEventDefinition as acacia_core::Asset>::TYPE_NAME,
+        <acacia_audio_event_model::AudioEvent as acacia_core::Asset>::TYPE_NAME,
         <acacia_audio_mixer::event::snapshot::SnapshotData as acacia_core::Asset>::TYPE_NAME,
         <acacia_audio_spatial::schema::AudioSurfaceMaterial as acacia_core::Asset>::TYPE_NAME,
         <acacia_audio_device::source_graph::SourceGraphDefinition as acacia_core::Asset>::TYPE_NAME,
