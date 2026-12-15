@@ -321,6 +321,9 @@ public class NavMeshBuilderTests
             Assert.Equal(BakeStage.Voxelize, stages[0]);
             Assert.Equal(BakeStage.Complete, stages[^1]);
             builder.RebakeRegion(0u, settings, new Aabb3D(new Vector3(4f, -1f, 4f), new Vector3(12f, 2f, 12f)));
+            Assert.Equal(12, stages.Count);
+            Assert.Equal(BakeStage.Voxelize, stages[6]);
+            Assert.Equal(BakeStage.Complete, stages[^1]);
 
             Task asyncBake = builder.BakeAsync(0u, settings, TestContext.Current.CancellationToken);
             for (int step = 0; step < 200 && !asyncBake.IsCompleted; step++)
@@ -330,7 +333,9 @@ public class NavMeshBuilderTests
                     Thread.Sleep(5);
             }
             Assert.True(asyncBake.IsCompletedSuccessfully, "BakeAsync must complete via ContinuationScheduler");
-            Assert.Equal(12, stages.Count);
+            Assert.Equal(18, stages.Count);
+            Assert.Equal(BakeStage.Voxelize, stages[12]);
+            Assert.Equal(BakeStage.Complete, stages[^1]);
         }
         finally
         {
