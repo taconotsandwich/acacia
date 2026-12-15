@@ -62,6 +62,7 @@ namespace Acacia.Shared
             "Atmosphere" => "acacia.environment.Atmosphere",
             "SkyCubemap" => "acacia.environment.SkyCubemap",
             "VolumetricClouds" => "acacia.environment.VolumetricClouds",
+            "VolumetricFog" => "acacia.environment.VolumetricFog",
             "BoxCollider3D" or "SphereCollider" or "CapsuleCollider3D" or
                 "CylinderCollider" or "ConeCollider" or "MeshCollider" or
                 "HeightfieldCollider" or "Collider3D" =>

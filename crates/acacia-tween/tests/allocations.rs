@@ -2,7 +2,7 @@
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
-use acacia_tween::{Tween, TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
+use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[cfg(feature = "dimension-3d")]
 use outcomes::reported_outcome;
 
@@ -270,7 +270,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
 #[test]
 fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::{TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
+    use acacia_tween::{Tween, TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},

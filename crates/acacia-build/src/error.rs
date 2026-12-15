@@ -126,7 +126,7 @@ pub enum BuildError {
 
     #[cfg(feature = "acacia-persistence")]
     #[error("{0}")]
-    Persistence(#[from] acacia_storage::PersistenceError),
+    Persistence(#[from] acacia_core::PersistenceError),
 
     #[error("{0}")]
     Capture(#[source] Box<acacia_engine_identity::capture::CaptureError>),

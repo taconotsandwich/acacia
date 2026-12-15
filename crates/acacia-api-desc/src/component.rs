@@ -360,6 +360,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Atmosphere", "acacia.environment.Atmosphere"),
     ("SkyCubemap", "acacia.environment.SkyCubemap"),
     ("VolumetricClouds", "acacia.environment.VolumetricClouds"),
+    ("VolumetricFog", "acacia.environment.VolumetricFog"),
     ("BoxCollider3D", "acacia.physics3d.Collider3D"),
     ("SphereCollider", "acacia.physics3d.Collider3D"),
     ("CapsuleCollider3D", "acacia.physics3d.Collider3D"),

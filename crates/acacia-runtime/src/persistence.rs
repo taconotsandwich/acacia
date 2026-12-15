@@ -3,7 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use acacia_app::App;
-use acacia_storage::PersistenceError;
+use acacia_core::PersistenceError;
 
 use crate::RuntimeConfig;
 
@@ -355,7 +355,7 @@ pub use script_seam::{register_script_persistence_seam, script_persistence_seam}
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn persistence_protection_from_config(
     config: &RuntimeConfig,
-) -> Result<Option<acacia_storage::PersistenceProtection>, acacia_storage::PersistenceError> {
+) -> Result<Option<acacia_storage::PersistenceProtection>, PersistenceError> {
     let encryption = config
         .persistence_encryption
         .parse::<acacia_storage::PersistenceEncryption>()?;
