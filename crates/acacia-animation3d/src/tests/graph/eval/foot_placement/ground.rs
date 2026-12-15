@@ -200,7 +200,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn shapecast(
+    fn shape_cast(
         &self,
         _: &QueryShape3D,
         _: Vec3,

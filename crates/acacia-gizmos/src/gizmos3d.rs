@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D, Plane};
+use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -38,17 +38,6 @@ impl Gizmos3D {
         Self {
             recorder: GizmoRecorder::new(false),
         }
-    }
-
-    /// Enable or disable recording into `Gizmos3D`.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.recorder.enabled = enabled;
-    }
-
-    /// Returns `true` when `Gizmos3D` is recording draws.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.recorder.enabled
     }
 
     /// Push `style` onto the stack and restore the previous style when the guard drops.
@@ -270,17 +259,6 @@ impl Gizmos3D {
         self.emit_target(|ctx| draw_3d_primitive::plane(ctx, point, normal, size, color));
     }
 
-    /// Draw a wireframe reference plane patch defined by `plane` (`normal.dot(p) = d`).
-    pub fn plane_from_plane(&mut self, plane: Plane, size: f32, color: Color) {
-        let len_sq = plane.normal.length_squared();
-        let (point, unit_normal) = if len_sq > 1e-12 {
-            (plane.normal * (plane.d / len_sq), plane.normal / len_sq.sqrt())
-        } else {
-            (Vec3::ZERO, Vec3::Y)
-        };
-        self.plane(point, unit_normal, size, color);
-    }
-
     /// Draw a 3D arrow with pyramidal prongs from `start` to `end`.
     pub fn arrow(&mut self, start: Vec3, end: Vec3, head_size: f32, color: Color) {
         self.emit_target(|ctx| tessellate::push_arrow(ctx, start, end, head_size, color));
@@ -329,13 +307,8 @@ impl Gizmos3D {
         self.emit_target(|ctx| tessellate::push_icon(ctx, position, asset_id, size_px, tint));
     }
 
-    /// Record a deferred world-space 3D label at the default 12px font size.
-    pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color) {
-        self.label_sized(position, text, 12.0, color);
-    }
-
     /// Record a deferred world-space 3D label with an explicit pixel font size.
-    pub fn label_sized(&mut self, position: Vec3, text: impl Into<String>, font_size_px: f32, color: Color) {
+    pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color, font_size_px: f32) {
         let text = text.into();
         let font_size_px = font_size_px.max(1.0);
         self.emit_target(|ctx| tessellate::push_label(ctx, position, text, color, font_size_px));
@@ -372,41 +345,8 @@ impl Gizmos3D {
     }
 
     /// Remove all immediate and timed primitives.
-    pub fn clear_all(&mut self) {
+    pub fn clear(&mut self) {
         self.recorder.clear_all();
-    }
-
-    /// Number of active timed primitive buckets.
-    #[must_use]
-    pub fn timed_bucket_count(&self) -> usize {
-        self.recorder.timed_count()
-    }
-
-    /// Number of queued segments (immediate + active timed).
-    #[must_use]
-    pub fn segment_count(&self) -> usize {
-        self.recorder.total_segments()
-    }
-
-    /// Number of queued triangles (immediate + active timed).
-    #[must_use]
-    pub fn triangle_count(&self) -> usize {
-        self.recorder.total_triangles()
-    }
-
-    /// Number of queued markers (immediate + active timed).
-    #[must_use]
-    pub fn marker_count(&self) -> usize {
-        self.recorder.total_markers()
-    }
-
-    /// Returns `true` when no primitives (immediate or timed) are queued.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.recorder.total_segments() == 0
-            && self.recorder.total_triangles() == 0
-            && self.recorder.total_markers() == 0
-            && self.recorder.timed_count() == 0
     }
 }
 

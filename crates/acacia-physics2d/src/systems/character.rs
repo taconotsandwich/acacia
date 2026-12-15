@@ -5,8 +5,8 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
 use acacia_physics_core::{
-    CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, clear_deactivated_controller_state,
-    resolve_character_motion, update_character_controller_state,
+    CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, PhysicsLayerMask,
+    clear_deactivated_controller_state, resolve_character_motion, update_character_controller_state,
 };
 use glam::Vec2;
 
@@ -34,7 +34,7 @@ struct WorldQuery2D<'a>(&'a PhysicsWorld2D);
 impl WorldQuery2D<'_> {
     fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQueryFilter2D {
         PhysicsQueryFilter2D {
-            layers: (layers != u32::MAX).then_some(layers),
+            layers: (layers != u32::MAX).then_some(PhysicsLayerMask::new(layers)),
             ignore,
             ..PhysicsQueryFilter2D::default()
         }
@@ -69,7 +69,7 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
         ignore: Option<Entity>,
     ) -> Option<CharacterHit<Vec2>> {
         self.0
-            .shapecast(
+            .shape_cast(
                 shape_to_query(shape),
                 origin,
                 0.0,

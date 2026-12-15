@@ -64,13 +64,13 @@ fn timed_gizmos_survive_frame_clear_until_expiry() {
         let mut g = g.with_duration(1.0);
         g.line(Vec3::ZERO, Vec3::Y, Color::RED);
     }
-    assert_eq!(g.segment_count(), 2);
+    assert_eq!(g.recorder.total_segments(), 2);
     g.tick_and_clear_immediate(0.6);
-    assert_eq!(g.timed_bucket_count(), 1);
-    assert_eq!(g.segment_count(), 1);
+    assert_eq!(g.recorder.timed_count(), 1);
+    assert_eq!(g.recorder.total_segments(), 1);
     g.tick_and_clear_immediate(0.5);
-    assert_eq!(g.timed_bucket_count(), 0);
-    assert_eq!(g.segment_count(), 0);
+    assert_eq!(g.recorder.timed_count(), 0);
+    assert_eq!(g.recorder.total_segments(), 0);
 }
 
 #[test]
@@ -122,10 +122,10 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     g3.bezier(Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Z, 8, Color::WHITE);
     g3.marker(Vec3::ZERO, 12.0, GizmoMarkerShape::Diamond, Color::RED);
     g3.icon(Vec3::Y, AssetId::from_stable_name("test://icon"), 24.0, Color::WHITE);
-    g3.label(Vec3::Y, "probe", Color::WHITE);
-    assert!(g3.segment_count() > 50);
-    assert!(g3.triangle_count() > 100);
-    assert_eq!(g3.marker_count(), 1);
+    g3.label(Vec3::Y, "probe", Color::WHITE, 12.0);
+    assert!(g3.recorder.total_segments() > 50);
+    assert!(g3.recorder.total_triangles() > 100);
+    assert_eq!(g3.recorder.total_markers(), 1);
 
     let mut asset2 = GizmoAsset2D::new();
     asset2.rect(Vec2::ZERO, Vec2::splat(2.0), 0.0, Color::GREEN);
@@ -134,29 +134,28 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     g2.annulus(Vec2::ZERO, 1.0, 2.0, 0.0, 1.5, Color::WHITE);
     g2.capsule(Vec2::ZERO, 0.5, 1.0, 0.0, Color::CYAN);
     g2.axes(NodePose2D::IDENTITY, 1.0);
-    assert!(g2.segment_count() > 10);
-    assert!(g2.triangle_count() > 8);
+    assert!(g2.recorder.total_segments() > 10);
+    assert!(g2.recorder.total_triangles() > 8);
     let _ = Plane::new(Vec3::Y, 0.0);
 }
 
 #[test]
 fn asset_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
     let mut asset = GizmoAsset2D::new();
-    asset.set_style(GizmoStyle::default().with_line_width(7.0));
-    asset.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    {
+        let mut s = asset.with_style(GizmoStyle::default().with_line_width(7.0));
+        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    }
     assert_eq!(asset.batch.segments.len(), 1);
     assert_eq!(asset.batch.segments[0].width_px, 7.0);
 
     let mut g2 = Gizmos2D::new();
-    assert!(g2.is_enabled());
-    g2.set_enabled(false);
-    assert!(!g2.is_enabled());
     assert!(!g2.pop_style());
 
     let mut g3 = Gizmos3D::new();
     assert!(!g3.pop_style());
     g3.cross(Vec3::ZERO, 2.0, Color::WHITE);
-    assert_eq!(g3.segment_count(), 3);
+    assert_eq!(g3.recorder.total_segments(), 3);
 }
 
 #[test]
@@ -193,7 +192,7 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
 
     let mut arc_gizmos = Gizmos3D::new();
     arc_gizmos.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
-    assert!(arc_gizmos.segment_count() > 4);
+    assert!(arc_gizmos.recorder.total_segments() > 4);
 
     let mut ann_gizmos = Gizmos2D::new();
     ann_gizmos.annulus(Vec2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
@@ -204,7 +203,7 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
 
     let mut cyl_gizmos = Gizmos3D::new();
     cyl_gizmos.cylinder(NodePose3D::IDENTITY, 1.0, 2.0, Color::WHITE);
-    assert!(cyl_gizmos.segment_count() >= 12);
+    assert!(cyl_gizmos.recorder.total_segments() >= 12);
 
     let mut bez_gizmos = Gizmos3D::new();
     bez_gizmos.bezier(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::new(10.0, 0.0, 0.0), 4, Color::WHITE);
@@ -227,20 +226,20 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
 #[test]
 fn gizmos_2d_is_empty_reflects_every_primitive_and_timed_bucket() {
     let mut g = Gizmos2D::new();
-    assert!(g.is_empty());
+    assert!(g.recorder.is_empty());
 
     g.line(Vec2::ZERO, Vec2::X, Color::WHITE);
-    assert!(!g.is_empty());
-    g.clear_all();
-    assert!(g.is_empty());
+    assert!(!g.recorder.is_empty());
+    g.clear();
+    assert!(g.recorder.is_empty());
 
     g.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, Color::WHITE);
-    assert!(!g.is_empty());
-    g.clear_all();
+    assert!(!g.recorder.is_empty());
+    g.clear();
 
     g.marker(Vec2::ZERO, 8.0, GizmoMarkerShape::Dot, Color::WHITE);
-    assert!(!g.is_empty());
-    g.clear_all();
+    assert!(!g.recorder.is_empty());
+    g.clear();
 
     {
         let mut timed = g.with_duration(1.0);
@@ -251,9 +250,9 @@ fn gizmos_2d_is_empty_reflects_every_primitive_and_timed_bucket() {
             Color::WHITE,
         );
     }
-    assert!(!g.is_empty());
-    g.clear_all();
-    assert!(g.is_empty());
+    assert!(!g.recorder.is_empty());
+    g.clear();
+    assert!(g.recorder.is_empty());
 }
 
 #[test]
@@ -277,7 +276,7 @@ fn gizmos_3d_circle_and_circle_filled_tessellate_in_normal_plane() {
 
     let mut filled = Gizmos3D::new();
     filled.circle_filled(Vec3::ZERO, Vec3::Z, 1.0, Color::RED);
-    assert_eq!(filled.triangle_count(), 24);
+    assert_eq!(filled.recorder.total_triangles(), 24);
 }
 
 #[test]
@@ -344,11 +343,11 @@ fn tick_cap_places_symmetric_perpendicular_endpoints() {
 fn arc_and_circle_tessellation_step_count_scales_with_sweep() {
     let mut arc_g = Gizmos3D::new();
     arc_g.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
-    assert_eq!(arc_g.segment_count(), 12);
+    assert_eq!(arc_g.recorder.total_segments(), 12);
 
     let mut circ_g = Gizmos3D::new();
     circ_g.circle(Vec3::ZERO, Vec3::Y, 1.0, Color::WHITE);
-    assert_eq!(circ_g.segment_count(), 24);
+    assert_eq!(circ_g.recorder.total_segments(), 24);
 }
 
 #[test]
@@ -558,8 +557,8 @@ fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     assert_eq!(icon_batch.icons.len(), 1);
 
     let label_batch = assert_matches_immediate(
-        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
-        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
+        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
+        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
     );
     assert_eq!(label_batch.labels.len(), 1);
     assert_eq!(label_batch.labels[0].text, "retained-label");
@@ -678,8 +677,8 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
         s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
-        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     let mut expected = GizmoPrimitiveBatch::default();
@@ -700,8 +699,8 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
         s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
-        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     assert_eq!(asset.batch, expected);
@@ -711,11 +710,11 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
 }
 
 #[test]
-fn gizmo_asset_3d_label_sized_applies_and_clamps_font_size() {
+fn gizmo_asset_3d_label_applies_and_clamps_font_size() {
     let mut asset = GizmoAsset3D::new();
-    asset.label(Vec3::ZERO, "default", Color::WHITE);
-    asset.label_sized(Vec3::X, "large", 24.0, Color::YELLOW);
-    asset.label_sized(Vec3::Y, "tiny", 0.25, Color::RED);
+    asset.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
+    asset.label(Vec3::X, "large", Color::YELLOW, 24.0);
+    asset.label(Vec3::Y, "tiny", Color::RED, 0.25);
 
     assert_eq!(asset.batch.labels.len(), 3);
     assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
@@ -750,23 +749,4 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
     assert_eq!(out3.segments.len(), 2);
     assert_eq!(unpack_join(out3.segments[0].style_flags), GizmoLineJoin::Bevel);
     assert_eq!(unpack_join(out3.segments[1].style_flags), GizmoLineJoin::Miter);
-}
-
-#[test]
-fn gizmos_3d_plane_from_plane_matches_point_normal_plane() {
-    let mut expected = Gizmos3D::new();
-    expected.plane(Vec3::new(0.0, 3.0, 0.0), Vec3::Y, 4.0, Color::CYAN);
-    expected.plane(Vec3::ZERO, Vec3::Y, 2.0, Color::RED);
-
-    let mut actual = Gizmos3D::new();
-    // Unnormalized normal (0, 2, 0) with d = 6 represents y = 3.
-    actual.plane_from_plane(Plane::new(Vec3::new(0.0, 2.0, 0.0), 6.0), 4.0, Color::CYAN);
-    // Degenerate zero normal falls back to origin + +Y normal.
-    actual.plane_from_plane(Plane::new(Vec3::ZERO, 5.0), 2.0, Color::RED);
-
-    let mut expected_batch = GizmoPrimitiveBatch::default();
-    let mut actual_batch = GizmoPrimitiveBatch::default();
-    expected.collect_into(&GizmoConfigStore::new(), &mut expected_batch);
-    actual.collect_into(&GizmoConfigStore::new(), &mut actual_batch);
-    assert_eq!(actual_batch, expected_batch);
 }

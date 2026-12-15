@@ -36,7 +36,6 @@ pub trait GizmoScopeTarget3D {
 /// Shared internal state backing [`crate::Gizmos2D`] and [`crate::Gizmos3D`].
 #[derive(Clone, Debug)]
 pub(crate) struct GizmoRecorder {
-    pub(crate) enabled: bool,
     pub(crate) is_2d: bool,
     pub(crate) style_stack: Vec<GizmoStyle>,
     pub(crate) matrix_stack: Vec<Mat4>,
@@ -54,7 +53,6 @@ pub(crate) struct TimedBucket {
 impl GizmoRecorder {
     pub(crate) fn new(is_2d: bool) -> Self {
         Self {
-            enabled: true,
             is_2d,
             style_stack: vec![GizmoStyle::DEFAULT],
             matrix_stack: vec![Mat4::IDENTITY],
@@ -114,9 +112,6 @@ impl GizmoRecorder {
     where
         F: FnOnce(&mut GizmoPrimitiveBatch, GizmoStyle, Mat4, bool),
     {
-        if !self.enabled {
-            return;
-        }
         let style = self.current_style();
         let matrix = self.current_matrix();
         let is_2d = self.is_2d;
@@ -144,7 +139,7 @@ impl GizmoRecorder {
     }
 
     pub(crate) fn collect_into(&self, config: &GizmoConfigStore, out: &mut GizmoPrimitiveBatch) {
-        if !self.enabled || !config.is_enabled() {
+        if !config.is_enabled() {
             return;
         }
         for (group, batch) in &self.immediate.by_group {
@@ -185,26 +180,38 @@ impl GizmoRecorder {
         self.timed.retain(|entry| entry.remaining_secs > 0.0);
     }
 
+    #[cfg(test)]
     pub(crate) fn timed_count(&self) -> usize {
         self.timed.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn total_segments(&self) -> usize {
         let imm: usize = self.immediate.by_group.iter().map(|(_, b)| b.segments.len()).sum();
         let timed: usize = self.timed.iter().map(|t| t.batch.segments.len()).sum();
         imm + timed
     }
 
+    #[cfg(test)]
     pub(crate) fn total_triangles(&self) -> usize {
         let imm: usize = self.immediate.by_group.iter().map(|(_, b)| b.triangles.len()).sum();
         let timed: usize = self.timed.iter().map(|t| t.batch.triangles.len()).sum();
         imm + timed
     }
 
+    #[cfg(test)]
     pub(crate) fn total_markers(&self) -> usize {
         let imm: usize = self.immediate.by_group.iter().map(|(_, b)| b.markers.len()).sum();
         let timed: usize = self.timed.iter().map(|t| t.batch.markers.len()).sum();
         imm + timed
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.total_segments() == 0
+            && self.total_triangles() == 0
+            && self.total_markers() == 0
+            && self.timed_count() == 0
     }
 }
 

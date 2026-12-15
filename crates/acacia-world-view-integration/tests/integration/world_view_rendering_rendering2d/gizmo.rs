@@ -79,10 +79,12 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let on_ring = (origin_x + reach, origin_y - reach);
 
     r.update_gizmo();
-    assert!(
-        r.app.world.resource::<Gizmos2D>().segment_count() > 0,
-        "the rotate tool emits GPU ring segments"
-    );
+    let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
+    r.app
+        .world
+        .resource::<Gizmos2D>()
+        .collect_into(&acacia_gizmos::GizmoConfigStore::new(), &mut batch);
+    assert!(!batch.segments.is_empty(), "the rotate tool emits GPU ring segments");
 
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
     let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));

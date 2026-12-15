@@ -170,7 +170,42 @@ public class PhysicsApiTests
             nameof(Physics3D.CheckCapsule),
             typeof(bool),
             typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapCapsule),
+            typeof(PhysicsOverlap3D[]),
             typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapCapsule),
+            typeof(int),
+            typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Span<PhysicsOverlap3D>),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.CapsuleCast),
+            typeof(bool),
+            typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(Vector3),
+            typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
             typeof(PhysicsQueryFilter3D));
 
@@ -205,6 +240,18 @@ public class PhysicsApiTests
             typeof(Quaternion),
             typeof(float),
             typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.ShapeCast),
+            typeof(bool),
+            typeof(QueryShape3D),
+            typeof(Vector3),
+            typeof(Quaternion),
+            typeof(Vector3),
+            typeof(PhysicsHit3D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter3D));
     }
 
     [Fact]
@@ -220,6 +267,54 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Box(new Vector3(1f, 0f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(-0.1f, 0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(0.5f, 0f));
+    }
+
+    [Fact]
+    public void QueryShape2D_Validates_Dimensions_And_Equality()
+    {
+        Assert.Equal(QueryShape2D.Circle(0.5f), QueryShape2D.Circle(0.5f));
+        Assert.NotEqual(QueryShape2D.Circle(0.5f), QueryShape2D.Circle(1.0f));
+        Assert.Equal(QueryShape2D.Box(Vector2.One), QueryShape2D.Box(Vector2.One));
+        Assert.Equal(QueryShape2D.Capsule(0.5f, 0.25f), QueryShape2D.Capsule(0.5f, 0.25f));
+        Assert.NotEqual(QueryShape2D.Circle(0.5f), QueryShape2D.Box(Vector2.One));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Circle(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Box(new Vector2(1f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Capsule(-0.1f, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape2D.Capsule(0.5f, 0f));
+    }
+
+    [Fact]
+    public void Physics2D_CircleCast_Overloads_Omit_Angle()
+    {
+        var overloads = typeof(Physics2D)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => method.Name == nameof(Physics2D.CircleCast))
+            .ToArray();
+        Assert.Equal(2, overloads.Length);
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CircleCast),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CircleCast),
+            typeof(bool),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
     }
 
     [Fact]
@@ -282,6 +377,52 @@ public class PhysicsApiTests
             nameof(Physics2D.CheckPoint),
             typeof(bool),
             typeof(Vector2),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.ShapeCast),
+            typeof(bool),
+            typeof(QueryShape2D),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.ShapeCast),
+            typeof(bool),
+            typeof(uint),
+            typeof(QueryShape2D),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Depenetration),
+            typeof(Vector2),
+            typeof(QueryShape2D),
+            typeof(Vector2),
+            typeof(float),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Depenetration),
+            typeof(Vector2),
+            typeof(uint),
+            typeof(QueryShape2D),
+            typeof(Vector2),
+            typeof(float),
+            typeof(float),
             typeof(PhysicsQueryFilter2D));
     }
 

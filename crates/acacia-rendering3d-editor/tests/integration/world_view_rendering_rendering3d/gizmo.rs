@@ -1,5 +1,5 @@
 use acacia_core::GizmoTool;
-use acacia_gizmos::{GizmoAxis, GizmoRenderFrame, Gizmos3D};
+use acacia_gizmos::{GizmoAxis, GizmoConfigStore, GizmoPrimitiveBatch, GizmoRenderFrame, Gizmos3D};
 use acacia_mesh::cube_mesh;
 use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -19,12 +19,21 @@ use glam::Vec3;
 
 use super::overlays;
 
+fn gizmos_3d_is_empty(r: &ViewportRenderer) -> bool {
+    let mut batch = GizmoPrimitiveBatch::default();
+    r.app
+        .world
+        .resource::<Gizmos3D>()
+        .collect_into(&GizmoConfigStore::new(), &mut batch);
+    batch.is_empty()
+}
+
 #[test]
 fn gizmo_hidden_until_selection_then_follows_the_node() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.update_gizmo();
-    assert!(r.app.world.resource::<Gizmos3D>().is_empty());
+    assert!(gizmos_3d_is_empty(&r));
 
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
     r.set_selection(&["n".to_string()]);
@@ -57,7 +66,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
 
     r.update_gizmo();
     assert!(
-        r.app.world.resource::<Gizmos3D>().is_empty(),
+        gizmos_3d_is_empty(&r),
         "the gizmo must not draw for a transform-less general node"
     );
     assert_eq!(
@@ -85,7 +94,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     // Move tool (default): gizmo shows and the X handle is grabbable.
     r.update_gizmo();
     assert!(r.gizmo_visible);
-    assert!(!r.app.world.resource::<Gizmos3D>().is_empty());
+    assert!(!gizmos_3d_is_empty(&r));
 
     // Select tool: gizmo hides even with a live selection, and a grab where
     // the X handle was now misses (so the click falls through to picking).
@@ -93,7 +102,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     r.set_gizmo_visible(false);
     r.update_gizmo();
     assert!(!r.gizmo_visible);
-    assert!(r.app.world.resource::<Gizmos3D>().is_empty());
+    assert!(gizmos_3d_is_empty(&r));
     assert!(
         !r.try_begin_gizmo_drag(128.0, 128.0, identity_transform()),
         "Select tool must not start a gizmo drag"

@@ -12,10 +12,13 @@ use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_physics2d_ffi::ffi_types::{
-    FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D, FfiRaycastHit2DFfi as FfiRaycastHit2D,
+    FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D, FfiQueryShape2DFfi as FfiQueryShape2D,
+    FfiRaycastHit2DFfi as FfiRaycastHit2D,
 };
 use acacia_physics2d_ffi::gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
-use acacia_physics2d_ffi::queries::{acacia_physics2d_point_inside, acacia_physics2d_raycast};
+use acacia_physics2d_ffi::queries::{
+    acacia_physics2d_depenetration, acacia_physics2d_point_inside, acacia_physics2d_raycast, acacia_physics2d_shapecast,
+};
 use acacia_physics2d_rapier::RapierBackend2D;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
@@ -111,6 +114,124 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
             unsafe { acacia_physics2d_point_inside(0, FfiVec2 { x: 7.0, y: 0.0 }, query, buf.as_mut_ptr(), 4) };
         assert_eq!(trigger_count, 1);
         assert_eq!(Entity::from(buf[0]), trigger);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
+    let mut world = setup_world();
+    let wall = Entity::new(20, 1);
+    {
+        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let pw = worlds.get_or_default(WorldId2D(0));
+        let static_rb = Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        };
+        pw.sync_entity(
+            wall,
+            &static_rb,
+            Vec2::new(5.0, 0.0),
+            0.0,
+            Some(&Collider2D::rect(Vec2::new(1.0, 2.0))),
+            None,
+        );
+        pw.step(1.0 / 60.0);
+    }
+
+    enter_world(&mut world, |_| {
+        let query = FfiPhysicsQuery2D {
+            layer_mask: u32::MAX,
+            trigger_mode: 1,
+            has_ignore: 0,
+            reserved0: 0,
+            reserved1: 0,
+            ignore_entity: 0,
+        };
+        let circle = FfiQueryShape2D {
+            kind: 0,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.0,
+        };
+        let bx = FfiQueryShape2D {
+            kind: 1,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.5,
+        };
+        let capsule = FfiQueryShape2D {
+            kind: 2,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.25,
+        };
+
+        for shape in [circle, bx, capsule] {
+            let mut hit = FfiRaycastHit2D {
+                point: Vec2::ZERO,
+                normal: Vec2::ZERO,
+                distance: 0.0,
+                _padding: 0,
+                entity: 0,
+            };
+            let did_hit = acacia_physics2d_shapecast(
+                0,
+                shape,
+                FfiVec2 { x: 0.0, y: 0.0 },
+                0.0,
+                FfiVec2 { x: 1.0, y: 0.0 },
+                10.0,
+                query,
+                Out::from(&mut hit),
+            );
+            assert_eq!(did_hit, FfiBool::TRUE);
+            assert_eq!(Entity::from(FfiEntity(hit.entity)), wall);
+
+            let mut push = FfiVec2 { x: 0.0, y: 0.0 };
+            assert_eq!(
+                acacia_physics2d_depenetration(
+                    0,
+                    shape,
+                    FfiVec2 { x: 4.5, y: 0.0 },
+                    0.0,
+                    0.01,
+                    query,
+                    Out::from(&mut push),
+                ),
+                StatusCode::Ok
+            );
+            assert!(push.x < -0.5, "expected negative X depenetration push, got {push:?}");
+        }
+
+        let bad_shape = FfiQueryShape2D {
+            kind: 9,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.5,
+        };
+        let mut push = FfiVec2 { x: 0.0, y: 0.0 };
+        assert_eq!(
+            acacia_physics2d_depenetration(
+                0,
+                bad_shape,
+                FfiVec2 { x: 4.5, y: 0.0 },
+                0.0,
+                0.01,
+                query,
+                Out::from(&mut push),
+            ),
+            StatusCode::InvalidArgument
+        );
     })
     .expect("no world is bound");
 }

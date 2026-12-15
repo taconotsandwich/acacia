@@ -45,9 +45,9 @@ use extended_colliders::{
 use gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
 use joints::{acacia_joint2d_get, acacia_joint2d_remove, acacia_joint2d_set};
 use queries::{
-    acacia_physics2d_boxcast, acacia_physics2d_circlecast, acacia_physics2d_overlap_box,
-    acacia_physics2d_overlap_circle, acacia_physics2d_point_inside, acacia_physics2d_raycast,
-    acacia_physics2d_raycast_all,
+    acacia_physics2d_boxcast, acacia_physics2d_circlecast, acacia_physics2d_depenetration,
+    acacia_physics2d_overlap_box, acacia_physics2d_overlap_circle, acacia_physics2d_point_inside,
+    acacia_physics2d_raycast, acacia_physics2d_raycast_all, acacia_physics2d_shapecast,
 };
 use rigidbody::{
     acacia_rigidbody2d_add_force, acacia_rigidbody2d_add_force_at_point, acacia_rigidbody2d_add_impulse,
@@ -85,6 +85,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_joint2d_set,
         acacia_physics2d_boxcast,
         acacia_physics2d_circlecast,
+        acacia_physics2d_depenetration,
         acacia_physics2d_get_gravity,
         acacia_physics2d_overlap_box,
         acacia_physics2d_overlap_circle,
@@ -92,6 +93,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_physics2d_raycast,
         acacia_physics2d_raycast_all,
         acacia_physics2d_set_gravity,
+        acacia_physics2d_shapecast,
         acacia_physics2d_test_world_register_components,
         acacia_polygon_collider_get_vertex_count,
         acacia_polygon_collider_get_vertices,

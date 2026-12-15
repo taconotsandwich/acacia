@@ -88,6 +88,17 @@ pub struct FfiRaycastHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiQueryShape2DFfi {
+    pub kind: u8,
+    pub pad0: u8,
+    pub pad1: u8,
+    pub pad2: u8,
+    pub a: f32,
+    pub b: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBVec2 {
     pub x: u8,
     pub y: u8,

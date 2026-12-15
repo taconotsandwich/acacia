@@ -196,6 +196,15 @@ impl<'a> GizmoCommandDecoder<'a> {
                 let (origin, rot, size) = (self.read_vec2()?, self.read_f32()?, self.read_f32()?);
                 gizmos.axes(NodePose2D::new(origin, rot, Vec2::ONE), size);
             }
+            GizmoOpcode::Triangle2D => {
+                let (a, b, c, color) = (
+                    self.read_vec2()?,
+                    self.read_vec2()?,
+                    self.read_vec2()?,
+                    self.read_color()?,
+                );
+                gizmos.triangle(a, b, c, color);
+            }
             GizmoOpcode::Icon => {
                 let (pos, asset_id, size_px, tint) = (
                     self.read_vec3()?,
@@ -207,7 +216,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label_sized(pos.truncate(), text, font, c);
+                gizmos.label(pos.truncate(), text, c, font);
             }
             _ => return Ok(false),
         }
@@ -374,6 +383,15 @@ impl<'a> GizmoCommandDecoder<'a> {
                     gizmos.wire_mesh(&verts, &indices, c);
                 }
             }
+            GizmoOpcode::Triangle3D => {
+                let (a, b, c, color) = (
+                    self.read_vec3()?,
+                    self.read_vec3()?,
+                    self.read_vec3()?,
+                    self.read_color()?,
+                );
+                gizmos.triangle(a, b, c, color);
+            }
             _ => return Ok(false),
         }
         Ok(true)
@@ -421,7 +439,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label_sized(pos, text, font, c);
+                gizmos.label(pos, text, c, font);
             }
             _ => return Ok(false),
         }

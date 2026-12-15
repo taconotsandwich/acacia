@@ -154,7 +154,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     -> Vec<PhysicsHit2D>;
 
     /// Cast a shape and return the first hit.
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: QueryShape2D,
         origin: Vec2,

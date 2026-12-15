@@ -168,7 +168,7 @@ fn shapecast_circle_finds_first_obstacle() {
     app.world.insert(e, global(Vec2::new(3.0, 0.0)));
     app.update();
 
-    let hit = app.physics_2d_shapecast(
+    let hit = app.physics_2d_shape_cast(
         WorldId2D(0),
         QueryShape2D::Circle { radius: 0.5 },
         Vec2::ZERO,
@@ -369,7 +369,7 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
     assert_eq!(all_hits[0].entity, sensor);
 
     let shape_hit = app
-        .physics_2d_shapecast(
+        .physics_2d_shape_cast(
             WorldId2D(0),
             QueryShape2D::Circle { radius: 0.25 },
             Vec2::ZERO,
@@ -545,7 +545,7 @@ fn query_layer_filter_excludes_wrong_layer() {
             Vec2::X,
             100.0,
             PhysicsQueryFilter2D {
-                layers: Some(0b100),
+                layers: Some(acacia_physics2d::PhysicsLayerMask::new(0b100)),
                 ..Default::default()
             },
         )

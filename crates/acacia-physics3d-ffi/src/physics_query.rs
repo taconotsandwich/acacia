@@ -1,11 +1,11 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D};
+use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D, PhysicsLayerMask};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
@@ -32,15 +32,24 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
-        Some(query.layer_mask)
+        Some(PhysicsLayerMask::new(query.layer_mask))
+    };
+    let trigger_mode = match trigger_mode_from_ffi(query.trigger_mode)? {
+        QueryTriggerMode3D::UseGlobal => {
+            if queries_hit_triggers {
+                QueryTriggerMode3D::Collide
+            } else {
+                QueryTriggerMode3D::Ignore
+            }
+        }
+        mode => mode,
     };
     Ok(PhysicsQueryFilter3D {
         layers,
-        trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
+        trigger_mode,
         hit_backfaces: query.hit_backfaces != 0,
         ignore: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
-    }
-    .resolve_global_triggers(queries_hit_triggers))
+    })
 }
 
 impl From<PhysicsHit3D> for FfiRaycastHitFfi {
@@ -52,20 +61,6 @@ impl From<PhysicsHit3D> for FfiRaycastHitFfi {
             entity: FfiEntity::from(hit.entity).0,
         }
     }
-}
-
-fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
-    let a: Vec3 = point_a.into();
-    let b: Vec3 = point_b.into();
-    let axis = b - a;
-    let length = axis.length();
-    let rotation = if length > 1e-6 {
-        Quat::from_rotation_arc(Vec3::Y, axis / length)
-    } else {
-        Quat::IDENTITY
-    };
-
-    ((a + b) * 0.5, length * 0.5, rotation)
 }
 
 /// Get the current physics gravity vector.
@@ -114,7 +109,9 @@ mod raycast;
 pub use raycast::{acacia_physics3d_raycast, acacia_physics3d_raycast_all};
 
 mod shapecast;
-pub use shapecast::{acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_spherecast};
+pub use shapecast::{
+    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_shapecast, acacia_physics3d_spherecast,
+};
 
 mod overlap;
 pub use overlap::{

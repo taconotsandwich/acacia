@@ -29,8 +29,8 @@ fn plugin_collects_and_advances_frames() {
         // PostRender clears both immediate collectors and the frame output buffer at end of tick.
         let g3 = app.world.get_resource::<Gizmos3D>().expect("Gizmos3D");
         let g2 = app.world.get_resource::<Gizmos2D>().expect("Gizmos2D");
-        assert_eq!(g3.segment_count(), 0);
-        assert_eq!(g2.segment_count(), 0);
+        assert_eq!(g3.recorder.total_segments(), 0);
+        assert_eq!(g2.recorder.total_segments(), 0);
         let frame = app.world.get_resource::<GizmoRenderFrame>().expect("GizmoRenderFrame");
         assert!(frame.is_empty());
     }

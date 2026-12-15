@@ -1,4 +1,4 @@
-use acacia_physics2d::{PhysicsQueryFilter2D, PhysicsWorld2D, QueryTriggerMode2D};
+use acacia_physics2d::{PhysicsLayerMask, PhysicsQueryFilter2D, PhysicsWorld2D, QueryTriggerMode2D};
 use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
 use glam::Vec3;
 
@@ -19,7 +19,7 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
             delta / max_distance,
             max_distance,
             PhysicsQueryFilter2D {
-                layers: Some(layers),
+                layers: Some(PhysicsLayerMask::new(layers)),
                 trigger_mode: QueryTriggerMode2D::Collide,
                 ignore: None,
             },

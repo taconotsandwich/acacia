@@ -1872,7 +1872,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_error_get_last();
         fn acacia_events_drain();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos2d_clear();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos2d_submit_batch();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos3d_clear();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos3d_submit_batch();
         #[cfg(feature = "acacia-rendering")]
@@ -2770,6 +2774,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_circlecast();
         #[cfg(feature = "acacia-physics2d")]
+        fn acacia_physics2d_depenetration();
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_get_gravity();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_overlap_box();
@@ -2783,6 +2789,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics2d_raycast_all();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_set_gravity();
+        #[cfg(feature = "acacia-physics2d")]
+        fn acacia_physics2d_shapecast();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics2d_test_world_register_components();
         #[cfg(feature = "acacia-physics3d")]
@@ -2807,6 +2815,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics3d_raycast_all();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics3d_set_gravity();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_shapecast();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics3d_spherecast();
         #[cfg(feature = "acacia-physics3d")]
@@ -5708,7 +5718,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_error_get_last as *const () as usize);
     black_box(acacia_events_drain as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos2d_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos2d_submit_batch as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos3d_clear as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos3d_submit_batch as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -6606,6 +6620,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_circlecast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
+    black_box(acacia_physics2d_depenetration as *const () as usize);
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_get_gravity as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_overlap_box as *const () as usize);
@@ -6619,6 +6635,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics2d_raycast_all as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_set_gravity as *const () as usize);
+    #[cfg(feature = "acacia-physics2d")]
+    black_box(acacia_physics2d_shapecast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics2d_test_world_register_components as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
@@ -6643,6 +6661,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics3d_raycast_all as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics3d_set_gravity as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_shapecast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics3d_spherecast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

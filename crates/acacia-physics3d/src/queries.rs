@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_physics_core::PhysicsLayerMask;
 use glam::Vec3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -13,30 +14,10 @@ pub enum QueryTriggerMode3D {
 /// Filter for 3D physics queries. `None` for `layers` means all layers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PhysicsQueryFilter3D {
-    pub layers: Option<u32>,
+    pub layers: Option<PhysicsLayerMask>,
     pub trigger_mode: QueryTriggerMode3D,
     pub hit_backfaces: bool,
     pub ignore: Option<Entity>,
-}
-
-impl PhysicsQueryFilter3D {
-    pub fn from_layer_mask(layer_mask: u32) -> Self {
-        Self {
-            layers: Some(layer_mask),
-            ..Self::default()
-        }
-    }
-
-    pub fn resolve_global_triggers(mut self, queries_hit_triggers: bool) -> Self {
-        if self.trigger_mode == QueryTriggerMode3D::UseGlobal {
-            self.trigger_mode = if queries_hit_triggers {
-                QueryTriggerMode3D::Collide
-            } else {
-                QueryTriggerMode3D::Ignore
-            };
-        }
-        self
-    }
 }
 
 /// Result of a spatial query (raycast, shapecast, etc.).

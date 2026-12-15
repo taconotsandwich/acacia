@@ -94,10 +94,12 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     r.set_selection(&["sprite".to_string()]);
     r.configure_editor_camera_2d();
     r.update_gizmo();
-    assert!(
-        !r.app.world.resource::<acacia_gizmos::Gizmos2D>().is_empty(),
-        "2D selected node should emit GPU gizmo primitives"
-    );
+    let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
+    r.app
+        .world
+        .resource::<acacia_gizmos::Gizmos2D>()
+        .collect_into(&acacia_gizmos::GizmoConfigStore::new(), &mut batch);
+    assert!(!batch.is_empty(), "2D selected node should emit GPU gizmo primitives");
 
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
     let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));

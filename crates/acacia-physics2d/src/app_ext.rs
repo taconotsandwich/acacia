@@ -78,7 +78,7 @@ pub trait AppQueriesExt2D {
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D>;
 
-    fn physics_2d_shapecast(
+    fn physics_2d_shape_cast(
         &self,
         world: WorldId2D,
         shape: QueryShape2D,
@@ -143,7 +143,7 @@ impl AppQueriesExt2D for acacia_app::App {
         }
     }
 
-    fn physics_2d_shapecast(
+    fn physics_2d_shape_cast(
         &self,
         world: WorldId2D,
         shape: QueryShape2D,
@@ -155,7 +155,7 @@ impl AppQueriesExt2D for acacia_app::App {
     ) -> Option<PhysicsHit2D> {
         let worlds = self.world.resource::<PhysicsWorlds2D>();
         let w = worlds.get(world)?;
-        w.shapecast(shape, origin, angle, dir, max_distance, query)
+        w.shape_cast(shape, origin, angle, dir, max_distance, query)
     }
 
     fn physics_2d_overlap_circle(

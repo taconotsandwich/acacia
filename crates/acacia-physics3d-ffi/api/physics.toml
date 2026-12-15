@@ -126,15 +126,16 @@ doc = "Cast a box and return the closest hit."
 name = "acacia_physics3d_capsulecast"
 returns = "bool"
 params = [
-    { name = "point_a", type = "Vec3" },
-    { name = "point_b", type = "Vec3" },
+    { name = "center", type = "Vec3" },
+    { name = "half_height", type = "f32" },
     { name = "radius", type = "f32" },
+    { name = "rotation", type = "Quat" },
     { name = "direction", type = "Vec3" },
     { name = "max_dist", type = "f32" },
     { name = "query", type = "PhysicsQueryFfi" },
     { name = "out_hit", type = "*mut RaycastHitFfi" },
 ]
-doc = "Cast a capsule defined by two points and a radius, and return the closest hit."
+doc = "Cast a rotated capsule and return the closest hit."
 
 [[functions]]
 name = "acacia_physics3d_overlap_box"
@@ -153,14 +154,15 @@ doc = "Find all entities overlapping a box. Returns the number found."
 name = "acacia_physics3d_overlap_capsule"
 returns = "i32"
 params = [
-    { name = "point_a", type = "Vec3" },
-    { name = "point_b", type = "Vec3" },
+    { name = "center", type = "Vec3" },
+    { name = "half_height", type = "f32" },
     { name = "radius", type = "f32" },
+    { name = "rotation", type = "Quat" },
     { name = "query", type = "PhysicsQueryFfi" },
     { name = "out_buf", type = "*mut Entity" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Find all entities overlapping a capsule defined by two points and radius. Returns the number found."
+doc = "Find all entities overlapping a rotated capsule. Returns the number found."
 
 [[functions]]
 name = "acacia_physics3d_point_inside"
@@ -185,3 +187,17 @@ params = [
     { name = "out_push", type = "*mut Vec3" },
 ]
 doc = "Compute the minimal translation pushing a 3D query shape out of overlapping colliders."
+
+[[functions]]
+name = "acacia_physics3d_shapecast"
+returns = "bool"
+params = [
+    { name = "shape", type = "QueryShape3DFfi" },
+    { name = "origin", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a 3D query shape along a direction and return the closest hit."

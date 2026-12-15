@@ -8,12 +8,13 @@
 //! equivalent; `solid: bool` is exposed per-call on the world-level method).
 
 use acacia_core::Entity;
+use acacia_physics_core::PhysicsLayerMask;
 use glam::Vec2;
 
 /// Filter for physics queries. `None` for `layers` means "all layers".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PhysicsQueryFilter2D {
-    pub layers: Option<u32>,
+    pub layers: Option<PhysicsLayerMask>,
     pub trigger_mode: QueryTriggerMode2D,
     pub ignore: Option<Entity>,
 }

@@ -217,6 +217,7 @@ typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
 typedef struct acacia_query_shape3_d_ffi acacia_query_shape3_d_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
 typedef struct acacia_raycast_hit2_d_ffi acacia_raycast_hit2_d_ffi;
+typedef struct acacia_query_shape2_d_ffi acacia_query_shape2_d_ffi;
 typedef struct acacia_probe_volume acacia_probe_volume;
 typedef struct acacia_reflection_probe acacia_reflection_probe;
 typedef struct acacia_b_vec3 acacia_b_vec3;
@@ -624,6 +625,15 @@ struct acacia_query_shape3_d_ffi {
     float a;
     float b;
     float c;
+};
+
+struct acacia_query_shape2_d_ffi {
+    uint8_t kind;
+    uint8_t pad0;
+    uint8_t pad1;
+    uint8_t pad2;
+    float a;
+    float b;
 };
 
 struct acacia_b_vec3 {
@@ -3985,6 +3995,8 @@ acacia_status_code acacia_gizmos_get_enabled(uint8_t* out_enabled);
 acacia_status_code acacia_gizmos_set_group_enabled(uint16_t group, uint8_t enabled);
 acacia_status_code acacia_gizmos_get_group_enabled(uint16_t group, uint8_t* out_enabled);
 acacia_status_code acacia_gizmos_set_group_style(uint16_t group, float line_width_scale, float opacity, int32_t depth_override, float occluded_alpha);
+acacia_status_code acacia_gizmos2d_clear(void);
+acacia_status_code acacia_gizmos3d_clear(void);
 acacia_status_code acacia_gizmos_clear(void);
 int32_t acacia_graphics_snapshot(uint8_t* out_buf, int32_t buf_len);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);
@@ -4509,20 +4521,23 @@ int32_t acacia_physics3d_raycast_all(acacia_vec3 origin, acacia_vec3 direction, 
 int32_t acacia_physics3d_overlap_sphere(acacia_vec3 center, float radius, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 uint8_t acacia_physics3d_spherecast(acacia_vec3 origin, float radius, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 uint8_t acacia_physics3d_boxcast(acacia_vec3 center, acacia_vec3 half_extents, acacia_quat rotation, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
-uint8_t acacia_physics3d_capsulecast(acacia_vec3 point_a, acacia_vec3 point_b, float radius, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
+uint8_t acacia_physics3d_capsulecast(acacia_vec3 center, float half_height, float radius, acacia_quat rotation, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 int32_t acacia_physics3d_overlap_box(acacia_vec3 center, acacia_vec3 half_extents, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
-int32_t acacia_physics3d_overlap_capsule(acacia_vec3 point_a, acacia_vec3 point_b, float radius, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
+int32_t acacia_physics3d_overlap_capsule(acacia_vec3 center, float half_height, float radius, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_point_inside(acacia_vec3 point, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 acacia_status_code acacia_physics3d_depenetration(acacia_query_shape3_d_ffi shape, acacia_vec3 origin, acacia_quat rotation, float skin_width, acacia_physics_query_ffi query, acacia_vec3* out_push);
+uint8_t acacia_physics3d_shapecast(acacia_query_shape3_d_ffi shape, acacia_vec3 origin, acacia_quat rotation, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 acacia_status_code acacia_physics2d_get_gravity(uint32_t world_id, acacia_vec2* out_gravity);
 acacia_status_code acacia_physics2d_set_gravity(uint32_t world_id, const acacia_vec2* gravity);
 uint8_t acacia_physics2d_raycast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
 int32_t acacia_physics2d_raycast_all(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_buf, int32_t buf_len);
-uint8_t acacia_physics2d_circlecast(uint32_t world_id, acacia_vec2 origin, float angle, float radius, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
+uint8_t acacia_physics2d_circlecast(uint32_t world_id, acacia_vec2 origin, float radius, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
 uint8_t acacia_physics2d_boxcast(uint32_t world_id, acacia_vec2 origin, float angle, acacia_vec2 half_extents, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
 int32_t acacia_physics2d_overlap_circle(uint32_t world_id, acacia_vec2 center, float radius, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_overlap_box(uint32_t world_id, acacia_vec2 center, float angle, acacia_vec2 half_extents, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_point_inside(uint32_t world_id, acacia_vec2 point, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
+uint8_t acacia_physics2d_shapecast(uint32_t world_id, acacia_query_shape2_d_ffi shape, acacia_vec2 origin, float angle, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
+acacia_status_code acacia_physics2d_depenetration(uint32_t world_id, acacia_query_shape2_d_ffi shape, acacia_vec2 origin, float angle, float skin_width, acacia_physics_query2_d_ffi query, acacia_vec2* out_push);
 acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_probe_volume_get(acacia_entity entity, acacia_probe_volume* out);

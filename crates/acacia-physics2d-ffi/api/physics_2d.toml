@@ -27,6 +27,21 @@ fields = [
     { name = "entity", type = "u64" },
 ]
 
+[[types]]
+name = "QueryShape2DFfi"
+kind = "struct"
+generate_ffi = true
+rust_module = "physics2d"
+csharp_name = "FfiQueryShape2D"
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "pad0", type = "u8" },
+    { name = "pad1", type = "u8" },
+    { name = "pad2", type = "u8" },
+    { name = "a", type = "f32" },
+    { name = "b", type = "f32" },
+]
+
 [[functions]]
 name = "acacia_physics2d_get_gravity"
 returns = "StatusCode"
@@ -78,7 +93,6 @@ returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
     { name = "origin", type = "Vec2" },
-    { name = "angle", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "direction", type = "Vec2" },
     { name = "max_dist", type = "f32" },
@@ -140,3 +154,32 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all entities whose colliders contain the given 2D point. Returns the number written (capped at buf_len)."
+
+[[functions]]
+name = "acacia_physics2d_shapecast"
+returns = "bool"
+params = [
+    { name = "world_id", type = "u32" },
+    { name = "shape", type = "QueryShape2DFfi" },
+    { name = "origin", type = "Vec2" },
+    { name = "angle", type = "f32" },
+    { name = "direction", type = "Vec2" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQuery2DFfi" },
+    { name = "out_hit", type = "*mut RaycastHit2DFfi" },
+]
+doc = "Cast a 2D query shape along a direction and return the closest hit."
+
+[[functions]]
+name = "acacia_physics2d_depenetration"
+returns = "StatusCode"
+params = [
+    { name = "world_id", type = "u32" },
+    { name = "shape", type = "QueryShape2DFfi" },
+    { name = "origin", type = "Vec2" },
+    { name = "angle", type = "f32" },
+    { name = "skin_width", type = "f32" },
+    { name = "query", type = "PhysicsQuery2DFfi" },
+    { name = "out_push", type = "*mut Vec2" },
+]
+doc = "Compute the minimal translation pushing a 2D query shape out of overlapping colliders."

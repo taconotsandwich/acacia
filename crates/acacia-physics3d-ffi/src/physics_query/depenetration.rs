@@ -12,7 +12,7 @@ use crate::ffi_types::{FfiPhysicsQueryFfi, FfiQueryShape3DFfi};
 
 use super::{physics_query_filter, validate_query};
 
-fn query_shape_from_ffi(shape: FfiQueryShape3DFfi) -> Result<QueryShape3D, StatusCode> {
+pub(super) fn query_shape_from_ffi(shape: FfiQueryShape3DFfi) -> Result<QueryShape3D, StatusCode> {
     match shape.kind {
         0 => {
             let radius = require_positive(shape.a, "depenetration sphere radius")?;

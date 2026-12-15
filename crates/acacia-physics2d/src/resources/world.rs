@@ -263,7 +263,7 @@ impl PhysicsWorld2D {
         self.backend.raycast_all(origin, dir, max_distance, query)
     }
 
-    pub fn shapecast(
+    pub fn shape_cast(
         &self,
         shape: QueryShape2D,
         origin: Vec2,
@@ -272,7 +272,7 @@ impl PhysicsWorld2D {
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.backend.shapecast(shape, origin, angle, dir, max_distance, query)
+        self.backend.shape_cast(shape, origin, angle, dir, max_distance, query)
     }
 
     /// Cast a circle along a direction and return the first hit.
@@ -284,7 +284,7 @@ impl PhysicsWorld2D {
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.shapecast(QueryShape2D::Circle { radius }, origin, 0.0, dir, max_distance, query)
+        self.shape_cast(QueryShape2D::Circle { radius }, origin, 0.0, dir, max_distance, query)
     }
 
     /// Cast a rotated box along a direction and return the first hit.
@@ -298,7 +298,7 @@ impl PhysicsWorld2D {
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.shapecast(
+        self.shape_cast(
             QueryShape2D::Box { half_extents },
             center,
             angle,

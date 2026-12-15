@@ -346,13 +346,16 @@ fn downcast_onto_floor_normal_points_up() {
     // Resting above the floor: a clean (non-penetrating) downward cast.
     let start = Vec3::new(0.0, 0.8 + 0.5, 0.0);
     let hit = world
-        .shapecast(
+        .shape_cast(
             &qs,
             start,
             Quat::IDENTITY,
             -Vec3::Y,
             2.0,
-            PhysicsQueryFilter3D::from_layer_mask(controller.layers),
+            PhysicsQueryFilter3D {
+                layers: Some(acacia_physics3d::PhysicsLayerMask::new(controller.layers)),
+                ..Default::default()
+            },
         )
         .expect("down-cast should hit the floor");
     assert!(

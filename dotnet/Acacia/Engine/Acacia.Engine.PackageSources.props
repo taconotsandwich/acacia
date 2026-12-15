@@ -751,6 +751,7 @@
     <Compile Include="Physics2D.cs" />
     <Compile Include="PhysicsSettings2D.cs" />
     <Compile Include="PrismaticJoint2D.cs" />
+    <Compile Include="QueryShape2D.cs" />
     <Compile Include="RevoluteJoint2D.cs" />
     <Compile Include="Rigidbody2D.cs" />
     <Compile Include="Enablement/Rigidbody2D.g.cs" />
@@ -801,6 +802,7 @@
     <Compile Include="Gizmos/GizmoAsset2D.cs" />
     <Compile Include="Gizmos/GizmoAsset3D.cs" />
     <Compile Include="Gizmos/GizmoCommandWriter.cs" />
+    <Compile Include="Gizmos/GizmoCommandWriter.Validation.cs" />
     <Compile Include="Gizmos/GizmoStyle.cs" />
     <Compile Include="Gizmos/Gizmos2D.cs" />
     <Compile Include="Gizmos/Gizmos3D.cs" />

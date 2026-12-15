@@ -56,7 +56,7 @@ pub(super) fn raycast_all(
     hits
 }
 
-pub(super) fn shapecast(
+pub(super) fn shape_cast(
     backend: &RapierBackend2D,
     shape: QueryShape2D,
     origin: Vec2,

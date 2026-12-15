@@ -94,6 +94,9 @@ public static class Gizmos2D
 
     public static bool PopMatrix() => Writer.PopMatrix();
 
+    public static void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color) =>
+        Writer.WriteTriangle2D(a, b, c, color);
+
     public static void Line(Vector2 a, Vector2 b, Color color) => Writer.WriteLine2D(a, b, color);
 
     public static void Ray(Vector2 origin, Vector2 direction, Color color) =>
@@ -184,13 +187,18 @@ public static class Gizmos2D
         Writer.AppendRawBody(body);
     }
 
-    /// <summary>Submit buffered 2D gizmos to the native runtime immediately.</summary>
-    public static void Flush() => t_writer?.FlushToNative();
+    /// <summary>Clear all buffered, immediate, and timed 2D gizmos.</summary>
+    public static void Clear()
+    {
+        t_writer?.Clear();
+        NativeErrors.ThrowIfFailed(NativeMethods.acacia_gizmos2d_clear(), "Gizmos2D.Clear failed");
+    }
 
-    /// <summary>Discard buffered 2D gizmos on the current thread without submitting to native.</summary>
-    public static void Clear() => t_writer?.Clear();
+    internal static void Flush() => t_writer?.FlushToNative();
 
     private static void Discard() => t_writer?.Clear();
+
+    internal static void ResetForTests() => t_writer?.Clear();
 
     internal static byte[] CaptureAndResetForTests() => Writer.CopyStreamAndReset();
 }
