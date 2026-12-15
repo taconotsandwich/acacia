@@ -13,6 +13,22 @@ extern crate acacia_package_editor_fixture;
 const FIXTURE_PLUGIN: &str = "acacia_package_editor_fixture";
 const FIXTURE_DOCUMENT: &str = "package://fixture-package/panel.html";
 
+fn assert_not_embedded(error: &EditorUIDocumentError, uri: &str) {
+    assert!(
+        matches!(
+            error,
+            EditorUIDocumentError::PackageAsset(source)
+                if matches!(
+                    source.as_ref(),
+                    acacia_editor_host::editor_services::ExtensionServiceError::PackageAsset(
+                        acacia_editor_rs::PackageAssetError::NotEmbedded { uri: embedded },
+                    ) if embedded == uri
+                )
+        ),
+        "{uri}: {error}"
+    );
+}
+
 fn linked_services(project: &Path) -> Rc<EditorServices> {
     crate::initialize_editor_registry();
     std::fs::write(
@@ -33,7 +49,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     let services = linked_services(project.path());
     install_linked(&services, project.path(), &[]);
     let error = load_window_document(&services, FIXTURE_DOCUMENT, None).err().unwrap();
-    assert!(error.contains("No package editor"), "{error}");
+    assert_not_embedded(&error, FIXTURE_DOCUMENT);
 
     let wanted = BTreeSet::from([FIXTURE_PLUGIN.to_owned()]);
     let (active, missing) = {
@@ -67,7 +83,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
         "package://another-package/panel.html",
     ] {
         let error = load_window_document(&services, missing, None).err().unwrap();
-        assert!(error.contains("No package editor"), "{missing}: {error}");
+        assert_not_embedded(&error, missing);
     }
 
     install_linked(&services, project.path(), &[]);
@@ -79,11 +95,11 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     services.shutdown_with_host();
 }
 
-fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUIDocument, String> {
+fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUIDocument, EditorUIDocumentError> {
     EditorUIDocuments::default()
         .load(project, id)
         .map(|loaded| loaded.document)
-        .map_err(|failure| failure.message)
+        .map_err(|failure| *failure.error)
 }
 
 /// A project holding `sources`, imported the way the editor imports it.
@@ -189,12 +205,19 @@ fn a_document_that_does_not_decode_names_its_output_for_an_import_from_source() 
         panic!("a document an older engine wrote does not decode");
     };
 
-    assert!(failure.message.contains("does not decode"), "{}", failure.message);
+    assert!(
+        matches!(
+            failure.error.as_ref(),
+            EditorUIDocumentError::DecodeDocument { path, .. } if path.ends_with("assets/editor/palette.html")
+        ),
+        "{}",
+        failure.error
+    );
     let failed = failure
         .undecodable
         .expect("an output that does not decode names its load");
     assert_eq!((failed.asset_id, failed.object_sha256), (id, stale));
-    assert_eq!(failed.message, failure.message);
+    assert_eq!(failed.message, failure.error.to_string());
 }
 
 #[test]
@@ -218,17 +241,18 @@ fn a_linked_stylesheet_that_does_not_decode_names_its_output_for_an_import_from_
     };
 
     assert!(
-        failure
-            .message
-            .starts_with(&format!("linked stylesheet '{stylesheet}' is not UTF-8")),
+        matches!(
+            failure.error.as_ref(),
+            EditorUIDocumentError::StylesheetNotUtf8 { id, .. } if *id == stylesheet
+        ),
         "{}",
-        failure.message
+        failure.error
     );
     let failed = failure
         .undecodable
         .expect("a stylesheet that does not decode names its load");
     assert_eq!((failed.asset_id, failed.object_sha256), (stylesheet, stale));
-    assert_eq!(failed.message, failure.message);
+    assert_eq!(failed.message, failure.error.to_string());
 }
 
 #[test]
@@ -237,12 +261,20 @@ fn loading_names_an_id_that_is_no_imported_ui_document() {
     let stylesheet = asset_id(project.path(), "assets/editor/palette.css");
 
     let error = load_editor_ui_document(project.path(), stylesheet).unwrap_err();
-    assert!(error.contains("assets/editor/palette.css"), "{error}");
-    assert!(error.contains("not a UI document"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            EditorUIDocumentError::NotUIDocument { path, .. } if path.ends_with("assets/editor/palette.css")
+        ),
+        "{error}"
+    );
 
     let unknown = AssetId::new();
     let error = load_editor_ui_document(project.path(), unknown).unwrap_err();
-    assert!(error.contains(&unknown.to_string()), "{error}");
+    assert!(
+        matches!(&error, EditorUIDocumentError::AssetNotInProject { id } if *id == unknown),
+        "{error}"
+    );
 }
 
 #[test]
