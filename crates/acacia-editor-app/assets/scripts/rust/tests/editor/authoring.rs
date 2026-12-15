@@ -162,7 +162,14 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     let error = acacia_editor_ui::authoring::execute("managed:fixture.command", &thread.handle())
         .unwrap()
         .unwrap_err();
-    assert!(error.contains("no executable Rust command handler"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            acacia_editor_ui::actions::ShellActionError::CommandRejected(message)
+                if message.contains("no executable Rust command handler")
+        ),
+        "{error}"
+    );
     thread
         .handle()
         .with_services(|services| {
@@ -174,7 +181,14 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     let error = acacia_editor_ui::authoring::execute("managed:fixture.command", &thread.handle())
         .unwrap()
         .unwrap_err();
-    assert!(error.contains("not registered"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            acacia_editor_ui::actions::ShellActionError::CommandRejected(message)
+                if message.contains("not registered")
+        ),
+        "{error}"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

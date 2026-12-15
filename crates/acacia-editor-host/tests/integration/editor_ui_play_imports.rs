@@ -68,6 +68,7 @@ fn live_session_of(
             }),
             logs: receiver,
         })
+        .map_err(Into::into)
     })
     .expect("spawn the live session thread");
     (thread, logs)

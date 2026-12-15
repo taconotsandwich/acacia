@@ -156,7 +156,7 @@ impl PlayLoop {
     }
 
     fn progress(&mut self, world: Option<PlayWorldQuery>, backend: &mut dyn PlayModeBackend) -> PlayProgress {
-        let world = world.map(|query| backend.snapshot_since(query).map_err(|error| error.to_string()));
+        let world = world.map(|query| backend.snapshot_since(query));
         let camera_status = backend.camera_status();
         let camera_status = if camera_status == self.camera_status {
             None

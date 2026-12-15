@@ -70,7 +70,7 @@ impl WorldView for UnavailableWorldView {
     fn apply_renderer_configuration(
         &mut self,
         _configuration: &dyn super::WorldViewConfiguration,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, super::WorldViewError> {
         Ok(Vec::new())
     }
 
@@ -91,11 +91,11 @@ impl WorldView for UnavailableWorldView {
         CommandResult::Error("viewport commands require the acacia-rendering editor package".to_string())
     }
 
-    fn reload_world(&mut self, _world: &NodeFile) -> Result<(), String> {
+    fn reload_world(&mut self, _world: &NodeFile) -> Result<(), super::WorldViewError> {
         Ok(())
     }
 
-    fn reload_runtime_world(&mut self, _world: &NodeFile) -> Result<(), String> {
+    fn reload_runtime_world(&mut self, _world: &NodeFile) -> Result<(), super::WorldViewError> {
         Ok(())
     }
 
@@ -107,7 +107,7 @@ impl WorldView for UnavailableWorldView {
         &mut self,
         _changed: &[AssetId],
         _removed: &[AssetId],
-    ) -> Result<ImportedAssetRefresh, String> {
+    ) -> Result<ImportedAssetRefresh, super::WorldViewError> {
         Ok(ImportedAssetRefresh::default())
     }
 
@@ -119,11 +119,11 @@ impl WorldView for UnavailableWorldView {
         &mut self,
         _live: &[acacia_node::NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), super::WorldViewError> {
         if ui_snapshots.is_empty() {
             Ok(())
         } else {
-            Err("runtime UI snapshots require the acacia-rendering editor package".to_string())
+            Err(super::WorldViewError::UiSnapshotsRequireRendering)
         }
     }
 
@@ -293,8 +293,8 @@ impl WorldView for UnavailableWorldView {
         &mut self,
         _surface: acacia_editor::viewport::ViewportSurfaceKind,
         _timeout: Duration,
-    ) -> Result<Vec<u8>, String> {
-        Err("viewport capture requires the rendering3d editor package".into())
+    ) -> Result<Vec<u8>, super::WorldViewError> {
+        Err(super::WorldViewError::CaptureRequiresRendering3d)
     }
 
     fn present(&mut self, _surface: acacia_editor::viewport::ViewportSurfaceKind) -> Presentation {
@@ -318,8 +318,8 @@ impl WorldView for UnavailableWorldView {
         false
     }
 
-    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
-        Err("viewport capture requires the rendering3d editor package".into())
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), super::WorldViewError> {
+        Err(super::WorldViewError::CaptureRequiresRendering3d)
     }
 
     fn trim_presentation(&mut self) {}

@@ -120,7 +120,7 @@ pub fn load_project_startup_declarations(
                 extra_plugin_assembly,
                 window_state.as_ref(),
                 &crate::project_packages::enabled_packages_for_project(project_root)
-                    .map_err(ManagedEditorLoadError::Project)?,
+                    .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;

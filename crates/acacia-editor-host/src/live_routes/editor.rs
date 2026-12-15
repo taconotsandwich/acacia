@@ -85,6 +85,6 @@ pub fn bake_lighting(
             response.refresh_hints = vec!["Jobs".into()];
             response
         }
-        Err(error) => live_error_response(&error),
+        Err(error) => live_error_response(&error.to_string()),
     }
 }

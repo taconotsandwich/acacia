@@ -1,7 +1,19 @@
 use crate::project_capabilities::enabled_build_targets_for_project;
 use crate::state::EditorPanelSnapshot;
 use acacia_engine_packages::PlatformBuildTargetSpec;
+use acacia_project::manifest::ManifestError;
 use std::path::Path;
+
+/// Failure resolving a project's platform build target.
+#[derive(Debug, thiserror::Error)]
+pub enum BuildTargetError {
+    #[error("{0}")]
+    Manifest(#[source] Box<ManifestError>),
+    #[error("Build target '{target}' is not enabled for this project.")]
+    TargetNotEnabled { target: String },
+    #[error("No platform build targets are enabled.")]
+    NoTargetsEnabled,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BuildView {
@@ -43,18 +55,18 @@ impl BuildPanel {
         let mut error = view.error.clone();
         let targets = match targets {
             Ok(targets) => targets,
-            Err(message) => {
+            Err(err) => {
                 if error.is_empty() {
-                    error = message;
+                    error = err.to_string();
                 }
                 Vec::new()
             }
         };
         let selected = resolve_target(&targets, view.target.as_deref());
-        if let Err(message) = &selected
+        if let Err(err) = &selected
             && error.is_empty()
         {
-            error = message.clone();
+            error = err.to_string();
         }
         let selected = selected.ok();
         Self {
@@ -71,28 +83,32 @@ impl BuildPanel {
 }
 
 impl BuildView {
-    pub fn target_for_project(&self, project: &Path) -> Result<&'static PlatformBuildTargetSpec, String> {
-        resolve_target(&enabled_build_targets_for_project(project)?, self.target.as_deref())
+    pub fn target_for_project(&self, project: &Path) -> Result<&'static PlatformBuildTargetSpec, BuildTargetError> {
+        let targets =
+            enabled_build_targets_for_project(project).map_err(|err| BuildTargetError::Manifest(Box::new(err)))?;
+        resolve_target(&targets, self.target.as_deref())
     }
 }
 
 fn resolve_target(
     targets: &[&'static PlatformBuildTargetSpec],
     requested: Option<&str>,
-) -> Result<&'static PlatformBuildTargetSpec, String> {
+) -> Result<&'static PlatformBuildTargetSpec, BuildTargetError> {
     if let Some(requested) = requested {
         return targets
             .iter()
             .copied()
             .find(|target| target.token == requested)
-            .ok_or_else(|| format!("Build target '{requested}' is not enabled for this project."));
+            .ok_or_else(|| BuildTargetError::TargetNotEnabled {
+                target: requested.to_owned(),
+            });
     }
     targets
         .iter()
         .copied()
         .find(|target| target.token == host_target_token())
         .or_else(|| targets.first().copied())
-        .ok_or_else(|| "No platform build targets are enabled.".to_owned())
+        .ok_or(BuildTargetError::NoTargetsEnabled)
 }
 
 fn host_target_token() -> &'static str {

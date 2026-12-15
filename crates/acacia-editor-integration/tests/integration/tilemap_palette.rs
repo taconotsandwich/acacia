@@ -127,6 +127,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
             logs,
         })
         .map(|services| services.with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default())))
+        .map_err(Into::into)
     })
     .unwrap();
     thread

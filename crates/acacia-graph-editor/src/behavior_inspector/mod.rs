@@ -9,7 +9,7 @@ use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, edi
 pub mod model;
 
 use crate::inspector_lines::{InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section};
-use model::{BehaviorInspection, InspectorRow};
+use model::{BehaviorInspection, BehaviorInspectorError, InspectorRow};
 
 acacia_editor_rs::package_asset!("behavior-inspector.html");
 
@@ -34,7 +34,7 @@ pub struct BehaviorInspector {
 impl BehaviorInspector {
     fn with_routes(
         &mut self,
-        act: impl FnOnce(&mut BehaviorInspection, InspectorRoutes<'_>) -> Result<(), String>,
+        act: impl FnOnce(&mut BehaviorInspection, InspectorRoutes<'_>) -> Result<(), BehaviorInspectorError>,
     ) -> Result<(), String> {
         self.core.with_routes(act, Self::lines)
     }
@@ -85,7 +85,11 @@ enum Line {
     History(usize),
 }
 
-fn select(inspection: &mut BehaviorInspection, routes: InspectorRoutes<'_>, line: Line) -> Result<(), String> {
+fn select(
+    inspection: &mut BehaviorInspection,
+    routes: InspectorRoutes<'_>,
+    line: Line,
+) -> Result<(), BehaviorInspectorError> {
     let row: Option<InspectorRow> = match line {
         Line::Row(index) => inspection.rows().get(index).cloned(),
         Line::History(index) => inspection.history().get(index).cloned(),

@@ -145,43 +145,71 @@ pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
         .collect()
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum EditorCodeError {
+    #[error(transparent)]
+    Managed(#[from] crate::managed_editor::ManagedEditorInvokeError),
+
+    #[error(transparent)]
+    Rust(#[from] crate::managed_editor::RustEditorCallError),
+
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+
+    #[error(transparent)]
+    Joined(#[from] acacia_editor_protocol::JoinedFailuresError),
+
+    #[error("{0}")]
+    ExtensionMessage(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum BuildPreprocessError {
+    #[error("{0}")]
+    ProcessorFailed(String),
+
+    #[error("Build preprocessors could not run: {0}")]
+    RunFailed(#[from] EditorCodeError),
+}
+
 /// The loaded editor code that hooks run in and events go to.
 pub trait EditorCode {
-    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String>;
-    fn raise(&self, event: &EditorEvent) -> Result<(), String>;
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError>;
+    fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError>;
     /// The commands whose validators say they cannot run now.
-    fn disabled_commands(&self) -> Result<Vec<String>, String>;
+    fn disabled_commands(&self) -> Result<Vec<String>, EditorCodeError>;
     /// Run one stage of the build processors; the result lists the ones
     /// that threw.
-    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String>;
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, EditorCodeError>;
     /// Run the asset postprocessors after an import; the result lists the
     /// ones that threw.
-    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String>;
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, EditorCodeError>;
 }
 
 /// The CoreCLR editor session.
 pub struct ManagedEditorCode;
 
 impl EditorCode for ManagedEditorCode {
-    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
-        crate::managed_editor::run_play_mode_hooks(hook.name()).map_err(|error| error.to_string())
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError> {
+        Ok(crate::managed_editor::run_play_mode_hooks(hook.name())?)
     }
 
-    fn raise(&self, event: &EditorEvent) -> Result<(), String> {
-        crate::managed_editor::raise_editor_event(&event.to_json()).map_err(|error| error.to_string())
+    fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError> {
+        Ok(crate::managed_editor::raise_editor_event(&event.to_json())?)
     }
 
-    fn disabled_commands(&self) -> Result<Vec<String>, String> {
-        crate::managed_editor::disabled_commands().map_err(|error| error.to_string())
+    fn disabled_commands(&self) -> Result<Vec<String>, EditorCodeError> {
+        Ok(crate::managed_editor::disabled_commands()?)
     }
 
-    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
-        crate::managed_editor::run_build_processors(&stage.to_json()).map_err(|error| error.to_string())
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, EditorCodeError> {
+        Ok(crate::managed_editor::run_build_processors(&stage.to_json())?)
     }
 
-    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
-        crate::managed_editor::run_asset_postprocessors(&asset_changes_json(changes).to_string())
-            .map_err(|error| error.to_string())
+    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, EditorCodeError> {
+        Ok(crate::managed_editor::run_asset_postprocessors(
+            &asset_changes_json(changes).to_string(),
+        )?)
     }
 }
 
@@ -307,13 +335,16 @@ impl EditorEvents {
     /// Run the build preprocessors before `build` starts. The first one that
     /// throws fails the build, and the error says which and why. They call
     /// back into the editor, so no session borrow may be held.
-    pub fn preprocess_build(&self, build: &PlayerBuild) -> Result<(), String> {
+    pub fn preprocess_build(&self, build: &PlayerBuild) -> Result<(), BuildPreprocessError> {
         let Some(code) = self.code() else {
             return Ok(());
         };
         match code.run_build_processors(&BuildStage::Preprocess(build)) {
-            Ok(failures) => failures.into_iter().next().map_or(Ok(()), Err),
-            Err(error) => Err(format!("Build preprocessors could not run: {error}")),
+            Ok(failures) => failures
+                .into_iter()
+                .next()
+                .map_or(Ok(()), |failure| Err(BuildPreprocessError::ProcessorFailed(failure))),
+            Err(error) => Err(BuildPreprocessError::RunFailed(error)),
         }
     }
 

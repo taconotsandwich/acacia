@@ -1,3 +1,4 @@
+use crate::error::EditorCliError as Error;
 use acacia_editor_client::{EditorClient, HostMode, Target, registered_sessions};
 use acacia_editor_protocol::{
     EditorHostResponse,
@@ -28,25 +29,22 @@ pub(super) async fn start_session(
     project: &Path,
     socket: Option<PathBuf>,
     idle_timeout: Option<Duration>,
-) -> Result<(), String> {
-    let project = project.canonicalize().map_err(|error| error.to_string())?;
+) -> Result<(), Error> {
+    let project = project.canonicalize()?;
     super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
 }
 
 /// The socket of the session detached work belongs to: the one already serving
 /// `project`, or one started now, which stops itself when it runs out of work.
-pub(super) async fn session_for_detached_run(
-    project: &Path,
-    idle_timeout: Option<Duration>,
-) -> Result<PathBuf, String> {
-    let project = project.canonicalize().map_err(|error| error.to_string())?;
+pub(super) async fn session_for_detached_run(project: &Path, idle_timeout: Option<Duration>) -> Result<PathBuf, Error> {
+    let project = project.canonicalize()?;
     let directory = sessions_dir(&project);
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let starting = std::fs::File::create(directory.join("starting.lock")).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&directory)?;
+    let starting = std::fs::File::create(directory.join("starting.lock"))?;
     // Until the new session is registered, so that detached runs started together
     // share one session instead of each editing a world of its own. Nothing else
     // on this thread has anything to do while waiting.
-    let _starting = FileLock::lock(starting).map_err(|error| error.to_string())?;
+    let _starting = FileLock::lock(starting)?;
     let target = Target {
         mode: HostMode::Headless,
         project: Some(project.clone()),
@@ -56,14 +54,12 @@ pub(super) async fn session_for_detached_run(
     match sessions.as_slice() {
         [] => {}
         [session] => return Ok(session.socket_path().to_owned()),
-        _ => return Err("Multiple editor sessions match; specify --session or --socket".into()),
+        _ => return Err(Error::MultipleMatchingSessions),
     }
     let idle_timeout = idle_timeout.unwrap_or(DETACHED_IDLE_TIMEOUT);
     let socket = ephemeral_socket();
     let started = spawn_session(&project, socket.clone(), Some(idle_timeout)).await?;
-    let started: SessionRegistration = serde_json::to_value(&started.value)
-        .and_then(serde_json::from_value)
-        .map_err(|error| error.to_string())?;
+    let started: SessionRegistration = serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
     eprintln!(
         "Started headless session {}; it stops after {} seconds with nothing to do",
         started.session,
@@ -103,7 +99,7 @@ async fn spawn_session(
     project: &Path,
     socket: PathBuf,
     idle_timeout: Option<Duration>,
-) -> Result<EditorHostResponse, String> {
+) -> Result<EditorHostResponse, Error> {
     let _span = tracing::info_span!(
         target: "acacia::editor_cli",
         "spawn_editor_host",
@@ -111,17 +107,14 @@ async fn spawn_session(
     )
     .entered();
     let started = std::time::Instant::now();
-    if socket.try_exists().map_err(|error| error.to_string())? {
-        return Err(format!(
-            "Socket {} already exists; select it explicitly or choose a new path",
-            socket.display()
-        ));
+    if socket.try_exists()? {
+        return Err(Error::SocketAlreadyExists { path: socket });
     }
     let directory = sessions_dir(project);
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&directory)?;
     let staging_log = staging_log_path(&directory);
-    let stderr = std::fs::File::create(&staging_log).map_err(|error| error.to_string())?;
-    let mut command = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
+    let stderr = std::fs::File::create(&staging_log)?;
+    let mut command = std::process::Command::new(std::env::current_exe()?);
     command
         .args(["internal", "editor-host", "--project"])
         .arg(project)
@@ -140,7 +133,7 @@ async fn spawn_session(
         Ok(child) => child,
         Err(error) => {
             let _ = std::fs::remove_file(&staging_log);
-            return Err(error.to_string());
+            return Err(error.into());
         }
     };
     let log = rename_host_log(staging_log, &directory, child.id());
@@ -159,12 +152,12 @@ async fn spawn_session(
         },
     );
     loop {
-        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
-            return Err(format!(
-                "Headless host exited {status}: {}\nThe full log is {}",
-                std::fs::read_to_string(&log).unwrap_or_default().trim(),
-                log.display()
-            ));
+        if let Some(status) = child.try_wait()? {
+            return Err(Error::HostExitedDuringStartup {
+                status,
+                stderr: std::fs::read_to_string(&log).unwrap_or_default().trim().to_owned(),
+                log,
+            });
         }
         if let Ok(Ok(response)) = tokio::time::timeout(
             Duration::from_millis(500),
@@ -177,19 +170,18 @@ async fn spawn_session(
             && response.is_success()
         {
             let mut response = response;
-            let mut registration: SessionRegistration = serde_json::to_value(&response.value)
-                .and_then(serde_json::from_value)
-                .map_err(|error| error.to_string())?;
+            let mut registration: SessionRegistration =
+                serde_json::to_value(&response.value).and_then(serde_json::from_value)?;
             if registration.pid != Some(child.id()) {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("Another host owns the requested socket".into());
+                return Err(Error::SocketOwnedByAnotherHost);
             }
             // The host answers before it registers, and a session nothing
             // can find is not yet started.
             if session_record_path(project, &registration.session).exists() {
                 registration.socket = Some(socket);
-                let value = serde_json::to_value(&registration).map_err(|error| error.to_string())?;
+                let value = serde_json::to_value(&registration)?;
                 response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));
                 return Ok(response);
             }

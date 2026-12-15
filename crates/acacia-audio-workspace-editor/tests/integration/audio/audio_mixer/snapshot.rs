@@ -49,7 +49,9 @@ fn snapshot_page(text: &'static str) -> Documents {
                 .find(|asset| asset.path == SNAPSHOT_PATH)
                 .cloned()
                 .ok_or_else(|| format!("no asset at {SNAPSHOT_PATH}"))?;
-            services.open_asset_in_extension_window(&asset)
+            services
+                .open_asset_in_extension_window(&asset)
+                .map_err(|error| error.to_string())
         })
         .unwrap();
     assert_eq!(opened, Ok(true));

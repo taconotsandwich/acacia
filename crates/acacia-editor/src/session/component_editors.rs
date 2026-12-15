@@ -73,13 +73,32 @@ pub struct ComponentEditorOutcome {
     pub frame_bounds: Option<Aabb3D>,
 }
 
+/// Failure running an installed component editor hook.
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentEditorHookError {
+    #[error("The component editor has no provider")]
+    MissingProvider,
+    #[error("The Rust component editor code is unavailable")]
+    RustUnavailable,
+    #[error("The component's values could not be encoded: {0}")]
+    EncodeRequest(#[source] serde_json::Error),
+    #[error("The component editor reply is invalid: {0}.")]
+    ParseReplyJson(#[source] serde_json::Error),
+    #[error("The component editor reply is invalid: {0}.")]
+    InvalidReplyField(String),
+    #[error("{0}")]
+    ManagedInvoke(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    RustInvoke(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
 /// Runs the hooks of the installed component editors.
 pub trait ComponentEditorHooks: std::fmt::Debug {
     fn run(
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String>;
+    ) -> Result<ComponentEditorOutcome, ComponentEditorHookError>;
 }
 
 /// The installed component editors.
@@ -210,7 +229,7 @@ impl EditorSession {
             match hooks.run(ComponentEditorHook::FrameBounds, &target) {
                 Ok(outcome) => outcome.frame_bounds,
                 Err(error) => {
-                    self.report_component_editor_error(script, ComponentEditorHook::FrameBounds, &error);
+                    self.report_component_editor_error(script, ComponentEditorHook::FrameBounds, &error.to_string());
                     None
                 }
             }
@@ -324,7 +343,7 @@ impl EditorSession {
         let outcome = match hooks.run(hook, &target) {
             Ok(outcome) => outcome,
             Err(error) => {
-                self.report_component_editor_error(&change.script, hook, &error);
+                self.report_component_editor_error(&change.script, hook, &error.to_string());
                 return None;
             }
         };

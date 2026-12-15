@@ -326,7 +326,7 @@ fn drive_world_viewport_surface(
                 }
             }
             Err(err) => {
-                preview_error = Some(err);
+                preview_error = Some(err.to_string());
             }
         }
     }
@@ -450,7 +450,7 @@ fn drive_asset_preview_surface(
                 }
             }
             Err(err) => {
-                error = Some(err);
+                error = Some(err.to_string());
             }
         }
     }

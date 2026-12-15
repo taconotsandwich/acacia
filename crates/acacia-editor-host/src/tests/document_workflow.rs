@@ -93,7 +93,8 @@ fn world_open_argument_rejects_a_pick_outside_the_project() {
     let root = PathBuf::from("/projects/world-game");
     let picked = Path::new("/elsewhere/level1.acacia");
     let err = world_open_argument(&root, picked).unwrap_err();
-    assert!(err.contains("outside the project"), "message: {err}");
+    assert!(matches!(err, WorldOpenPathError::OutsideProject { .. }));
+    assert!(err.to_string().contains("outside the project"), "message: {err}");
 }
 
 #[test]

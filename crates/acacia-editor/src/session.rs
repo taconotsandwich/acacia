@@ -21,8 +21,8 @@ mod assets;
 pub use asset_browser::AssetCreation;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
-    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal, ComponentEditorTarget,
-    ComponentFieldEdit,
+    ComponentEditorHook, ComponentEditorHookError, ComponentEditorHooks, ComponentEditorOutcome,
+    ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit,
 };
 #[path = "session/build.rs"]
 mod build;
@@ -84,17 +84,22 @@ pub use world_actions::WorldAssetTarget;
 pub use domains::SessionDomain;
 use domains::SessionDomains;
 pub use edit_context::EditContext;
+pub use extensions::ComponentManifestRefreshError;
 use extensions::ExtensionDomain;
 use jobs::JobDomain;
 pub use jobs::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus};
 use play::PlayDomain;
+pub use play::{FrameSlotExportError, PlayKeyError, SessionPlayError};
 pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
 use preview_sessions::PreviewDomain;
 pub use preview_sessions::{
     PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt, PreviewSubject,
     UnsavedPreview,
 };
+pub use profiler::ProfilerInspectionError;
+pub use project_context::PackageReloadError;
 pub use project_context::ProjectReplacementError;
+pub use remote_inspection::RemoteInspectionError;
 pub use remote_inspection::{RemoteInspectionConnector, RemoteInspectionSession, RemoteInspectionStatus};
 use scripts::ScriptDomain;
 pub use scripts::{ScriptChangePolicy, ScriptReloadState};
@@ -352,7 +357,10 @@ impl EditorSession {
         self.extensions.set_manifest_fallback(Some(manifest));
     }
 
-    pub fn set_component_manifest_resolver(&mut self, resolver: fn(&Path) -> Result<DescriptorManifest, String>) {
+    pub fn set_component_manifest_resolver<F>(&mut self, resolver: F)
+    where
+        F: Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync + 'static,
+    {
         self.extensions.set_component_manifest_resolver(resolver);
     }
 
@@ -386,7 +394,10 @@ impl EditorSession {
         std::mem::take(&mut self.package_refresh_retirement_fault)
     }
 
-    pub(crate) fn resolved_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
+    pub(crate) fn resolved_component_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Option<DescriptorManifest>, ComponentManifestRefreshError> {
         self.extensions.resolve_component_manifest(path)
     }
 

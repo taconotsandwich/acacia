@@ -23,7 +23,7 @@ impl EditorServices {
         if !session_supports_render(&session) {
             return Err("this project does not enable acacia-rendering, so it has no frame to capture".into());
         }
-        let renderers = create_offscreen_world_views()?;
+        let renderers = create_offscreen_world_views().map_err(|error| error.to_string())?;
         self.install_offscreen_renderers(&mut session, renderers)
     }
 
@@ -41,7 +41,9 @@ impl EditorServices {
         // `initialize_renderers` loads the world for open projects; only a
         // project-less session still needs its world reflected into the views.
         if project_empty {
-            self.render.reflect_authoring(session)?;
+            self.render
+                .reflect_authoring(session)
+                .map_err(|error| error.to_string())?;
         }
         Ok(())
     }

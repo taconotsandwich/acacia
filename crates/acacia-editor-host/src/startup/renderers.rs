@@ -36,7 +36,7 @@ pub fn initialize_renderers(session: &mut EditorSession, visible: &mut WorldView
         (&mut *visible.thumbnails, "model thumbnails"),
     ] {
         if let Err(error) = configure_viewport_project_assets(renderer, &project) {
-            session.push_console_entry(ConsoleEntry::error(error, source));
+            session.push_console_entry(ConsoleEntry::error(error.to_string(), source));
         }
     }
     // The scene view opens in the user's last pick for the project, else in

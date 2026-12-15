@@ -14,7 +14,7 @@ impl Graph {
         windows: Option<&Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if let Some(result) = self.menus.keyboard(frames, session) {
             return Some(result);
         }

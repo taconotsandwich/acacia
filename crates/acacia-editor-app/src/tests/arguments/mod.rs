@@ -1,6 +1,6 @@
 use super::*;
 
-fn parse(args: &[&str]) -> Result<EditorArguments, String> {
+fn parse(args: &[&str]) -> Result<EditorArguments, EditorArgsError> {
     EditorArguments::parse(args.iter().map(OsString::from))
 }
 
@@ -52,7 +52,7 @@ fn control_endpoints_require_unix_domain_sockets() {
         ["/projects/game", "--serve=/tmp/editor.sock"],
     ] {
         assert_eq!(
-            parse(&args).err().as_deref(),
+            parse(&args).err().map(|error| error.to_string()).as_deref(),
             Some("--serve requires Unix-domain sockets, which are unavailable on this platform")
         );
     }

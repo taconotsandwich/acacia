@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use super::WorldViewError;
 use acacia_asset::{FailedLoad, ImportTarget};
 use acacia_editor_manifest::ProjectRegistryResolver;
 use acacia_node::{NodeComponentRegistry, NodeFile, expand_all_instances};
@@ -29,9 +30,8 @@ pub fn canonicalize_project_node_file(
     keep_scripts: bool,
     project_root: &Path,
     failed_loads: &mut Vec<FailedLoad>,
-) -> Result<(NodeFile, Vec<String>), String> {
-    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
-        .map_err(|error| format!("project import store load failed: {error}"))?;
+) -> Result<(NodeFile, Vec<String>), WorldViewError> {
+    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())?;
     let canonical = canonicalize_with_resolver(node_file, registry, keep_scripts, &mut resolver);
     failed_loads.extend(resolver.take_failed_loads());
     canonical
@@ -42,9 +42,8 @@ fn canonicalize_with_resolver(
     registry: &NodeComponentRegistry,
     keep_scripts: bool,
     resolver: &mut ProjectRegistryResolver,
-) -> Result<(NodeFile, Vec<String>), String> {
-    let (expanded, metas) = expand_all_instances(node_file.clone(), resolver)
-        .map_err(|err| format!("node instance expansion failed: {err}"))?;
+) -> Result<(NodeFile, Vec<String>), WorldViewError> {
+    let (expanded, metas) = expand_all_instances(node_file.clone(), resolver)?;
     let (out, mut warnings) = canonicalize_node_file(&expanded, registry, keep_scripts);
     for meta in metas {
         warnings.extend(meta.warnings);

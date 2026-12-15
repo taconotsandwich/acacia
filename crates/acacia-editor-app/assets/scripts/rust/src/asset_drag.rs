@@ -105,7 +105,7 @@ impl AssetDrag {
         snapshot: &UiPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let UiActionPayloadData::Drag(drag) = event.payload()? else {
             return None;
         };
@@ -185,7 +185,8 @@ fn drop_asset(
     model: &EditorPanelSnapshot,
     snapshot: &UiPresentationSnapshot,
     session: &SessionHandle,
-) -> Result<(), String> {
+) -> Result<(), crate::actions::ShellActionError> {
+    use crate::actions::ShellActionError;
     let result = match event.authored_id() {
         "hierarchy-row" => {
             let parent = event.item_text_key().map(str::to_owned);
@@ -199,7 +200,9 @@ fn drop_asset(
             })
         }
         "field-picker" => {
-            let stamp = field(event, model).ok_or("The field is unavailable.")?.stamp;
+            let stamp = field(event, model)
+                .ok_or_else(|| ShellActionError::refused("The field is unavailable."))?
+                .stamp;
             session
                 .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset)))
         }
@@ -207,9 +210,9 @@ fn drop_asset(
             let rect = snapshot
                 .element(event.source())
                 .and_then(|element| element.rect.get())
-                .ok_or("The viewport is unavailable.")?;
+                .ok_or_else(|| ShellActionError::refused("The viewport is unavailable."))?;
             let Some(UiActionPayloadData::Drag(drag)) = event.payload() else {
-                return Err("The asset drag is unavailable.".into());
+                return Err(ShellActionError::refused("The asset drag is unavailable."));
             };
             let point = [drag.facts.window_x - rect.x, drag.facts.window_y - rect.y];
             let position = session
@@ -227,7 +230,7 @@ fn drop_asset(
                     );
                     render.viewport_drop_position(x, y)
                 })
-                .ok_or("Editor viewport services are unavailable.")?;
+                .ok_or_else(|| ShellActionError::refused("Editor viewport services are unavailable."))?;
             session.command(move |session| {
                 session.drop_asset_into_world(&capture.asset, WorldAssetTarget::Viewport { position })
             })
@@ -236,5 +239,5 @@ fn drop_asset(
     };
     result
         .map(actions::result)
-        .unwrap_or_else(|| Err("The editor session stopped.".into()))
+        .unwrap_or_else(|| Err(ShellActionError::refused("The editor session stopped.")))
 }

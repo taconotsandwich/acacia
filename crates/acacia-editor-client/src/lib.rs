@@ -15,7 +15,9 @@
 #![forbid(unsafe_code)]
 
 use std::path::{Path, PathBuf};
+mod error;
 mod target;
+pub use error::EditorClientError;
 pub use target::{registered_sessions, resolve_target, HostMode, Target};
 
 use acacia_editor_protocol::{
@@ -71,7 +73,11 @@ impl EditorClient {
         &self.socket_path
     }
 
-    pub async fn invoke(&mut self, api: &str, arguments: serde_json::Value) -> Result<EditorHostResponse, String> {
+    pub async fn invoke(
+        &mut self,
+        api: &str,
+        arguments: serde_json::Value,
+    ) -> Result<EditorHostResponse, EditorClientError> {
         let route = acacia_editor_protocol::routes::agentic_route(api);
         if let Some(target) = self.target.clone() {
             let response = self
@@ -79,19 +85,17 @@ impl EditorClient {
                     acacia_editor_protocol::routes::api::AGENTIC_SESSION,
                 ))
                 .await?;
-            let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+            let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
             let record: acacia_editor_protocol::agentic::SessionRegistration =
-                serde_json::from_value(value).map_err(|error| error.to_string())?;
+                serde_json::from_value(value).map_err(EditorClientError::Json)?;
             target.validate(&record)?;
             let session = record.session;
             if session.is_empty() {
-                return Err("Host returned no session identity".into());
+                return Err(EditorClientError::MissingSessionIdentity);
             }
             let expected = self.identity.get_or_init(|| session.clone());
             if expected != &session {
-                return Err(
-                    "The selected editor session changed; reconnect explicitly before issuing more operations".into(),
-                );
+                return Err(EditorClientError::SessionChanged);
             }
             if route == Some(acacia_editor_protocol::routes::AgenticRoute::Session) {
                 return Ok(response);
@@ -99,22 +103,23 @@ impl EditorClient {
         }
         if route == Some(acacia_editor_protocol::routes::AgenticRoute::Observe) {
             let mut args: acacia_editor_protocol::agentic::ObserveArguments =
-                serde_json::from_value(arguments).map_err(|error| error.to_string())?;
+                serde_json::from_value(arguments).map_err(EditorClientError::Json)?;
             let wait = args.wait_ms.take().unwrap_or(0);
             if wait > acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS {
-                return Err(format!(
-                    "waitMs must be at most {}",
-                    acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS
-                ));
+                return Err(EditorClientError::ObserveWaitTooLong {
+                    wait_ms: wait,
+                    max_wait_ms: acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS,
+                });
             }
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(wait);
             loop {
                 let request = acacia_editor_protocol::agentic::request(
                     api,
-                    serde_json::to_value(&args).map_err(|error| error.to_string())?,
-                )?;
+                    serde_json::to_value(&args).map_err(EditorClientError::Json)?,
+                )
+                .map_err(EditorClientError::Json)?;
                 let response = self.request(&request).await?;
-                let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
                 if !response.is_success()
                     || acacia_editor_protocol::agentic::AgenticJobStatus::of_page(&value)
                         .is_some_and(|status| status.is_terminal())
@@ -131,13 +136,13 @@ impl EditorClient {
                 .await;
             }
         }
-        self.request(&acacia_editor_protocol::agentic::request(api, arguments)?)
-            .await
+        let request = acacia_editor_protocol::agentic::request(api, arguments).map_err(EditorClientError::Json)?;
+        self.request(&request).await
     }
 
     /// Wait using short observation requests. A dropped connection never
     /// resubmits the invocation; its session-qualified id remains observable.
-    pub async fn wait_for_job(&mut self, id: &str) -> Result<EditorHostResponse, String> {
+    pub async fn wait_for_job(&mut self, id: &str) -> Result<EditorHostResponse, EditorClientError> {
         let mut cursor = None::<String>;
         loop {
             let response = self
@@ -151,9 +156,9 @@ impl EditorClient {
             if !response.is_success() {
                 return Ok(response);
             }
-            let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+            let value = serde_json::to_value(&response.value).map_err(EditorClientError::Json)?;
             let job: acacia_editor_protocol::agentic::AgenticJob =
-                serde_json::from_value(value["job"].clone()).map_err(|error| error.to_string())?;
+                serde_json::from_value(value["job"].clone()).map_err(EditorClientError::Json)?;
             if job.status.is_terminal() {
                 let mut response = EditorHostResponse::success(Some(
                     acacia_editor_protocol::EditorHostValue::from_json(value["job"].clone()),
@@ -173,7 +178,7 @@ impl EditorClient {
     /// Reconnect once for queries or failures before any request bytes were
     /// written. A lost mutation reply leaves execution uncertain and must not
     /// cause the edit to be applied twice.
-    pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
+    pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, EditorClientError> {
         let mut request = request.clone();
         if acacia_editor_protocol::routes::agentic_route(&request.api)
             != Some(acacia_editor_protocol::routes::AgenticRoute::Session)
@@ -183,27 +188,35 @@ impl EditorClient {
                     session: self
                         .identity
                         .get()
-                        .ok_or("Verify the editor session before sending a targeted request")?
+                        .ok_or(EditorClientError::UnverifiedTargetedSession)?
                         .clone(),
                     mode: target.mode.as_str().into(),
                     project: target
                         .project
                         .as_ref()
-                        .map(|path| path.canonicalize())
-                        .transpose()
-                        .map_err(|error| error.to_string())?,
+                        .map(|path| {
+                            path.canonicalize()
+                                .map_err(|source| EditorClientError::CanonicalizePath {
+                                    path: path.clone(),
+                                    source,
+                                })
+                        })
+                        .transpose()?,
                 });
             }
         }
-        let mut line = encode_request(&request).map_err(|err| err.to_string())?;
+        let mut line = encode_request(&request).map_err(EditorClientError::Json)?;
         if line.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
-            return Err("Editor request exceeds 16 MiB".into());
+            return Err(EditorClientError::RequestTooLarge {
+                bytes: line.len(),
+                max_bytes: acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES,
+            });
         }
         line.push('\n');
         let is_query = route_spec(&request.api)
             .or_else(|| acacia_editor_protocol::routes::agentic_route_spec(&request.api))
             .is_some_and(|spec| spec.kind == RouteKind::Query);
-        let mut last_err = String::new();
+        let mut last_err = None;
         for attempt in 0..2 {
             // Keep an in-flight connection out of the pool: cancellation drops
             // it, so its late reply cannot be mistaken for the next reply.
@@ -214,11 +227,11 @@ impl EditorClient {
                         self.verify_peer(&stream)?;
                         BufReader::new(stream)
                     }
-                    Err(err) => {
-                        return Err(format!(
-                            "cannot connect to editor control socket {}: {err}",
-                            self.socket_path.display()
-                        ))
+                    Err(source) => {
+                        return Err(EditorClientError::Connect {
+                            socket: self.socket_path.clone(),
+                            source,
+                        });
                     }
                 },
             };
@@ -230,35 +243,32 @@ impl EditorClient {
                 }
                 Err(err) => {
                     if submitted && !is_query {
-                        return Err(format!(
-                            "{err}; execution of '{}' is uncertain; request was not replayed",
-                            request.api
-                        ));
+                        return Err(EditorClientError::UncertainMutation {
+                            api: request.api,
+                            source: Box::new(err),
+                        });
                     }
-                    last_err = err;
+                    last_err = Some(err);
                     if attempt == 0 {
                         continue;
                     }
                 }
             }
         }
-        Err(last_err)
+        Err(last_err.expect("loop runs at least once before returning Err"))
     }
 
     /// Refuse an endpoint another user serves before sending it anything.
-    fn verify_peer(&self, stream: &UnixStream) -> Result<(), String> {
-        let peer = stream.peer_cred().map_err(|err| {
-            format!(
-                "cannot identify the process serving {}: {err}",
-                self.socket_path.display()
-            )
+    fn verify_peer(&self, stream: &UnixStream) -> Result<(), EditorClientError> {
+        let peer = stream.peer_cred().map_err(|source| EditorClientError::PeerCred {
+            socket: self.socket_path.clone(),
+            source,
         })?;
         if peer.uid() != self.user {
-            return Err(format!(
-                "editor control socket {} is served by another user (uid {}); no request was sent",
-                self.socket_path.display(),
-                peer.uid()
-            ));
+            return Err(EditorClientError::DifferentUser {
+                socket: self.socket_path.clone(),
+                uid: peer.uid(),
+            });
         }
         Ok(())
     }
@@ -267,12 +277,16 @@ impl EditorClient {
         conn: &mut BufReader<UnixStream>,
         line: &str,
         submitted: &mut bool,
-    ) -> Result<EditorHostResponse, String> {
+    ) -> Result<EditorHostResponse, EditorClientError> {
         let mut remaining = line.as_bytes();
         while !remaining.is_empty() {
-            let written = conn.get_mut().write(remaining).await.map_err(|err| err.to_string())?;
+            let written = conn
+                .get_mut()
+                .write(remaining)
+                .await
+                .map_err(EditorClientError::Write)?;
             if written == 0 {
-                return Err("editor accepted no request bytes".to_string());
+                return Err(EditorClientError::NoRequestBytesAccepted);
             }
             *submitted = true;
             remaining = &remaining[written..];
@@ -282,14 +296,14 @@ impl EditorClient {
             .take(acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES as u64 + 1)
             .read_line(&mut response)
             .await
-            .map_err(|err| err.to_string())?;
+            .map_err(EditorClientError::Read)?;
         if read == 0 {
-            return Err("editor closed the control connection".to_string());
+            return Err(EditorClientError::ConnectionClosed);
         }
         if response.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES || !response.ends_with('\n') {
-            return Err("Editor response is oversized or incomplete".into());
+            return Err(EditorClientError::OversizedOrIncompleteResponse);
         }
-        decode_response(response.trim()).map_err(|err| format!("invalid response JSON from editor: {err}"))
+        decode_response(response.trim()).map_err(EditorClientError::InvalidResponseJson)
     }
 }
 

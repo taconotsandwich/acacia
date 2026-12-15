@@ -321,8 +321,8 @@ fn a_paused_session_is_asked_only_for_what_the_editor_does_not_hold() {
     session.pause_play_mode().unwrap();
     session.set_play_world_view(hierarchy_view());
 
-    assert_eq!(session.sync_play_world(), Ok(true));
-    assert_eq!(session.sync_play_world(), Ok(false));
+    assert!(session.sync_play_world().unwrap());
+    assert!(!session.sync_play_world().unwrap());
     assert_eq!(game.lock().unwrap().asked, 1, "the editor holds the world");
 
     let lamp = game.lock().unwrap().nodes[0].id;

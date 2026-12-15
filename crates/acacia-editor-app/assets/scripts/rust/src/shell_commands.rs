@@ -150,7 +150,7 @@ impl EditorShell {
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let window = cx
             .resource::<UiPresentationSnapshot>()
             .and_then(|snapshot| {
@@ -183,9 +183,9 @@ impl EditorShell {
                     kind: NotificationKind::Info,
                     message: "World saved".into(),
                 },
-                Err(message) => EditorNotification {
+                Err(error) => EditorNotification {
                     kind: NotificationKind::Error,
-                    message,
+                    message: error.to_string(),
                 },
             };
             if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {

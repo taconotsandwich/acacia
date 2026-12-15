@@ -249,7 +249,11 @@ impl MontagePanel {
             )
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("montage-") {
             return None;

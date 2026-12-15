@@ -4,6 +4,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
+    actions::ShellActionError,
     elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
 };
@@ -53,7 +54,7 @@ pub struct Timeline {
 }
 
 impl Timeline {
-    pub fn cancel(&mut self, session: &SessionHandle) -> Result<(), String> {
+    pub fn cancel(&mut self, session: &SessionHandle) -> Result<(), ShellActionError> {
         self.details.cancel();
         self.tween.cancel(session)?;
         let Some(capture) = self.capture.take() else {
@@ -83,7 +84,7 @@ impl Timeline {
         elements: &Elements,
         visible: bool,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         let bounds = elements
             .get("timeline-ruler")
             .and_then(|element| snapshot.element(element))
@@ -116,7 +117,7 @@ impl Timeline {
     /// Keep the viewport on the open preview, whose subject may have changed
     /// under it, and end a preview the panel has left. The viewport goes back to
     /// the authored scene when the preview is gone, however it ended.
-    fn follow_preview(&mut self, visible: bool, session: &SessionHandle) -> Result<(), String> {
+    fn follow_preview(&mut self, visible: bool, session: &SessionHandle) -> Result<(), ShellActionError> {
         let published = session.read();
         let snapshot = &published.snapshot;
         let followed = snapshot.timeline_preview.as_ref().and_then(|preview| {
@@ -150,7 +151,7 @@ impl Timeline {
         Ok(())
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("timeline-") {
             return None;
@@ -330,10 +331,10 @@ impl Timeline {
         (self.bounds[2] - GUTTER - 10.0).max(1.0) / duration
     }
 
-    fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) -> Result<(), String> {
+    fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) -> Result<(), ShellActionError> {
         let time = (x - self.bounds[0] - GUTTER) / self.scale(snapshot);
         let Some(selection) = session.with_session(move |session| session.scrub_timeline(time)) else {
-            return Err("The editor services are unavailable.".into());
+            return Err(ShellActionError::ServicesUnavailable);
         };
         if let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| view.is_tween) {
             return tween::sample(session, &view.revision, f64::from(selection.playhead));
@@ -342,7 +343,7 @@ impl Timeline {
     }
 }
 
-fn finish_scrub(session: &SessionHandle) -> Result<(), String> {
+fn finish_scrub(session: &SessionHandle) -> Result<(), ShellActionError> {
     let error = session
         .with_services(|services| {
             if services.render().end_frame_preview() {
@@ -354,7 +355,7 @@ fn finish_scrub(session: &SessionHandle) -> Result<(), String> {
                 .restore_error
         })
         .flatten();
-    error.map_or(Ok(()), Err)
+    error.map_or(Ok(()), |error| Err(ShellActionError::TimelineRestoreMessage(error)))
 }
 
 fn clip_key(track: &str, clip: &str) -> String {
@@ -384,16 +385,16 @@ impl ShellPanel for Timeline {
         visible: bool,
         session: &SessionHandle,
         _now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         Timeline::observe(self, snapshot, frames, elements, visible, session)
     }
 
     /// A timeline gesture's end changes nothing the shell shows.
-    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, ShellActionError> {
         Timeline::cancel(self, session).map(|()| false)
     }
 
-    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         Timeline::handle(self, event, session)
     }
 

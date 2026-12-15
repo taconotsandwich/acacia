@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ViewportPreviewKey {
@@ -51,8 +51,21 @@ pub struct ViewportSourceStamp {
     modified_nanos: u128,
 }
 
-pub fn viewport_source_stamp(path: &Path) -> Result<ViewportSourceStamp, String> {
-    let metadata = std::fs::metadata(path).map_err(|err| format!("Failed to inspect {}: {err}", path.display()))?;
+#[derive(Debug, thiserror::Error)]
+pub enum ViewportSourceStampError {
+    #[error("Failed to inspect {}: {source}", path.display())]
+    Inspect {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+pub fn viewport_source_stamp(path: &Path) -> Result<ViewportSourceStamp, ViewportSourceStampError> {
+    let metadata = std::fs::metadata(path).map_err(|source| ViewportSourceStampError::Inspect {
+        path: path.to_path_buf(),
+        source,
+    })?;
     let modified_nanos = metadata
         .modified()
         .ok()

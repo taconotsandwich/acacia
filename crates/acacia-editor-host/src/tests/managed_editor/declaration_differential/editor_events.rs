@@ -5,7 +5,8 @@ use acacia_editor_protocol::routes::PlayAction;
 
 /// Services over a world the test backend can play, with that backend in
 /// place of the play child the services start with.
-pub(super) fn playable_services() -> Result<crate::editor_services::EditorServices, String> {
+pub(super) fn playable_services()
+-> Result<crate::editor_services::EditorServices, Box<dyn std::error::Error + Send + Sync>> {
     let services = crate::editor_services::fixture::services_for_session(acacia_editor::test_play_backend::session(
         Backend::default(),
     ));
@@ -20,10 +21,12 @@ pub(super) fn install(services: &crate::editor_services::EditorServices, assembl
     let document = CoreClrDeclarationProducer
         .startup_declarations(Some(assembly), None, &[], &|_| Ok(()))
         .map_err(|error| error.to_string())?;
-    services.install_extensions(LoadedEditorDeclarations::from_provider(
-        document,
-        ExtensionProvider::CoreClr,
-    ))
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::CoreClr,
+        ))
+        .map_err(|error| error.to_string())
 }
 
 pub(super) fn literal(path: &Path) -> String {

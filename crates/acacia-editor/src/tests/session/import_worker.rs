@@ -13,7 +13,7 @@ fn a_session_hands_the_worker_it_was_opened_with_to_its_package_refresh_service(
     std::fs::remove_file(&worker).unwrap();
     let error = session.reload_package_refresh_state().unwrap_err();
     assert!(
-        error.contains(worker.to_str().unwrap()),
+        error.to_string().contains(worker.to_str().unwrap()),
         "the refresh must start the session's worker, not another: {error}"
     );
 }

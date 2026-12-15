@@ -41,7 +41,7 @@ pub fn dispatch_play_application_route(
         ApplicationRoute::EditorApplicationEnterPlayMode => {
             presentation.enter(surface).map_err(|error| error.to_string())
         }
-        ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause(),
+        ApplicationRoute::EditorApplicationPausePlayMode => presentation.pause().map_err(|error| error.to_string()),
         ApplicationRoute::EditorApplicationStepFrame => {
             let frames = request
                 .arguments
@@ -49,9 +49,9 @@ pub fn dispatch_play_application_route(
                 .and_then(EditorHostValue::as_u64)
                 .unwrap_or(1)
                 .max(1) as u32;
-            presentation.step(surface, frames)
+            presentation.step(surface, frames).map_err(|error| error.to_string())
         }
-        ApplicationRoute::EditorApplicationExitPlayMode => presentation.exit(),
+        ApplicationRoute::EditorApplicationExitPlayMode => presentation.exit().map_err(|error| error.to_string()),
         _ => unreachable!("play route was checked before presentation"),
     };
     Some(match result {

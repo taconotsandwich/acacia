@@ -73,7 +73,7 @@ fn failed_reload_keeps_world_entities_and_picking_unchanged() {
     instanced_node.instance = Some("assets/models/cube.fbx#node.acacia".into());
     let instanced = world_with_nodes(0x3000, vec![plain_node(0x3001, "Root", None), instanced_node]);
     let error = renderer.reload_world(&instanced).unwrap_err();
-    assert!(error.contains("project root is required"), "{error}");
+    assert!(matches!(error, ViewportError::MissingProjectRoot), "{error}");
     assert_eq!(renderer.world_entity_count(), expected_count);
     assert_eq!(
         renderer.pick_node_at(32.0, 32.0).as_deref(),
@@ -91,7 +91,7 @@ fn failed_reload_keeps_world_entities_and_picking_unchanged() {
         .set_project_import_store(project.path().to_path_buf(), ImportTarget::editor())
         .unwrap();
     let error = renderer.reload_world(&instanced).unwrap_err();
-    assert!(error.contains("node instance expansion failed"), "{error}");
+    assert!(error.to_string().contains("node instance expansion failed"), "{error}");
     assert_eq!(renderer.world_entity_count(), expected_count);
     assert_eq!(
         renderer.pick_node_at(32.0, 32.0).as_deref(),
@@ -140,7 +140,7 @@ fn failed_reload_keeps_world_entities_and_picking_unchanged() {
     let saved_head = std::fs::read(&head_path).unwrap();
     std::fs::write(&head_path, b"not-a-valid-generation-sha256").unwrap();
     let error = renderer.reload_world(&replacement).unwrap_err();
-    assert!(error.contains("failed to open project import store"), "{error}");
+    assert!(matches!(error, ViewportError::OpenImportStore(_)), "{error}");
     assert_eq!(renderer.world_entity_count(), expected_count);
     assert_eq!(
         renderer.pick_node_at(32.0, 32.0).as_deref(),
@@ -163,7 +163,13 @@ fn configure_viewport_project_assets_sets_project_root_even_when_import_store_is
 
     let error = configure_viewport_project_assets(&mut renderer, project.path())
         .expect_err("corrupt import store must still return a mount error");
-    assert!(error.contains("failed to mount viewport project imports"), "{error}");
+    assert!(
+        matches!(
+            error,
+            acacia_editor_host::viewport_startup::ViewportStartupError::MountProjectImports(_)
+        ),
+        "{error}"
+    );
 
     // The project root was still set, so reloading an instanced world fails on
     // the corrupt store rather than reporting a missing project root.
@@ -172,7 +178,7 @@ fn configure_viewport_project_assets_sets_project_root_even_when_import_store_is
     let instanced = world_with_nodes(0x6000, vec![plain_node(0x6001, "Root", None), instanced_node]);
     let reload_error = renderer.reload_world(&instanced).unwrap_err();
     assert!(
-        !reload_error.contains("project root is required"),
+        !matches!(reload_error, ViewportError::MissingProjectRoot),
         "project root must be set even when import store mount failed: {reload_error}"
     );
 }

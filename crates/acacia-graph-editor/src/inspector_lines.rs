@@ -8,7 +8,33 @@ use acacia_editor_rs::{
     ui::{UiEventId, UiEventPhase},
 };
 
-pub type InspectorRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, String>;
+/// Failure invoking an editor route from an inspector model.
+#[derive(Debug)]
+pub enum InspectorRouteError {
+    EditorCallMessage(String),
+    ReplyMessage(String),
+    EncodeResponse(serde_json::Error),
+}
+
+impl std::fmt::Display for InspectorRouteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EditorCallMessage(message) | Self::ReplyMessage(message) => write!(f, "{message}"),
+            Self::EncodeResponse(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for InspectorRouteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EncodeResponse(source) => Some(source),
+            Self::EditorCallMessage(_) | Self::ReplyMessage(_) => None,
+        }
+    }
+}
+
+pub type InspectorRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, InspectorRouteError>;
 
 pub trait InspectorLine {
     fn text(&self) -> &str;
@@ -103,15 +129,19 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         self.painted.clear();
     }
 
-    pub(crate) fn with_routes(
+    pub(crate) fn with_routes<E: std::fmt::Display>(
         &mut self,
-        act: impl FnOnce(&mut M, InspectorRoutes<'_>) -> Result<(), String>,
+        act: impl FnOnce(&mut M, InspectorRoutes<'_>) -> Result<(), E>,
         render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
     ) -> Result<(), String> {
         let context = EditorContext::current()?;
-        let routes = |route: &str, arguments: Value| context.invoke(route, arguments);
+        let routes = |route: &str, arguments: Value| {
+            context
+                .invoke(route, arguments)
+                .map_err(InspectorRouteError::EditorCallMessage)
+        };
         if let Err(error) = act(&mut self.inspection, &routes) {
-            self.inspection.report_error(error);
+            self.inspection.report_error(error.to_string());
         }
         match &self.gui {
             Some(gui) => paint(gui, render_lines(&self.inspection), &mut self.painted),

@@ -49,7 +49,9 @@ impl EventDocument {
                     .find(|asset| asset.path == EVENT_PATH)
                     .cloned()
                     .ok_or_else(|| format!("no asset at {EVENT_PATH}"))?;
-                services.open_asset_in_extension_window(&asset)
+                services
+                    .open_asset_in_extension_window(&asset)
+                    .map_err(|error| error.to_string())
             })
             .unwrap();
         assert_eq!(opened, Ok(true));

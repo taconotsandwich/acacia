@@ -46,7 +46,7 @@ pub(crate) fn css_source_preview(snapshot: &EditorPanelSnapshot, asset: &AssetEn
     }
     let text = match read_css_asset_source(&snapshot.project_path, asset) {
         Ok((_source_file, css)) => truncate_source_preview(css),
-        Err(message) => message,
+        Err(error) => error.to_string(),
     };
     Some(text)
 }

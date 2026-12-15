@@ -49,7 +49,14 @@ fn invalid_data_keeps_both_previous_manifests() {
         std::fs::write(output.path().join(file), "previous metadata").unwrap();
     }
     let error = write_documents(&[document("unknown")], output.path()).unwrap_err();
-    assert!(error.contains("Project.Art.Palette.textures"));
+    assert!(
+        matches!(
+            &error,
+            NativeManifestError::UnknownFieldKind { owner, field, kind }
+                if owner == "Project.Art.Palette" && field == "textures" && kind == "unknown"
+        ),
+        "{error}"
+    );
     for file in [NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE] {
         assert_eq!(
             std::fs::read_to_string(output.path().join(file)).unwrap(),
@@ -95,7 +102,7 @@ fn mover() -> ScriptJson {
 }
 
 /// The entry the native behavior manifest publishes for `script`.
-fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
+fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, NativeManifestError> {
     let output = tempfile::tempdir().unwrap();
     write_behavior(&[script], output.path())?;
     let mut json: serde_json::Value =
@@ -104,7 +111,7 @@ fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
 }
 
 /// The descriptor the native behavior manifest publishes for `script`.
-fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, NativeManifestError> {
     Ok(behavior_entry(script)?["descriptor"].take())
 }
 
@@ -190,7 +197,13 @@ fn native_script_requires_lowers_to_required_descriptors() {
             ..mover()
         })
         .unwrap_err();
-        assert!(error.contains("not a component name"), "{name:?}: {error}");
+        assert!(
+            matches!(
+                &error,
+                NativeManifestError::InvalidRequiredComponent { required, .. } if required == name
+            ),
+            "{name:?}: {error}"
+        );
     }
 }
 
@@ -213,13 +226,19 @@ fn native_script_help_url_and_icon_reach_the_descriptor() {
         ..mover()
     })
     .unwrap_err();
-    assert!(error.contains("project::Mover"), "{error}");
+    assert!(
+        matches!(&error, NativeManifestError::InvalidDescriptor { script, .. } if script == "project::Mover"),
+        "{error}"
+    );
     let error = behavior_descriptor(ScriptJson {
         icon: Some("icons/mover.png".into()),
         ..mover()
     })
     .unwrap_err();
-    assert!(error.contains("assets/"), "{error}");
+    assert!(
+        matches!(&error, NativeManifestError::InvalidDescriptor { .. }) && error.to_string().contains("assets/"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -279,7 +298,10 @@ fn native_script_menu_path_lowers_to_category_and_name() {
             ..mover()
         })
         .unwrap_err();
-        assert!(error.contains("empty or padded segment"), "{menu:?}: {error}");
+        assert!(
+            matches!(&error, NativeManifestError::InvalidMenuPath { menu: got, .. } if got == menu),
+            "{menu:?}: {error}"
+        );
     }
     let error = behavior_descriptor(ScriptJson {
         menu: Some("Gameplay/Walker".into()),
@@ -287,7 +309,10 @@ fn native_script_menu_path_lowers_to_category_and_name() {
         ..mover()
     })
     .unwrap_err();
-    assert!(error.contains("hidden from the menu"), "{error}");
+    assert!(
+        matches!(&error, NativeManifestError::HiddenScriptWithMenu { .. }),
+        "{error}"
+    );
 }
 
 /// The Rust twin of the C# script in the engine's

@@ -24,7 +24,7 @@ impl EditorServices {
             };
             failures.extend(result.err());
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(super) fn register_rust_overlays(&self) -> Result<(), String> {
         let providers = self.rust_providers();
@@ -62,7 +62,13 @@ impl EditorServices {
                     .map_err(|error| error.to_string())?,
             };
             for overlay in state {
-                if self.extension_invocations.borrow().overlay(&overlay.id)? != provider {
+                if self
+                    .extension_invocations
+                    .borrow()
+                    .overlay(&overlay.id)
+                    .map_err(|error| error.to_string())?
+                    != provider
+                {
                     return Err(format!("Editor overlay '{}' is owned by another provider", overlay.id));
                 }
                 live.push(overlay);
@@ -72,7 +78,12 @@ impl EditorServices {
         Ok(live)
     }
     pub(super) fn provider_show_settings(&self, previous: Option<&str>, wanted: Option<&str>) -> Result<(), String> {
-        let owner = |path: &str| self.extension_invocations.borrow().settings_page(path);
+        let owner = |path: &str| {
+            self.extension_invocations
+                .borrow()
+                .settings_page(path)
+                .map_err(|error| error.to_string())
+        };
         let previous_owner = previous.map(owner).transpose()?;
         let wanted_owner = wanted.map(owner).transpose()?;
         let mut failures = vec![];
@@ -84,7 +95,7 @@ impl EditorServices {
         if let Some(provider) = wanted_owner {
             failures.extend(self.settings_show(provider, wanted).err());
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     fn settings_show(&self, provider: ExtensionProvider, path: Option<&str>) -> Result<(), String> {
         match provider {
@@ -93,7 +104,12 @@ impl EditorServices {
         }
     }
     pub(super) fn provider_settings_snapshot(&self, path: &str) -> Result<Option<SettingsPageState>, String> {
-        let live = match self.extension_invocations.borrow().settings_page(path)? {
+        let live = match self
+            .extension_invocations
+            .borrow()
+            .settings_page(path)
+            .map_err(|error| error.to_string())?
+        {
             ExtensionProvider::CoreClr => managed_editor::settings_page().map_err(|error| error.to_string())?,
             provider => serde_json::from_value(self.call_rust_editor(provider, "settingsSnapshot", Value::Null)?)
                 .map_err(|error| error.to_string())?,
@@ -141,7 +157,7 @@ impl EditorServices {
             failures.extend(result.err());
         }
         self.refresh_viewport_overlays();
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(crate) fn present_extension_settings(
         self: &Rc<Self>,
@@ -152,7 +168,11 @@ impl EditorServices {
             return Ok(());
         };
         let _scope = self.extension_scope();
-        let provider = self.extension_invocations.borrow().settings_page(&page.path)?;
+        let provider = self
+            .extension_invocations
+            .borrow()
+            .settings_page(&page.path)
+            .map_err(|error| error.to_string())?;
         let result = match provider {
             ExtensionProvider::CoreClr => {
                 managed_editor::present_settings_page(instance, canvas).map_err(|error| error.to_string())

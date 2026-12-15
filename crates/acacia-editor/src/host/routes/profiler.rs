@@ -467,8 +467,8 @@ fn export_trace_route(session: &mut EditorSession, request: &EditorHostRequest) 
     EditorHostResponse::success(Some(EditorHostValue::String(trace)))
 }
 
-fn state_error(message: String) -> EditorHostResponse {
-    EditorHostResponse::error(EditorHostErrorKind::State, message)
+fn state_error(message: impl std::fmt::Display) -> EditorHostResponse {
+    EditorHostResponse::error(EditorHostErrorKind::State, message.to_string())
 }
 
 fn not_found(frame_id: u64) -> EditorHostResponse {

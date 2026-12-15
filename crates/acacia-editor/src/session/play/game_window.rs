@@ -52,7 +52,7 @@ impl PlayDomain {
     /// Free the game's cursor. The game's window holds the free one from
     /// now on, in the shape it had, so the editor knows it without waiting
     /// for the game to say.
-    pub(super) fn free_cursor(&mut self) -> Result<(), String> {
+    pub(super) fn free_cursor(&mut self) -> Result<(), super::SessionPlayError> {
         self.send_input(PlayInput::FreeCursor)?;
         let cursor = &mut self.game_window.cursor;
         *cursor = PlayCursor {

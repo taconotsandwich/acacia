@@ -12,7 +12,7 @@ use acacia_graph_editor::graph_surface::GraphSurfaceState;
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::GraphChoiceRequest;
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
-use acacia_graph_editor::session::schemas::GraphSchemaHooks;
+use acacia_graph_editor::session::schemas::{GraphSchemaHookError, GraphSchemaHooks};
 use acacia_graph_editor::snapshot::GraphSnapshot;
 
 use super::fields::{center, control, is_open, open_filtered_picker, option, undo};
@@ -33,15 +33,15 @@ impl GraphSchemaHooks for OffersWhatItReads {
         &self,
         _graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         Ok(Vec::new())
     }
 
-    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
+    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, GraphSchemaHookError> {
         assert_eq!(request.source, "names");
         Ok(request
             .files

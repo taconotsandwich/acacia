@@ -39,7 +39,8 @@ Package: `acacia-editor`. Zone: tooling.
   session selectors and one operation.
 - `SessionDriver`: a `SessionThread` holding the editor session, with the
   play backend (`PlayChild`) installed and the project opened.
-- `EditorCliError`: manifest, I/O or message errors.
+- `EditorCliError`: manifest, I/O, play-session, replay, extension, and
+  session-thread lifecycle errors.
 
 ## Flow
 

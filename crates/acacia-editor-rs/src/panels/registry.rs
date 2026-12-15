@@ -126,7 +126,7 @@ impl Panels {
                 failures.push(format!("Rust overlay '{id}': {error}"));
             }
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(super) fn close(&self, viewport: &str) -> Result<(), String> {
         let panels = self.viewports.borrow_mut().remove(viewport).unwrap_or_default();
@@ -141,7 +141,7 @@ impl Panels {
                 .err(),
             );
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(super) fn show(&self, path: Option<&str>) -> Result<(), String> {
         if self.shown.borrow().as_ref().is_some_and(|panel| matches!(&panel.surface.target, GuiTarget::SettingsPage { path: current } if Some(current.as_str()) == path)) { return Ok(()); }
@@ -176,7 +176,7 @@ impl Panels {
             })();
             failures.extend(result.err());
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub fn retire(&self) -> Vec<String> {
         if self.stopped.replace(true) {

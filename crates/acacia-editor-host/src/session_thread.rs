@@ -88,7 +88,7 @@ pub enum SessionThreadError {
     #[error("the editor session thread panicked while constructing the session")]
     Construction,
     #[error("the editor services could not be initialized: {0}")]
-    Initialization(String),
+    Initialization(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the editor session thread panicked")]
     Panicked,
 }
@@ -375,14 +375,14 @@ impl SessionThread {
     /// Construct and drop all frontend-neutral services on the same thread.
     pub fn spawn_services<F>(constructor: F) -> Result<Self, SessionThreadError>
     where
-        F: FnOnce() -> Result<EditorServices, String> + Send + 'static,
+        F: FnOnce() -> Result<EditorServices, Box<dyn std::error::Error + Send + Sync>> + Send + 'static,
     {
         Self::spawn_state(move || constructor().map(SessionState::live))
     }
 
     fn spawn_state<F>(constructor: F) -> Result<Self, SessionThreadError>
     where
-        F: FnOnce() -> Result<SessionState, String> + Send + 'static,
+        F: FnOnce() -> Result<SessionState, Box<dyn std::error::Error + Send + Sync>> + Send + 'static,
     {
         let (commands, messages) = mpsc::channel();
         let (ready, started) = mpsc::channel();
@@ -449,11 +449,11 @@ type SessionReady = (SnapshotHandle, Option<Arc<crate::agentic::Board>>);
 /// spawner waits on, serve messages and tick, drop the session here.
 fn serve<F>(
     constructor: F,
-    ready: Sender<Result<SessionReady, String>>,
+    ready: Sender<Result<SessionReady, Box<dyn std::error::Error + Send + Sync>>>,
     messages: Receiver<SessionMessage>,
     feed: Arc<SessionFeed>,
 ) where
-    F: FnOnce() -> Result<SessionState, String>,
+    F: FnOnce() -> Result<SessionState, Box<dyn std::error::Error + Send + Sync>>,
 {
     let mut session = match constructor() {
         Ok(session) => session,

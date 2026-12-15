@@ -88,7 +88,7 @@ impl PlayPresentation {
         }
     }
 
-    pub fn begin_build_check(&self) -> Result<bool, String> {
+    pub fn begin_build_check(&self) -> Result<bool, crate::play_builds::PlayBuildGateError> {
         if self.build_entry.get() == BuildEntry::Waiting {
             self.cancel_build_check();
             return Ok(false);
@@ -242,7 +242,7 @@ impl PlayPresentation {
         self.session.borrow().play_session_state().is_paused()
     }
 
-    pub fn toggle_pause(&self) -> Result<PlayStatus, String> {
+    pub fn toggle_pause(&self) -> Result<PlayStatus, acacia_editor::session::SessionPlayError> {
         if self.session.borrow().play_session_state().is_paused() {
             self.resume()?;
         } else {
@@ -270,22 +270,23 @@ impl PlayPresentation {
             PlayAction::Stop => {
                 self.cancel_build_check();
                 if self.session.borrow().play_session_state().can_stop() {
-                    self.exit().map_err(PlayError::backend)?;
+                    self.exit().map_err(|error| PlayError::backend(error.to_string()))?;
                 } else {
                     self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
                 }
             }
             PlayAction::Pause => {
-                self.pause().map_err(PlayError::backend)?;
+                self.pause().map_err(|error| PlayError::backend(error.to_string()))?;
             }
             PlayAction::Resume => {
-                self.resume().map_err(PlayError::backend)?;
+                self.resume().map_err(|error| PlayError::backend(error.to_string()))?;
             }
             PlayAction::Step => {
                 if !self.can_step_once() {
                     return Err(PlayError::backend("play session must be Paused before it can step").into());
                 }
-                self.step(surface, 1).map_err(PlayError::backend)?;
+                self.step(surface, 1)
+                    .map_err(|error| PlayError::backend(error.to_string()))?;
             }
             PlayAction::State => {}
         }
@@ -394,7 +395,7 @@ impl PlayPresentation {
 
     /// Exit through the canonical session command, restore authoring pixels
     /// and give back the tab Play replaced.
-    pub fn exit(&self) -> Result<EditorCommandResult, String> {
+    pub fn exit(&self) -> Result<EditorCommandResult, crate::play_runtime::ExitPlayError> {
         self.cancel_build_check();
         let stopping = self.session.borrow().play_session_state().can_stop();
         if stopping {
@@ -416,13 +417,13 @@ impl PlayPresentation {
     }
 
     /// Pause through the canonical session command and project the new chrome.
-    pub fn pause(&self) -> Result<EditorCommandResult, String> {
+    pub fn pause(&self) -> Result<EditorCommandResult, acacia_editor::session::SessionPlayError> {
         let result = self.session.borrow_mut().pause_play_mode();
         self.restore_tab_after_play();
         result
     }
 
-    pub fn resume(&self) -> Result<EditorCommandResult, String> {
+    pub fn resume(&self) -> Result<EditorCommandResult, acacia_editor::session::SessionPlayError> {
         let result = self.session.borrow_mut().resume_play_mode();
         self.restore_tab_after_play();
         result
@@ -433,7 +434,11 @@ impl PlayPresentation {
     /// View shows the frame the session drew. Unlike the toolbar/live
     /// adapters, this accepts both Playing and Paused, matching
     /// `EditorApplication.StepFrame` exactly.
-    pub fn step(&self, surface: Option<RenderBufferMetrics>, frames: u32) -> Result<EditorCommandResult, String> {
+    pub fn step(
+        &self,
+        surface: Option<RenderBufferMetrics>,
+        frames: u32,
+    ) -> Result<EditorCommandResult, acacia_editor::session::SessionPlayError> {
         let stepped = {
             let mut session = self.session.borrow_mut();
             let viewport = surface.map(|surface| surface.play_viewport(session.play_viewport()));
@@ -447,7 +452,7 @@ impl PlayPresentation {
         if let Err(error) = self.render.apply_play_snapshot(&frame) {
             self.session
                 .borrow_mut()
-                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "play"));
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error.to_string(), "play"));
         }
         Ok(result)
     }

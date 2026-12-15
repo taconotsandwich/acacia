@@ -273,7 +273,7 @@ pub trait WorldViewExtension {
         &self,
         _world: &mut World,
         _store: &WorldViewImportStore,
-        _error: &std::cell::RefCell<Option<String>>,
+        _error: &std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) {
     }
     fn refresh_assets(
@@ -282,7 +282,7 @@ pub trait WorldViewExtension {
         _store: &WorldViewImportStore,
         _changed: &HashSet<AssetId>,
         _removed: &HashSet<AssetId>,
-        _error: &std::cell::RefCell<Option<String>>,
+        _error: &std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) {
     }
     fn restore_ui(
@@ -291,7 +291,7 @@ pub trait WorldViewExtension {
         _entity_to_node: &HashMap<Entity, String>,
         _skipped: &mut HashSet<uuid::Uuid>,
         _snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), super::WorldViewError> {
         Ok(())
     }
     fn debug_stats(&self, _world: &World, _status: WorldViewAssetStatus, _stats: &mut ViewportDebugStats) {}
@@ -445,11 +445,15 @@ impl WorldViewImportStore {
         self.store.read_output(&self.target, id)
     }
 
-    pub fn read_or_record(&self, id: AssetId, error: &std::cell::RefCell<Option<String>>) -> Option<Vec<u8>> {
+    pub fn read_or_record(
+        &self,
+        id: AssetId,
+        error: &std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
+    ) -> Option<Vec<u8>> {
         match self.read(id) {
             Ok(output) => output,
             Err(read_error) => {
-                error.borrow_mut().get_or_insert_with(|| read_error.to_string());
+                error.borrow_mut().get_or_insert(read_error);
                 None
             }
         }
@@ -460,7 +464,7 @@ impl WorldViewImportStore {
     /// decode is kept as a failed load.
     pub fn artifacts<'a>(
         &'a self,
-        error: &'a std::cell::RefCell<Option<String>>,
+        error: &'a std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
         removed: &'a HashSet<AssetId>,
     ) -> impl acacia_loader::ArtifactReader + 'a {
         WorldViewArtifacts {
@@ -507,7 +511,7 @@ impl WorldViewImportStore {
 
 struct WorldViewArtifacts<'a> {
     store: &'a WorldViewImportStore,
-    error: &'a std::cell::RefCell<Option<String>>,
+    error: &'a std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
     removed: &'a HashSet<AssetId>,
 }
 

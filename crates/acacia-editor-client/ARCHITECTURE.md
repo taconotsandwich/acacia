@@ -22,7 +22,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | `EditorClient`: connect, `request`, `invoke`, `wait_for_job`, `fork`, the peer check |
+| crate root | `EditorClient`: connect, `request`, `invoke`, `wait_for_job`, `fork`, the peer check, `EditorClientError` |
 | `target` | `Target`, `HostMode` (`live` or `headless`), `resolve_target`, `registered_sessions` |
 
 ## Key types

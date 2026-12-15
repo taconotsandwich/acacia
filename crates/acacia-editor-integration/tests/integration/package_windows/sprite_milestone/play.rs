@@ -24,7 +24,7 @@ use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphDocument, GraphElementId, GraphSourceDocument, NodeId};
-use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection};
+use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, InspectorRouteError};
 use serde_json::{Value, json};
 
 use super::super::behavior_graphs::{errors, field, imported, set_text};
@@ -92,7 +92,7 @@ fn play_child() -> PathBuf {
 }
 
 /// Answer a route as a window's editor context does, by dispatching it.
-fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, String> {
+fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, InspectorRouteError> {
     let Value::Object(fields) = arguments else {
         panic!("route arguments are an object");
     };
@@ -103,9 +103,9 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
         });
     let response = EditorHost::new().dispatch(session, request);
     if let Some(error) = response.error {
-        return Err(error.message);
+        return Err(InspectorRouteError::ReplyMessage(error.message));
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(InspectorRouteError::EncodeResponse)
 }
 
 /// The project opened as the editor opens it, with its component manifest.
@@ -134,7 +134,6 @@ fn property_row(session: &EditorSession, node: NodeId, property: &str) -> GraphP
     let selected = [GraphElementId::Node(node)].into_iter().collect();
     GraphProjector::new(snapshot.schema.as_deref())
         .project(&snapshot.region_document(), &selected)
-        .unwrap()
         .properties
         .into_iter()
         .find(|row| row.owner == node.value() && row.property == field(property))
@@ -456,7 +455,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
             .is_some_and(|row| time_of(&row.text, &clip) > reached)
     });
     let routes = |route: &str, arguments: Value| routed(route, arguments, &mut editor.session().borrow_mut());
-    assert_eq!(seen.animation.select(&playing, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(seen.animation.select(&playing, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(editor.session().borrow().snapshot().selected_asset_id, clip);
 
     // Interrupt it through the authored transition. The machine leaves the state, the task says
@@ -484,7 +483,10 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // Ending Play leaves what it read stale, and the authored world as it was.
     editor.session().borrow_mut().exit_play_mode().unwrap();
-    assert_eq!(seen.animation.select(&playing, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(
+        seen.animation.select(&playing, &routes).unwrap(),
+        EntrySelection::OldSession
+    );
     assert_eq!(world_text(&editor.session().borrow()), bound_world);
 
     // Undo and redo walk one history back through the clip and the graph, on what is edited and

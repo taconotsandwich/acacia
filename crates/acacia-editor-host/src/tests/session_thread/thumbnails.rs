@@ -100,6 +100,7 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let handle = thread.handle();
@@ -281,6 +282,7 @@ fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let handle = thread.handle();

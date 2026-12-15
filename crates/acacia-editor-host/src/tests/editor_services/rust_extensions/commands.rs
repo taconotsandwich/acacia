@@ -38,12 +38,10 @@ fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
     }
     let selected = "menu:Fixture/Rust Selection";
     assert!(!services.extension_command_enabled(selected));
-    assert!(
-        services
-            .execute_extension_command(selected)
-            .unwrap_err()
-            .contains("disabled")
-    );
+    assert!(matches!(
+        services.execute_extension_command(selected),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
     let snapshot = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
     let menu = snapshot
         .menus

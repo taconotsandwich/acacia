@@ -15,7 +15,7 @@ use acacia_graph::{GraphDocument, GraphSchemaProvider, GraphValue, descriptor};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 use super::model::{BehaviorInspection, RowSelection};
-use crate::inspector_lines::{InspectorLine, section};
+use crate::inspector_lines::{InspectorLine, InspectorRouteError, section};
 
 const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 const NEXT_SESSION: &str = "33333333-3333-4333-8333-333333333333";
@@ -45,7 +45,7 @@ impl Game {
     }
 }
 
-fn routes(cell: &RefCell<Game>) -> impl Fn(&str, Value) -> Result<Value, String> + '_ {
+fn routes(cell: &RefCell<Game>) -> impl Fn(&str, Value) -> Result<Value, InspectorRouteError> + '_ {
     move |route, arguments| {
         let mut game = cell.borrow_mut();
         Ok(match route.rsplit('.').next().unwrap() {
@@ -247,7 +247,7 @@ fn selecting_a_row_shows_its_authored_node() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::Shown);
 
     assert_eq!(game.borrow().revealed, [(graph, NODE.to_owned())]);
     assert_eq!(inspection.notice(), "");
@@ -262,7 +262,7 @@ fn a_history_entry_navigates_as_a_row_does() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.history()[0].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::Shown);
 
     assert_eq!(game.borrow().revealed, [(graph, NODE.to_owned())]);
 }
@@ -277,7 +277,10 @@ fn a_row_from_an_ended_session_moves_nothing() {
 
     game.borrow_mut().session = Some(NEXT_SESSION.to_owned());
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::OldSession));
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::OldSession
+    );
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("has ended"));
 }
@@ -290,7 +293,10 @@ fn a_row_of_an_older_revision_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::OldRevision));
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::OldRevision
+    );
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("older revision"));
 }
@@ -305,7 +311,7 @@ fn moving_a_node_keeps_the_revision_a_row_was_read_from() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
+    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::Shown);
 }
 
 #[test]
@@ -315,7 +321,7 @@ fn a_row_without_an_authored_node_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[0].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::NoSource));
+    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::NoSource);
     assert!(game.borrow().revealed.is_empty());
 }
 
@@ -327,7 +333,10 @@ fn a_row_whose_document_is_gone_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::NoDocument));
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::NoDocument
+    );
     assert!(game.borrow().revealed.is_empty());
 }
 

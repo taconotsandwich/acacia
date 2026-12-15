@@ -11,7 +11,7 @@ use acacia_editor::protocol::{
     SessionReplayOptions, SessionReplayReport, replay_session_log, session_line_from_response,
 };
 use acacia_editor::session::EditorSession;
-use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle, SessionThread};
+use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::api};
 use clap::Subcommand;
 use serde_json::Value;
@@ -62,13 +62,15 @@ pub(crate) fn component_manifest_for_project(project: Option<&Path>) -> Result<D
         let manifest = ProjectManifest::load(project)?;
         let packages = manifest.resolve_engine_packages()?;
         return acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
-            .map_err(|error| CliError::Other(error.to_string()));
+            .map_err(|error| CliError::BuiltinManifest(Box::new(error)));
     }
-    acacia_editor_manifest::build_builtin_manifest().map_err(|error| CliError::Other(error.to_string()))
+    acacia_editor_manifest::build_builtin_manifest().map_err(|error| CliError::BuiltinManifest(Box::new(error)))
 }
 
-fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorManifest, String> {
-    component_manifest_for_project(Some(project)).map_err(|err| err.to_string())
+fn resolve_component_manifest_for_project(
+    project: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    component_manifest_for_project(Some(project)).map_err(Into::into)
 }
 
 /// The editor session every verb of this CLI runs against.
@@ -92,9 +94,7 @@ pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSess
     // Drive real headless play mode: load the current world document, step
     // frames, and read state back. The engine runs in the play child, exactly as
     // it does for the windowed editor, so the CLI links no engine of its own.
-    session
-        .install_play_backend(acacia_editor_play::PlayChild::new())
-        .map_err(CliError::Other)?;
+    session.install_play_backend(acacia_editor_play::PlayChild::new())?;
     let host = EditorHost::new();
     if let Some(project) = project {
         let response = host.dispatch(
@@ -124,17 +124,14 @@ impl SessionDriver {
     /// through the handle.
     fn start(project: Option<&Path>) -> Result<Self, CliError> {
         let manifest = component_manifest_for_project(project)?;
-        let thread = SessionThread::spawn(move || session_with_manifest(manifest))
-            .map_err(|err| CliError::Other(err.to_string()))?;
+        let thread = SessionThread::spawn(move || session_with_manifest(manifest)).map_err(CliError::StartSession)?;
         let driver = Self {
             handle: thread.handle(),
             thread,
         };
-        driver
-            .with_session(|session: &mut EditorSession| {
-                session.install_play_backend(acacia_editor_play::PlayChild::new())
-            })?
-            .map_err(CliError::Other)?;
+        driver.with_session(|session: &mut EditorSession| {
+            session.install_play_backend(acacia_editor_play::PlayChild::new())
+        })??;
         if let Some(project) = project {
             let response = driver.handle.dispatch(
                 EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
@@ -153,9 +150,7 @@ impl SessionDriver {
         F: FnOnce(&mut EditorSession) -> T + Send + 'static,
         T: Send + 'static,
     {
-        self.handle
-            .with_session(job)
-            .ok_or_else(|| CliError::Other(SESSION_THREAD_CLOSED.to_string()))
+        self.handle.with_session(job).ok_or(CliError::SessionThreadClosed)
     }
 
     /// Answer one NDJSON request line.
@@ -180,12 +175,12 @@ impl SessionDriver {
         self.with_session(move |session: &mut EditorSession| {
             replay_session_log(&EditorHost::new(), session, &log, &options)
         })?
-        .map_err(|err| CliError::Other(format!("editor replay failed: {err}")))
+        .map_err(CliError::ReplayExecution)
     }
 
     /// Stop the session thread and wait for it to drop the session.
     fn stop(self) -> Result<(), CliError> {
-        self.thread.stop().map_err(|err| CliError::Other(err.to_string()))
+        self.thread.stop().map_err(CliError::StopSession)
     }
 }
 
@@ -217,9 +212,8 @@ fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<()
     stopped?;
 
     if let (Some(path), Some(log)) = (log, replay_log) {
-        let encoded = log.to_json_lines().map_err(CliError::Other)?;
-        fs::write(&path, encoded)
-            .map_err(|err| CliError::Other(format!("failed to write replay log {}: {err}", path.display())))?;
+        let encoded = log.to_json_lines()?;
+        fs::write(&path, encoded).map_err(|source| CliError::WriteReplayLog { path, source })?;
     }
     Ok(())
 }
@@ -231,10 +225,11 @@ fn run_replay_action(
     max_steps: Option<usize>,
     max_payload_bytes: Option<usize>,
 ) -> Result<(), CliError> {
-    let input = fs::read_to_string(log)
-        .map_err(|err| CliError::Other(format!("failed to read replay log {}: {err}", log.display())))?;
-    let replay_log = SessionReplayLog::from_json_lines(&input)
-        .map_err(|err| CliError::Other(format!("invalid replay log: {err}")))?;
+    let input = fs::read_to_string(log).map_err(|source| CliError::ReadReplayLog {
+        path: log.to_path_buf(),
+        source,
+    })?;
+    let replay_log = SessionReplayLog::from_json_lines(&input).map_err(CliError::InvalidReplayLog)?;
     let strict_responses = !no_strict;
     let options = SessionReplayOptions {
         max_steps: max_steps.unwrap_or(DEFAULT_REPLAY_MAX_STEPS),
@@ -251,7 +246,7 @@ fn run_replay_action(
     let failed = strict_responses && !report.mismatches.is_empty();
     print_json(replay_report_to_json(report))?;
     if failed {
-        return Err(CliError::Other("editor replay response mismatch".to_string()));
+        return Err(CliError::ReplayResponseMismatch);
     }
     Ok(())
 }
@@ -283,14 +278,16 @@ fn run_session_with_log(
 
 fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliError> {
     if let Some(error) = &response.error {
-        return Err(CliError::Other(format!("editor {action} failed: {}", error.message)));
+        return Err(CliError::EditorActionFailed {
+            action: action.to_owned(),
+            message: error.message.clone(),
+        });
     }
     Ok(())
 }
 
 fn print_json(value: Value) -> Result<(), CliError> {
-    let output = serde_json::to_string_pretty(&value)
-        .map_err(|err| CliError::Other(format!("failed to encode editor output: {err}")))?;
+    let output = serde_json::to_string_pretty(&value).map_err(CliError::EncodeOutput)?;
     println!("{output}");
     Ok(())
 }

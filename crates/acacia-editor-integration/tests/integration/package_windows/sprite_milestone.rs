@@ -234,13 +234,13 @@ fn inspect_preview(session: &mut EditorSession, clip: &str, sprite: &str) {
     // Selecting the row goes to the clip.
     let selected = session.borrow_mut().select_asset(sprite);
     assert!(selected.is_success(), "{}", selected.message);
-    assert_eq!(inspection.select(&row, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(inspection.select(&row, &routes).unwrap(), EntrySelection::Shown);
     assert_eq!(session.borrow().snapshot().selected_asset_id, clip);
 
     // Once closed, what it read goes with it.
     inspection.close_preview(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
-    assert_eq!(inspection.select(&row, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.select(&row, &routes).unwrap(), EntrySelection::OldSession);
     assert!(session.borrow().preview_owners().is_empty());
     assert_eq!(routes(INSPECT, json!({})).unwrap()["status"], "none");
 }

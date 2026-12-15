@@ -4,6 +4,27 @@ mod transform;
 pub use transform::{GameViewScale, GameViewTransform};
 pub(crate) mod storage;
 
+/// Failure validating or updating Game View presentation settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GameViewError {
+    #[error("Choose an aspect ratio or a fixed resolution")]
+    InvalidCustomKind,
+    #[error("Width and height must each be between 1 and 4096")]
+    DimensionsOutOfRange,
+    #[error("Unknown custom Game View size")]
+    UnknownCustomSize,
+    #[error("Label must contain 1 to 64 characters without control characters")]
+    InvalidLabel,
+    #[error("A Game View size with this value already exists")]
+    DuplicateSize,
+    #[error("At most 64 custom Game View sizes can be saved")]
+    TooManyCustomSizes,
+    #[error("Game View scale must be Fit or a positive value up to 5x")]
+    InvalidScale,
+    #[error("Unknown Game View size")]
+    UnknownSize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameViewSettings {
     pub profile_index: i32,

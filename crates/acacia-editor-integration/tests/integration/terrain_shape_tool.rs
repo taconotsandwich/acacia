@@ -90,6 +90,7 @@ impl ShapeTools {
                 }),
                 logs,
             })
+            .map_err(Into::into)
         })
         .unwrap();
         let selected = id.clone();

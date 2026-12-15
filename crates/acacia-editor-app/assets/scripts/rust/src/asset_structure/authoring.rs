@@ -25,7 +25,7 @@ impl Authoring {
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if (event.authored_id() == "asset-structure"
             || event
                 .action
@@ -68,17 +68,25 @@ impl Authoring {
         self.target = None;
     }
 
-    pub(crate) fn choose(&mut self, id: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(crate) fn choose(
+        &mut self,
+        id: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let template = id.strip_prefix("structure-insert-").map(str::to_owned);
         if template.is_none() && !matches!(id, "structure-rename" | "structure-duplicate" | "structure-delete") {
             return None;
         }
         let Some(target) = self.target.take() else {
-            return Some(Err("The asset structure menu has no editable target.".into()));
+            return Some(Err(crate::actions::ShellActionError::refused(
+                "The asset structure menu has no editable target.",
+            )));
         };
         let snapshot = session.read().snapshot;
         if snapshot.project_path != target.project || snapshot.selected_asset_id != target.asset {
-            return Some(Err("The selected asset changed; the menu action was discarded.".into()));
+            return Some(Err(crate::actions::ShellActionError::refused(
+                "The selected asset changed; the menu action was discarded.",
+            )));
         }
         if id == "structure-rename" {
             let result = session.command(move |session| {

@@ -115,6 +115,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
         services
             .complete_window_close(&prompt, SaveDecision::Save)
             .unwrap_err()
+            .to_string()
             .contains("fixture save failed")
     );
     services.request_extension_window_close("fixture.window").unwrap();

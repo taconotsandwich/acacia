@@ -226,27 +226,55 @@ pub(crate) fn absent_settings_value() -> acacia_binary::Value {
     acacia_binary::Value::Datetime(String::new())
 }
 
+/// Failure normalizing an edited settings field value.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsValueError {
+    #[error("expected 'true' or 'false', got '{value}'")]
+    InvalidBool { value: String },
+    #[error("invalid integer: {0}")]
+    InvalidInt(#[from] std::num::ParseIntError),
+    #[error("invalid number: {0}")]
+    InvalidFloat(#[from] std::num::ParseFloatError),
+    #[error("invalid number '{value}': {source}")]
+    InvalidListFloat {
+        value: String,
+        #[source]
+        source: std::num::ParseFloatError,
+    },
+    #[error("number must be finite, got '{value}'")]
+    NonFiniteFloat { value: String },
+    #[error("expected {expected} comma-separated numbers, got {actual}")]
+    WrongFloatListLength { expected: usize, actual: usize },
+    #[error("a list changes through its elements")]
+    ListEditedAsScalar,
+    #[error("a record changes through its fields")]
+    RecordEditedAsScalar,
+}
+
 /// Validate and normalize a scalar `value` for `field`, applying the field type's
 /// parse rules and the optional [`SettingsRange`] clamp. Returns the value to
-/// write into the TOML document, or an error message on a parse failure.
+/// write into the TOML document, or an error on a parse failure.
 /// Bool/enum/string fields pass through (enum membership is *not* enforced here);
 /// only numeric fields parse and clamp. An empty value removes an enum or an
 /// optional field. Lists and records change through their elements and fields,
 /// but `[]` empties a list and `{}` gives a record its defaults.
-pub fn normalize_scalar_value(field: &SettingsFieldDef, value: &str) -> Result<acacia_binary::Value, String> {
+pub fn normalize_scalar_value(
+    field: &SettingsFieldDef,
+    value: &str,
+) -> Result<acacia_binary::Value, SettingsValueError> {
     let trimmed = value.trim();
     if trimmed.is_empty() && (is_optional_settings_field(field) || field.field_type == SettingsFieldType::Enum) {
         return Ok(absent_settings_value());
     }
     match field.field_type {
         SettingsFieldType::Bool => {
-            let parsed: bool = trimmed
-                .parse()
-                .map_err(|_| format!("expected 'true' or 'false', got '{trimmed}'"))?;
+            let parsed: bool = trimmed.parse().map_err(|_| SettingsValueError::InvalidBool {
+                value: trimmed.to_owned(),
+            })?;
             Ok(acacia_binary::Value::Boolean(parsed))
         }
         SettingsFieldType::Int => {
-            let parsed: i64 = trimmed.parse().map_err(|err| format!("invalid integer: {err}"))?;
+            let parsed: i64 = trimmed.parse()?;
             let clamped = match &field.range {
                 Some(range) => clamp_to_range(parsed as f64, range).round() as i64,
                 None => parsed,
@@ -254,9 +282,11 @@ pub fn normalize_scalar_value(field: &SettingsFieldDef, value: &str) -> Result<a
             Ok(acacia_binary::Value::Integer(clamped))
         }
         SettingsFieldType::Float => {
-            let parsed: f64 = trimmed.parse().map_err(|err| format!("invalid number: {err}"))?;
+            let parsed: f64 = trimmed.parse()?;
             if !parsed.is_finite() {
-                return Err(format!("number must be finite, got '{trimmed}'"));
+                return Err(SettingsValueError::NonFiniteFloat {
+                    value: trimmed.to_owned(),
+                });
             }
             let clamped = match &field.range {
                 Some(range) => clamp_to_range(parsed, range),
@@ -270,9 +300,9 @@ pub fn normalize_scalar_value(field: &SettingsFieldDef, value: &str) -> Result<a
         SettingsFieldType::Vec2 => Ok(float_array(parse_float_list(trimmed, 2)?)),
         SettingsFieldType::Vec3 => Ok(float_array(parse_float_list(trimmed, 3)?)),
         SettingsFieldType::List { .. } if trimmed == "[]" => Ok(acacia_binary::Value::Array(Vec::new())),
-        SettingsFieldType::List { .. } => Err("a list changes through its elements".to_string()),
+        SettingsFieldType::List { .. } => Err(SettingsValueError::ListEditedAsScalar),
         SettingsFieldType::Record { .. } if trimmed == "{}" => Ok(default_settings_value(field)),
-        SettingsFieldType::Record { .. } => Err("a record changes through its fields".to_string()),
+        SettingsFieldType::Record { .. } => Err(SettingsValueError::RecordEditedAsScalar),
     }
 }
 
@@ -335,22 +365,25 @@ fn float_array(values: Vec<f64>) -> acacia_binary::Value {
     acacia_binary::Value::Array(values.into_iter().map(acacia_binary::Value::Float).collect())
 }
 
-fn parse_float_list(value: &str, expected: usize) -> Result<Vec<f64>, String> {
+fn parse_float_list(value: &str, expected: usize) -> Result<Vec<f64>, SettingsValueError> {
     let parts: Vec<&str> = value.split([',', ' ']).filter(|part| !part.is_empty()).collect();
     if parts.len() != expected {
-        return Err(format!(
-            "expected {expected} comma-separated numbers, got {}",
-            parts.len()
-        ));
+        return Err(SettingsValueError::WrongFloatListLength {
+            expected,
+            actual: parts.len(),
+        });
     }
     let mut out = Vec::with_capacity(expected);
     for part in parts {
         let parsed: f64 = part
             .trim()
             .parse()
-            .map_err(|err| format!("invalid number '{part}': {err}"))?;
+            .map_err(|source| SettingsValueError::InvalidListFloat {
+                value: part.to_owned(),
+                source,
+            })?;
         if !parsed.is_finite() {
-            return Err(format!("number must be finite, got '{part}'"));
+            return Err(SettingsValueError::NonFiniteFloat { value: part.to_owned() });
         }
         out.push(parsed);
     }

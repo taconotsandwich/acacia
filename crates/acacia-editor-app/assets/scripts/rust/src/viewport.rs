@@ -128,7 +128,7 @@ impl Viewport {
         snapshot: &UiPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let view = View::named(event.authored_id());
         // Only another element taking focus ends the claim: a press on
         // something that takes no focus, such as the tool pill or a

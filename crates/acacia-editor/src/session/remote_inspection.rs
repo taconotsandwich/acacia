@@ -6,11 +6,32 @@
 
 use acacia_inspection::{
     ENDPOINT_LOG_PREFIX, InspectToken, InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable,
-    PlaySessionId, RemoteEndpoint, RemoteInspectionClient,
+    PlaySessionId, RemoteEndpoint, RemoteInspectionClient, RemoteWireError,
 };
 use acacia_profiler::ProfilerTarget;
 
 use super::EditorSession;
+
+/// Failure parsing or connecting to a remote runtime inspection endpoint.
+#[derive(Debug, thiserror::Error)]
+pub enum RemoteInspectionError {
+    #[error("Remote inspection endpoint cannot be empty.")]
+    EmptyEndpoint,
+    #[error("Remote inspection connection requires '<endpoint> <64-hex-token>' or calling connect_with_token.")]
+    MissingToken,
+    #[error("Remote inspection endpoint contains unexpected trailing tokens.")]
+    TrailingTokens,
+    #[error("Invalid remote inspection endpoint '{endpoint}': {source}")]
+    InvalidEndpoint {
+        endpoint: String,
+        #[source]
+        source: RemoteWireError,
+    },
+    #[error("Invalid remote inspection token: {0}")]
+    InvalidToken(#[source] RemoteWireError),
+    #[error("{0}")]
+    Connect(#[from] InspectionUnavailable),
+}
 
 /// Connection lifecycle for the active remote runtime inspection target.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -34,7 +55,7 @@ impl RemoteInspectionStatus {
 }
 
 /// Connector callback used to open an [`InspectionTransport`] to a remote player endpoint.
-pub type RemoteInspectionConnector = fn(&str) -> Result<Box<dyn InspectionTransport + Send>, String>;
+pub type RemoteInspectionConnector = fn(&str) -> Result<Box<dyn InspectionTransport + Send>, RemoteInspectionError>;
 
 /// Shared connection state and active [`InspectionTransport`] for remote runtimes.
 #[derive(Default)]
@@ -76,10 +97,10 @@ impl RemoteInspectionSession {
         self.connector = connector;
     }
 
-    pub fn connect(&mut self, endpoint: &str) -> Result<(), String> {
+    pub fn connect(&mut self, endpoint: &str) -> Result<(), RemoteInspectionError> {
         let trimmed = endpoint.trim();
         if trimmed.is_empty() {
-            return Err("Remote inspection endpoint cannot be empty.".to_owned());
+            return Err(RemoteInspectionError::EmptyEndpoint);
         }
         if let Some(connector) = self.connector {
             self.endpoint = Some(trimmed.to_owned());
@@ -92,7 +113,7 @@ impl RemoteInspectionSession {
                 }
                 Err(error) => {
                     self.transport = None;
-                    self.status = RemoteInspectionStatus::Error(error.clone());
+                    self.status = RemoteInspectionStatus::Error(error.to_string());
                     Err(error)
                 }
             };
@@ -101,19 +122,21 @@ impl RemoteInspectionSession {
         self.connect_client(addr, token)
     }
 
-    pub fn connect_with_token(&mut self, endpoint: &str, token: &str) -> Result<(), String> {
+    pub fn connect_with_token(&mut self, endpoint: &str, token: &str) -> Result<(), RemoteInspectionError> {
         let trimmed_endpoint = endpoint.trim();
         if trimmed_endpoint.is_empty() {
-            return Err("Remote inspection endpoint cannot be empty.".to_owned());
+            return Err(RemoteInspectionError::EmptyEndpoint);
         }
-        let parsed_endpoint = RemoteEndpoint::parse(trimmed_endpoint)
-            .map_err(|err| format!("Invalid remote inspection endpoint '{trimmed_endpoint}': {err}"))?;
-        let parsed_token =
-            InspectToken::from_hex(token.trim()).map_err(|err| format!("Invalid remote inspection token: {err}"))?;
+        let parsed_endpoint =
+            RemoteEndpoint::parse(trimmed_endpoint).map_err(|source| RemoteInspectionError::InvalidEndpoint {
+                endpoint: trimmed_endpoint.to_owned(),
+                source,
+            })?;
+        let parsed_token = InspectToken::from_hex(token.trim()).map_err(RemoteInspectionError::InvalidToken)?;
         self.connect_client(parsed_endpoint, parsed_token)
     }
 
-    fn connect_client(&mut self, endpoint: RemoteEndpoint, token: InspectToken) -> Result<(), String> {
+    fn connect_client(&mut self, endpoint: RemoteEndpoint, token: InspectToken) -> Result<(), RemoteInspectionError> {
         self.endpoint = Some(endpoint.to_string());
         self.status = RemoteInspectionStatus::Connecting;
         let client = RemoteInspectionClient::connect(endpoint, token);
@@ -125,10 +148,9 @@ impl RemoteInspectionSession {
                 Ok(())
             }
             Err(error) => {
-                let message = error.to_string();
                 self.transport = None;
-                self.status = RemoteInspectionStatus::Error(message.clone());
-                Err(message)
+                self.status = RemoteInspectionStatus::Error(error.to_string());
+                Err(RemoteInspectionError::Connect(error))
             }
         }
     }
@@ -167,27 +189,26 @@ impl RemoteInspectionSession {
     }
 }
 
-fn parse_endpoint_and_token(spec: &str) -> Result<(RemoteEndpoint, InspectToken), String> {
+fn parse_endpoint_and_token(spec: &str) -> Result<(RemoteEndpoint, InspectToken), RemoteInspectionError> {
     let body = spec
         .trim()
         .strip_prefix(ENDPOINT_LOG_PREFIX)
         .map_or(spec.trim(), str::trim_start);
     let mut parts = body.split_whitespace();
     let Some(endpoint_raw) = parts.next() else {
-        return Err("Remote inspection endpoint cannot be empty.".to_owned());
+        return Err(RemoteInspectionError::EmptyEndpoint);
     };
     let Some(token_raw) = parts.next() else {
-        return Err(
-            "Remote inspection connection requires '<endpoint> <64-hex-token>' or calling connect_with_token."
-                .to_owned(),
-        );
+        return Err(RemoteInspectionError::MissingToken);
     };
     if parts.next().is_some() {
-        return Err("Remote inspection endpoint contains unexpected trailing tokens.".to_owned());
+        return Err(RemoteInspectionError::TrailingTokens);
     }
-    let endpoint = RemoteEndpoint::parse(endpoint_raw)
-        .map_err(|err| format!("Invalid remote inspection endpoint '{endpoint_raw}': {err}"))?;
-    let token = InspectToken::from_hex(token_raw).map_err(|err| format!("Invalid remote inspection token: {err}"))?;
+    let endpoint = RemoteEndpoint::parse(endpoint_raw).map_err(|source| RemoteInspectionError::InvalidEndpoint {
+        endpoint: endpoint_raw.to_owned(),
+        source,
+    })?;
+    let token = InspectToken::from_hex(token_raw).map_err(RemoteInspectionError::InvalidToken)?;
     Ok((endpoint, token))
 }
 
@@ -226,13 +247,17 @@ impl EditorSession {
         self.remote_inspection.set_connector(connector);
     }
 
-    pub fn connect_remote_inspection(&mut self, endpoint: &str) -> Result<(), String> {
+    pub fn connect_remote_inspection(&mut self, endpoint: &str) -> Result<(), RemoteInspectionError> {
         let result = self.remote_inspection.connect(endpoint);
         self.publish_snapshot();
         result
     }
 
-    pub fn connect_remote_inspection_with_token(&mut self, endpoint: &str, token: &str) -> Result<(), String> {
+    pub fn connect_remote_inspection_with_token(
+        &mut self,
+        endpoint: &str,
+        token: &str,
+    ) -> Result<(), RemoteInspectionError> {
         let result = self.remote_inspection.connect_with_token(endpoint, token);
         self.publish_snapshot();
         result

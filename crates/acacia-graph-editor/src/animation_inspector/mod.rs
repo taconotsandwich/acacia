@@ -9,7 +9,7 @@ use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, edi
 pub mod model;
 
 use crate::inspector_lines::{InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section};
-use model::{AnimationInspection, AnimationRow};
+use model::{AnimationInspection, AnimationInspectorError, AnimationRow};
 
 acacia_editor_rs::package_asset!("animation-inspector.html");
 
@@ -39,7 +39,7 @@ pub struct AnimationInspector {
 impl AnimationInspector {
     fn with_routes(
         &mut self,
-        act: impl FnOnce(&mut AnimationInspection, InspectorRoutes<'_>) -> Result<(), String>,
+        act: impl FnOnce(&mut AnimationInspection, InspectorRoutes<'_>) -> Result<(), AnimationInspectorError>,
     ) -> Result<(), String> {
         self.core.with_routes(act, Self::lines)
     }
@@ -59,7 +59,7 @@ fn select(
     inspection: &mut AnimationInspection,
     routes: InspectorRoutes<'_>,
     row: Option<AnimationRow>,
-) -> Result<(), String> {
+) -> Result<(), AnimationInspectorError> {
     if let Some(row) = row {
         inspection.select(&row, routes)?;
     }

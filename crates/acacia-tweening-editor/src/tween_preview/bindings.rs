@@ -21,22 +21,55 @@ pub struct TweenPreviewAdapter {
 
 type Bind = fn(&World, &mut TweenBindings, &str, &TweenPreviewTarget, Entity) -> Option<Result<(), TweenError>>;
 
+/// Failure resolving tween preview target descriptions against a world.
+#[derive(Debug)]
+pub enum TweenPreviewBindingError {
+    DuplicateBinding { name: String },
+    NodeUnavailable { name: String },
+    Bind { name: String, source: TweenError },
+}
+
+impl std::fmt::Display for TweenPreviewBindingError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DuplicateBinding { name } => write!(f, "Duplicate tween binding '{name}'"),
+            Self::NodeUnavailable { name } => write!(f, "Tween binding '{name}': node is unavailable"),
+            Self::Bind { name, source } => write!(f, "Tween binding '{name}': {source}"),
+        }
+    }
+}
+
+impl std::error::Error for TweenPreviewBindingError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Bind { source, .. } => Some(source),
+            Self::DuplicateBinding { .. } | Self::NodeUnavailable { .. } => None,
+        }
+    }
+}
+
 pub fn resolve_bindings(
     world: &World,
     descriptions: &[TweenPreviewBinding],
     node_entity: impl Fn(&str) -> Option<Entity>,
-) -> Result<TweenBindings, String> {
+) -> Result<TweenBindings, TweenPreviewBindingError> {
     let mut bindings = TweenBindings::new();
     let mut names = HashSet::new();
     for binding in descriptions {
         if !names.insert(binding.name.as_str()) {
-            return Err(format!("Duplicate tween binding '{}'", binding.name));
+            return Err(TweenPreviewBindingError::DuplicateBinding {
+                name: binding.name.clone(),
+            });
         }
         let entity = node_entity(&binding.node_id)
             .filter(|entity| world.is_alive(*entity))
-            .ok_or_else(|| format!("Tween binding '{}': node is unavailable", binding.name))?;
-        bind(world, &mut bindings, binding, entity)
-            .map_err(|error| format!("Tween binding '{}': {error}", binding.name))?;
+            .ok_or_else(|| TweenPreviewBindingError::NodeUnavailable {
+                name: binding.name.clone(),
+            })?;
+        bind(world, &mut bindings, binding, entity).map_err(|source| TweenPreviewBindingError::Bind {
+            name: binding.name.clone(),
+            source,
+        })?;
     }
     Ok(bindings)
 }

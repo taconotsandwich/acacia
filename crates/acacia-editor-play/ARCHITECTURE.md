@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `backend` | `PlayModeBackend` |
 | `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
 | `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |
-| `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs` and `src/ipc_backend/workloads.rs` |
+| `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs` and `src/ipc_backend/workloads.rs` (`WorkloadPrepareError`) |
 | `play_child` | `PlayChild`, `bake_nav_mesh_in_new_child` |
 | `frame_ring`, `frame_descriptor` | `FrameRing`, `FRAME_RING_SLOTS`, `FrameDescriptor` |
 | `frame_handles` | `SharedFrameSlots`, handle passing in `src/frame_handles/linux.rs` and `src/frame_handles/macos.rs` |

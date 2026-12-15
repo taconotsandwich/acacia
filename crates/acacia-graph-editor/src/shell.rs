@@ -6,6 +6,7 @@ use acacia_ui_api::UiElementId;
 use acacia_ui_script::UiPresentationSnapshot;
 
 use acacia_editor_ui::{
+    actions::ShellActionError,
     collection_elements::CollectionElements,
     elements::Elements,
     panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
@@ -64,13 +65,15 @@ impl Graph {
         popup: &str,
         command: &str,
         session: &SessionHandle,
-    ) -> Result<(), String> {
+    ) -> Result<(), ShellActionError> {
         if self.menus.current != Some(popup) {
-            return Err("The graph menu changed; the action was discarded.".into());
+            return Err(ShellActionError::refused(
+                "The graph menu changed; the action was discarded.",
+            ));
         }
         self.menus
             .choose_context(command, session, self.bounds)
-            .unwrap_or_else(|| Err("Unknown graph menu command.".into()))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Unknown graph menu command.")))
     }
 
     pub(crate) fn cancel_native_menu(&mut self, session: &SessionHandle) {
@@ -166,7 +169,7 @@ impl Graph {
             }
             Err(error) => {
                 self.panel = None;
-                self.error = error;
+                self.error = error.to_string();
             }
         }
     }
@@ -219,7 +222,7 @@ impl ShellPanel for Graph {
         _visible: bool,
         session: &SessionHandle,
         now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         Graph::observe(self, snapshot, frames, elements, session, now).then_some(Ok(()))
     }
 
@@ -227,7 +230,7 @@ impl ShellPanel for Graph {
         Graph::observe_event(self, event)
     }
 
-    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, ShellActionError> {
         Ok(Graph::cancel(self, session))
     }
 
@@ -247,7 +250,7 @@ impl ShellPanel for Graph {
         elements: &Elements,
         session: &SessionHandle,
         now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         Graph::handle(self, event, owner, snapshot, elements, session, now)
     }
 
@@ -257,11 +260,15 @@ impl ShellPanel for Graph {
         windows: Option<&acacia_window::Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         Graph::keyboard(self, frames, windows, snapshot, session)
     }
 
-    fn command(&mut self, action: acacia_ui_api::UiActionId, session: &SessionHandle) -> Option<Result<(), String>> {
+    fn command(
+        &mut self,
+        action: acacia_ui_api::UiActionId,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         Graph::command(self, action, session)
     }
 
@@ -289,7 +296,12 @@ impl ShellPanel for Graph {
         (popup == CONTEXT).then(|| self.native_menu_position())
     }
 
-    fn choose_context(&mut self, popup: &str, command: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+    fn choose_context(
+        &mut self,
+        popup: &str,
+        command: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         (popup == CONTEXT).then(|| self.native_menu_action(popup, command, session))
     }
 

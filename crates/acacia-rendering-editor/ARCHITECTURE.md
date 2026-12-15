@@ -27,13 +27,13 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`; feature gates |
-| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration (keeping each output a hydrator, the asset server, a node instance or a tool mesh cannot decode for `WorldView::take_failed_loads`), drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
+| `viewport` | `ViewportRenderer`, `ViewportError`, `RuntimeSnapshotError` and its parts: camera and navigation, world loading and hydration (keeping each output a hydrator, the asset server, a node instance or a tool mesh cannot decode for `WorldView::take_failed_loads`), drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
-| `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
+| `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` (`AuthoredRendererCompileError`) |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
 | `present`, `src/present/slots.rs`, `project_shaders` | The Play presenter, the GPU slot ring and project shader library sync and scene preparation |
 | `offscreen_render`, `graphics`, `gpu`, `frame_slots` | Settled offscreen captures, the project's graphics config, offscreen devices, slot texture layout |
-| `play_tick_workload`, `startup_workload` | Workloads for benchmarks and tests |
+| `play_tick_workload`, `startup_workload` | Workloads for benchmarks and tests (`PlayTickWorkloadError`, `StartupWorkloadError`) |
 
 ## Key types
 

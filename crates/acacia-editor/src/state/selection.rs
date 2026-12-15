@@ -3,6 +3,15 @@ use acacia_api_desc::DescriptorKey;
 use super::tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId};
 use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, SelectionState};
 
+/// Failure activating an editor tool.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ToolActivationError {
+    #[error("Unknown editor tool {id}")]
+    UnknownTool { id: String },
+    #[error("Editor tool '{id}' needs a selected node with {target}")]
+    MissingComponentTarget { id: String, target: String },
+}
+
 impl EditorState {
     pub(super) fn current_selection(&self) -> SelectionState {
         if !self.selected_node_id.is_empty() {
@@ -417,14 +426,21 @@ impl EditorState {
     /// Activate the tool `id` names. An id the tool set does not have, or a
     /// tool whose component target no selected node holds, is a console
     /// warning and changes nothing; the error is that warning.
-    pub fn activate_tool(&mut self, id: &str) -> Result<(), String> {
+    pub fn activate_tool(&mut self, id: &str) -> Result<(), ToolActivationError> {
         let Some(tool) = self.tools.get(id).cloned() else {
-            return Err(self.refuse_tool(format!("Unknown editor tool {id}")));
+            let error = ToolActivationError::UnknownTool { id: id.to_owned() };
+            self.refuse_tool(error.to_string());
+            return Err(error);
         };
         if let Some(target) = &tool.component_target
             && !self.selection_holds(target)
         {
-            return Err(self.refuse_tool(format!("Editor tool '{id}' needs a selected node with {target}")));
+            let error = ToolActivationError::MissingComponentTarget {
+                id: id.to_owned(),
+                target: target.clone(),
+            };
+            self.refuse_tool(error.to_string());
+            return Err(error);
         }
 
         if self.active_tool == tool.id {

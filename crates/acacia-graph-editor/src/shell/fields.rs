@@ -19,6 +19,7 @@ use super::{
     editing::{Target, commit_edit, commit_value},
 };
 use acacia_editor_ui::{
+    actions::ShellActionError,
     list_field,
     reference_field::{ReferenceField, ReferenceTarget},
 };
@@ -34,7 +35,7 @@ impl ReferenceTarget for PropertyReference {
             .is_some_and(|graph| self.0.current(graph))
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), ShellActionError> {
         commit_value(self.0.clone(), value.to_owned(), session)
     }
 }
@@ -75,7 +76,11 @@ impl Graph {
         Some((field, event.source()))
     }
 
-    pub(super) fn handle_list(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle_list(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         let button = event.authored_id().strip_prefix("graph-list-")?;
         if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
             return None;
@@ -91,7 +96,11 @@ impl Graph {
     }
 
     /// A press on an asset row's open button: the asset it references, shown in Assets.
-    pub(super) fn handle_open(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle_open(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         if event.authored_id() != "graph-property-open" || event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }

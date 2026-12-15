@@ -49,7 +49,7 @@ impl Menus {
         session: &SessionHandle,
         elements: &Elements,
         commands: &mut UiPresentationCommands,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if event.what() == (UiEventId::Popup, UiEventPhase::End) && matches!(id, COMPONENT | OVERRIDES | MORE) {
             self.cancel();
@@ -185,13 +185,14 @@ impl Menus {
         Some(WindowMenu::new(popup, "Inspector", entries))
     }
 
-    pub fn choose(&mut self, command: &str, session: &SessionHandle) -> Result<(), String> {
+    pub fn choose(&mut self, command: &str, session: &SessionHandle) -> Result<(), crate::actions::ShellActionError> {
+        use crate::actions::ShellActionError;
         let snapshot = session.read().snapshot;
         let popup = match self.target.as_ref().map(|target| &target.target) {
             Some(Target::Component { .. }) => COMPONENT,
             Some(Target::Overrides) => OVERRIDES,
             Some(Target::More) => MORE,
-            None => return Err("The inspector menu has no target.".into()),
+            None => return Err(ShellActionError::refused("The inspector menu has no target.")),
         };
         let enabled = self.menu(&snapshot, popup).is_some_and(|menu| {
             menu.entries
@@ -200,7 +201,9 @@ impl Menus {
         });
         let target = self.target.take().unwrap();
         if !enabled {
-            return Err("The inspector target changed; the menu action was discarded.".into());
+            return Err(ShellActionError::refused(
+                "The inspector target changed; the menu action was discarded.",
+            ));
         }
         if matches!(target.target, Target::More) {
             return match command {
@@ -209,14 +212,14 @@ impl Menus {
                     session
                         .command(move |session| session.set_inspector_locked(locked))
                         .map(actions::result)
-                        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
                 }
                 "inspector-more-debug" => {
                     let debug = !snapshot.inspector_debug;
                     session
                         .command(move |session| session.set_inspector_debug(debug))
                         .map(actions::result)
-                        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
                 }
                 "inspector-more-add-component" => {
                     self.add_component = true;
@@ -258,7 +261,7 @@ impl Menus {
                 session.act_on_inspector_node(&target.stamp, action)
             })
             .map(actions::result)
-            .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
     }
 }
 

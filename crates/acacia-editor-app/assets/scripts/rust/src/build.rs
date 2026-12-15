@@ -30,7 +30,7 @@ impl Build {
         session: &SessionHandle,
         workflow: &EditorWorkflow,
         snapshot: Option<&UiPresentationSnapshot>,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let release = match (event.authored_id(), event.what()) {
             ("build-dev", (UiEventId::Change, UiEventPhase::End)) if event.changed() == Some(UiPropertyId::VALUE) => {
                 Some(false)
@@ -179,7 +179,8 @@ pub fn command(
     action: UiActionId,
     session: &SessionHandle,
     workflow: &mut EditorWorkflow,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), crate::actions::ShellActionError>> {
+    use crate::actions::ShellActionError;
     let run = if action == UiActionId::from_name("--build-player") {
         false
     } else if action == UiActionId::from_name("--build-player-run") {
@@ -188,12 +189,14 @@ pub fn command(
         return None;
     };
     if workflow.is_building || session.read().snapshot.play_session_state.is_active() {
-        return Some(Err(
-            "Stop Play and wait for the current build before starting another build.".into(),
-        ));
+        return Some(Err(ShellActionError::refused(
+            "Stop Play and wait for the current build before starting another build.",
+        )));
     }
     if run && !BuildPanel::from_snapshot(&session.read().snapshot).run_supported {
-        return Some(Err("Build & Run is unavailable for this target.".into()));
+        return Some(Err(ShellActionError::refused(
+            "Build & Run is unavailable for this target.",
+        )));
     }
     let start = session.with_services(move |services| services.start_player_build(run));
     Some(match start {
@@ -201,6 +204,6 @@ pub fn command(
             workflow.is_building |= start.worker_started;
             crate::actions::result(start.result)
         }
-        None => Err("Editor build services are unavailable.".into()),
+        None => Err(ShellActionError::refused("Editor build services are unavailable.")),
     })
 }

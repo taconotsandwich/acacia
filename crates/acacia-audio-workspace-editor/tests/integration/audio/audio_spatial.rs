@@ -287,6 +287,7 @@ impl Spatial {
                     aim: editors,
                 }))
             })
+            .map_err(Into::into)
         })
         .unwrap();
         let (mut app, thread, _) = fixture_from(thread);

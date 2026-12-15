@@ -37,6 +37,6 @@ pub fn render_frame(
             Ok(frame) => live_success_response(frame),
             Err(error) => live_error_response(&format!("render_frame encode failed: {error}")),
         },
-        Err(error) => live_error_response(&error),
+        Err(error) => live_error_response(&error.to_string()),
     }
 }

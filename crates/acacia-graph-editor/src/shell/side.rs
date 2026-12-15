@@ -223,7 +223,7 @@ impl Graph {
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if id != "graph-point-plane" && id != "graph-plane-point" {
             return None;
@@ -297,7 +297,11 @@ impl Graph {
         }
     }
 
-    pub(super) fn handle_variable(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle_variable(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }

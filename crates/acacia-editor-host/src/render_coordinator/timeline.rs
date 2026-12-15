@@ -2,7 +2,7 @@ use acacia_editor::package::scene_preview;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostResponse, routes::TimelineScrubAction};
 
-use super::{RenderCoordinator, TimelineScrubState};
+use super::{RenderCoordinator, RenderCoordinatorError, TimelineScrubState};
 use crate::frame_diagnostics::encode_frame;
 use crate::live_response::{live_error_response, live_success_response};
 
@@ -35,7 +35,7 @@ impl TimelineScrubState {
 }
 
 impl RenderCoordinator {
-    pub fn reflect_authoring(&self, session: &EditorSession) -> Result<(), String> {
+    pub fn reflect_authoring(&self, session: &EditorSession) -> Result<(), RenderCoordinatorError> {
         if session.play_session_state().is_active() {
             return Ok(());
         }
@@ -52,7 +52,7 @@ impl RenderCoordinator {
             Err(acacia_editor::state::EditorStateError::NoWorldDocument) => {
                 crate::viewport_preview::empty_authoring_world()
             }
-            Err(error) => return Err(format!("reflect serialize failed: {error}")),
+            Err(error) => return Err(RenderCoordinatorError::ReflectSerialize(error)),
         };
         self.reload_authoring_world(&world)?;
         if !session.has_world() {
@@ -78,7 +78,7 @@ impl RenderCoordinator {
     pub fn finish_timeline_scrub(&self, session: &EditorSession) -> TimelineScrubEnd {
         let was_scrubbing = self.state_mut().timeline_scrub.end();
         let restore_error = if was_scrubbing {
-            self.reflect_authoring(session).err()
+            self.reflect_authoring(session).err().map(|error| error.to_string())
         } else {
             None
         };

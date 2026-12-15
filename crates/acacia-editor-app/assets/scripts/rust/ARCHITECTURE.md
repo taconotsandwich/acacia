@@ -68,6 +68,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `CommandPalette`: the palette's query, catalog and selection; it
   resolves to a `PaletteTarget` (a command, panel, node or asset) that
   the shell runs.
+- `ShellActionError`, `WindowDocumentLoadError`: error enums for shell
+  panel/action handlers (`ShellPanel`, `ReferenceTarget`, command and
+  input handlers) and managed editor UI document loading (`WINDOW_FRONTENDS`).
 
 ## Invariants and decisions
 

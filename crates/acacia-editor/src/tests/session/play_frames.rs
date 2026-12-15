@@ -181,11 +181,14 @@ struct Exporter {
 }
 
 impl FrameSlotExporter for Exporter {
-    fn export(&self, descriptor: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String> {
+    fn export(
+        &self,
+        descriptor: FrameDescriptor,
+    ) -> Result<Vec<SharedTextureMemory>, crate::session::FrameSlotExportError> {
         let (width, height) = (descriptor.width(), descriptor.height());
         self.exports.lock().unwrap().push((width, height));
         if self.fail {
-            return Err("the device cannot export memory".to_owned());
+            return Err(crate::session::FrameSlotExportError::DeviceCannotExport);
         }
         Ok(Vec::new())
     }

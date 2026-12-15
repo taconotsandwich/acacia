@@ -20,28 +20,64 @@ struct TweenPreviewBindings(BTreeMap<String, BTreeMap<String, TweenPreviewBindin
 
 impl SessionDomain for TweenPreviewBindings {}
 
+/// Failure preparing a tween preview request from the editor session.
+#[derive(Debug)]
+pub enum TweenPreviewRequestError {
+    PlayModeActive,
+    Project(Box<acacia_editor::project::EditorProjectError>),
+    StaleRevision,
+    UnboundTarget { name: String },
+}
+
+impl std::fmt::Display for TweenPreviewRequestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PlayModeActive => write!(f, "End play mode before previewing a tween"),
+            Self::Project(source) => write!(f, "{source}"),
+            Self::StaleRevision => write!(f, "The tween changed; use the refreshed preview controls"),
+            Self::UnboundTarget { name } => write!(f, "Configure the preview binding '{name}' in Inspector"),
+        }
+    }
+}
+
+impl std::error::Error for TweenPreviewRequestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Project(source) => Some(source.as_ref()),
+            Self::PlayModeActive | Self::StaleRevision | Self::UnboundTarget { .. } => None,
+        }
+    }
+}
+
 /// The scene preview of the selected tween.
 pub trait TweenPreviewing {
     /// The selected tween, while it is still at `revision`, and the binding
     /// of each of its targets. Fails in play mode or while a target is not
     /// bound.
-    fn tween_preview_request(&self, revision: &str) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String>;
+    fn tween_preview_request(
+        &self,
+        revision: &str,
+    ) -> Result<(TweenClip, Vec<TweenPreviewBinding>), TweenPreviewRequestError>;
 }
 
 impl TweenPreviewing for EditorSession {
-    fn tween_preview_request(&self, revision: &str) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String> {
+    fn tween_preview_request(
+        &self,
+        revision: &str,
+    ) -> Result<(TweenClip, Vec<TweenPreviewBinding>), TweenPreviewRequestError> {
         if self.play_session_state().is_active() {
-            return Err("End play mode before previewing a tween".into());
+            return Err(TweenPreviewRequestError::PlayModeActive);
         }
-        let asset = project::selected_tween_preview_asset(self.editor_state()).map_err(|error| error.to_string())?;
+        let asset = project::selected_tween_preview_asset(self.editor_state())
+            .map_err(|error| TweenPreviewRequestError::Project(Box::new(error)))?;
         if asset.revision != revision {
-            return Err("The tween changed; use the refreshed preview controls".into());
+            return Err(TweenPreviewRequestError::StaleRevision);
         }
         let mut bindings = Vec::new();
         for (name, kind) in &asset.targets {
             let binding = preview_binding(self, &asset.asset_id, name, *kind);
             if !preview_binding_ready(self, &binding) {
-                return Err(format!("Configure the preview binding '{name}' in Inspector"));
+                return Err(TweenPreviewRequestError::UnboundTarget { name: name.clone() });
             }
             bindings.push(binding);
         }

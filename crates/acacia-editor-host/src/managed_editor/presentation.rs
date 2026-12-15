@@ -210,7 +210,10 @@ impl EditorDeclarationSnapshot {
         let session = services.session().borrow();
         let declarations = services.managed_editor().borrow();
         let menu = |mut entry: ManagedMenuEntry| {
-            entry.unavailable = services.extension_command_availability(&entry.command_id).err();
+            entry.unavailable = services
+                .extension_command_availability(&entry.command_id)
+                .err()
+                .map(|error| error.to_string());
             entry.enabled = services.extension_command_enabled(&entry.command_id);
             entry
         };

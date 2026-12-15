@@ -128,7 +128,7 @@ fn source_label(newest_source: &Path) -> String {
 }
 
 mod gate;
-pub use gate::{PlayBuildGate, PlayBuildPoll};
+pub use gate::{PlayBuildGate, PlayBuildGateError, PlayBuildPoll};
 
 #[cfg(test)]
 #[path = "tests/play_builds.rs"]

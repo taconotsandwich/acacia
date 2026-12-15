@@ -14,7 +14,7 @@ fn expired_capture_does_not_render_or_return_the_cached_frame() {
     let error = renderer
         .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::ZERO)
         .unwrap_err();
-    assert!(error.contains("timeout"));
+    assert!(matches!(error, ViewportError::CaptureTimeout), "{error}");
     assert_eq!(renderer.last_frame, previous);
     assert_eq!(renderer.completed_readbacks, 0);
     assert!(!renderer.has_pending_readback());
@@ -31,7 +31,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
-    assert!(error.contains("engine failure"));
+    assert!(matches!(error, ViewportError::EngineFailure), "{error}");
     renderer.poisoned = false;
     for state in [ViewportGpuState::Unavailable, ViewportGpuState::Lost] {
         renderer.gpu_state = state;
@@ -41,7 +41,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
                 acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap_err();
-        assert!(error.contains("GPU device"));
+        assert!(matches!(error, ViewportError::GpuUnavailable), "{error}");
         assert_eq!(renderer.completed_readbacks, 0);
     }
 }
@@ -102,7 +102,7 @@ pub mod convergence;
 fn capture_readiness_device_loss_and_pending_frame_report_cpu_state() {
     use acacia_editor_host::world_view::WorldView;
     let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
-    assert_eq!(renderer.capture_assets_ready(), Ok(true));
+    assert!(renderer.capture_assets_ready().unwrap());
     assert!(!<ViewportRenderer as WorldView>::has_pending_readback(&renderer));
     assert_eq!(<ViewportRenderer as WorldView>::poll_pending_frame(&mut renderer), None);
     assert!(renderer.apply_device_loss(true));
@@ -116,5 +116,8 @@ fn detect_device_loss_returns_false_without_lost_device() {
     let error = renderer
         .render_to_target(ViewportSurfaceKind::EditorWorld, target)
         .unwrap_err();
-    assert!(error.contains("could not render"), "unexpected error: {error}");
+    assert!(
+        matches!(error, ViewportError::FrameUnavailable),
+        "unexpected error: {error}"
+    );
 }

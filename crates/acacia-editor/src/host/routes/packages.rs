@@ -42,7 +42,7 @@ impl EditorSession {
         self.clear_package_refresh_recovery_error();
         let outcome = crate::project::recover_interrupted_package_refresh(project_root)?;
         if reload_pending || outcome != crate::project::PackageRefreshRecoveryOutcome::None {
-            self.reload_package_refresh_state()?;
+            self.reload_package_refresh_state().map_err(|error| error.to_string())?;
         }
         Ok(())
     }

@@ -25,6 +25,7 @@ mod asset_import;
 mod asset_preview;
 mod build_pipeline;
 mod component_guis;
+mod error;
 mod extensions;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
@@ -39,6 +40,7 @@ mod settings_pages;
 mod tools;
 mod windows;
 
+pub use error::{EditorServicesInitError, ExtensionServiceError};
 pub use overlays::PresentedOverlay;
 pub use settings_pages::PresentedSettingsPage;
 
@@ -131,7 +133,7 @@ impl EditorServices {
         self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
     }
 
-    pub fn headless(mut session: EditorSession) -> Result<Self, String> {
+    pub fn headless(mut session: EditorSession) -> Result<Self, EditorServicesInitError> {
         #[cfg(test)]
         crate::initialize_editor_registry();
         let (sender, logs) = acacia_console::LogCollector::channel();
@@ -162,11 +164,10 @@ impl EditorServices {
         Ok(services)
     }
 
-    pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
+    pub fn new(inputs: EditorServiceInputs) -> Result<Self, EditorServicesInitError> {
         #[cfg(test)]
         crate::initialize_editor_registry();
-        let project_windows =
-            Rc::new(ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?);
+        let project_windows = Rc::new(ProjectWindowCoordinator::from_current_process()?);
         let (visible, thumbnails) = inputs.world_views.map(WorldViews::split).unzip();
         {
             let mut session = inputs.session.borrow_mut();
@@ -260,7 +261,7 @@ impl EditorServices {
         self.deliver_pending_editor_events();
         if self.window_refresh_due.take() {
             if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
             self.refresh_viewport_overlays();
             self.refresh_settings_page();
@@ -367,7 +368,7 @@ impl EditorServices {
     pub fn start_lighting_bake(
         &self,
         action: acacia_editor_protocol::routes::LightingBakeAction,
-    ) -> Result<acacia_editor::session::EditorJobId, String> {
+    ) -> Result<acacia_editor::session::EditorJobId, crate::lighting_bakes::LightingBakeError> {
         self.background
             .start_lighting_bake(&mut self.session.borrow_mut(), &self.render, action)
     }

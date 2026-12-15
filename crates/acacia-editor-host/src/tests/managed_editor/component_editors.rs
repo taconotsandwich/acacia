@@ -37,8 +37,9 @@ fn hook_requests_carry_the_component_values_as_json() {
 #[test]
 fn replies_become_edits_and_an_optional_refusal() {
     assert_eq!(
-        parse_reply(r#"{"edits":[{"path":"Damping","value":"100"}],"refusal":{"message":"Capped.","fixed":true}}"#),
-        Ok(ComponentEditorOutcome {
+        parse_reply(r#"{"edits":[{"path":"Damping","value":"100"}],"refusal":{"message":"Capped.","fixed":true}}"#)
+            .unwrap(),
+        ComponentEditorOutcome {
             edits: vec![ComponentFieldEdit {
                 path: "Damping".into(),
                 value: "100".into(),
@@ -48,17 +49,29 @@ fn replies_become_edits_and_an_optional_refusal() {
                 fixed: true,
             }),
             frame_bounds: None,
-        })
+        }
     );
     assert_eq!(
-        parse_reply(r#"{"edits":[],"refusal":null}"#),
-        Ok(ComponentEditorOutcome::default())
+        parse_reply(r#"{"edits":[],"refusal":null}"#).unwrap(),
+        ComponentEditorOutcome::default()
+    );
+    let err = parse_reply(r#"{"edits":[{"path":"Damping"}],"refusal":null}"#).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            acacia_editor::session::ComponentEditorHookError::InvalidReplyField(detail)
+                if detail == "'value' is not a string"
+        ),
+        "unexpected error: {err:?}"
     );
     assert_eq!(
-        parse_reply(r#"{"edits":[{"path":"Damping"}],"refusal":null}"#),
-        Err("The component editor reply is invalid: 'value' is not a string.".into())
+        err.to_string(),
+        "The component editor reply is invalid: 'value' is not a string."
     );
-    assert!(parse_reply("{}").is_err());
+    assert!(matches!(
+        parse_reply("{}"),
+        Err(acacia_editor::session::ComponentEditorHookError::InvalidReplyField(_))
+    ));
 }
 
 #[test]
@@ -74,20 +87,38 @@ fn frame_bounds_replies_carry_a_box_or_none() {
 
     let reply = |bounds: &str| parse_reply(&format!(r#"{{"edits":[],"refusal":null,"frameBounds":{bounds}}}"#));
     assert_eq!(
-        reply(r#"{"min":[0.5,2.5,-5],"max":[1.5,2.5,-1]}"#),
-        Ok(ComponentEditorOutcome {
+        reply(r#"{"min":[0.5,2.5,-5],"max":[1.5,2.5,-1]}"#).unwrap(),
+        ComponentEditorOutcome {
             frame_bounds: Some(Aabb3D::new(Vec3::new(0.5, 2.5, -5.0), Vec3::new(1.5, 2.5, -1.0),)),
             ..ComponentEditorOutcome::default()
-        })
+        }
     );
-    assert_eq!(reply("null"), Ok(ComponentEditorOutcome::default()));
-    assert_eq!(
-        reply(r#"{"min":[0,1,0],"max":[1,-1,1]}"#),
-        Err("The component editor reply is invalid: 'min' exceeds 'max'.".into())
+    assert_eq!(reply("null").unwrap(), ComponentEditorOutcome::default());
+    let exceeds = reply(r#"{"min":[0,1,0],"max":[1,-1,1]}"#).unwrap_err();
+    assert!(
+        matches!(
+            &exceeds,
+            acacia_editor::session::ComponentEditorHookError::InvalidReplyField(detail)
+                if detail == "'min' exceeds 'max'"
+        ),
+        "unexpected error: {exceeds:?}"
     );
     assert_eq!(
-        reply(r#"{"min":[0,0],"max":[1,1,1]}"#),
-        Err("The component editor reply is invalid: 'min' is not three numbers.".into())
+        exceeds.to_string(),
+        "The component editor reply is invalid: 'min' exceeds 'max'."
+    );
+    let wrong_len = reply(r#"{"min":[0,0],"max":[1,1,1]}"#).unwrap_err();
+    assert!(
+        matches!(
+            &wrong_len,
+            acacia_editor::session::ComponentEditorHookError::InvalidReplyField(detail)
+                if detail == "'min' is not three numbers"
+        ),
+        "unexpected error: {wrong_len:?}"
+    );
+    assert_eq!(
+        wrong_len.to_string(),
+        "The component editor reply is invalid: 'min' is not three numbers."
     );
 }
 

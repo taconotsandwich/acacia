@@ -186,6 +186,7 @@ fn dialog_world(
             world_views: None,
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let mut world = World::new();

@@ -17,12 +17,12 @@ use acacia_editor_host::world_view::WorldView;
 /// the world it shows, by the probe's authoring node.
 pub(crate) fn request_reflection_bakes(
     view: &mut dyn WorldView,
-) -> Result<Vec<(uuid::Uuid, ReflectionBakeTicket)>, String> {
-    const NOT_READY: &str = "The viewport renderer is not ready to bake reflection probes.";
+) -> Result<Vec<(uuid::Uuid, ReflectionBakeTicket)>, acacia_editor_host::lighting_bakes::LightingBakeError> {
+    use acacia_editor_host::lighting_bakes::LightingBakeError;
     if !view.gpu_ready() {
-        return Err(NOT_READY.into());
+        return Err(LightingBakeError::ViewportNotReady);
     }
-    let world = view.world().ok_or(NOT_READY)?;
+    let world = view.world().ok_or(LightingBakeError::ViewportNotReady)?;
     let mut probes = Vec::new();
     world.query_each::<(Entity, &ReflectionProbe), acacia_ecs::Active, ()>(|(entity, _)| {
         if let Some(id) = view.entity_node(entity).and_then(|id| uuid::Uuid::parse_str(id).ok()) {
@@ -30,7 +30,7 @@ pub(crate) fn request_reflection_bakes(
         }
     });
     probes.sort_by_key(|(id, _)| *id);
-    let world = view.world_mut().ok_or(NOT_READY)?;
+    let world = view.world_mut().ok_or(LightingBakeError::ViewportNotReady)?;
     if world.get_resource::<ReflectionBakeRequests>().is_none() {
         world.insert_resource(ReflectionBakeRequests::default());
     }
@@ -41,7 +41,7 @@ pub(crate) fn request_reflection_bakes(
             requests
                 .request(entity)
                 .map(|ticket| (id, ticket))
-                .map_err(str::to_string)
+                .map_err(LightingBakeError::ReflectionRequest)
         })
         .collect()
 }

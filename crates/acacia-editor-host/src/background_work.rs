@@ -89,14 +89,14 @@ impl BackgroundWorkCoordinator {
         session: &mut EditorSession,
         render: &RenderCoordinator,
         request: acacia_editor_protocol::routes::LightingBakeAction,
-    ) -> Result<EditorJobId, String> {
+    ) -> Result<EditorJobId, crate::lighting_bakes::LightingBakeError> {
         self.state
             .borrow_mut()
             .as_mut()
-            .ok_or("Background work is shut down.")?
+            .ok_or(crate::lighting_bakes::LightingBakeError::BackgroundShutDown)?
             .lighting
             .as_mut()
-            .ok_or("Enable the rendering3d package before baking lighting.")?
+            .ok_or(crate::lighting_bakes::LightingBakeError::PackageDisabled)?
             .start(session, render, request)
     }
 
@@ -208,12 +208,13 @@ impl BackgroundWorkCoordinator {
             Err(refused) => refused,
             Ok(build) => match events.preprocess_build(&build) {
                 Err(error) => {
+                    let message = error.to_string();
                     session
                         .borrow_mut()
-                        .push_console_entry(ConsoleEntry::error(error.clone(), "build"));
+                        .push_console_entry(ConsoleEntry::error(message.clone(), "build"));
                     ScriptBuildStart {
                         result: EditorCommandResult::failed(
-                            error,
+                            message,
                             "build",
                             EditorCommandErrorKind::Validation,
                             vec![EditorRefreshHint::Console],
@@ -266,7 +267,7 @@ impl BackgroundWorkCoordinator {
             let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(Path::new(
                 session.project_path(),
             ))
-            .map_err(build_validation)?;
+            .map_err(|error| build_validation(error.to_string()))?;
             if !targets.iter().any(|target| target.token == build.target.token) {
                 return Err(build_validation(format!(
                     "Build target '{}' is not enabled for this project.",
@@ -280,7 +281,7 @@ impl BackgroundWorkCoordinator {
             .target_for_project(Path::new(session.project_path()))
             .map_err(|error| ScriptBuildStart {
                 result: EditorCommandResult::failed(
-                    error,
+                    error.to_string(),
                     "build",
                     EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Project],
@@ -439,22 +440,25 @@ impl BackgroundWorkCoordinator {
             let changed = asset_changes.changed_ids();
             let removed = asset_changes.removed_ids();
             let visible = render.refresh_imported_assets(&changed, &removed);
-            let thumbnail = state.model_thumbnails.refresh_imported_assets(&changed, &removed);
+            let thumbnail = state
+                .model_thumbnails
+                .refresh_imported_assets(&changed, &removed)
+                .map_err(crate::render_coordinator::RenderCoordinatorError::from);
             if let Err(error) = visible.and(thumbnail) {
-                session.push_console_entry(ConsoleEntry::error(error, "assets"));
+                session.push_console_entry(ConsoleEntry::error(error.to_string(), "assets"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
             // A running game holds the imports it entered with until it is
             // told the editor published others.
             if let Err(error) = session.refresh_play_imports() {
-                session.push_console_entry(ConsoleEntry::error(error, "play"));
+                session.push_console_entry(ConsoleEntry::error(error.to_string(), "play"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
             thumbnails.clear_renders();
             extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
             render.reset_asset_preview_and_request_all(VIEWPORT_SETTLE_FRAME_REQUESTS);
             if let Err(error) = render.reflect_authoring(session) {
-                session.push_console_entry(ConsoleEntry::error(error, "editor"));
+                session.push_console_entry(ConsoleEntry::error(error.to_string(), "editor"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
         }

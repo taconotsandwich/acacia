@@ -104,9 +104,9 @@ impl ProjectWindowCoordinator {
         template: &str,
     ) -> ProjectUpdate {
         let validated = if template.is_empty() {
-            Err("Choose a project template.".into())
+            Err("Choose a project template.".to_string())
         } else {
-            crate::new_project::validate_new_project(name, location)
+            crate::new_project::validate_new_project(name, location).map_err(|error| error.to_string())
         };
         let validated = match validated {
             Ok(validated) => validated,

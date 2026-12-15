@@ -167,7 +167,7 @@ fn parent(session: &EditorSession, node: NodeId) -> Option<NodeId> {
 }
 
 fn panel(session: &mut EditorSession, surface: &GraphSurfaceState) -> GraphPanel {
-    surface.project_session(session).unwrap().unwrap()
+    surface.project_session(session).unwrap()
 }
 
 fn node_center(panel: &GraphPanel, node: NodeId) -> [f32; 2] {

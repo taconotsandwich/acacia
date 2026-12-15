@@ -11,10 +11,10 @@ use crate::{
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
 };
 
-use super::{FrameSlotExporter, PlayFrame, PlayStatus};
+use super::{FrameSlotExporter, PlayFrame, PlayStatus, SessionPlayError};
 
 impl EditorSession {
-    pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), String>
+    pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), SessionPlayError>
     where
         B: PlayModeBackend + Send + 'static,
     {
@@ -77,13 +77,13 @@ impl EditorSession {
         Ok(project_console_command("Entered play mode."))
     }
 
-    pub fn pause_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+    pub fn pause_play_mode(&mut self) -> Result<EditorCommandResult, SessionPlayError> {
         self.play.pause()?;
         self.publish_snapshot();
         Ok(project_command("Paused play mode."))
     }
 
-    pub fn resume_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+    pub fn resume_play_mode(&mut self) -> Result<EditorCommandResult, SessionPlayError> {
         self.play.resume()?;
         self.publish_snapshot();
         Ok(project_command("Resumed play mode."))
@@ -94,11 +94,11 @@ impl EditorSession {
         self.play.viewport()
     }
 
-    pub fn set_play_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
+    pub fn set_play_viewport(&mut self, viewport: PlayViewport) -> Result<(), SessionPlayError> {
         self.play.set_viewport(viewport)
     }
 
-    pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
+    pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, SessionPlayError> {
         let (logs, outcome) = self.play.step(frames);
         self.forward_play_logs(logs);
         self.sync_previews_with_play();
@@ -108,7 +108,7 @@ impl EditorSession {
         Ok(project_console_command(&format!("Stepped {frames} frame(s).")))
     }
 
-    pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
+    pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, SessionPlayError> {
         let result = self.play.exit().map(project_command);
         self.workspace.state.forget_running_nodes();
         self.sync_previews_with_play();
@@ -117,13 +117,13 @@ impl EditorSession {
         result
     }
 
-    pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, String> {
+    pub fn play_snapshot(&self) -> Result<acacia_node::NodeFile, SessionPlayError> {
         self.play.snapshot()
     }
 
     /// The whole running world with its UI canvases, read from the session
     /// now, for a surface that draws it outside a tick.
-    pub fn play_frame(&mut self) -> Result<PlayFrame, String> {
+    pub fn play_frame(&mut self) -> Result<PlayFrame, SessionPlayError> {
         let (frame, changed) = self.play.fetch_frame()?;
         if changed {
             self.publish_snapshot();
@@ -142,7 +142,7 @@ impl EditorSession {
     /// Bring the running world up to date for a panel that reads what the
     /// editor does not hold, while the session does not advance, and say
     /// whether the world the editor holds changed.
-    pub fn sync_play_world(&mut self) -> Result<bool, String> {
+    pub fn sync_play_world(&mut self) -> Result<bool, SessionPlayError> {
         self.play.sync_world()
     }
 
@@ -216,7 +216,11 @@ impl EditorSession {
     }
 
     /// Step the session, at `viewport` when the Game View has a new one.
-    pub fn step_play_at(&mut self, frames: u32, viewport: Option<PlayViewport>) -> Result<EditorCommandResult, String> {
+    pub fn step_play_at(
+        &mut self,
+        frames: u32,
+        viewport: Option<PlayViewport>,
+    ) -> Result<EditorCommandResult, SessionPlayError> {
         if let Some(viewport) = viewport {
             self.set_play_viewport(viewport)?;
         }
@@ -227,17 +231,22 @@ impl EditorSession {
         &mut self,
         frames: u32,
         viewport: Option<PlayViewport>,
-    ) -> Result<(EditorCommandResult, PlayFrame), String> {
+    ) -> Result<(EditorCommandResult, PlayFrame), SessionPlayError> {
         let result = self.step_play_at(frames, viewport)?;
         let frame = self.play_frame()?;
         Ok((result, frame))
     }
 
-    pub fn play_input_state(&self) -> Result<PlayInputState, String> {
+    pub fn play_input_state(&self) -> Result<PlayInputState, SessionPlayError> {
         self.play.input_state()
     }
 
-    pub fn send_play_command(&mut self, script: &str, field: &str, value: &str) -> Result<EditorCommandResult, String> {
+    pub fn send_play_command(
+        &mut self,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<EditorCommandResult, SessionPlayError> {
         self.play.send_command(script, field, value)?;
         self.publish_snapshot();
         Ok(EditorCommandResult::succeeded(
@@ -248,14 +257,14 @@ impl EditorSession {
     }
 
     /// Cache platform labels while stopped; send changed labels to the live child.
-    pub fn set_play_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), String> {
+    pub fn set_play_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), SessionPlayError> {
         for (key, _) in &labels {
             crate::package::check_play_key(key)?;
         }
         self.play.set_key_labels(labels)
     }
 
-    pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
+    pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, SessionPlayError> {
         for key in keys {
             crate::package::check_play_key(key)?;
         }
@@ -269,7 +278,7 @@ impl EditorSession {
     }
 
     /// Send the text associated with a press in the same input message.
-    pub fn send_play_key_text(&mut self, key: &str, text: &str) -> Result<(), String> {
+    pub fn send_play_key_text(&mut self, key: &str, text: &str) -> Result<(), SessionPlayError> {
         crate::package::check_play_key(key)?;
         self.play.send_input(PlayInput::KeyText {
             key: key.to_owned(),
@@ -277,7 +286,7 @@ impl EditorSession {
         })
     }
 
-    pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
+    pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, SessionPlayError> {
         self.play.send_input(PlayInput::Text(text.to_owned()))?;
         Ok(EditorCommandResult::succeeded(
             format!("Queued text: {text}"),
@@ -286,7 +295,12 @@ impl EditorSession {
         ))
     }
 
-    pub fn send_play_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<EditorCommandResult, String> {
+    pub fn send_play_pointer(
+        &mut self,
+        x: f32,
+        y: f32,
+        buttons: &[String],
+    ) -> Result<EditorCommandResult, SessionPlayError> {
         self.play.send_input(PlayInput::Pointer {
             x,
             y,
@@ -302,7 +316,7 @@ impl EditorSession {
 
     /// Tell the game the wheel moved by `delta` this frame. The wheel turns
     /// many times a second, so this reports nothing back to show.
-    pub fn send_play_scroll(&mut self, delta: [f32; 2]) -> Result<(), String> {
+    pub fn send_play_scroll(&mut self, delta: [f32; 2]) -> Result<(), SessionPlayError> {
         self.play.send_input(PlayInput::Scroll {
             x: delta[0],
             y: delta[1],
@@ -311,7 +325,7 @@ impl EditorSession {
 
     /// Tell the game the mouse moved by `delta` this frame while it held the
     /// cursor. Like the wheel, this reports nothing back to show.
-    pub fn send_play_mouse_motion(&mut self, delta: [f32; 2]) -> Result<(), String> {
+    pub fn send_play_mouse_motion(&mut self, delta: [f32; 2]) -> Result<(), SessionPlayError> {
         self.play.send_input(PlayInput::MouseMotion {
             x: delta[0],
             y: delta[1],
@@ -321,20 +335,25 @@ impl EditorSession {
     /// Tell the game the input method composed in the Game View. A
     /// composition changes with every key, so this reports nothing back to
     /// show.
-    pub fn send_play_composition(&mut self, step: PlayComposition) -> Result<(), String> {
+    pub fn send_play_composition(&mut self, step: PlayComposition) -> Result<(), SessionPlayError> {
         self.play.send_input(PlayInput::Composition(step))
     }
 
     /// Free the game's cursor, as Shift+Escape in the Game View does. The
     /// game reads its cursor as free until it asks for another, so a game
     /// that locks it again on a click works as it does in a build.
-    pub fn free_play_cursor(&mut self) -> Result<(), String> {
+    pub fn free_play_cursor(&mut self) -> Result<(), SessionPlayError> {
         self.play.free_cursor()
     }
 
     /// Tell the game one gamepad control changed. Pads change many times a
     /// second, so this reports nothing back to show.
-    pub fn send_play_gamepad(&mut self, pad: u32, control: &str, value: PlayGamepadValue) -> Result<(), String> {
+    pub fn send_play_gamepad(
+        &mut self,
+        pad: u32,
+        control: &str,
+        value: PlayGamepadValue,
+    ) -> Result<(), SessionPlayError> {
         self.play.send_input(PlayInput::Gamepad {
             pad,
             control: control.to_owned(),
@@ -342,11 +361,16 @@ impl EditorSession {
         })
     }
 
-    pub fn render_play_frame(&mut self, output: &Path, width: u32, height: u32) -> Result<RenderedFrame, String> {
+    pub fn render_play_frame(
+        &mut self,
+        output: &Path,
+        width: u32,
+        height: u32,
+    ) -> Result<RenderedFrame, SessionPlayError> {
         self.play.require_backend()?;
         let mut world = self
             .to_node_file()
-            .map_err(|error| format!("Failed to serialize world document for render: {error}"))?;
+            .map_err(|error| SessionPlayError::SerializeWorldForRender(Box::new(error)))?;
         let project_root = PathBuf::from(self.project_path());
         self.play.render_frame(&mut world, &project_root, width, height, output)
     }
@@ -356,19 +380,20 @@ impl EditorSession {
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
-    ) -> Result<NavBakeReport, String> {
+    ) -> Result<NavBakeReport, SessionPlayError> {
         self.play.bake_nav_mesh(vertices, indices, params)
     }
 
-    pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, String> {
+    pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, SessionPlayError> {
         if !self.play_backend_active() {
             return Ok(false);
         }
-        let skipped = |error: String| format!("Live edit skipped: {error}");
         let node = self
             .node_data_for_live_edit(node_id)
-            .map_err(|error| skipped(error.to_string()))?;
-        self.play.apply_node(&node, edit).map_err(skipped)?;
+            .map_err(|error| SessionPlayError::LiveEditNodeLookup(Box::new(error)))?;
+        self.play
+            .apply_node(&node, edit)
+            .map_err(|error| SessionPlayError::LiveEditApplyFailed(Box::new(error)))?;
         Ok(true)
     }
 
@@ -376,7 +401,7 @@ impl EditorSession {
         self.play.active_has_scripts()
     }
 
-    pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, String> {
+    pub fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, SessionPlayError> {
         let project_root = PathBuf::from(self.project_path());
         self.play.reload_active_scripts(&project_root)
     }
@@ -400,7 +425,7 @@ impl EditorSession {
     /// Serve the running game the imports published since it entered, so
     /// whatever they changed loads again in its next frame. Says whether a
     /// game was running to take them.
-    pub fn refresh_play_imports(&mut self) -> Result<bool, String> {
+    pub fn refresh_play_imports(&mut self) -> Result<bool, SessionPlayError> {
         if !self.play_backend_active() {
             return Ok(false);
         }
@@ -408,7 +433,7 @@ impl EditorSession {
         Ok(true)
     }
 
-    pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
+    pub fn stop_play_for_script_reload(&mut self) -> Result<(), SessionPlayError> {
         let result = self.play.stop_for_script_reload();
         self.workspace.state.forget_running_nodes();
         self.sync_previews_with_play();

@@ -36,12 +36,12 @@ mod paths;
 #[path = "managed_editor/producer.rs"]
 mod producer;
 mod project;
-pub use invocations::{ExtensionInvocations, ExtensionProvider, LoadedEditorDeclarations};
+pub use invocations::{ExtensionInvocations, ExtensionLookupError, ExtensionProvider, LoadedEditorDeclarations};
 pub use node_creation::create_node_from_declaration;
 pub mod rust_editor;
 #[path = "managed_editor/rust_producer.rs"]
 mod rust_producer;
-pub use rust_editor::RustEditor;
+pub use rust_editor::{RustEditor, RustEditorCallError};
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use bootstrap::load_startup_declarations;

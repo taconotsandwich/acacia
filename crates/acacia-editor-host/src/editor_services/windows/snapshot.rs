@@ -1,7 +1,7 @@
 use super::*;
 
 impl EditorServices {
-    pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
+    pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), super::super::ExtensionServiceError> {
         let _scope = self.extension_scope();
         let (snapshot, invocations) = self.provider_window_snapshot()?;
         for prompt in &snapshot.close_prompts {
@@ -10,10 +10,7 @@ impl EditorServices {
                 .get(&prompt.id)
                 .is_some_and(|window| window.instance == prompt.instance)
             {
-                return Err(format!(
-                    "Close prompt for '{}' does not name its open window instance.",
-                    prompt.id
-                ));
+                return Err(super::super::ExtensionServiceError::InvalidClosePromptInstance { id: prompt.id.clone() });
             }
         }
         let mut declarations = self.managed_editor.borrow().clone();
@@ -28,7 +25,7 @@ impl EditorServices {
                 declarations.windows.push(registered);
             }
         }
-        acacia_script_manifest::editor::validate_declarations(&declarations).map_err(|error| error.to_string())?;
+        acacia_script_manifest::editor::validate_declarations(&declarations)?;
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = invocations;
         {

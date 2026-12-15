@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
-        LiveArguments, RouteKind, TimelineScrubAction, api, job_finished_value, job_start_value, route_spec,
-        validate_live_arguments,
+        LiveArguments, RouteArgumentError, RouteKind, TimelineScrubAction, api, job_finished_value, job_start_value,
+        route_spec, validate_live_arguments,
     },
 };
 
@@ -14,28 +14,25 @@ fn live_render_dimensions_are_an_all_or_none_pair() {
     for api in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
         let spec = route_spec(api).unwrap();
         let width_only = BTreeMap::from([("width".to_string(), EditorHostValue::I64(640))]);
-        assert!(
-            validate_live_arguments(spec, &width_only)
-                .unwrap_err()
-                .contains("'width' and 'height' together")
-        );
+        assert!(matches!(
+            validate_live_arguments(spec, &width_only),
+            Err(RouteArgumentError::RenderFrameDimensionsIncomplete)
+        ));
         let height_only = BTreeMap::from([("height".to_string(), EditorHostValue::I64(360))]);
-        assert!(
-            validate_live_arguments(spec, &height_only)
-                .unwrap_err()
-                .contains("'width' and 'height' together")
-        );
+        assert!(matches!(
+            validate_live_arguments(spec, &height_only),
+            Err(RouteArgumentError::RenderFrameDimensionsIncomplete)
+        ));
 
         for invalid in [0, 4097] {
             let dimensions = BTreeMap::from([
                 ("width".to_string(), EditorHostValue::I64(invalid)),
                 ("height".to_string(), EditorHostValue::I64(360)),
             ]);
-            assert!(
-                validate_live_arguments(spec, &dimensions)
-                    .unwrap_err()
-                    .contains("1..=4096")
-            );
+            assert!(matches!(
+                validate_live_arguments(spec, &dimensions),
+                Err(RouteArgumentError::RenderFrameDimensionsOutOfRange)
+            ));
         }
 
         let size = BTreeMap::from([
@@ -95,7 +92,10 @@ fn a_timeline_scrub_time_is_finite_and_non_negative() {
         LiveArguments::TimelineScrub(TimelineScrubAction::Begin { time: 0.0 })
     );
     for time in [-1.0, f64::from(f32::MAX) * 2.0, f64::INFINITY, f64::NAN] {
-        assert!(scrub(time).unwrap_err().contains("finite non-negative"), "{time}");
+        assert!(
+            matches!(scrub(time), Err(RouteArgumentError::InvalidTimelineScrubTime)),
+            "{time}"
+        );
     }
 }
 

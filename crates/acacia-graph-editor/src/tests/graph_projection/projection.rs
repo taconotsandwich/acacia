@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn projection_is_stable_when_source_node_and_edge_order_changes() {
     let graph = rich_graph();
-    let first = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let first = GraphProjector::default().project(&graph, &HashSet::new());
     let mut reordered = graph;
     reordered.nodes.reverse();
     reordered.edges.reverse();
-    let second = GraphProjector::default().project(&reordered, &HashSet::new()).unwrap();
+    let second = GraphProjector::default().project(&reordered, &HashSet::new());
     // Every row vector is id-sorted before projection, so permuting the source
     // order leaves the projected geometry identical element for element.
     assert_eq!(first.nodes, second.nodes);
@@ -23,12 +23,10 @@ fn projection_is_stable_when_source_node_and_edge_order_changes() {
 fn fixed_origin_preview_moves_connected_geometry_without_shifting_other_nodes() {
     let mut graph = rich_graph();
     let projector = GraphProjector::default();
-    let before = projector.project(&graph, &HashSet::new()).unwrap();
+    let before = projector.project(&graph, &HashSet::new());
     graph.nodes[0].position[0] -= 1000.0;
     graph.nodes[0].position[1] += 80.0;
-    let preview = projector
-        .project_at_origin(&graph, &HashSet::new(), before.origin)
-        .unwrap();
+    let preview = projector.project_at_origin(&graph, &HashSet::new(), before.origin);
     assert_eq!(preview.origin, before.origin);
     assert_eq!(preview.nodes[1], before.nodes[1]);
     assert_eq!(preview.nodes[0].rect.x, before.nodes[0].rect.x - 1000.0);
@@ -54,7 +52,7 @@ fn projection_fixture_is_the_strict_graph_envelope() {
 fn edge_geometry_is_addressable_by_stable_edge_id() {
     let graph = rich_graph();
     let edge: EdgeId = graph.edges[0].id;
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
     assert!(projection.element_rects.contains_key(&GraphElementId::Edge(edge)));
 }
 
@@ -68,7 +66,7 @@ fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
         GraphElementId::Group(graph.groups[0].id),
         GraphElementId::Note(graph.notes[0].id),
     ]);
-    let projection = GraphProjector::default().project(&graph, &selected).unwrap();
+    let projection = GraphProjector::default().project(&graph, &selected);
 
     assert_eq!(projection.nodes.len(), graph.nodes.len());
     assert_eq!(projection.ports.len(), 3);
@@ -93,7 +91,7 @@ fn manipulator_rows_share_ids_and_geometry_with_the_projection() {
 #[test]
 fn cubic_wire_hit_test_selects_nearby_wire_only() {
     let graph = rich_graph();
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
     let wire = &projection.wires[0];
     let tangent = ((wire.end[0] - wire.start[0]).abs() * 0.5).clamp(48.0, 180.0);
     let midpoint = cubic_point(
@@ -149,7 +147,7 @@ fn wire_inherits_source_port_tint() {
         }
     }
 
-    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new());
     let wire = projection.wires.iter().find(|wire| wire.id == edge_id).unwrap();
     assert_eq!(wire.tint, source_tint);
     assert_ne!(wire.tint, port_tint(&contrast));
@@ -158,7 +156,7 @@ fn wire_inherits_source_port_tint() {
 #[test]
 fn connected_ports_marked_and_stable() {
     let graph = rich_graph();
-    let first = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
+    let first = GraphProjector::default().project(&graph, &HashSet::new());
 
     // The fixture wires one output into one input and leaves a second output
     // unconnected, so both branches of the flag are exercised.
@@ -169,7 +167,7 @@ fn connected_ports_marked_and_stable() {
     let mut reordered = graph;
     reordered.nodes.reverse();
     reordered.edges.reverse();
-    let second = GraphProjector::default().project(&reordered, &HashSet::new()).unwrap();
+    let second = GraphProjector::default().project(&reordered, &HashSet::new());
 
     let flags = |projection: &GraphProjection| {
         let mut rows = projection

@@ -2,21 +2,22 @@ use crate::panels::PanelAvailability;
 use acacia_engine_packages::{
     PLATFORM_BUILD_PACKAGE, PlatformBuildTargetSpec, ResolvedEnginePackages, enabled_platform_build_targets,
 };
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
 use std::path::Path;
 
-pub fn enabled_build_targets_for_project(project_root: &Path) -> Result<Vec<&'static PlatformBuildTargetSpec>, String> {
-    let manifest = ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
-    let packages = manifest.resolve_engine_packages().map_err(|err| err.to_string())?;
+pub fn enabled_build_targets_for_project(
+    project_root: &Path,
+) -> Result<Vec<&'static PlatformBuildTargetSpec>, ManifestError> {
+    let packages = resolved_engine_packages_for_project(project_root)?;
     Ok(enabled_platform_build_targets(&packages))
 }
 
-fn resolved_engine_packages_for_project(project_root: &Path) -> Result<ResolvedEnginePackages, String> {
-    let manifest = ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
-    manifest.resolve_engine_packages().map_err(|err| err.to_string())
+fn resolved_engine_packages_for_project(project_root: &Path) -> Result<ResolvedEnginePackages, ManifestError> {
+    let manifest = ProjectManifest::load(project_root)?;
+    manifest.resolve_engine_packages()
 }
 
-pub fn panel_availability_for_project(project_root: &Path) -> Result<PanelAvailability, String> {
+pub fn panel_availability_for_project(project_root: &Path) -> Result<PanelAvailability, ManifestError> {
     let packages = resolved_engine_packages_for_project(project_root)?;
     Ok(PanelAvailability::for_packages(&packages))
 }
@@ -49,7 +50,7 @@ pub fn editor_package_capabilities_for_project(project_root: &Path) -> EditorPac
     }
 }
 
-pub fn navigation_overlay_capability_for_project(project_root: &Path) -> Result<bool, String> {
+pub fn navigation_overlay_capability_for_project(project_root: &Path) -> Result<bool, ManifestError> {
     let packages = resolved_engine_packages_for_project(project_root)?;
     Ok(packages_support_navigation_overlay(&packages))
 }
@@ -58,7 +59,7 @@ fn packages_support_navigation_overlay(packages: &ResolvedEnginePackages) -> boo
     packages.contains("acacia-rendering3d") && packages.contains("acacia-navigation3d")
 }
 
-pub fn render_authoring_capabilities_for_project(project_root: &Path) -> Result<(bool, bool, bool), String> {
+pub fn render_authoring_capabilities_for_project(project_root: &Path) -> Result<(bool, bool, bool), ManifestError> {
     let packages = resolved_engine_packages_for_project(project_root)?;
     Ok((
         packages.contains("acacia-rendering"),

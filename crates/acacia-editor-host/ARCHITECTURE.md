@@ -59,6 +59,15 @@ Package: `acacia-editor`. Zone: tooling.
 - `NewProjectDraft`: editor form state and the destination preview. A
   relative parent is resolved against the process working directory.
 - `BuildService`: the exclusive build lease, workers, cancels and joins.
+- Error enums per area: `WorldViewError`, `RenderCoordinatorError`,
+  `ViewportPreviewError`, `ViewportSourceStampError`, `ViewportStartupError`,
+  `ViewportViewModeError`, `FrameEncodeError`, `LightingBakeError`,
+  `ProjectOpenError`, `EditorStartupError`, `ProjectPackagesError`,
+  `NewProjectValidationError`, `WorldOpenPathError`, `PlayBuildGateError`,
+  `ExitPlayError`, `ScriptReloadError`, `EditorServicesInitError`,
+  `ExtensionServiceError`, `ExtensionLookupError`, `RustEditorCallError`,
+  `EditorCodeError`, `BuildPreprocessError`, `GizmoDrawError`,
+  `PresentationError`.
 
 ## Invariants and decisions
 

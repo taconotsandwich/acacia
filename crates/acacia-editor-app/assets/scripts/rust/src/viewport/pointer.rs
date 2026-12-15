@@ -11,7 +11,7 @@ pub(super) fn handle(
     event: &UiActionEvent,
     snapshot: &UiPresentationSnapshot,
     session: &SessionHandle,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), crate::actions::ShellActionError>> {
     if !matches!(
         event.what(),
         (UiEventId::Press, UiEventPhase::Start)
@@ -90,6 +90,6 @@ pub(super) fn handle(
                     Ok(())
                 }
             })
-            .unwrap_or_else(|| Err("Editor viewport services are unavailable".into())),
+            .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),
     )
 }

@@ -52,10 +52,12 @@ fn a_service_request_without_services_disconnects_before_waking_its_caller() {
 
 #[test]
 fn service_initialization_failure_is_returned_without_an_orphan_thread() {
-    let error = SessionThread::spawn_services(|| Err("cannot open project".to_owned()))
+    let error = SessionThread::spawn_services(|| Err("cannot open project".into()))
         .err()
         .expect("the constructor failed");
-    assert!(matches!(error, SessionThreadError::Initialization(message) if message == "cannot open project"));
+    assert!(
+        matches!(error, SessionThreadError::Initialization(ref source) if source.to_string() == "cannot open project")
+    );
 }
 
 #[test]
@@ -76,6 +78,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let handle = thread.handle();

@@ -50,13 +50,13 @@ pub(super) fn decision(response: rfd::MessageDialogResult) -> RebuildDecision {
 
 pub(super) fn decide(world: &mut World, session: &SessionHandle, decision: RebuildDecision) {
     let metrics = world.resource::<EditorSurfaces>().metrics;
-    if let Err(message) = acacia_editor_ui::workflow::decide_rebuild(decision, session, metrics) {
+    if let Err(error) = acacia_editor_ui::workflow::decide_rebuild(decision, session, metrics) {
         world
             .resource_mut::<EditorPlatform>()
             .notifications
             .push(EditorNotification {
                 kind: NotificationKind::Error,
-                message,
+                message: error.to_string(),
             });
     }
 }

@@ -101,10 +101,9 @@ pub fn cmd_editor(action: EditorAction) -> Result<(), Error> {
         .enable_all()
         .build()?
         .block_on(execute(mode, options))
-        .map_err(Error::Other)
 }
 
-async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), String> {
+async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error> {
     if let Operation::Run {
         operation: Some(operation),
         args,
@@ -114,10 +113,12 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
         && operation == "session.start"
     {
         if mode != HostMode::Headless {
-            return Err("session.start belongs to editor headless".into());
+            return Err(Error::InvalidUsage("session.start belongs to editor headless"));
         }
         if options.session.is_some() {
-            return Err("Starting a new session cannot select an existing --session".into());
+            return Err(Error::InvalidUsage(
+                "Starting a new session cannot select an existing --session",
+            ));
         }
         if args
             .as_deref()
@@ -125,16 +126,19 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             .transpose()?
             .is_some_and(|value| value != json!({}))
         {
-            return Err("session.start uses --project and --socket; args must be empty".into());
+            return Err(Error::InvalidUsage(
+                "session.start uses --project and --socket; args must be empty",
+            ));
         }
-        let project = options
-            .project
-            .unwrap_or(std::env::current_dir().map_err(|e| e.to_string())?);
+        let project = match options.project {
+            Some(project) => project,
+            None => std::env::current_dir()?,
+        };
         let idle_timeout = idle_timeout.map(Duration::from_secs);
         return lifecycle::start_session(&project, options.socket, idle_timeout).await;
     }
     if options.project.is_none() && options.socket.is_none() {
-        options.project = Some(std::env::current_dir().map_err(|e| e.to_string())?);
+        options.project = Some(std::env::current_dir()?);
     }
     let explicit = options.socket.is_some() || options.session.is_some();
     if matches!(
@@ -145,13 +149,17 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             ..
         }
     ) {
-        return Err("--idle-timeout is for a session this command starts: session.start or --detach".into());
+        return Err(Error::InvalidUsage(
+            "--idle-timeout is for a session this command starts: session.start or --detach",
+        ));
     }
     let mut owned = None;
     let mut socket = options.socket;
     if mode == HostMode::Headless && !explicit {
         if matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop") {
-            return Err("session.stop needs an explicit --session or --socket".into());
+            return Err(Error::InvalidUsage(
+                "session.stop needs an explicit --session or --socket",
+            ));
         }
         if let Operation::Run {
             detach: true,
@@ -159,20 +167,17 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             ..
         } = &options.action
         {
-            let project = options.project.as_deref().ok_or("Select a --project")?;
+            let project = options
+                .project
+                .as_deref()
+                .ok_or(Error::InvalidUsage("Select a --project"))?;
             let idle_timeout = idle_timeout.map(Duration::from_secs);
             socket = Some(lifecycle::session_for_detached_run(project, idle_timeout).await?);
         } else {
             let project = options.project.clone();
-            let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
-                .await
-                .map_err(|error| error.to_string())?
-                .map_err(|error| error.to_string())?;
+            let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref())).await??;
             let path = lifecycle::ephemeral_socket();
-            let control = thread
-                .handle()
-                .start_control(path.clone())
-                .map_err(|error| error.to_string())?;
+            let control = thread.handle().start_control(path.clone())?;
             socket = Some(path);
             owned = Some((control, thread));
         }
@@ -197,7 +202,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                 offset,
                 limit: Some(limit),
             };
-            let value = serde_json::to_value(args).map_err(|error| error.to_string())?;
+            let value = serde_json::to_value(args)?;
             output(
                 client
                     .invoke(acacia_editor_protocol::routes::api::AGENTIC_LIST, value)
@@ -217,10 +222,10 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             let parsed_args = args.as_deref().map(read_json).transpose()?;
             let stop = operation.as_deref() == Some("session.stop");
             if stop && mode != HostMode::Headless {
-                return Err("session.stop belongs to editor headless".into());
+                return Err(Error::InvalidUsage("session.stop belongs to editor headless"));
             }
             if stop && parsed_args.as_ref().is_some_and(|value| *value != json!({})) {
-                return Err("session.stop takes no operation arguments".into());
+                return Err(Error::InvalidUsage("session.stop takes no operation arguments"));
             }
             let run_args = RunArguments {
                 operation: if batch.is_none() { operation.clone() } else { None },
@@ -231,7 +236,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                 },
                 batch: batch
                     .as_deref()
-                    .map(|source| serde_json::from_value(read_json(source)?).map_err(|error| error.to_string()))
+                    .map(|source| Ok::<_, Error>(serde_json::from_value(read_json(source)?)?))
                     .transpose()?,
                 max_bytes: Some(max_bytes),
                 atomic,
@@ -241,7 +246,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             let payload = if stop {
                 json!({})
             } else {
-                serde_json::to_value(run_args).map_err(|error| error.to_string())?
+                serde_json::to_value(run_args)?
             };
             let response = client
                 .invoke(
@@ -260,7 +265,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             } else {
                 let job: AgenticJob = serde_json::to_value(&response.value)
                     .and_then(serde_json::from_value)
-                    .map_err(|error| format!("Host did not return an invocation: {error}"))?;
+                    .map_err(Error::InvalidInvocationResponse)?;
                 // A tool that belongs to no run answers finished, under an id
                 // nothing could observe.
                 if job.status.is_terminal() {
@@ -288,13 +293,13 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                     limit: Some(limit),
                     wait_ms: Some(if once { 0 } else { 1000 }),
                 };
-                let observe_value = serde_json::to_value(observe).map_err(|error| error.to_string())?;
+                let observe_value = serde_json::to_value(observe)?;
                 let observe_route = acacia_editor_protocol::routes::api::AGENTIC_OBSERVE;
                 let response = tokio::select! {
                     result = client.invoke(observe_route, observe_value) => result?,
-                    result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
+                    result = tokio::signal::ctrl_c() => { result?; break; }
                 };
-                let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                let value = serde_json::to_value(&response.value)?;
                 cursor = value["cursor"].as_str().map(str::to_owned);
                 output(response)?;
                 if once || AgenticJobStatus::of_page(&value).is_some_and(|status| status.is_terminal()) {
@@ -307,35 +312,32 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
     drop(client);
     if let Some((control, thread)) = owned {
         drop(control);
-        thread.stop().map_err(|error| error.to_string())?;
+        thread.stop().map_err(Error::StopSession)?;
     }
     result
 }
 
-fn read_json(source: &str) -> Result<Value, String> {
+fn read_json(source: &str) -> Result<Value, Error> {
     let mut bytes = Vec::new();
     if source == "-" {
         std::io::stdin()
             .take(MAX_MESSAGE_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+            .read_to_end(&mut bytes)?;
     } else if let Some(path) = source.strip_prefix('@') {
-        std::fs::File::open(path)
-            .map_err(|error| error.to_string())?
+        std::fs::File::open(path)?
             .take(MAX_MESSAGE_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+            .read_to_end(&mut bytes)?;
     } else {
         bytes.extend_from_slice(source.as_bytes());
     }
     if bytes.len() > MAX_MESSAGE_BYTES {
-        return Err("Arguments exceed 16 MiB".into());
+        return Err(Error::ArgumentsTooLarge);
     }
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
-fn output(response: acacia_editor_protocol::EditorHostResponse) -> Result<(), String> {
-    let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+fn output(response: acacia_editor_protocol::EditorHostResponse) -> Result<(), Error> {
+    let value = serde_json::to_value(&response.value)?;
     let mut stdout = std::io::stdout().lock();
     writeln!(
         stdout,
@@ -345,11 +347,10 @@ fn output(response: acacia_editor_protocol::EditorHostResponse) -> Result<(), St
         } else {
             json!(response)
         }
-    )
-    .map_err(|error| error.to_string())?;
-    stdout.flush().map_err(|error| error.to_string())?;
+    )?;
+    stdout.flush()?;
     if let Some(error) = response.error {
-        return Err(error.message);
+        return Err(Error::RouteRejected(error.message));
     }
     Ok(())
 }

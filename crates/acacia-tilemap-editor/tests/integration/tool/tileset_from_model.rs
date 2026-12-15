@@ -256,7 +256,11 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
     let nodes = node_ids(&tools);
     let files = asset_files(&tools.project.join("assets"));
     let check = || {
-        let error = tools.services.execute_extension_command(CREATE).unwrap_err();
+        let error = tools
+            .services
+            .execute_extension_command(CREATE)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("model"), "{error}");
         assert_eq!(node_ids(&tools), nodes);
         assert_eq!(asset_files(&tools.project.join("assets")), files);

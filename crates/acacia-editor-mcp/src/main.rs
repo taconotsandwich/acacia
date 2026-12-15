@@ -84,7 +84,9 @@ async fn run() -> Result<(), String> {
     .map_err(|err| format!("failed to initialize tracing: {err}"))?;
     let started = std::time::Instant::now();
     tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
-    let client = resolve_target(options.socket, options.target).await?;
+    let client = resolve_target(options.socket, options.target)
+        .await
+        .map_err(|error| error.to_string())?;
     tracing::info!(
         target: "acacia::mcp",
         elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
@@ -114,15 +116,18 @@ async fn serve_stdio(client: EditorClient) -> Result<(), String> {
 /// and serve until the listener fails. Binding first means a port of 0 names
 /// the token file after the port it actually got.
 async fn serve_http(address: SocketAddr, tls: Option<http::TlsFiles>, client: EditorClient) -> Result<(), String> {
-    let listener = http::bind(address).await?;
+    let listener = http::bind(address).await.map_err(|error| error.to_string())?;
     let bound = listener
         .local_addr()
         .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
     let token_from = |name| std::env::var(name).ok().filter(|token| !token.is_empty());
     let dir = acacia_paths::runtime::ensure_runtime_dir()
         .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
-    let access = http::access_for(bound, token_from(TOKEN_ENV), token_from(READ_TOKEN_ENV), &dir)?;
-    http::serve_on(listener, client, access, tls).await
+    let access = http::access_for(bound, token_from(TOKEN_ENV), token_from(READ_TOKEN_ENV), &dir)
+        .map_err(|error| error.to_string())?;
+    http::serve_on(listener, client, access, tls)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 /// What the command line and the environment asked this process to serve.

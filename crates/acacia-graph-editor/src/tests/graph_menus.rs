@@ -148,7 +148,7 @@ fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
 fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
     let (mut session, _temp, _node) = open_graph_property_fixture("palette", &[]);
     let state = GraphSurfaceState::new();
-    state.project_session(&mut session).unwrap();
+    state.project_session(&mut session);
     session.graphs_mut().set_graph_viewport([30.0, 40.0], 2.0);
     state.open_create(&session, &DockWindow::Main, [150.0, 200.0]);
     state.filter_create(&DockWindow::Main, "test.editor.node");
@@ -184,7 +184,7 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
 fn graph_context_action_uses_the_original_hit_after_selection_changes() {
     let (mut session, _temp, node) = open_graph_property_fixture("context", &[]);
     let state = GraphSurfaceState::new();
-    let panel = state.project_session(&mut session).unwrap().unwrap();
+    let panel = state.project_session(&mut session).unwrap();
     let rect = panel.projection.nodes[0].rect;
     let (kind, _) = state.open_context(
         &mut session,

@@ -34,6 +34,9 @@ pub(crate) mod display;
 #[path = "viewport/drawing.rs"]
 #[doc(hidden)]
 pub mod drawing;
+#[path = "viewport/error.rs"]
+pub mod error;
+pub use error::{RuntimeSnapshotError, ViewportError};
 #[doc(hidden)]
 pub(crate) mod extension_context;
 #[path = "viewport/extension_gizmos.rs"]
@@ -365,7 +368,7 @@ impl ViewportRenderer {
     pub fn apply_authored_renderer(
         &mut self,
         config: &PipelineConfig,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, ViewportError> {
         let dropped = apply_renderer_configuration(&mut self.app.world, config)?;
         self.invalidate_convergence();
         Ok(dropped)
@@ -377,7 +380,7 @@ impl ViewportRenderer {
 pub(crate) fn apply_renderer_configuration(
     world: &mut acacia_ecs::World,
     config: &PipelineConfig,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, ViewportError> {
     let mut stages: Vec<_> = acacia_editor_protocol::editor_registry()
         .entries::<acacia_editor_host::world_view::stages::WorldViewRendererStage>()
         .iter()
@@ -385,9 +388,14 @@ pub(crate) fn apply_renderer_configuration(
     stages.sort_by_key(|stage| stage.package);
     let prepared = stages
         .into_iter()
-        .map(|stage| (stage.prepare)(world, config).map(|pipeline| (stage, pipeline)))
-        .collect::<Result<Vec<_>, String>>()?;
-    let dropped = apply_authored_pipeline(world, config).map_err(|error| error.to_string())?;
+        .map(|stage| {
+            (stage.prepare)(world, config)
+                .map(|pipeline| (stage, pipeline))
+                .map_err(|error| ViewportError::RendererStage(Box::new(error)))
+        })
+        .collect::<Result<Vec<_>, ViewportError>>()?;
+    let dropped = apply_authored_pipeline(world, config)
+        .map_err(|source| ViewportError::ApplyAuthoredPipeline(Box::new(source)))?;
     for (stage, pipeline) in prepared {
         (stage.finish)(world, config, pipeline);
     }

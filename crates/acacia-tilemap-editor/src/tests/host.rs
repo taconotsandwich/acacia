@@ -35,11 +35,17 @@ impl LiveRouteServices for Editor {
         None
     }
 
-    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String> {
+    fn managed_tool_query(
+        &self,
+        callback: &str,
+        request: &EditorHostRequest,
+    ) -> Result<EditorHostValue, acacia_editor::host::package_routes::ManagedToolQueryError> {
         self.queries
             .borrow_mut()
             .push((callback.to_owned(), request.api.clone()));
-        self.answer.clone()
+        self.answer
+            .clone()
+            .map_err(acacia_editor::host::package_routes::ManagedToolQueryError::QueryReplyMessage)
     }
 
     fn request_viewport_frame(&self) {

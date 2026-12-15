@@ -37,11 +37,18 @@ pub struct GraphPanel {
     pub point_plane: Option<GraphPointPlane>,
 }
 
+/// Failure projecting a graph drag preview.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum GraphProjectionError {
+    #[error("The dragged graph node no longer exists")]
+    MissingDraggedNode,
+}
+
 impl GraphSurfaceState {
-    pub fn project_session(&self, session: &mut EditorSession) -> Result<Option<GraphPanel>, String> {
+    pub fn project_session(&self, session: &mut EditorSession) -> Option<GraphPanel> {
         let Some(snapshot) = session.graphs().graph_snapshot() else {
             self.clear_document();
-            return Ok(None);
+            return None;
         };
         self.reconcile_menus(session);
         let pending = self.view.borrow().pending_port.clone();
@@ -56,13 +63,7 @@ impl GraphSurfaceState {
             self.clear_pending_port();
         }
         self.replace_create_source(session.graphs().graph_node_create_options());
-        let projection = match project_graph_snapshot(&snapshot) {
-            Ok(projection) => projection,
-            Err(error) => {
-                self.clear_projection();
-                return Err(error);
-            }
-        };
+        let projection = project_graph_snapshot(&snapshot);
         // Each region's pan answers to its own origin, so a step to another is no shift.
         let region = snapshot.view.region.last().copied();
         if self.last_region.replace(region) != region {
@@ -86,7 +87,7 @@ impl GraphSurfaceState {
             }
         };
         self.set_projection(&projection);
-        Ok(Some(GraphPanel {
+        Some(GraphPanel {
             asset: snapshot.asset_id,
             revision: snapshot.revision,
             projection,
@@ -104,7 +105,7 @@ impl GraphSurfaceState {
                 snapshot.schema.as_deref(),
                 &snapshot.view.selection.iter().copied().collect::<Vec<_>>(),
             ),
-        }))
+        })
     }
 }
 
@@ -145,12 +146,12 @@ pub fn reconcile_graph_origin_shift(
     compensated
 }
 
-pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphProjection, String> {
+pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> GraphProjection {
     let selected = snapshot.view.selection.iter().copied().collect::<HashSet<_>>();
     let mut projection =
-        GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected)?;
+        GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected);
     projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
-    Ok(projection)
+    projection
 }
 
 pub fn project_node_preview(
@@ -158,19 +159,19 @@ pub fn project_node_preview(
     origin: [f32; 2],
     node: &str,
     position: [f32; 2],
-) -> Result<GraphProjection, String> {
+) -> Result<GraphProjection, GraphProjectionError> {
     let mut document = snapshot.region_document().into_owned();
     let node = document
         .nodes
         .iter_mut()
         .find(|candidate| candidate.id.to_string() == node)
-        .ok_or("The dragged graph node no longer exists")?;
+        .ok_or(GraphProjectionError::MissingDraggedNode)?;
     node.position = [position[0] - origin[0], position[1] - origin[1]];
     let mut projection = GraphProjector::new(snapshot.schema.as_deref()).project_at_origin(
         &document,
         &snapshot.view.selection.iter().copied().collect(),
         origin,
-    )?;
+    );
     projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
     Ok(projection)
 }

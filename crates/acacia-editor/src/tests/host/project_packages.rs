@@ -58,8 +58,10 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
     assert!(!create_candidate.exists());
 }
 
-fn reject_project_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
-    Err("candidate manifest rejected".to_string())
+fn reject_project_manifest(
+    _project_root: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    Err("candidate manifest rejected".into())
 }
 
 #[test]

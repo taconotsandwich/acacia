@@ -1,6 +1,9 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_editor_ui::presentation::{flag, text};
+use acacia_editor_ui::{
+    actions::ShellActionError,
+    presentation::{flag, text},
+};
 use acacia_tweening_editor::session::{TweenControls as _, TweenPreviewing};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
@@ -43,14 +46,14 @@ impl TweenControls {
         self.previewing
     }
 
-    pub(super) fn cancel(&mut self, session: &SessionHandle) -> Result<(), String> {
+    pub(super) fn cancel(&mut self, session: &SessionHandle) -> Result<(), ShellActionError> {
         if std::mem::take(&mut self.previewing) {
             stop(session)?;
         }
         Ok(())
     }
 
-    fn preview(&mut self, session: &SessionHandle) -> Result<(), String> {
+    fn preview(&mut self, session: &SessionHandle) -> Result<(), ShellActionError> {
         let time = seconds(&self.time)?;
         sample(session, &self.revision, time)?;
         self.previewing = true;
@@ -85,7 +88,11 @@ impl TweenControls {
         text(commands, document, "tween-time", &self.time);
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id().strip_prefix("timeline-tween-")?;
         if id == "stop" && event.what() == (UiEventId::Command, UiEventPhase::End) {
             self.previewing = false;
@@ -97,7 +104,9 @@ impl TweenControls {
             .as_ref()
             .filter(|view| view.is_tween && view.revision == self.revision)
         else {
-            return Some(Err("The tween changed. Use the refreshed controls.".into()));
+            return Some(Err(ShellActionError::refused(
+                "The tween changed. Use the refreshed controls.",
+            )));
         };
         if matches!(id, "offset" | "time") {
             if event.what() == (UiEventId::Input, UiEventPhase::End) {
@@ -146,32 +155,35 @@ impl TweenControls {
             session
                 .command(move |session| session.compose_selected_tween(&revision, kind, placement, at))
                 .map(acacia_editor_ui::actions::result)
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         )
     }
 }
-fn seconds(text: &str) -> Result<f64, String> {
+fn seconds(text: &str) -> Result<f64, ShellActionError> {
     text.parse::<f64>()
         .ok()
         .filter(|value| value.is_finite() && *value >= 0.)
-        .ok_or_else(|| "Enter a finite, nonnegative time in seconds.".into())
+        .ok_or_else(|| ShellActionError::refused("Enter a finite, nonnegative time in seconds."))
 }
-pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Result<(), String> {
+pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Result<(), ShellActionError> {
     let revision = revision.to_owned();
     session
         .with_services(move |services| {
             let session = services.session().borrow();
-            let (clip, bindings) = session.tween_preview_request(&revision)?;
+            let (clip, bindings) = session
+                .tween_preview_request(&revision)
+                .map_err(ShellActionError::panel_action)?;
             acacia_tweening_editor::tween_preview::frame::preview(services.render(), &session, &clip, &bindings, time)
+                .map_err(ShellActionError::panel_action)
         })
-        .unwrap_or_else(|| Err("The editor services are unavailable.".into()))
+        .unwrap_or(Err(ShellActionError::ServicesUnavailable))
 }
-pub(super) fn stop(session: &SessionHandle) -> Result<(), String> {
+pub(super) fn stop(session: &SessionHandle) -> Result<(), ShellActionError> {
     session
         .with_services(|services| {
             services.render().end_frame_preview();
         })
-        .ok_or_else(|| "The editor services are unavailable.".into())
+        .ok_or(ShellActionError::ServicesUnavailable)
 }
 
 #[cfg(test)]

@@ -158,6 +158,27 @@ impl fmt::Debug for ClipPreviewPlayer {
     }
 }
 
+/// Failure loading an animation clip or one of its segments for preview.
+#[derive(Debug, thiserror::Error)]
+pub enum ClipPreviewLoadError {
+    #[error("{source}")]
+    ReadAsset {
+        id: AssetId,
+        type_name: &'static str,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    #[error("Cannot load {type_name} {id}: {source}")]
+    DecodeAsset {
+        id: AssetId,
+        type_name: &'static str,
+        #[source]
+        source: Arc<AssetError>,
+    },
+    #[error("Cannot load {type_name} {id}.")]
+    UnavailableAsset { id: AssetId, type_name: &'static str },
+}
+
 impl ClipPreviewPlayer {
     /// Load the clip, every segment it streams from, and its skeleton into a
     /// server of its own. `read` answers an asset's imported bytes, and
@@ -168,9 +189,9 @@ impl ClipPreviewPlayer {
     pub fn load(
         clip_id: AssetId,
         skeleton_choice: Option<AssetId>,
-        read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, String>,
+        read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
         undecodable: &mut dyn FnMut(AssetId, &str),
-    ) -> Result<Self, String> {
+    ) -> Result<Self, ClipPreviewLoadError> {
         let mut server = AssetServer::new();
         server.register_loader(AnimationClipLoader);
         server.register_loader(ClipSegmentLoader);
@@ -194,7 +215,7 @@ impl ClipPreviewPlayer {
         } else {
             match load_asset::<Skeleton>(&server, skeleton_id, read, undecodable) {
                 Ok((handle, skeleton)) => (Some(handle), Ok(skeleton)),
-                Err(error) => (None, Err(error)),
+                Err(error) => (None, Err(error.to_string())),
             }
         };
         Ok(Self {
@@ -349,20 +370,31 @@ impl ClipPreviewPlayer {
 fn load_asset<T: Asset>(
     server: &AssetServer,
     id: AssetId,
-    read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, String>,
+    read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
     undecodable: &mut dyn FnMut(AssetId, &str),
-) -> Result<(Handle<T>, Arc<T>), String> {
-    let bytes = read(id, T::TYPE_NAME)?;
+) -> Result<(Handle<T>, Arc<T>), ClipPreviewLoadError> {
+    let bytes = read(id, T::TYPE_NAME).map_err(|source| ClipPreviewLoadError::ReadAsset {
+        id,
+        type_name: T::TYPE_NAME,
+        source,
+    })?;
     let handle = server.load_from_bytes::<T>(id, &bytes);
     let asset = handle.get().ok_or_else(|| match handle.error() {
         Some(error) => {
-            let message = format!("Cannot load {} {id}: {error}", T::TYPE_NAME);
+            let err = ClipPreviewLoadError::DecodeAsset {
+                id,
+                type_name: T::TYPE_NAME,
+                source: error.clone(),
+            };
             if matches!(*error, AssetError::Deserialize(_)) {
-                undecodable(id, &message);
+                undecodable(id, &err.to_string());
             }
-            message
+            err
         }
-        None => format!("Cannot load {} {id}.", T::TYPE_NAME),
+        None => ClipPreviewLoadError::UnavailableAsset {
+            id,
+            type_name: T::TYPE_NAME,
+        },
     })?;
     Ok((handle, asset))
 }

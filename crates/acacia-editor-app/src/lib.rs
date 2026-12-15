@@ -65,7 +65,8 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Err
 fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
     initialize_editor_registry();
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
-    let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
+    let arguments =
+        arguments::EditorArguments::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string())?;
     let project =
         paths::startup_project_path_from(arguments.project, std::env::var_os("ACACIA_EDITOR_PROJECT"), || {
             paths::resolve_default_project_path_from_executable(
@@ -89,14 +90,16 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     let sources = surfaces::SurfaceSources::default();
     let published = sources.clone();
     let services_startup = startup.clone();
-    let thread =
-        SessionThread::spawn_services(move || services::create(&project, receiver, &services_startup, gpu, published))
-            .map_err(|error| error.to_string())?;
+    let thread = SessionThread::spawn_services(move || {
+        services::create(&project, receiver, &services_startup, gpu, published).map_err(Into::into)
+    })
+    .map_err(|error| error.to_string())?;
     let extensions_startup = startup.clone();
     thread
         .handle()
         .with_services(move |services| services.initialize_extensions(false, &|event| extensions_startup.report(event)))
-        .ok_or("Editor session stopped during extension startup")??;
+        .ok_or("Editor session stopped during extension startup")?
+        .map_err(|error| error.to_string())?;
     startup.step(StartupStep::Window);
     // The editor draws only when something changed; the session thread says
     // when that was.
@@ -112,7 +115,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         Ok(())
     });
     #[cfg(unix)]
-    control::install(app, arguments.serve, &control_project)?;
+    control::install(app, arguments.serve, &control_project).map_err(|error| error.to_string())?;
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::play_key_labels::install(app);
     chrome::install(app);

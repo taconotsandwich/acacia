@@ -125,12 +125,12 @@ impl RenderCoordinator {
             {
                 let viewport = surface.play_viewport(session.play_viewport());
                 if let Err(error) = session.set_play_viewport(viewport) {
-                    step_error = Some(error);
+                    step_error = Some(error.to_string());
                 }
             }
             match session.sync_play_world() {
                 Ok(changed) => play_world_changed = changed,
-                Err(error) => step_error = Some(error),
+                Err(error) => step_error = Some(error.to_string()),
             }
         }
         let play_input_changed = session.sync_play_input();
@@ -238,7 +238,7 @@ impl RenderCoordinator {
                             enabled: false,
                             counters: Vec::new(),
                             gauges: Vec::new(),
-                            target_note: Some(note),
+                            target_note: Some(note.to_string()),
                         },
                     }
                 }

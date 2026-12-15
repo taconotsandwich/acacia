@@ -64,7 +64,7 @@ impl EditorSession {
         write(&mut state).map_err(|error| error.to_string())?;
         let after = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
         for edit in live_edits(named, &before, &after) {
-            self.play.apply_node(&after, &edit)?;
+            self.play.apply_node(&after, &edit).map_err(|error| error.to_string())?;
         }
         Ok(())
     }

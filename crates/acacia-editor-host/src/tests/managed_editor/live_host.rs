@@ -39,6 +39,7 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let handle = thread.handle();

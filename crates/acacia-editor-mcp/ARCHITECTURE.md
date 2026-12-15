@@ -25,8 +25,8 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | `main` (`src/main.rs`) | Option parsing, stderr logging and tracing (`init_process_logging`, default `warn`), target resolution, `serve_stdio` and `serve_http` |
 | `server` | `EditorMcpServer`, the `rmcp` handler, and `REQUEST_TIMEOUT` |
-| `tools` | `tool_list`, `build_request`, `call_tool` and image extraction |
-| `http` | `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `TlsFiles`, the token gate and the TLS accept loop |
+| `tools` | `tool_list`, `build_request`, `ToolRequestError`, `call_tool` and image extraction |
+| `http` | `bind`, `serve_on`, `access_for`, `Access`, `HttpToken`, `TlsFiles`, `HttpTransportError`, the token gate and the TLS accept loop |
 
 ## Key types
 

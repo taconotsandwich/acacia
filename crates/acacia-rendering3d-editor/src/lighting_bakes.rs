@@ -7,7 +7,7 @@ use acacia_editor::session::{
     EditorSession,
 };
 use acacia_editor_host::lighting_bakes::{LightingBakeJobs, LightingBakeProvider};
-use acacia_editor_host::render_coordinator::{NO_WORLD_VIEW, RenderCoordinator};
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 use acacia_editor_protocol::routes::LightingBakeAction;
 use acacia_light3d::{LightingBakeProfile, ReflectionProbeData};
 use acacia_lightbake::{BakeControl, BakeProgress, SceneBake};
@@ -60,19 +60,22 @@ impl LightingBakeJobs for LightingBakes {
         session: &mut EditorSession,
         render: &RenderCoordinator,
         request: LightingBakeAction,
-    ) -> Result<EditorJobId, String> {
+    ) -> Result<EditorJobId, acacia_editor_host::lighting_bakes::LightingBakeError> {
+        use acacia_editor_host::lighting_bakes::LightingBakeError;
         if self.active.is_some() {
-            return Err("A lighting bake is already running.".into());
+            return Err(LightingBakeError::AlreadyRunning);
         }
-        let input = Input::saved(session)?;
+        let input = Input::saved(session).map_err(LightingBakeError::input)?;
         let (label, work) = match request {
             LightingBakeAction::Reflections => {
                 render.reflect_authoring(session)?;
                 let tickets = render
                     .with_viewport(|view| lighting::request_reflection_bakes(view))
-                    .unwrap_or_else(|| Err(NO_WORLD_VIEW.to_string()))?;
+                    .ok_or(LightingBakeError::Render(
+                        acacia_editor_host::render_coordinator::RenderCoordinatorError::Unavailable,
+                    ))??;
                 if tickets.is_empty() {
-                    return Err("The world has no enabled reflection probes.".into());
+                    return Err(LightingBakeError::NoReflectionProbes);
                 }
                 let faces = vec![0; tickets.len()];
                 (
@@ -85,7 +88,7 @@ impl LightingBakeJobs for LightingBakes {
                 )
             }
             LightingBakeAction::Scene { profile } => {
-                let profile = input.profile(profile.as_deref())?;
+                let profile = input.profile(profile.as_deref()).map_err(LightingBakeError::input)?;
                 let (sender, progress) = mpsc::channel();
                 let control = BakeControl::with_progress(sender);
                 let (thread, receiver) = worker::trace(input.clone(), profile, control.clone());

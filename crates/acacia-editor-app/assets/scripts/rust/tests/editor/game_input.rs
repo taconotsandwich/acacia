@@ -101,9 +101,10 @@ impl Play {
     }
 
     /// Run `change` on the session, then let the shell catch up.
-    fn session<F>(&mut self, change: F)
+    fn session<F, E>(&mut self, change: F)
     where
-        F: FnOnce(&mut acacia_editor::session::EditorSession) -> Result<(), String> + Send + 'static,
+        F: FnOnce(&mut acacia_editor::session::EditorSession) -> Result<(), E> + Send + 'static,
+        E: std::fmt::Debug + Send + 'static,
     {
         self.thread.handle().with_session(change).unwrap().unwrap();
         run_until_idle(&mut self.app);

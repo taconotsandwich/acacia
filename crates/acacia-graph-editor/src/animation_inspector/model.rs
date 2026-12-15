@@ -9,7 +9,49 @@ use acacia_core::playback::{PlaybackContribution, PlaybackHistoryEntry, Playback
 use acacia_editor_rs::{Value, json};
 use serde_json::from_value;
 
-use crate::inspector_lines::{InspectorLine, InspectorRoutes};
+use crate::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
+
+/// Failure inspecting or driving animation state through editor routes.
+#[derive(Debug)]
+pub enum AnimationInspectorError {
+    Route(InspectorRouteError),
+    MissingSource,
+    MissingEntity,
+    Decode(serde_json::Error),
+}
+
+impl std::fmt::Display for AnimationInspectorError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Route(source) => write!(f, "{source}"),
+            Self::MissingSource => write!(f, "A reading names no source"),
+            Self::MissingEntity => write!(f, "An entry names no entity"),
+            Self::Decode(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for AnimationInspectorError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Route(source) => Some(source),
+            Self::Decode(source) => Some(source),
+            Self::MissingSource | Self::MissingEntity => None,
+        }
+    }
+}
+
+impl From<InspectorRouteError> for AnimationInspectorError {
+    fn from(source: InspectorRouteError) -> Self {
+        Self::Route(source)
+    }
+}
+
+impl From<serde_json::Error> for AnimationInspectorError {
+    fn from(source: serde_json::Error) -> Self {
+        Self::Decode(source)
+    }
+}
 
 const INSPECT: &str = "Acacia.Editor.Authoring.Animation.Inspect";
 const REVEAL_ENTRY: &str = "Acacia.Editor.Authoring.Animation.RevealEntry";
@@ -144,7 +186,7 @@ impl AnimationInspection {
 
     /// Read what is running. Whatever an earlier source showed goes, so nothing on screen is older
     /// than the source it says it is.
-    pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
         let answer = routes(INSPECT, json!({}))?;
         match answer["status"].as_str() {
             Some("ok") => self.read(&answer),
@@ -161,7 +203,11 @@ impl AnimationInspection {
 
     /// Show what a row leads to, if it still describes the source and document it came from. A row
     /// that does not is refused, and the view stays where it is.
-    pub fn select(&mut self, row: &AnimationRow, routes: InspectorRoutes<'_>) -> Result<EntrySelection, String> {
+    pub fn select(
+        &mut self,
+        row: &AnimationRow,
+        routes: InspectorRoutes<'_>,
+    ) -> Result<EntrySelection, AnimationInspectorError> {
         let Some(target) = row.target else {
             self.notice = EntrySelection::NoTarget.notice().to_owned();
             return Ok(EntrySelection::NoTarget);
@@ -182,15 +228,19 @@ impl AnimationInspection {
     }
 
     /// Preview the graph open in the editor, in place of any open preview.
-    pub fn open_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn open_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
         self.act(OPEN_PREVIEW, json!({}), routes)
     }
 
-    pub fn step_preview(&mut self, delta: f32, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn step_preview(&mut self, delta: f32, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
         self.act(STEP_PREVIEW, json!({ "delta": delta }), routes)
     }
 
-    pub fn play_preview_state(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn play_preview_state(
+        &mut self,
+        index: usize,
+        routes: InspectorRoutes<'_>,
+    ) -> Result<(), AnimationInspectorError> {
         let Some(state) = self.preview_states.get(index).cloned() else {
             return Ok(());
         };
@@ -202,15 +252,20 @@ impl AnimationInspection {
     }
 
     /// End what the open preview plays, keeping the preview to read how it ended.
-    pub fn interrupt_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn interrupt_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
         self.act(INTERRUPT_PREVIEW, json!({}), routes)
     }
 
-    pub fn close_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    pub fn close_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
         self.act(CLOSE_PREVIEW, json!({}), routes)
     }
 
-    fn act(&mut self, route: &str, arguments: Value, routes: InspectorRoutes<'_>) -> Result<(), String> {
+    fn act(
+        &mut self,
+        route: &str,
+        arguments: Value,
+        routes: InspectorRoutes<'_>,
+    ) -> Result<(), AnimationInspectorError> {
         let answer = routes(route, arguments)?;
         self.refresh(routes)?;
         self.notice = if answer["status"] == "ok" {
@@ -230,8 +285,10 @@ impl AnimationInspection {
         };
     }
 
-    fn read(&mut self, answer: &Value) -> Result<(), String> {
-        let source = answer["source"].as_str().ok_or("A reading names no source")?;
+    fn read(&mut self, answer: &Value) -> Result<(), AnimationInspectorError> {
+        let source = answer["source"]
+            .as_str()
+            .ok_or(AnimationInspectorError::MissingSource)?;
         if self.source.as_deref() != Some(source) {
             self.notice.clear();
         }
@@ -241,8 +298,7 @@ impl AnimationInspection {
             entities(answer, "animators", |entry| from_value(entry["inspection"].clone()))?;
         let sprites: Vec<(String, Vec<PlaybackRow>)> =
             entities(answer, "sprites", |entry| from_value(entry["playbacks"].clone()))?;
-        let history: Vec<PlaybackHistoryEntry> =
-            from_value(answer["history"].clone()).map_err(|error| error.to_string())?;
+        let history: Vec<PlaybackHistoryEntry> = from_value(answer["history"].clone())?;
 
         let reading = Reading { source };
         let mut playback = Vec::new();
@@ -463,14 +519,14 @@ fn entities<T>(
     answer: &Value,
     list: &str,
     read: impl Fn(&Value) -> serde_json::Result<T>,
-) -> Result<Vec<(String, T)>, String> {
+) -> Result<Vec<(String, T)>, AnimationInspectorError> {
     answer[list]
         .as_array()
         .into_iter()
         .flatten()
         .map(|entry| {
-            let entity = entry["entity"].as_str().ok_or("An entry names no entity")?;
-            let held = read(entry).map_err(|error| error.to_string())?;
+            let entity = entry["entity"].as_str().ok_or(AnimationInspectorError::MissingEntity)?;
+            let held = read(entry)?;
             Ok((entity.to_owned(), held))
         })
         .collect()

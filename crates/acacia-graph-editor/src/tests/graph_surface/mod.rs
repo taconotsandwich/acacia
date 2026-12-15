@@ -30,7 +30,7 @@ fn snapshot() -> GraphEditorSnapshot {
 #[test]
 fn snapshot_projection_keeps_stable_rows() {
     let snapshot = snapshot();
-    let projection = project_graph_snapshot(&snapshot).unwrap();
+    let projection = project_graph_snapshot(&snapshot);
     assert_eq!(projection.nodes.len(), snapshot.document.nodes.len());
     assert_eq!(projection.ports.len(), 3);
     assert_eq!(projection.wires.len(), snapshot.document.edges.len());
@@ -42,7 +42,6 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
     let node = snapshot.document.nodes[0].clone();
     let height = |snapshot: &GraphEditorSnapshot| {
         project_graph_snapshot(snapshot)
-            .unwrap()
             .nodes
             .into_iter()
             .find(|projected| projected.id == node.id)
@@ -105,7 +104,6 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
     }));
     let declared_rows = |snapshot: &GraphEditorSnapshot| {
         project_graph_snapshot(snapshot)
-            .unwrap()
             .properties
             .into_iter()
             .filter(|row| row.owner == node.id.value() && row.property.starts_with("acacia.test."))
@@ -200,7 +198,6 @@ fn snapshot_projection_gives_a_declared_blank_an_empty_row_without_touching_the_
     }));
 
     let rows = project_graph_snapshot(&snapshot)
-        .unwrap()
         .properties
         .into_iter()
         .filter(|row| row.owner == node.id.value() && row.property.starts_with("acacia.test."))

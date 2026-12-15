@@ -30,7 +30,7 @@ impl IkPanel {
         event: &UiActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id() != "asset-preview-input" {
             return None;
         }
@@ -82,7 +82,7 @@ impl IkPanel {
     }
 }
 
-fn restore(grab: Grab, session: &SessionHandle) -> Option<Result<(), String>> {
+fn restore(grab: Grab, session: &SessionHandle) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
     run(session, move |session| {
         Ok(session.move_ik_target(grab.variable, grab.restore))
     })

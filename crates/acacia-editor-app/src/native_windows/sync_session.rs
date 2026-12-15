@@ -55,10 +55,15 @@ impl SyncInput {
                 Ok(false) => {
                     services.dock().borrow_mut().close_floating_window(&panel);
                 }
-                Err(error) => services
-                    .session()
-                    .borrow_mut()
-                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows")),
+                Err(error) => {
+                    services
+                        .session()
+                        .borrow_mut()
+                        .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                            error.to_string(),
+                            "editor windows",
+                        ))
+                }
             }
             save = true;
         }
@@ -83,10 +88,9 @@ impl SyncInput {
                         }
                         Ok(false) => {}
                         Err(error) => {
-                            services
-                                .session()
-                                .borrow_mut()
-                                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows"));
+                            services.session().borrow_mut().push_console_entry(
+                                acacia_editor::state::ConsoleEntry::error(error.to_string(), "editor windows"),
+                            );
                             continue;
                         }
                     }

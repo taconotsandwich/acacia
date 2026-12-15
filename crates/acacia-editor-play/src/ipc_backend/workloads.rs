@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{
     Arc,
@@ -30,13 +30,35 @@ const SCRIPTS: [(&str, &str); 4] = [
     ("crashed-descendant.sh", "#!/bin/sh\nsleep 30 &\nread request\nexit 7\n"),
 ];
 
-pub fn prepare(destination: &Path) -> Result<(), String> {
-    fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+/// Failure preparing the shell scripts and manifest for an IPC workload.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkloadPrepareError {
+    #[error("failed to create IPC workload directory {}: {source}", .path.display())]
+    CreateDir {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("failed to write IPC workload file {}: {source}", .path.display())]
+    WriteFile {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+pub fn prepare(destination: &Path) -> Result<(), WorkloadPrepareError> {
+    fs::create_dir_all(destination).map_err(|source| WorkloadPrepareError::CreateDir {
+        path: destination.to_path_buf(),
+        source,
+    })?;
     for (name, script) in SCRIPTS {
-        fs::write(destination.join(name), script).map_err(|error| error.to_string())?;
+        let path = destination.join(name);
+        fs::write(&path, script).map_err(|source| WorkloadPrepareError::WriteFile { path, source })?;
     }
-    fs::write(destination.join("manifest.json"), serde_json::to_vec(&SCRIPTS).unwrap())
-        .map_err(|error| error.to_string())
+    let manifest = destination.join("manifest.json");
+    fs::write(&manifest, serde_json::to_vec(&SCRIPTS).unwrap())
+        .map_err(|source| WorkloadPrepareError::WriteFile { path: manifest, source })
 }
 
 fn command(destination: &Path, name: &str) -> Command {

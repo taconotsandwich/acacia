@@ -33,13 +33,40 @@ pub enum TearoffEvent {
     Frame(FrameObservation),
 }
 
-pub fn prepare_fixture(destination: &Path) -> Result<(), String> {
-    if !destination.is_absolute() || destination.exists() {
-        return Err("tearoff preparation requires a fresh absolute directory".into());
+#[derive(Debug)]
+pub enum TearoffWorkloadError {
+    InvalidDestination,
+    Io(std::io::Error),
+    Shutdown(Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl std::fmt::Display for TearoffWorkloadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidDestination => f.write_str("tearoff preparation requires a fresh absolute directory"),
+            Self::Io(source) => write!(f, "{source}"),
+            Self::Shutdown(source) => write!(f, "{source}"),
+        }
     }
-    std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+}
+
+impl std::error::Error for TearoffWorkloadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidDestination => None,
+            Self::Io(source) => Some(source),
+            Self::Shutdown(source) => Some(source.as_ref()),
+        }
+    }
+}
+
+pub fn prepare_fixture(destination: &Path) -> Result<(), TearoffWorkloadError> {
+    if !destination.is_absolute() || destination.exists() {
+        return Err(TearoffWorkloadError::InvalidDestination);
+    }
+    std::fs::create_dir_all(destination).map_err(TearoffWorkloadError::Io)?;
     let bytes = driver::compiled_document_bytes(include_str!("../assets/ui/editor.html"));
-    std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
+    std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(TearoffWorkloadError::Io)
 }
 
 pub struct TearoffWorkload {
@@ -145,9 +172,15 @@ impl TearoffWorkload {
             .insert(window.0, frame);
     }
 
-    pub fn finish(mut self) -> Result<(), String> {
-        self.app.shutdown().map_err(|error| error.to_string())?;
-        self.thread.take().unwrap().stop().map_err(|error| error.to_string())?;
+    pub fn finish(mut self) -> Result<(), TearoffWorkloadError> {
+        self.app
+            .shutdown()
+            .map_err(|error| TearoffWorkloadError::Shutdown(Box::new(error)))?;
+        self.thread
+            .take()
+            .unwrap()
+            .stop()
+            .map_err(|error| TearoffWorkloadError::Shutdown(Box::new(error)))?;
         self.finished = true;
         Ok(())
     }

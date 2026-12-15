@@ -169,7 +169,7 @@ fn set_field(
             minimum: 0,
         };
         apply_key_edit(table, &rules, &CurveKeyEdit::Interpolation(text.to_string()))
-            .map_err(EditorProjectError::InvalidTimelineEdit)?;
+            .map_err(|error| EditorProjectError::InvalidTimelineEdit(error.to_string()))?;
         return Ok(());
     }
     let slot_kind = match rule.kind {

@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::EditorSession;
 
+use super::RenderCoordinatorError;
 use crate::viewport_contract::Presentation;
 
 /// How long a capture waits for the play session to present a frame at the
@@ -15,7 +16,7 @@ impl super::RenderCoordinator {
         session: &mut EditorSession,
         width: Option<u32>,
         height: Option<u32>,
-    ) -> Result<(Vec<u8>, u32, u32), String> {
+    ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let (capture_width, capture_height) = capture_size(width, height, self.game_view_frame_size(session));
         if session.play_session_state().is_active() {
             session.set_play_viewport(acacia_editor::play::PlayViewport {
@@ -24,13 +25,13 @@ impl super::RenderCoordinator {
                 ..session.play_viewport()
             })?;
             if session.play_frames().is_none() {
-                return Err("the play session draws no frames for the Game View to show".into());
+                return Err(RenderCoordinatorError::PlayDrawsNoFrames);
             }
             self.capture_presented_game_view(session, capture_width, capture_height)
         } else {
             let world = session
                 .to_node_file()
-                .map_err(|err| format!("game view serialize failed: {err}"))?;
+                .map_err(RenderCoordinatorError::GameViewSerialize)?;
             self.capture_game_view(width, height, &world)
         }
     }
@@ -42,7 +43,7 @@ impl super::RenderCoordinator {
         session: &mut EditorSession,
         width: u32,
         height: u32,
-    ) -> Result<(Vec<u8>, u32, u32), String> {
+    ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let at_size = |ring: &FrameRing| (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0;
         // A new target repaints without an update. Only a running session
         // still at frame zero advances, to draw its first frame; a paused one
@@ -56,29 +57,35 @@ impl super::RenderCoordinator {
         }
         let deadline = Instant::now() + PRESENTED_FRAME_TIMEOUT;
         let mut state = self.state_mut();
-        let game_view = &mut state.views.as_mut().ok_or(super::NO_WORLD_VIEW)?.game_view;
+        let game_view = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .game_view;
         loop {
             let Some(ring) = session.play_frames() else {
-                return Err("play stopped before it presented a frame".to_string());
+                return Err(RenderCoordinatorError::PlayStoppedBeforeFrame);
             };
             if at_size(ring) {
                 match game_view.present_ring_frame(ring) {
                     Presentation::Published(_) => break,
                     Presentation::Unavailable if game_view.shows_ring_frame(ring) => break,
                     Presentation::Unavailable => {
-                        return Err("the Game View cannot show the play session's frames".into());
+                        return Err(RenderCoordinatorError::GameViewCannotShowFrames);
                     }
                     Presentation::Busy => {}
                 }
             }
             if Instant::now() >= deadline {
-                return Err(format!(
-                    "play presented no {width}x{height} frame within {PRESENTED_FRAME_TIMEOUT:?}"
-                ));
+                return Err(RenderCoordinatorError::PlayFrameTimeout {
+                    width,
+                    height,
+                    timeout: PRESENTED_FRAME_TIMEOUT,
+                });
             }
             std::thread::sleep(Duration::from_millis(1));
         }
-        game_view.read_presented_frame()
+        game_view.read_presented_frame().map_err(RenderCoordinatorError::from)
     }
 }
 

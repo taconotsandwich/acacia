@@ -160,7 +160,11 @@ impl ModelThumbnails {
         self.cached.clear();
     }
 
-    pub fn refresh_imported_assets(&mut self, changed: &[AssetId], removed: &[AssetId]) -> Result<(), String> {
+    pub fn refresh_imported_assets(
+        &mut self,
+        changed: &[AssetId],
+        removed: &[AssetId],
+    ) -> Result<(), crate::world_view::WorldViewError> {
         let result = self.renderer.as_mut().map_or(Ok(()), |renderer| {
             renderer.refresh_imported_assets(changed, removed).map(|_| ())
         });
@@ -269,7 +273,7 @@ fn start_capture(
     // Probe pass: load the bare model to measure its world-space bounds.
     let probe = world(&target.instance_path, None);
     if let Err(err) = renderer.reload_runtime_world(&probe) {
-        mark_failed(queued, failed, &target, err);
+        mark_failed(queued, failed, &target, err.to_string());
         return;
     }
     let Some(bounds) = renderer.loaded_world_bounds() else {
@@ -281,7 +285,7 @@ fn start_capture(
     // Frame pass: reload with the measured Camera3D and a key light.
     let framed = world(&target.instance_path, Some(bounds));
     if let Err(err) = renderer.reload_runtime_world(&framed) {
-        mark_failed(queued, failed, &target, err);
+        mark_failed(queued, failed, &target, err.to_string());
         return;
     }
     renderer.render_runtime();

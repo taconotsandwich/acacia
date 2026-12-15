@@ -314,6 +314,7 @@ pub fn service_thread(
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap()
 }

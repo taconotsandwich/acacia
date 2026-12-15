@@ -81,7 +81,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
         .await
         .unwrap_err();
 
-    assert_eq!(error, "editor closed the control connection");
+    assert!(matches!(error, EditorClientError::ConnectionClosed), "{error}");
     shell.abort();
 }
 
@@ -98,7 +98,7 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
         .unwrap_err();
 
     assert!(
-        error.starts_with(&format!("cannot connect to editor control socket {}", socket.display())),
+        matches!(&error, EditorClientError::Connect { socket: path, .. } if path == &socket),
         "{error}"
     );
 }
@@ -120,8 +120,10 @@ async fn unacknowledged_mutations_are_not_replayed() {
             .request(&EditorHostRequest::new(route))
             .await
             .expect_err("an edit with a lost reply must not be replayed");
-        assert!(error.contains("execution of"), "{error}");
-        assert!(error.contains("is uncertain; request was not replayed"), "{error}");
+        assert!(
+            matches!(&error, EditorClientError::UncertainMutation { api, .. } if api == route),
+            "{error}"
+        );
         let response = proxy
             .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
             .await
@@ -194,8 +196,14 @@ async fn malformed_mutation_replies_are_not_replayed() {
         .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
         .await
         .unwrap_err();
-    assert!(error.starts_with("invalid response JSON from editor:"), "{error}");
-    assert!(error.contains("request was not replayed"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            EditorClientError::UncertainMutation { source, .. }
+                if matches!(source.as_ref(), EditorClientError::InvalidResponseJson(_))
+        ),
+        "{error}"
+    );
     shell.await.unwrap();
 }
 
@@ -217,7 +225,7 @@ async fn a_socket_another_user_serves_gets_no_request() {
         .await
         .unwrap_err();
 
-    assert!(error.contains("is served by another user"), "{error}");
+    assert!(matches!(error, EditorClientError::DifferentUser { .. }), "{error}");
     drop(proxy);
     assert_eq!(
         shell.await.unwrap(),
@@ -266,9 +274,9 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
         .invoke("agentic.run", json!({"operation":"fixture.edit"}))
         .await
         .unwrap_err();
-    assert!(error.contains("uncertain"), "{error}");
+    assert!(matches!(error, EditorClientError::UncertainMutation { .. }), "{error}");
     let error = client.fork().invoke("agentic.list", json!({})).await.unwrap_err();
-    assert!(error.contains("session changed"), "{error}");
+    assert!(matches!(error, EditorClientError::SessionChanged), "{error}");
     server.await.unwrap();
 }
 

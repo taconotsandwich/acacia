@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     agentic::route_descriptor,
-    routes::{RouteType, api, route_spec, route_specs, validate_argument_types},
+    routes::{RouteArgumentError, RouteType, api, route_spec, route_specs, validate_argument_types},
 };
 use serde_json::json;
 
@@ -116,8 +116,17 @@ fn a_route_refuses_an_argument_of_the_wrong_type() {
     };
     assert!(validate_argument_types(spec, &arguments(json!(true))).is_ok());
     let error = validate_argument_types(spec, &arguments(json!("yes"))).unwrap_err();
-    assert!(error.contains("'enabled'"), "{error}");
-    assert!(error.contains("bool"), "{error}");
+    assert!(
+        matches!(
+            error,
+            RouteArgumentError::InvalidArgumentType {
+                argument: "enabled",
+                expected: "bool",
+                ..
+            }
+        ),
+        "{error}"
+    );
 }
 
 #[test]

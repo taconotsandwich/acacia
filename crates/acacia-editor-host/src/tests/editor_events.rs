@@ -226,16 +226,18 @@ fn build_console(session: &RefCell<EditorSession>) -> Vec<String> {
 fn preprocess_fails_with_the_first_processor_that_threw() {
     let session = editor();
     let events = EditorEvents::default();
-    assert_eq!(
-        events.preprocess_build(&web_build()),
-        Ok(()),
+    assert!(
+        events.preprocess_build(&web_build()).is_ok(),
         "with no code there is nothing to run"
     );
 
     let code = Recorder::new(&session);
     code.fail_builds(&["first", "second"]);
     events.connect(code.clone(), &session.borrow());
-    assert_eq!(events.preprocess_build(&web_build()), Err("first".into()));
+    assert!(matches!(
+        events.preprocess_build(&web_build()),
+        Err(crate::editor_events::BuildPreprocessError::ProcessorFailed(ref message)) if message == "first"
+    ));
     let heard: serde_json::Value = serde_json::from_str(&code.take()[0]).unwrap();
     assert_eq!(
         heard,
@@ -247,9 +249,11 @@ fn preprocess_fails_with_the_first_processor_that_threw() {
     );
 
     events.connect(Rc::new(Recorder::with_failures(&session, true)), &session.borrow());
+    let err = events.preprocess_build(&web_build()).unwrap_err();
+    assert!(matches!(err, crate::editor_events::BuildPreprocessError::RunFailed(_)));
     assert_eq!(
-        events.preprocess_build(&web_build()),
-        Err("Build preprocessors could not run: the session is gone".into())
+        err.to_string(),
+        "Build preprocessors could not run: the session is gone"
     );
 }
 

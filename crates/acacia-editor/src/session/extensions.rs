@@ -1,10 +1,20 @@
+use std::fmt;
 use std::path::Path;
 
 use acacia_api_manifest::DescriptorManifest;
 
 use super::component_editors::ComponentEditorDomain;
 
-type ManifestResolver = fn(&Path) -> Result<DescriptorManifest, String>;
+type ManifestResolverFn =
+    Box<dyn Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>;
+
+struct ManifestResolver(ManifestResolverFn);
+
+impl fmt::Debug for ManifestResolver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ManifestResolver(..)")
+    }
+}
 
 /// Session-scoped extension registrations and manifest resolution policy.
 #[derive(Debug, Default)]
@@ -12,6 +22,13 @@ pub(super) struct ExtensionDomain {
     component_editors: ComponentEditorDomain,
     component_manifest_fallback: Option<DescriptorManifest>,
     component_manifest_resolver: Option<ManifestResolver>,
+}
+
+/// Failure refreshing the open project's component descriptor manifest.
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentManifestRefreshError {
+    #[error("{0}")]
+    Resolve(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl ExtensionDomain {
@@ -34,16 +51,21 @@ impl ExtensionDomain {
         self.component_manifest_fallback = manifest;
     }
 
-    pub(super) fn set_component_manifest_resolver(
-        &mut self,
-        resolver: fn(&Path) -> Result<DescriptorManifest, String>,
-    ) {
-        self.component_manifest_resolver = Some(resolver);
+    pub(super) fn set_component_manifest_resolver<F>(&mut self, resolver: F)
+    where
+        F: Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync + 'static,
+    {
+        self.component_manifest_resolver = Some(ManifestResolver(Box::new(resolver)));
     }
 
-    pub(super) fn resolve_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
-        match self.component_manifest_resolver {
-            Some(resolver) => resolver(path).map(Some),
+    pub(super) fn resolve_component_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Option<DescriptorManifest>, ComponentManifestRefreshError> {
+        match &self.component_manifest_resolver {
+            Some(resolver) => (resolver.0)(path)
+                .map(Some)
+                .map_err(ComponentManifestRefreshError::Resolve),
             None => Ok(self.component_manifest_fallback.clone()),
         }
     }

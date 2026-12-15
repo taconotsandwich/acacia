@@ -30,7 +30,11 @@ pub(super) fn crumbs(panel: &GraphPanel) -> Vec<UiCollectionRow> {
 }
 
 impl Graph {
-    pub(super) fn handle_region(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle_region(
+        &self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
             return None;
         }
@@ -52,7 +56,7 @@ impl Graph {
         node: String,
         click_count: u32,
         session: &SessionHandle,
-    ) -> Result<(), String> {
+    ) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         if click_count != 2 {
             return Ok(());
         }

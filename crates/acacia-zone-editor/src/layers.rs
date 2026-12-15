@@ -11,6 +11,19 @@ pub const ZONE_LAYERS_CATEGORY: &str = "zone_layers";
 /// Project-relative path of the `ZoneLayerSettings` `.acaciadata` document.
 pub const ZONE_LAYERS_SETTINGS_PATH: &str = "settings/project/zone_layers.acaciadata";
 
+/// Failure parsing a zone layer mask expression.
+#[derive(Debug, thiserror::Error)]
+pub enum ZoneLayerParseError {
+    #[error("invalid hex zone layer mask '{raw}'")]
+    InvalidHexMask {
+        raw: String,
+        #[source]
+        source: std::num::ParseIntError,
+    },
+    #[error("unknown zone layer '{name}'")]
+    UnknownLayer { name: String },
+}
+
 /// Resolved 32-slot layer catalog loaded from a project's `zone_layers` settings.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ZoneLayerCatalog {
@@ -101,7 +114,7 @@ impl ZoneLayerCatalog {
 
     /// Parses a numeric bitmask (`1`, `0x5`), `"all"`, `"none"`, or a
     /// comma-separated list of named layers / slot indices.
-    pub fn parse_mask(&self, raw: &str) -> Result<ZoneLayerMask, String> {
+    pub fn parse_mask(&self, raw: &str) -> Result<ZoneLayerMask, ZoneLayerParseError> {
         let trimmed = raw.trim();
         if trimmed.eq_ignore_ascii_case("none") || trimmed.is_empty() {
             return Ok(ZoneLayerMask::NONE);
@@ -110,7 +123,10 @@ impl ZoneLayerCatalog {
             return Ok(ZoneLayerMask::ALL);
         }
         if let Some(hex) = trimmed.strip_prefix("0x").or_else(|| trimmed.strip_prefix("0X")) {
-            let value = u32::from_str_radix(hex, 16).map_err(|_| format!("invalid hex zone layer mask '{trimmed}'"))?;
+            let value = u32::from_str_radix(hex, 16).map_err(|source| ZoneLayerParseError::InvalidHexMask {
+                raw: trimmed.to_owned(),
+                source,
+            })?;
             return Ok(ZoneLayerMask::new(value));
         }
         if let Ok(value) = trimmed.parse::<u32>() {
@@ -125,7 +141,7 @@ impl ZoneLayerCatalog {
             if let Some(bit) = self.resolve_slot(token) {
                 combined |= 1u32 << bit;
             } else {
-                return Err(format!("unknown zone layer '{token}'"));
+                return Err(ZoneLayerParseError::UnknownLayer { name: token.to_owned() });
             }
         }
         Ok(ZoneLayerMask::new(combined))

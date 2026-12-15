@@ -68,10 +68,10 @@ fn test_host(root: &Path) -> SnapshotEditor {
 
 fn resolve_component_manifest_for_project(
     project_root: &Path,
-) -> Result<acacia_api_manifest::DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root).map_err(|err| err.to_string())?;
-    let packages = manifest.resolve_engine_packages().map_err(|err| err.to_string())?;
-    acacia_editor_manifest::build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
+) -> Result<acacia_api_manifest::DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)?;
+    let packages = manifest.resolve_engine_packages()?;
+    Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)?)
 }
 
 fn create_project(host: &mut SnapshotEditor, project_dir: &Path) {

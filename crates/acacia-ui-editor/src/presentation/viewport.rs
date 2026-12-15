@@ -27,7 +27,7 @@ fn preview<'a>(
     let asset = preview_target_asset(selection, snapshot).filter(|asset| is_ui_document_asset(asset))?;
     Some(
         ui_document_preview(asset, snapshot, &selection.element_id, selection.ui_mode)
-            .unwrap_or_else(PackageViewportPreview::Failed),
+            .unwrap_or_else(|error| PackageViewportPreview::Failed(Box::new(error))),
     )
 }
 
@@ -61,16 +61,33 @@ fn preview_render_size(settings: UiDocumentCanvasPreviewSettings) -> [u32; 2] {
     ]
 }
 
+#[derive(Debug, thiserror::Error)]
+enum UiViewportPreviewError {
+    #[error("Asset {asset_id} is not a UIDocument source.")]
+    NotUiDocumentSource { asset_id: String },
+    #[error("UIDocument source '{path}' was not found.")]
+    SourceNotFound { path: String },
+    #[error(transparent)]
+    SourceStamp(#[from] acacia_editor_host::viewport_preview_key::ViewportSourceStampError),
+    #[error("UIDocument asset id '{asset_id}' is invalid: {source}")]
+    InvalidAssetId {
+        asset_id: String,
+        #[source]
+        source: acacia_core::AssetIdParseError,
+    },
+}
+
 fn ui_document_preview<'a>(
     asset: &AssetEntry,
     snapshot: &EditorPanelSnapshot,
     selected_element_id: &str,
     preview_mode: UiDocumentPreviewMode,
-) -> Result<PackageViewportPreview<'a>, String> {
-    let source = ui_document_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
+) -> Result<PackageViewportPreview<'a>, UiViewportPreviewError> {
+    let source = ui_document_source_path(&asset.path).ok_or_else(|| UiViewportPreviewError::NotUiDocumentSource {
+        asset_id: asset.id.clone(),
+    })?;
     let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("UIDocument source '{source}' was not found."))?;
+        .ok_or_else(|| UiViewportPreviewError::SourceNotFound { path: source.clone() })?;
     let canvas_settings = ui_document_canvas_preview_settings(snapshot, asset.id.as_str());
     let render_size = preview_render_size(canvas_settings);
     let source_stamp = viewport_source_stamp(&source_file)?;
@@ -91,11 +108,14 @@ fn ui_document_preview_world(
     asset: &AssetEntry,
     preview_mode: UiDocumentPreviewMode,
     settings: UiDocumentCanvasPreviewSettings,
-) -> Result<NodeFile, String> {
+) -> Result<NodeFile, UiViewportPreviewError> {
     let document_id = asset
         .id
         .parse::<AssetId>()
-        .map_err(|err| format!("UIDocument asset id '{}' is invalid: {err}", asset.id))?;
+        .map_err(|source| UiViewportPreviewError::InvalidAssetId {
+            asset_id: asset.id.clone(),
+            source,
+        })?;
     let canvas_id = AssetId::from_stable_name("acacia://editor/viewport/ui-preview/canvas").value();
     #[cfg(feature = "rendering2d")]
     let (camera_node, placement_node) = (

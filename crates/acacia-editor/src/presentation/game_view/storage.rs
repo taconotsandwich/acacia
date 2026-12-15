@@ -44,7 +44,10 @@ pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings,
         let result = value
             .try_into::<GameViewCustomSize>()
             .map_err(|error| error.to_string())
-            .and_then(|entry| view.upsert_custom(None, &entry.label, entry.size));
+            .and_then(|entry| {
+                view.upsert_custom(None, &entry.label, entry.size)
+                    .map_err(|error| error.to_string())
+            });
         if let Err(error) = result {
             dropped.push(format!("custom entry {}: {error}", index + 1));
         }
@@ -53,7 +56,7 @@ pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings,
         .scale
         .try_into::<GameViewScale>()
         .map_err(|error| error.to_string())
-        .and_then(|scale| scale.validate().map(|()| scale))
+        .and_then(|scale| scale.validate().map(|()| scale).map_err(|error| error.to_string()))
     {
         Ok(scale) => view.scale = scale,
         Err(error) => dropped.push(error),
@@ -76,7 +79,7 @@ pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings,
 }
 
 pub(crate) fn save(path: &Path, view: &GameViewSettings, player: (u32, u32)) -> Result<(), String> {
-    view.scale.validate()?;
+    view.scale.validate().map_err(|error| error.to_string())?;
     let text = toml::to_string(&Write {
         schema: GAME_VIEW_SCHEMA,
         selected: view.size(player).unwrap_or(GameViewSize::Free),

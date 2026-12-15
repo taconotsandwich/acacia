@@ -7,7 +7,7 @@ fn node_motion_is_transient_cancel_preserves_source_and_release_is_one_undoable_
     let (mut session, _temp, node, _) = open_graph_pan_fixture("drag", [100.0, 100.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
     surface.set_snap_enabled(false);
-    let panel = surface.project_session(&mut session).unwrap().unwrap();
+    let panel = surface.project_session(&mut session).unwrap();
     let initial = session.graphs().graph_snapshot().unwrap();
     let mut gesture = GraphGesture::default();
     let press = GraphPress::Node(node.to_string());
@@ -56,7 +56,7 @@ fn node_motion_is_transient_cancel_preserves_source_and_release_is_one_undoable_
 fn marquee_selects_only_on_release_and_cancel_does_not_clear_selection() {
     let (mut session, _temp, node, _) = open_graph_pan_fixture("marquee", [0.0, 0.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     session
         .graphs_mut()
         .select_graph_element_by_id("node", &node.to_string(), false);
@@ -82,7 +82,7 @@ fn marquee_selects_only_on_release_and_cancel_does_not_clear_selection() {
 fn wire_preview_reuses_validation_and_only_a_valid_release_connects() {
     let (mut session, _temp, node, other) = open_graph_pan_fixture("wire", [0.0, 0.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
-    let panel = surface.project_session(&mut session).unwrap().unwrap();
+    let panel = surface.project_session(&mut session).unwrap();
     let from = panel
         .projection
         .ports
@@ -139,7 +139,7 @@ fn wire_preview_reuses_validation_and_only_a_valid_release_connects() {
 fn cancelled_pan_and_minimap_leave_view_unchanged_and_zoom_preserves_pointer_anchor() {
     let (mut session, _temp, _, _) = open_graph_pan_fixture("navigation", [0.0, 0.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     let initial = session.graphs().graph_snapshot().unwrap().view;
     let mut gesture = GraphGesture::default();
     for press in [
@@ -165,7 +165,7 @@ fn cancelled_pan_and_minimap_leave_view_unchanged_and_zoom_preserves_pointer_anc
 fn external_edit_invalidates_captured_drag_instead_of_overwriting_it() {
     let (mut session, _temp, node, other) = open_graph_pan_fixture("stale-drag", [0.0, 0.0], [400.0, 300.0]);
     let surface = GraphSurfaceState::new();
-    surface.project_session(&mut session).unwrap();
+    surface.project_session(&mut session);
     let mut gesture = GraphGesture::default();
     gesture.begin(
         &session,

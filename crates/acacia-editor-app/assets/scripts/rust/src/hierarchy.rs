@@ -43,7 +43,7 @@ impl Hierarchy {
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         let in_tree = id == "hierarchy"
             || event
@@ -79,7 +79,11 @@ impl Hierarchy {
         self.target = None;
     }
 
-    pub(crate) fn choose(&mut self, id: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(crate) fn choose(
+        &mut self,
+        id: &str,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if !id.starts_with("node:")
             && !matches!(
                 id,
@@ -97,9 +101,9 @@ impl Hierarchy {
         }
         let target = self.target.take()?;
         if !target.matches(&session.read().snapshot) {
-            return Some(Err(
-                "The hierarchy selection changed; the menu action was discarded.".into()
-            ));
+            return Some(Err(crate::actions::ShellActionError::refused(
+                "The hierarchy selection changed; the menu action was discarded.",
+            )));
         }
         if id.starts_with("node:") {
             return authoring::execute(id, session);
@@ -114,7 +118,9 @@ impl Hierarchy {
             }
             "hierarchy-rename" => {
                 let [node] = target.selection.as_slice() else {
-                    return Some(Err("Select one node to rename.".into()));
+                    return Some(Err(crate::actions::ShellActionError::refused(
+                        "Select one node to rename.",
+                    )));
                 };
                 let node = node.clone();
                 session.with_session(move |session| session.begin_node_rename(&node))?;

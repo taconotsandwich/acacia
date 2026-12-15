@@ -180,7 +180,13 @@ fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
     let error = render
         .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
         .expect_err("the Game View has no frame of Play to capture");
-    assert!(error.contains("frames"), "the error names the missing frames: {error}");
+    assert!(
+        matches!(
+            error,
+            acacia_editor_host::render_coordinator::RenderCoordinatorError::PlayDrawsNoFrames
+        ),
+        "the error names the missing frames: {error}"
+    );
     session.exit_play_mode().unwrap();
     render.shutdown();
 }
@@ -236,7 +242,13 @@ fn a_game_view_capture_waits_for_presentation_without_advancing_paused_play() {
     render.shutdown();
 
     let error = capture.expect_err("the submitted frame was never presented");
-    assert!(error.contains("presented no"), "{error}");
+    assert!(
+        matches!(
+            error,
+            acacia_editor_host::render_coordinator::RenderCoordinatorError::PlayFrameTimeout { .. }
+        ),
+        "{error}"
+    );
     assert_eq!(frame, 1, "capture advanced the paused game while its frame was pending");
 }
 

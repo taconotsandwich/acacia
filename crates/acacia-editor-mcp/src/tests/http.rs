@@ -138,5 +138,8 @@ fn a_read_only_token_makes_a_full_token_mandatory_even_on_loopback() {
 fn the_full_and_read_only_tokens_must_differ() {
     let dir = tempfile::tempdir().unwrap();
     let loopback: SocketAddr = "127.0.0.1:8422".parse().unwrap();
-    assert!(access_for(loopback, Some("same".into()), Some("same".into()), dir.path()).is_err());
+    assert!(matches!(
+        access_for(loopback, Some("same".into()), Some("same".into()), dir.path()),
+        Err(HttpTransportError::IdenticalTokens)
+    ));
 }

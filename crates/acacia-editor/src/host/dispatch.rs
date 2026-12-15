@@ -79,10 +79,10 @@ impl EditorHost {
                 ),
             ));
         }
-        if let Err(message) = validate_argument_shape(spec, &request.arguments) {
+        if let Err(error) = validate_argument_shape(spec, &request.arguments) {
             return Err(EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                message,
+                error.to_string(),
             ));
         }
         let Some(route) = spec.binding.host() else {

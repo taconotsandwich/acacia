@@ -2,7 +2,7 @@
 //! `TimelineAudioClip`, as the timeline edits and shows them.
 
 use acacia_editor::state::InspectorField;
-use acacia_timeline_editor::project::{TimelineClipContext, TimelineTrackDescriptor};
+use acacia_timeline_editor::project::{TimelineClipContext, TimelineTrackDescriptor, TimelineTrackError};
 
 use super::scrub;
 
@@ -21,17 +21,21 @@ impl TimelineTrackDescriptor for AudioTrack {
 
     /// A new clip has no sound until one is picked, which the runtime refuses to
     /// play. The strict loader needs the key either way.
-    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, TimelineTrackError> {
         let mut clip = toml_edit::Table::new();
         clip[SOUND] = toml_edit::value("");
         Ok(clip)
     }
 
-    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String> {
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), TimelineTrackError> {
         match field {
             SOUND => clip[SOUND] = toml_edit::value(value.trim()),
             FADE_OUT => clip[FADE_OUT] = toml_edit::value(fade_seconds(value)?),
-            _ => return Err(format!("An audio clip has no field '{field}'.")),
+            _ => {
+                return Err(TimelineTrackError::UnknownField {
+                    field: field.to_owned(),
+                });
+            }
         }
         Ok(())
     }
@@ -75,11 +79,15 @@ fn sound_of(clip: &acacia_binary::Table) -> &str {
     clip.get(SOUND).and_then(|sound| sound.as_str()).unwrap_or_default()
 }
 
-fn fade_seconds(value: &str) -> Result<f64, String> {
+fn fade_seconds(value: &str) -> Result<f64, TimelineTrackError> {
     value
         .trim()
         .parse::<f64>()
         .ok()
         .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
-        .ok_or_else(|| format!("'{value}' is not a fade of zero or more seconds."))
+        .ok_or_else(|| TimelineTrackError::InvalidFieldValue {
+            field: FADE_OUT.to_owned(),
+            value: value.to_owned(),
+            reason: format!("'{value}' is not a fade of zero or more seconds."),
+        })
 }

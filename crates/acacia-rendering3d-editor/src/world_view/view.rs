@@ -185,10 +185,14 @@ impl WorldView3d for Editor3dView {
         preview_markers::spawn(world, markers)
     }
 
-    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String> {
+    fn decode_mesh(
+        &self,
+        bytes: &[u8],
+        id: AssetId,
+    ) -> Result<(Vec<Vec3>, Vec<u32>), acacia_editor_host::world_view::WorldViewError> {
         let mesh = acacia_mesh::MeshLoader
             .load(bytes, &mut LoadContext::new(id))
-            .map_err(|error| error.to_string())?;
+            .map_err(acacia_editor_host::world_view::WorldViewError::renderer)?;
         Ok((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
     }
 
@@ -196,7 +200,12 @@ impl WorldView3d for Editor3dView {
         acacia_world_hydrate::clear_direct_hydrated_material_assets(world);
     }
 
-    fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
+    fn hydrate_meshes(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
+    ) {
         acacia_world_hydrate::hydrate_mesh_assets(world, &store.artifacts(error, &HashSet::new()));
     }
 
@@ -205,7 +214,7 @@ impl WorldView3d for Editor3dView {
         world: &mut World,
         store: &WorldViewImportStore,
         removed: &HashSet<AssetId>,
-        error: &RefCell<Option<String>>,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) -> usize {
         let artifacts = store.artifacts(error, removed);
         acacia_world_hydrate::hydrate_material_assets(world, &artifacts, &artifacts)
@@ -226,7 +235,7 @@ impl WorldView3d for Editor3dView {
         world: &mut World,
         store: &WorldViewImportStore,
         changed: &HashSet<AssetId>,
-        error: &RefCell<Option<String>>,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) -> usize {
         acacia_world_hydrate::rehydrate_mesh_assets(world, changed, &store.artifacts(error, &HashSet::new()))
     }

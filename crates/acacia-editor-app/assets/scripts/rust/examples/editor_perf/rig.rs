@@ -183,7 +183,9 @@ fn fixture_session() -> EditorSession {
             .expect("load the prepared fixture world");
         let mut session = EditorSession::from_state(state)
             .with_settings_categories(acacia_editor_host::project_init::project_settings_categories());
-        session.set_component_manifest_resolver(acacia_editor_manifest::build_project_component_manifest);
+        session.set_component_manifest_resolver(|path| {
+            acacia_editor_manifest::build_project_component_manifest(path).map_err(Into::into)
+        });
         let inspected = session
             .snapshot()
             .nodes

@@ -74,7 +74,7 @@ impl EditorSession {
         let running = match self.play.refresh_world() {
             Ok(_) => self.play.live_nodes().unwrap_or_default(),
             Err(error) => {
-                self.push_console_entry(ConsoleEntry::warn(error, "play"));
+                self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
                 Default::default()
             }
         };

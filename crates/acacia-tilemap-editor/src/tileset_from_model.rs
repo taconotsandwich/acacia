@@ -78,7 +78,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
         for failed in failed_loads {
             session.editor_state().report_failed_load(failed);
         }
-        canonical?
+        canonical.map_err(|error| error.to_string())?
     };
     if !warnings.is_empty() {
         return Err(warnings.join("\n"));

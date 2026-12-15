@@ -20,6 +20,7 @@ use acacia_ui_core::compiled::node::CompiledNodeKind;
 
 use super::AnimationInspector;
 use super::model::{AnimationInspection, EntrySelection, short};
+use crate::inspector_lines::InspectorRouteError;
 
 const ANIMATOR: &str = "22222222-2222-4222-8222-222222222222";
 const SPRITE: &str = "55555555-5555-4555-8555-555555555555";
@@ -201,7 +202,7 @@ impl Editor {
     }
 }
 
-fn routes(cell: &RefCell<Editor>) -> impl Fn(&str, Value) -> Result<Value, String> + '_ {
+fn routes(cell: &RefCell<Editor>) -> impl Fn(&str, Value) -> Result<Value, InspectorRouteError> + '_ {
     move |route, arguments| {
         let mut editor = cell.borrow_mut();
         let name = route.rsplit('.').next().unwrap().to_owned();
@@ -353,7 +354,10 @@ fn selecting_a_row_asks_for_where_it_leads_as_of_its_source() {
     inspection.report("an earlier problem".to_owned());
     let row = inspection.playback()[0].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&editor)), Ok(EntrySelection::Shown));
+    assert_eq!(
+        inspection.select(&row, &routes(&editor)).unwrap(),
+        EntrySelection::Shown
+    );
 
     assert_eq!(inspection.notice(), "");
     let (route, arguments) = editor.borrow().asked.last().cloned().unwrap();
@@ -396,7 +400,7 @@ fn a_refused_row_says_why_in_the_words_of_the_panel() {
         ("selection", EntrySelection::Refused, "what the editor said"),
     ] {
         editor.borrow_mut().reveal = json!({ "status": "refused", "reason": reason, "detail": "what the editor said" });
-        assert_eq!(inspection.select(&row, &routes(&editor)), Ok(selection));
+        assert_eq!(inspection.select(&row, &routes(&editor)).unwrap(), selection);
         assert_eq!(inspection.notice(), notice);
     }
 }
@@ -409,7 +413,10 @@ fn a_row_with_nowhere_to_lead_asks_nothing() {
     let row = inspection.pose_graph()[0].clone();
     let asked = editor.borrow().asked.len();
 
-    assert_eq!(inspection.select(&row, &routes(&editor)), Ok(EntrySelection::NoTarget));
+    assert_eq!(
+        inspection.select(&row, &routes(&editor)).unwrap(),
+        EntrySelection::NoTarget
+    );
 
     assert_eq!(editor.borrow().asked.len(), asked);
     assert_eq!(inspection.notice(), "This entry has nothing authored to show.");

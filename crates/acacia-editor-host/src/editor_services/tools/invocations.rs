@@ -2,22 +2,24 @@ use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolResp
 use serde_json::{Value, json};
 
 use super::{EditorServices, ExtensionProvider, managed_editor};
+use crate::editor_services::ExtensionServiceError;
 
-fn response(value: Value) -> Result<ToolResponse, String> {
-    serde_json::from_value(value).map_err(|_| "The Rust editor tool returned an invalid response".into())
+fn response(value: Value) -> Result<ToolResponse, ExtensionServiceError> {
+    serde_json::from_value(value).map_err(|_| ExtensionServiceError::InvalidToolResponse)
 }
 
 fn invoke_tool_pointer(
     services: &EditorServices,
     id: &str,
     pointer: &ToolPointerEvent,
-) -> Result<ToolResponse, String> {
+) -> Result<ToolResponse, ExtensionServiceError> {
     let provider = services.extension_invocations.borrow().tool(id)?;
     match provider {
-        ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
+        ExtensionProvider::CoreClr => Ok(managed_editor::tool_pointer(pointer)?),
         provider => {
-            let payload = serde_json::to_value(pointer).map_err(|error| error.to_string())?;
-            response(services.call_rust_editor(provider, "toolPointer", payload)?)
+            let payload = serde_json::to_value(pointer)?;
+            let value = services.call_rust_editor_typed(provider, "toolPointer", payload)?;
+            response(value)
         }
     }
 }
@@ -34,7 +36,11 @@ impl EditorServices {
     }
 
     pub(super) fn invoke_tool_activation(&self, id: &str, active: bool) -> Result<bool, String> {
-        let provider = self.extension_invocations.borrow().tool(id)?;
+        let provider = self
+            .extension_invocations
+            .borrow()
+            .tool(id)
+            .map_err(|error| error.to_string())?;
         let id = if active { id } else { "" };
         match provider {
             ExtensionProvider::CoreClr => managed_editor::activate_tool(id).map_err(|error| error.to_string()),
@@ -46,12 +52,20 @@ impl EditorServices {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    pub fn invoke_tool_pointer(
+        &self,
+        id: &str,
+        pointer: &ToolPointerEvent,
+    ) -> Result<ToolResponse, ExtensionServiceError> {
         invoke_tool_pointer(self, id, pointer)
     }
 
     #[cfg(not(any(test, feature = "test-support")))]
-    pub(crate) fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    pub(crate) fn invoke_tool_pointer(
+        &self,
+        id: &str,
+        pointer: &ToolPointerEvent,
+    ) -> Result<ToolResponse, ExtensionServiceError> {
         invoke_tool_pointer(self, id, pointer)
     }
 
@@ -61,21 +75,24 @@ impl EditorServices {
         key: &str,
         pressed: bool,
         keys: ToolModifiers,
-    ) -> Result<ToolResponse, String> {
+    ) -> Result<ToolResponse, ExtensionServiceError> {
         let provider = self.extension_invocations.borrow().tool(id)?;
         match provider {
-            ExtensionProvider::CoreClr => {
-                managed_editor::tool_key(key, pressed, keys).map_err(|error| error.to_string())
-            }
+            ExtensionProvider::CoreClr => Ok(managed_editor::tool_key(key, pressed, keys)?),
             provider => {
-                let modifiers = serde_json::to_value(keys).map_err(|error| error.to_string())?;
-                response(services_call_key(self, provider, key, pressed, modifiers)?)
+                let modifiers = serde_json::to_value(keys)?;
+                let value = services_call_key(self, provider, key, pressed, modifiers)?;
+                response(value)
             }
         }
     }
 
     pub(super) fn invoke_tool_draw(&self, id: &str, view: &ToolView) -> Result<Vec<ToolShape>, String> {
-        let provider = self.extension_invocations.borrow().tool(id)?;
+        let provider = self
+            .extension_invocations
+            .borrow()
+            .tool(id)
+            .map_err(|error| error.to_string())?;
         match provider {
             ExtensionProvider::CoreClr => managed_editor::draw_tool(view).map_err(|error| error.to_string()),
             provider => {
@@ -93,8 +110,8 @@ fn services_call_key(
     key: &str,
     pressed: bool,
     modifiers: Value,
-) -> Result<Value, String> {
-    services.call_rust_editor(
+) -> Result<Value, crate::managed_editor::RustEditorCallError> {
+    services.call_rust_editor_typed(
         provider,
         "toolKey",
         json!({"key": key, "pressed": pressed, "modifiers": modifiers}),

@@ -15,7 +15,7 @@ fn main() -> Result<(), String> {
         if !root.is_dir() || arguments.next().is_some() {
             return Err("prepare requires the engine root and fixture directory".into());
         }
-        return prepare_fixture(&destination);
+        return prepare_fixture(&destination).map_err(|error| error.to_string());
     }
     if command != "run" {
         return Err("usage: startup_latency prepare ROOT DEST | run DEST".into());
@@ -38,7 +38,8 @@ fn main() -> Result<(), String> {
                 first_frame = Some(started.elapsed());
             }
         },
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     assert!(frame.bytes > 0);
     record_context("gpu-adapter", &frame.adapter_identity);
     set_case("editor.startup.initialize");

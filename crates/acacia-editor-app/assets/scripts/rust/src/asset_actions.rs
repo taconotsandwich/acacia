@@ -40,7 +40,7 @@ impl AssetActions {
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let in_browser = event.authored_id() == "asset-scroll"
             || event.authored_id() == "assets"
             || event
@@ -75,13 +75,19 @@ impl AssetActions {
         self.target = None;
     }
 
-    pub(crate) fn choose(&mut self, key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>, String> {
+    pub(crate) fn choose(
+        &mut self,
+        key: &str,
+        session: &SessionHandle,
+    ) -> Result<Option<PlatformRequest>, crate::actions::ShellActionError> {
         let snapshot = session.read().snapshot;
         let allowed = self.target.as_ref().is_some_and(|target| target.matches(&snapshot))
             && self.menu(&snapshot).item(key).is_some_and(|item| item.enabled);
         self.target = None;
         if !allowed {
-            return Err("The asset context changed; the menu action was discarded.".into());
+            return Err(crate::actions::ShellActionError::refused(
+                "The asset context changed; the menu action was discarded.",
+            ));
         }
         execute(key, session)
     }
@@ -158,18 +164,25 @@ fn scope(entries: &mut [Entry], enabled: bool) {
 }
 
 /// Hand the selected asset to the editor window that declares it opens it.
-fn open_in_extension_window(session: &SessionHandle) -> Result<bool, String> {
+fn open_in_extension_window(session: &SessionHandle) -> Result<bool, crate::actions::ShellActionError> {
     let snapshot = session.read().snapshot;
     let Some(asset) = selected_asset(&snapshot).cloned() else {
         return Ok(false);
     };
     // No services means no extension windows, so the asset opens as a file.
     session
-        .with_services(move |services| services.open_asset_in_extension_window(&asset))
+        .with_services(move |services| {
+            services
+                .open_asset_in_extension_window(&asset)
+                .map_err(|error| crate::actions::ShellActionError::ExtensionService(Box::new(error)))
+        })
         .unwrap_or(Ok(false))
 }
 
-pub(crate) fn execute(key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>, String> {
+pub(crate) fn execute(
+    key: &str,
+    session: &SessionHandle,
+) -> Result<Option<PlatformRequest>, crate::actions::ShellActionError> {
     match key {
         "asset-open" | "asset-reveal" => {
             if key == "asset-open" && open_in_extension_window(session)? {
@@ -193,7 +206,7 @@ pub(crate) fn execute(key: &str, session: &SessionHandle) -> Result<Option<Platf
             let selection = session
                 .with_session(|session| FileSelection::move_asset(session))
                 .flatten()
-                .ok_or("The asset source is unavailable.")?;
+                .ok_or_else(|| crate::actions::ShellActionError::refused("The asset source is unavailable."))?;
             Ok(Some(PlatformRequest::MoveAsset(selection)))
         }
         "import-asset" => Ok(Some(PlatformRequest::ImportAsset)),
@@ -201,7 +214,7 @@ pub(crate) fn execute(key: &str, session: &SessionHandle) -> Result<Option<Platf
             let list = key == "asset-list";
             session
                 .with_session(move |session| session.presentation_mut().assets.set_list(list))
-                .ok_or("The editor session stopped.")?;
+                .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?;
             Ok(None)
         }
         "asset-instantiate" | "asset-reimport" | "asset-delete" => {
@@ -213,12 +226,12 @@ pub(crate) fn execute(key: &str, session: &SessionHandle) -> Result<Option<Platf
                         "asset-delete" => session.delete_selected_asset(),
                         _ => session.reimport_asset(&session.snapshot().selected_asset_id),
                     })
-                    .ok_or("The editor session stopped.")?,
+                    .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?,
             )?;
             Ok(None)
         }
         _ => authoring::execute(key, session)
-            .unwrap_or_else(|| Err("Unknown asset action.".into()))
+            .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Unknown asset action.")))
             .map(|()| None),
     }
 }

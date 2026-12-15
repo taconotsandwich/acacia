@@ -236,15 +236,21 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
         ) -> Vec<Entity> {
             Vec::new()
         }
-        fn decode_mesh(&self, _bytes: &[u8], _id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String> {
-            Err("this view decodes no meshes".to_owned())
+        fn decode_mesh(
+            &self,
+            _bytes: &[u8],
+            _id: AssetId,
+        ) -> Result<(Vec<Vec3>, Vec<u32>), acacia_editor_host::world_view::WorldViewError> {
+            Err(acacia_editor_host::world_view::WorldViewError::renderer(
+                std::io::Error::other("this view decodes no meshes"),
+            ))
         }
         fn clear_hydrated_materials(&self, _world: &mut acacia_ecs::World) {}
         fn hydrate_meshes(
             &self,
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) {
         }
         fn hydrate_materials(
@@ -252,7 +258,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
             _removed: &HashSet<AssetId>,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) -> usize {
             self.hydrated_materials
         }
@@ -264,7 +270,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
             _changed: &HashSet<AssetId>,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) -> usize {
             0
         }

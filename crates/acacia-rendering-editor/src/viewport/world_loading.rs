@@ -16,7 +16,7 @@ use acacia_editor_host::world_view::canonicalize::{canonicalize_node_file, canon
 use acacia_editor_host::world_view::extensions::{WorldViewAssetStatus, WorldViewImportStore};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
-use super::ViewportRenderer;
+use super::{RuntimeSnapshotError, ViewportError, ViewportRenderer};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
@@ -65,11 +65,11 @@ impl ViewportRenderer {
     /// not clear a previously loaded world. Use [`reload_world`](Self::reload_world)
     /// to replace the current render world.
     #[doc(hidden)]
-    pub fn set_world(&mut self, node_file: &NodeFile) -> Result<(), String> {
+    pub fn set_world(&mut self, node_file: &NodeFile) -> Result<(), ViewportError> {
         self.load_world(node_file, WorldCameraMode::Editor)
     }
 
-    fn prepare_world(&mut self, node_file: &NodeFile, replace_existing: bool) -> Result<NodeFile, String> {
+    fn prepare_world(&mut self, node_file: &NodeFile, replace_existing: bool) -> Result<NodeFile, ViewportError> {
         self.refresh_import_store_snapshot()?;
         let mut failed_loads = Vec::new();
         let canonical = {
@@ -77,13 +77,14 @@ impl ViewportRenderer {
                 .app
                 .world
                 .get_resource::<NodeComponentRegistry>()
-                .ok_or("node component registry is not registered")?;
+                .ok_or(ViewportError::MissingComponentRegistry)?;
             if node_file.nodes.iter().any(|node| node.instance.is_some()) {
                 let project_root = self
                     .project_root
                     .as_deref()
-                    .ok_or("project root is required to load node instances")?;
+                    .ok_or(ViewportError::MissingProjectRoot)?;
                 canonicalize_project_node_file(node_file, &registry, false, project_root, &mut failed_loads)
+                    .map_err(|error| ViewportError::Canonicalize(Box::new(error)))
             } else {
                 Ok(canonicalize_node_file(node_file, &registry, false))
             }
@@ -107,10 +108,10 @@ impl ViewportRenderer {
         &mut self,
         canonical: &NodeFile,
         camera_mode: WorldCameraMode,
-    ) -> Result<(), String> {
+    ) -> Result<(), ViewportError> {
         self.skipped_runtime_nodes.clear();
         let result = load_node_file_into_world_with_sources(&mut self.app.world, canonical)
-            .map_err(|err| format!("world load failed: {err}"))?;
+            .map_err(|err| ViewportError::WorldLoad(Box::new(err)))?;
         // Remember which entity came from which authoring node so a viewport pick
         // can resolve back to the id `World.Selection.Set` matches against.
         for (node_id, entity) in &result.source_entities {
@@ -120,7 +121,7 @@ impl ViewportRenderer {
         self.world_entities.extend(result.load.all_entities);
         let hydrated_materials = self.hydrate_loaded_world_assets()?;
         crate::project_shaders::prepare_world_after_hydration(&mut self.app.world, hydrated_materials)
-            .map_err(|err| format!("world preparation failed: {err}"))?;
+            .map_err(|err| ViewportError::PrepareWorld(Box::new(err)))?;
         if camera_mode == WorldCameraMode::Editor && !self.view_mode_locked {
             self.view_mode = if self.has_2d_editor_surface() && !self.has_3d_editor_surface() {
                 ViewportViewMode::D2
@@ -150,7 +151,7 @@ impl ViewportRenderer {
         &mut self,
         node_file: &NodeFile,
         camera_mode: WorldCameraMode,
-    ) -> Result<(), String> {
+    ) -> Result<(), ViewportError> {
         let canonical = self.prepare_world(node_file, false)?;
         self.spawn_prepared_world(&canonical, camera_mode)
     }
@@ -180,7 +181,7 @@ impl ViewportRenderer {
     /// world without rebuilding the `App`, so there is no GPU device or
     /// frame-target churn.
     #[doc(hidden)]
-    pub fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    pub fn reload_world(&mut self, world: &NodeFile) -> Result<(), ViewportError> {
         self.reload_world_with_camera_mode(world, WorldCameraMode::Editor)
     }
 
@@ -188,7 +189,7 @@ impl ViewportRenderer {
     /// enabled so the runtime/game camera stack, not the editor camera, drives
     /// rendering.
     #[doc(hidden)]
-    pub fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    pub fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), ViewportError> {
         self.reload_world_with_camera_mode(world, WorldCameraMode::Runtime)
     }
 
@@ -197,7 +198,7 @@ impl ViewportRenderer {
     pub fn apply_runtime_ui_snapshots(
         &mut self,
         snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), ViewportError> {
         let mut errors = Vec::new();
         for extension in &mut self.extensions {
             if let Err(error) = extension.restore_ui(
@@ -206,7 +207,7 @@ impl ViewportRenderer {
                 &mut self.skipped_runtime_nodes,
                 snapshots,
             ) {
-                errors.push(error);
+                errors.push(RuntimeSnapshotError::UiRestore(Box::new(error)));
             }
         }
         reported(errors)
@@ -226,7 +227,7 @@ impl ViewportRenderer {
         &mut self,
         live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), ViewportError> {
         let mut errors = Vec::new();
         let mut changed = false;
         for node in live {
@@ -242,26 +243,26 @@ impl ViewportRenderer {
 
         self.app.world.propagate_transforms_3d();
         self.app.world.propagate_transforms_2d();
-        if let Err(error) = self.apply_runtime_ui_snapshots(ui_snapshots) {
-            errors.push(error);
+        if let Err(ViewportError::RuntimeSnapshot(ui_errors)) = self.apply_runtime_ui_snapshots(ui_snapshots) {
+            errors.extend(ui_errors);
         }
         reported(errors)
     }
 
     #[doc(hidden)]
 
-    $test_visibility fn apply_runtime_node(&mut self, node: &NodeData) -> Result<bool, String> {
+    $test_visibility fn apply_runtime_node(&mut self, node: &NodeData) -> Result<bool, RuntimeSnapshotError> {
         let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
-            format!(
-                "runtime node {} ({}) is not loaded in the render world",
-                node.id, node.name
-            )
+            RuntimeSnapshotError::NodeNotLoaded {
+                id: node.id,
+                name: node.name.to_string(),
+            }
         })?;
         if !self.world_entities.contains(&entity) {
-            return Err(format!(
-                "runtime node {} ({}) resolved outside the loaded render world",
-                node.id, node.name
-            ));
+            return Err(RuntimeSnapshotError::NodeOutsideWorld {
+                id: node.id,
+                name: node.name.to_string(),
+            });
         }
         apply_live_node_transform(&mut self.app.world, entity, node)
     }
@@ -272,7 +273,7 @@ impl ViewportRenderer {
         &mut self,
         world: &NodeFile,
         camera_mode: WorldCameraMode,
-    ) -> Result<(), String> {
+    ) -> Result<(), ViewportError> {
         // Prepare and validate the replacement world before touching the
         // currently loaded scene so any failure keeps the old entities and
         // pick map intact.
@@ -362,8 +363,8 @@ fn validate_prepared_world(
     world: &acacia_ecs::World,
     replacing: &[acacia_core::Entity],
     canonical: &NodeFile,
-) -> Result<(), String> {
-    acacia_node::validate_node_file(canonical).map_err(|err| format!("world load failed: {err}"))?;
+) -> Result<(), ViewportError> {
+    acacia_node::validate_node_file(canonical).map_err(|err| ViewportError::WorldLoad(Box::new(err)))?;
     let parents: std::collections::HashMap<uuid::Uuid, Option<uuid::Uuid>> =
         canonical.nodes.iter().map(|node| (node.id, node.parent)).collect();
     let mut has_root = false;
@@ -376,32 +377,32 @@ fn validate_prepared_world(
         while let Some(parent_id) = cursor {
             steps += 1;
             if steps > parents.len() {
-                return Err("world load failed: cyclic or unreachable hierarchy detected".into());
+                return Err(ViewportError::CyclicHierarchy);
             }
             cursor = parents.get(&parent_id).copied().flatten();
         }
         acacia_node::name::validate(&node.name)
-            .map_err(|err| format!("world load failed: node {}: {err}", node.id))?;
+            .map_err(|reason| ViewportError::InvalidNodeName { id: node.id, reason })?;
         if let Some(transform) = &node.transform_3d {
             acacia_node::load::transform_from_data(node.id, transform)
-                .map_err(|err| format!("world load failed: {err}"))?;
+                .map_err(|err| ViewportError::WorldLoad(Box::new(err)))?;
         }
         if let Some(transform) = &node.transform_2d {
             acacia_node::load::transform_2d_from_data(node.id, transform)
-                .map_err(|err| format!("world load failed: {err}"))?;
+                .map_err(|err| ViewportError::WorldLoad(Box::new(err)))?;
         }
         if let Some(existing) = world.lookup_by_id(node.id)
             && !replacing.contains(&existing)
         {
-            return Err(format!("world load failed: duplicate node uuid {}", node.id));
+            return Err(ViewportError::DuplicateNodeUuid { id: node.id });
         }
     }
     if !has_root {
-        return Err("world load failed: node file must have at least one root node".into());
+        return Err(ViewportError::MissingRootNode);
     }
     let registry = world
         .get_resource::<NodeComponentRegistry>()
-        .ok_or("node component registry is not registered")?;
+        .ok_or(ViewportError::MissingComponentRegistry)?;
     let policy = world.get_resource::<acacia_node::NodeLoadPolicy>();
     for node in &canonical.nodes {
         for (component_name, value) in &node.components {
@@ -411,11 +412,17 @@ fn validate_prepared_world(
             {
                 continue;
             }
-            let payload = acacia_node::file::try_decode_component_payload(component_name, value)
-                .map_err(|err| format!("world load failed: component '{component_name}': {err}"))?;
+            let payload = acacia_node::file::try_decode_component_payload(component_name, value).map_err(|source| {
+                ViewportError::ComponentPayload {
+                    component: component_name.clone(),
+                    source: Box::new(source),
+                }
+            })?;
             let descriptor = registry
                 .get_by_descriptor_id(payload.descriptor_id)
-                .ok_or_else(|| format!("world load failed: unknown component {}", payload.descriptor_id))?;
+                .ok_or_else(|| ViewportError::UnknownComponent {
+                    descriptor_id: payload.descriptor_id.to_string(),
+                })?;
             if !world.component_is_enableable(descriptor.type_id)
                 && value
                     .as_table()
@@ -423,13 +430,16 @@ fn validate_prepared_world(
                     .and_then(acacia_binary::Value::as_table)
                     .is_some_and(|metadata| metadata.contains_key(acacia_node::COMPONENT_ENABLED_FIELD))
             {
-                return Err(format!(
-                    "world load failed: component '{}' does not support enablement metadata",
-                    descriptor.name
-                ));
+                return Err(ViewportError::EnablementUnsupported {
+                    component: descriptor.name.to_string(),
+                });
             }
-            acacia_node::file::decode_component_fields(&descriptor.component_descriptor, &payload.fields)
-                .map_err(|err| format!("world load failed: component '{}': {err}", descriptor.name))?;
+            acacia_node::file::decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(
+                |source| ViewportError::ComponentFields {
+                    component: descriptor.name.to_string(),
+                    source: Box::new(source),
+                },
+            )?;
         }
     }
     Ok(())
@@ -454,11 +464,11 @@ $test_visibility fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 
 #[doc(hidden)]
 
-$test_visibility fn reported(errors: Vec<String>) -> Result<(), String> {
+$test_visibility fn reported(errors: Vec<RuntimeSnapshotError>) -> Result<(), ViewportError> {
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors.join("; "))
+        Err(ViewportError::RuntimeSnapshot(errors))
     }
 }
 

@@ -17,9 +17,24 @@ use crate::managed_editor::ExtensionProvider;
 use crate::viewport_contract::{GizmoLine, GizmoPoint};
 use crate::world_view::geometry;
 
+#[derive(Debug, thiserror::Error)]
+pub enum GizmoDrawError {
+    #[error(transparent)]
+    Managed(#[from] crate::managed_editor::ManagedEditorInvokeError),
+
+    #[error("No executable Rust editor code draws these gizmos")]
+    NoRustProvider,
+
+    #[error(transparent)]
+    Rust(#[from] crate::managed_editor::RustEditorCallError),
+
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
 /// Runs a batch's drawers in the code that declared them.
 pub trait GizmoDrawing {
-    fn draw(&mut self, provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String>;
+    fn draw(&mut self, provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, GizmoDrawError>;
 }
 
 /// One rendered frame's gizmos: the segments and points to draw and the

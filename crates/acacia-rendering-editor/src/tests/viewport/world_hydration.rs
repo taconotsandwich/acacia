@@ -46,9 +46,15 @@ fn plain_world() -> NodeFile {
 
 #[test]
 fn finish_import_reads_returns_first_error_when_present() {
-    assert_eq!(finish_import_reads(RefCell::new(None)), Ok(()));
-    let error = finish_import_reads(RefCell::new(Some("boom".to_string()))).unwrap_err();
-    assert!(error.contains("boom"), "unexpected error: {error}");
+    finish_import_reads(RefCell::new(None)).unwrap();
+    let error = finish_import_reads(RefCell::new(Some(acacia_asset::AssetRegistryError::Io(
+        std::io::Error::other("boom"),
+    ))))
+    .unwrap_err();
+    assert!(
+        matches!(error, super::ViewportError::ReadImportOutput(ref source) if source.to_string().contains("boom")),
+        "unexpected error: {error}"
+    );
 }
 
 #[test]
@@ -66,13 +72,13 @@ fn hydrate_loaded_world_assets_returns_hydrated_material_count_and_drives_prepar
     ScenePreparers::register(&mut renderer.app.world, count_prepare);
 
     install_test_view_3d_with_hydrated_materials(&mut renderer, None, 0, 0);
-    assert_eq!(renderer.hydrate_loaded_world_assets(), Ok(0));
+    assert_eq!(renderer.hydrate_loaded_world_assets().unwrap(), 0);
     renderer.set_world(&plain_world()).unwrap();
     // `load_node_file_into_world_with_sources` prepares once; 0 hydrated materials adds no extra pass.
     assert_eq!(renderer.app.world.resource::<PrepareCounter>().0, 1);
 
     install_test_view_3d_with_hydrated_materials(&mut renderer, None, 0, 2);
-    assert_eq!(renderer.hydrate_loaded_world_assets(), Ok(2));
+    assert_eq!(renderer.hydrate_loaded_world_assets().unwrap(), 2);
     renderer.reload_world(&plain_world()).unwrap();
     // `load_node_file_into_world_with_sources` prepares once and `prepare_world_after_hydration` once more.
     assert_eq!(renderer.app.world.resource::<PrepareCounter>().0, 3);

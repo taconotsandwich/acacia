@@ -104,7 +104,10 @@ impl ContributionView {
         }
     }
 
-    pub fn apply_runtime_ui_snapshots(&mut self, snapshots: &[PlayUiCanvasSnapshot]) -> Result<(), String> {
+    pub fn apply_runtime_ui_snapshots(
+        &mut self,
+        snapshots: &[PlayUiCanvasSnapshot],
+    ) -> Result<(), super::WorldViewError> {
         for extension in &mut self.extensions {
             extension.restore_ui(&mut self.app.world, &self.entity_to_node, &mut self.skipped, snapshots)?;
         }

@@ -1,3 +1,5 @@
+use std::fmt;
+
 use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
     EditorHostRequest,
@@ -5,6 +7,33 @@ use acacia_editor_protocol::{
 };
 use rmcp::model::{CallToolResult, ContentBlock, Tool};
 use serde_json::{Value, json};
+
+/// Failure translating an MCP tool invocation into an editor host request.
+#[derive(Debug)]
+pub enum ToolRequestError {
+    UnknownTool { name: String },
+    InvalidArguments(serde_json::Error),
+    InvalidRunCalls { code: String, message: String },
+}
+
+impl fmt::Display for ToolRequestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownTool { name } => write!(f, "Unknown tool '{name}'"),
+            Self::InvalidArguments(source) => write!(f, "{source}"),
+            Self::InvalidRunCalls { code, message } => write!(f, "{code}: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for ToolRequestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidArguments(source) => Some(source),
+            Self::UnknownTool { .. } | Self::InvalidRunCalls { .. } => None,
+        }
+    }
+}
 
 pub fn tool_list() -> Vec<Tool> {
     agentic::editor_tool_definitions()
@@ -19,26 +48,31 @@ pub fn tool_list() -> Vec<Tool> {
         .collect()
 }
 
-pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, String> {
+pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, ToolRequestError> {
     let api = match name {
         "editor.list" => {
-            serde_json::from_value::<ListArguments>(args.clone()).map_err(|error| error.to_string())?;
+            serde_json::from_value::<ListArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
             acacia_editor_protocol::routes::api::AGENTIC_LIST
         }
         "editor.run" => {
             serde_json::from_value::<RunArguments>(args.clone())
-                .map_err(|error| error.to_string())?
+                .map_err(ToolRequestError::InvalidArguments)?
                 .calls()
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| ToolRequestError::InvalidRunCalls {
+                    code: error.code,
+                    message: error.message,
+                })?;
             acacia_editor_protocol::routes::api::AGENTIC_RUN
         }
         "editor.observe" => {
-            serde_json::from_value::<ObserveArguments>(args.clone()).map_err(|error| error.to_string())?;
+            serde_json::from_value::<ObserveArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
             acacia_editor_protocol::routes::api::AGENTIC_OBSERVE
         }
-        _ => return Err(format!("Unknown tool '{name}'")),
+        _ => {
+            return Err(ToolRequestError::UnknownTool { name: name.to_owned() });
+        }
     };
-    agentic::request(api, args.clone())
+    agentic::request(api, args.clone()).map_err(ToolRequestError::InvalidArguments)
 }
 
 pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorHostRequest) -> CallToolResult {
@@ -48,7 +82,7 @@ pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorH
     };
     let response = match client.invoke(&request.api, arguments).await {
         Ok(response) => response,
-        Err(error) => return error_result(&error),
+        Err(error) => return error_result(&error.to_string()),
     };
     let mut value = match serde_json::to_value(&response.value) {
         Ok(value) => value,

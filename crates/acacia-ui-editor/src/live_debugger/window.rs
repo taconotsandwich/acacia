@@ -115,7 +115,9 @@ impl EditorWindow for UiLiveDebuggerWindow {
 impl UiLiveDebuggerWindow {
     fn refresh_and_paint(&mut self) -> Result<(), String> {
         let context = EditorContext::current()?;
-        self.model.refresh(&|api, arguments| context.invoke(api, arguments))?;
+        self.model
+            .refresh(&|api, arguments| context.invoke(api, arguments))
+            .map_err(|error| error.to_string())?;
         self.last_poll = Some(Instant::now());
         self.force_refresh = false;
         self.paint()

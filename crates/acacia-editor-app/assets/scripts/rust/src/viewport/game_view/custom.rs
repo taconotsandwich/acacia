@@ -25,7 +25,8 @@ struct Draft {
 }
 
 impl CustomEditor {
-    pub fn menu(&mut self, key: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn menu(&mut self, key: &str, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+        use crate::actions::ShellActionError;
         let view = session.read().snapshot.presentation.game_view.clone();
         let index = view.profile_index;
         match key {
@@ -41,7 +42,7 @@ impl CustomEditor {
                 let (width, height, aspect) = match entry.size {
                     GameViewSize::Aspect { width, height } => (width, height, true),
                     GameViewSize::Fixed { width, height } => (width, height, false),
-                    _ => return Some(Err("This Game View size cannot be edited".into())),
+                    _ => return Some(Err(ShellActionError::refused("This Game View size cannot be edited"))),
                 };
                 self.draft = Some(Draft {
                     index: Some(index),
@@ -55,8 +56,12 @@ impl CustomEditor {
             "remove" => {
                 return Some(
                     session
-                        .with_session(move |session| session.remove_game_view_custom(index))
-                        .unwrap_or_else(|| Err("Editor session has stopped".into())),
+                        .with_session(move |session| {
+                            session
+                                .remove_game_view_custom(index)
+                                .map_err(ShellActionError::GameView)
+                        })
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
             _ => return None,
@@ -64,7 +69,11 @@ impl CustomEditor {
         Some(Ok(()))
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "game-custom-popup" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
             self.draft = None;
             self.shown = false;
@@ -118,7 +127,11 @@ impl CustomEditor {
                         GameViewSize::Fixed { width, height }
                     };
                     session
-                        .with_session(move |session| session.upsert_game_view_custom(draft.index, &draft.label, size))
+                        .with_session(move |session| {
+                            session
+                                .upsert_game_view_custom(draft.index, &draft.label, size)
+                                .map_err(|error| error.to_string())
+                        })
                         .unwrap_or_else(|| Err("Editor session has stopped".into()))
                 })();
                 match result {

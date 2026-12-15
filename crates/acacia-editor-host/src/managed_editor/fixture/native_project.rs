@@ -1,10 +1,19 @@
 use acacia_project::native_plugins::play_image::{
-    ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, image_root,
+    PlayImageBuildError, ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, image_root,
 };
 use std::path::Path;
 
+#[derive(Debug, thiserror::Error)]
+pub enum NativeFixtureBuildError {
+    #[error(transparent)]
+    Image(#[from] PlayImageBuildError),
+
+    #[error("{0}")]
+    CargoFailed(String),
+}
+
 /// Build the real project metadata in a child process with no play backend.
-pub fn build_rust_project_metadata(project: &Path) -> Result<(), String> {
+pub fn build_rust_project_metadata(project: &Path) -> Result<(), NativeFixtureBuildError> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
     let plugins = acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false).unwrap();
     let build = ProjectImageBuild::generate(
@@ -19,8 +28,7 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), String> {
         },
         None,
         &|| false,
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     // Exercise the metadata half of the generated project image; no world or
     // render backend is needed to export declarations from a rebuilt plugin.
     let source = image_root(project).join("source");
@@ -45,12 +53,12 @@ fn main() {
 "#,
     )
     .unwrap();
-    let output = build.command().map_err(|error| error.to_string())?.output().unwrap();
+    let output = build.command()?.output().unwrap();
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+        return Err(NativeFixtureBuildError::CargoFailed(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ));
     }
-    build
-        .publish(None, &|| false)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    build.publish(None, &|| false)?;
+    Ok(())
 }

@@ -200,9 +200,10 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         let Some(spec) = routes::route_spec(&call.call.operation) else {
             continue;
         };
-        acacia_editor_protocol::agentic::request(&call.call.operation, call.call.args.clone())
-            .and_then(|request| routes::validate_argument_types(spec, &request.arguments))
-            .map_err(|error| AgenticError::new("invalid_arguments", error))?;
+        let request = acacia_editor_protocol::agentic::request(&call.call.operation, call.call.args.clone())
+            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+        routes::validate_argument_types(spec, &request.arguments)
+            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
     }
     if atomic
         && let Some(call) = calls.iter().find(|call| {
@@ -615,7 +616,7 @@ fn native_call(
         return super::job_store::read_artifact(services.project_root().as_deref(), call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
-        .map_err(|error| AgenticError::new("invalid_arguments", error))?;
+        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
     let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
     match response.error {
         Some(error) => Err(AgenticError::new(format!("{:?}", error.kind), error.message)),

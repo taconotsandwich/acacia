@@ -27,37 +27,47 @@ impl ComponentEditorHooks for ManagedComponentEditors {
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String> {
+    ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
         let request = request_json(hook, target)?;
-        let reply = invoke(&request).map_err(|error| error.to_string())?;
+        let reply = invoke(&request)
+            .map_err(|error| acacia_editor::session::ComponentEditorHookError::ManagedInvoke(Box::new(error)))?;
         parse_reply(&reply)
     }
 }
 
-pub(super) fn request_json(
+pub(super) fn request_value(
     hook: ComponentEditorHook<'_>,
     target: &ComponentEditorTarget<'_>,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, acacia_editor::session::ComponentEditorHookError> {
     let (name, changed) = match hook {
         ComponentEditorHook::Added => ("added", None),
         ComponentEditorHook::Validate { changed } => ("validate", Some(changed)),
         ComponentEditorHook::Changed { changed } => ("changed", Some(changed)),
         ComponentEditorHook::FrameBounds => ("frameBounds", None),
     };
-    let values = serde_json::to_value(target.values)
-        .map_err(|error| format!("The component's values could not be encoded: {error}"))?;
+    let values =
+        serde_json::to_value(target.values).map_err(acacia_editor::session::ComponentEditorHookError::EncodeRequest)?;
     Ok(serde_json::json!({
         "hook": name,
         "componentType": target.component_type,
         "changed": changed,
         "values": values,
-    })
-    .to_string())
+    }))
 }
 
-pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String> {
-    let invalid = |detail: &str| format!("The component editor reply is invalid: {detail}.");
-    let reply: serde_json::Value = serde_json::from_str(reply).map_err(|error| invalid(&error.to_string()))?;
+pub(super) fn request_json(
+    hook: ComponentEditorHook<'_>,
+    target: &ComponentEditorTarget<'_>,
+) -> Result<String, acacia_editor::session::ComponentEditorHookError> {
+    request_value(hook, target).map(|value| value.to_string())
+}
+
+pub(super) fn parse_reply(
+    reply: &str,
+) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
+    use acacia_editor::session::ComponentEditorHookError;
+    let invalid = |detail: &str| ComponentEditorHookError::InvalidReplyField(detail.to_owned());
+    let reply: serde_json::Value = serde_json::from_str(reply).map_err(ComponentEditorHookError::ParseReplyJson)?;
     let text = |value: &serde_json::Value, field: &str| {
         value[field]
             .as_str()
@@ -74,7 +84,7 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
                 value: text(edit, "value")?,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, ComponentEditorHookError>>()?;
     let refusal = match &reply["refusal"] {
         serde_json::Value::Null => None,
         refusal => Some(ComponentEditorRefusal {
@@ -87,7 +97,7 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
     let frame_bounds = match &reply["frameBounds"] {
         serde_json::Value::Null => None,
         bounds => {
-            let vector = |field: &str| -> Result<Vec3, String> {
+            let vector = |field: &str| -> Result<Vec3, ComponentEditorHookError> {
                 let values = bounds[field]
                     .as_array()
                     .filter(|values| values.len() == 3)

@@ -89,7 +89,11 @@ impl Scrub {
         Some((active.key.as_str(), active.channel, text.as_str()))
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if let Some(active) = &self.active
             && active.source == event.source()

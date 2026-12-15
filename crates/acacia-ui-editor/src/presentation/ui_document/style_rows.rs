@@ -29,7 +29,8 @@ pub(super) fn ui_document_style_sources(
 
     let mut linked = Vec::new();
     for href in source.stylesheet_links() {
-        let css = read_linked_stylesheet(&snapshot.project_path, source_file, href)?;
+        let css =
+            read_linked_stylesheet(&snapshot.project_path, source_file, href).map_err(|error| error.to_string())?;
         linked.push(UiDocumentStyleSource {
             kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
             key: href.to_string(),

@@ -80,7 +80,10 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
 
 /// The pipeline a 2D-only project's 2D cameras draw with under `config`, when
 /// they draw directly.
-pub(super) fn prepare_scene_renderer(world: &World, config: &PipelineConfig) -> Result<Option<RenderPipeline>, String> {
+pub(super) fn prepare_scene_renderer(
+    world: &World,
+    config: &PipelineConfig,
+) -> Result<Option<RenderPipeline>, acacia_editor_host::world_view::WorldViewError> {
     if !is_2d_renderer_config(config) || world.get_resource::<DirectCameraJobs>().is_none() {
         return Ok(None);
     }
@@ -95,7 +98,7 @@ pub(super) fn prepare_scene_renderer(world: &World, config: &PipelineConfig) -> 
             .construct(id, settings, context)
             .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
     })
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| acacia_editor_host::world_view::WorldViewError::PipelineConfig(Box::new(error)))?;
     Ok(Some(pipeline))
 }
 

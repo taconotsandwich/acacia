@@ -126,7 +126,7 @@ pub(crate) fn handle_tree_panel_action(
     disclosure_id: &str,
     set_filter: fn(&mut acacia_editor::session::EditorSession, String),
     toggle_disclosure: fn(&mut acacia_editor::session::EditorSession, &str),
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), crate::actions::ShellActionError>> {
     match (event.authored_id(), event.payload()?) {
         (id, UiActionPayloadData::Value(_))
             if id == filter_id
@@ -150,7 +150,7 @@ pub(crate) fn handle_tree_panel_action(
     Some(Ok(()))
 }
 
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     handle_tree_panel_action(
         event,
         session,

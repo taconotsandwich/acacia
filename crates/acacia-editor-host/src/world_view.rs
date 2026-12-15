@@ -23,6 +23,7 @@ use light_handles::LightEdit;
 pub mod canonicalize;
 #[cfg(any(test, feature = "test-support"))]
 pub mod contribution_view;
+mod error;
 pub mod extensions;
 pub mod factory;
 pub mod geometry;
@@ -32,6 +33,8 @@ pub mod stages;
 mod unavailable;
 pub mod view_2d;
 pub mod view_3d;
+
+pub use error::WorldViewError;
 
 /// One surface of the World View, as the editor host drives it.
 pub trait WorldView {
@@ -44,13 +47,17 @@ pub trait WorldView {
     fn apply_renderer_configuration(
         &mut self,
         configuration: &dyn WorldViewConfiguration,
-    ) -> Result<Vec<String>, String>;
+    ) -> Result<Vec<String>, WorldViewError>;
     fn apply_runtime_snapshot(
         &mut self,
         live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String>;
-    fn capture_frame(&mut self, surface: ViewportSurfaceKind, timeout: std::time::Duration) -> Result<Vec<u8>, String>;
+    ) -> Result<(), WorldViewError>;
+    fn capture_frame(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, WorldViewError>;
     /// Drop the frame override, if there is one; whether there was.
     fn clear_frame_override(&mut self) -> bool;
     fn clear_screen_camera_preview_target(&mut self) -> bool;
@@ -90,17 +97,17 @@ pub trait WorldView {
     fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot;
     fn profiling_enabled(&self) -> bool;
     fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]);
-    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String>;
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), WorldViewError>;
     fn refresh_imported_assets(
         &mut self,
         changed: &[AssetId],
         removed: &[AssetId],
-    ) -> Result<ImportedAssetRefresh, String>;
-    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String>;
+    ) -> Result<ImportedAssetRefresh, WorldViewError>;
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError>;
     /// The loads of imported outputs the view failed to decode since the
     /// last call, for the editor to import them again from source.
     fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad>;
-    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String>;
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError>;
     fn render_runtime(&mut self) -> Vec<u8>;
     fn resize(&mut self, width: u32, height: u32);
     fn resize_display(&mut self, width: u32, height: u32, scale_factor: f64);
@@ -245,7 +252,7 @@ pub trait FrameOverride {
 }
 
 pub trait WorldViewConfiguration {
-    fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, String>;
+    fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, WorldViewError>;
 }
 
 /// Why a frame override could not draw its frame.

@@ -196,7 +196,7 @@ mod tests {
         );
         renderer.app.world.insert_resource(history);
 
-        assert_eq!(renderer.capture_assets_ready(), Ok(true));
+        assert!(renderer.capture_assets_ready().unwrap());
         assert!(!renderer.pipelines_need_frame());
         renderer.track_asset_convergence();
         assert!(!renderer.needs_more_convergence_frames());
@@ -212,7 +212,7 @@ mod tests {
                 .resource::<AssetServer>()
                 .has_pending_import_refreshes()
         );
-        assert_eq!(renderer.capture_assets_ready(), Ok(false));
+        assert!(!renderer.capture_assets_ready().unwrap());
         assert!(renderer.pipelines_need_frame());
         renderer.track_asset_convergence();
         assert!(
@@ -229,7 +229,7 @@ mod tests {
         }
 
         assert_eq!(handle.state(), AssetState::Loaded);
-        assert_eq!(renderer.capture_assets_ready(), Ok(true));
+        assert!(renderer.capture_assets_ready().unwrap());
         assert!(!renderer.pipelines_need_frame());
         renderer.track_asset_convergence();
         assert!(
@@ -299,7 +299,7 @@ mod tests {
             frames_after_load.load(Ordering::SeqCst) >= 1,
             "capture must render at least one frame after the asset load lands"
         );
-        assert_eq!(renderer.capture_assets_ready(), Ok(true));
+        assert!(renderer.capture_assets_ready().unwrap());
         assert!(!renderer.pipelines_need_frame());
     }
 }

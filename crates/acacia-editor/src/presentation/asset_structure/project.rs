@@ -7,8 +7,8 @@ pub(super) fn node_asset(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> 
     let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::NodeAsset);
     let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
-        Err(message) => {
-            panel.status = message;
+        Err(error) => {
+            panel.status = error.to_string();
             return panel;
         }
     };

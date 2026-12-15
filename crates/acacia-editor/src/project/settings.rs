@@ -241,9 +241,9 @@ impl<'a> PlannedSettingEdit<'a> {
             field: path.to_string(),
         })?;
         let value =
-            normalize_scalar_value(leaf, value).map_err(|message| EditorProjectError::InvalidSettingsFieldValue {
+            normalize_scalar_value(leaf, value).map_err(|error| EditorProjectError::InvalidSettingsFieldValue {
                 field: path.to_string(),
-                message,
+                message: error.to_string(),
             })?;
         Ok(Self::Set { path, value })
     }

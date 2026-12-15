@@ -285,8 +285,8 @@ pub struct AgenticJob {
     pub duration_ms: Option<f64>,
 }
 
-pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, String> {
-    let arguments = serde_json::from_value(arguments).map_err(|error| error.to_string())?;
+pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, serde_json::Error> {
+    let arguments = serde_json::from_value(arguments)?;
     Ok(crate::EditorHostRequest {
         api: api.into(),
         arguments,

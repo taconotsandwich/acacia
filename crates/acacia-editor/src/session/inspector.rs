@@ -228,7 +228,7 @@ impl EditorSession {
         if let Some(edit) = live_edit.filter(|_| result.is_success())
             && let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit)
         {
-            self.push_console_entry(ConsoleEntry::warn(error, "play"));
+            self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
             result.extend_refresh([EditorRefreshHint::Console]);
         }
         result
@@ -296,7 +296,7 @@ impl EditorSession {
                 if !self.is_running_only_node(target_id)
                     && let Err(error) = self.apply_live_node_edit(target_id, &live_edit)
                 {
-                    self.push_console_entry(ConsoleEntry::warn(error, "play"));
+                    self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
                     result.extend_refresh([EditorRefreshHint::Console]);
                 }
             }
@@ -355,7 +355,7 @@ impl EditorSession {
         if result.is_success()
             && let Err(error) = self.apply_live_node_edit(node, &LiveNodeEdit::Scripts)
         {
-            self.push_console_entry(ConsoleEntry::warn(error, "play"));
+            self.push_console_entry(ConsoleEntry::warn(error.to_string(), "play"));
             result.extend_refresh([EditorRefreshHint::Console]);
         }
         result

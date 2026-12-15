@@ -5,9 +5,7 @@
 use crate::session::GraphEditing;
 use std::collections::BTreeMap;
 
-use crate::session::schemas::GraphChoiceRequest;
-use crate::session::schemas::GraphConnectionProposal;
-use crate::session::schemas::GraphSchemaHooks;
+use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_editor::session::EditorSession;
 use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
 use serde_json::{Value, json};
@@ -69,7 +67,9 @@ fn install_graph_schemas(
 }
 
 fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
-    let reply = editor.call("graphSchemas", Value::Null)?;
+    let reply = editor
+        .call("graphSchemas", Value::Null)
+        .map_err(|error| error.to_string())?;
     let schemas = serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
     let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((schemas, failures))
@@ -82,11 +82,13 @@ struct ExtensionGraphSchemas {
 }
 
 impl ExtensionGraphSchemas {
-    fn editor(&self, domain: &str) -> Result<&BoundRustEditor, String> {
+    fn editor(&self, domain: &str) -> Result<&BoundRustEditor, GraphSchemaHookError> {
         self.providers
             .get(domain)
             .and_then(|provider| self.rust.get(provider))
-            .ok_or_else(|| format!("No running editor declares the graph domain '{domain}'"))
+            .ok_or_else(|| GraphSchemaHookError::DomainUnavailable {
+                domain: domain.to_owned(),
+            })
     }
 }
 
@@ -95,7 +97,7 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         &self,
         graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         let domain = graph.domain.key.as_str();
         let proposals: Vec<_> = proposals
             .iter()
@@ -105,17 +107,17 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
             "graphConnections",
             json!({"domain": domain, "graph": graph, "proposals": proposals}),
         )?;
-        serde_json::from_value(reply).map_err(|error| error.to_string())
+        Ok(serde_json::from_value(reply)?)
     }
 
-    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         let reply = self
             .editor(domain)?
             .call("graphValidate", json!({"domain": domain, "graph": graph}))?;
-        serde_json::from_value(reply).map_err(|error| error.to_string())
+        Ok(serde_json::from_value(reply)?)
     }
 
-    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
+    fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, GraphSchemaHookError> {
         let reply = self.editor(&request.domain)?.call(
             "graphPropertyChoices",
             json!({
@@ -125,6 +127,6 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
                 "files": request.files,
             }),
         )?;
-        serde_json::from_value(reply).map_err(|error| error.to_string())
+        Ok(serde_json::from_value(reply)?)
     }
 }

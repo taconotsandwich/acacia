@@ -32,7 +32,7 @@ impl Drafts {
         session: &SessionHandle,
         current: impl Fn(&EditorPanelSnapshot) -> Option<String>,
         commit: impl FnOnce(&mut EditorSession, String) -> EditorCommandResult + Send + 'static,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let key = format!("{}\n{}", event.authored_id(), event.item_text_key().unwrap_or_default());
         let mut result = Ok(());
         let mut back_to_row = false;
@@ -138,7 +138,11 @@ impl PoseLayers {
         );
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id().to_string();
         if !id.starts_with("pose-layer-") && !id.starts_with("pose-mask-") {
             return None;

@@ -30,7 +30,7 @@ fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
 fn resolve_control_route_json(line: &str) -> Result<ControlRoute, String> {
     crate::initialize_editor_registry();
     let request = acacia_editor_protocol::decode_request(line).map_err(|error| error.to_string())?;
-    resolve_control_route(&request)
+    resolve_control_route(&request).map_err(|error| error.to_string())
 }
 
 #[test]

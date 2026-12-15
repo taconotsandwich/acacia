@@ -352,7 +352,7 @@ impl Inspector {
         session: &SessionHandle,
         elements: &crate::elements::Elements,
         commands: &mut UiPresentationCommands,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if self.picker.is_some() {
             return picker::handle(&mut self.picker, event, session);
         }

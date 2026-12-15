@@ -27,9 +27,9 @@ Package: `acacia-tweening`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `project` | `create_tween_asset`, `tween_insert_clip`, `tween_remove_clip`, `tween_move_clip`, `tween_set_field`, `tween_compose`; `TweenDocument` in `src/project/document.rs`, inspector rows in `src/project/inspector.rs`, the Timeline view in `src/project/view.rs`; registers the `TWEEN_ASSETS` asset kind |
-| `session` | `TweenEditing`, `TweenControls` and `TweenPreviewing` on `EditorSession`; registers the Timeline panel file fact, the `NEW_TWEEN` asset browser entry and the `tween-preview:` rows |
+| `session` | `TweenEditing`, `TweenControls`, `TweenPreviewing` (`TweenPreviewRequestError`) on `EditorSession`; registers the Timeline panel file fact, the `NEW_TWEEN` asset browser entry and the `tween-preview:` rows |
 | `motion_paths` | `TweenMotionView` and `MotionKey` (the open tween as the snapshot carries it); `gesture` (`MotionGesture`, `apply`); with `host`, `sampling` (paths and key frames) and `world_view` (the World View extension) |
-| `tween_preview` | `TweenPreviewBinding` and `TweenPreviewTarget`; `bindings` (`resolve_bindings`, `TweenPreviewAdapter`); `frame` with `host` (`TweenFramePreview`, `preview`, `show`) |
+| `tween_preview` | `TweenPreviewBinding` and `TweenPreviewTarget`; `bindings` (`resolve_bindings`, `TweenPreviewBindingError`, `TweenPreviewAdapter`); `frame` with `host` (`TweenFramePreview`, `TweenPreviewShowError`, `preview`, `show`) |
 
 ## Key types
 

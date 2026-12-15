@@ -33,6 +33,8 @@ pub struct VisibleRenderers {
     pub game_view: Box<dyn WorldView>,
 }
 
+mod error;
+pub use error::RenderCoordinatorError;
 pub mod gizmos;
 mod navigation;
 pub mod readback;
@@ -256,7 +258,7 @@ impl RenderCoordinator {
         self.state().timeline_scrub.is_active()
     }
 
-    pub fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
         let Some(views) = state.views.as_mut() else {
@@ -269,10 +271,10 @@ impl RenderCoordinator {
         // authoring viewport rejected this reload, then report the first error.
         let game_view_reload = views.game_view.reload_runtime_world(world);
         if let Err(error) = viewport_reload {
-            return Err(format!("reflect reload failed: {error}"));
+            return Err(RenderCoordinatorError::ReflectReload(error));
         }
         if let Err(error) = game_view_reload {
-            return Err(format!("reflect game view reload failed: {error}"));
+            return Err(RenderCoordinatorError::ReflectGameViewReload(error));
         }
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
@@ -304,7 +306,11 @@ impl RenderCoordinator {
         self.state_mut().timeline_scrub.end();
     }
 
-    pub fn refresh_imported_assets(&self, changed: &[AssetId], removed: &[AssetId]) -> Result<(), String> {
+    pub fn refresh_imported_assets(
+        &self,
+        changed: &[AssetId],
+        removed: &[AssetId],
+    ) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let Some(views) = state.views.as_mut() else {
             return Ok(());
@@ -484,13 +490,13 @@ impl RenderCoordinator {
     /// Apply a stepped frame to the scene view. It shows what it can, and the
     /// error names what it could not. The Game View shows the frames the
     /// session draws, so the frame does not reach it.
-    pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), String> {
+    pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let applied = match state.views.as_mut() {
             Some(views) => views
                 .viewport
                 .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                .map_err(|error| format!("step viewport snapshot apply failed: {error}")),
+                .map_err(RenderCoordinatorError::ApplyPlaySnapshot),
             None => Ok(()),
         };
         state.viewport_play_generation = Some(frame.generation);
@@ -500,30 +506,30 @@ impl RenderCoordinator {
 
     /// Load the world Play enters with into the scene view, which shows the
     /// running world over it.
-    pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         if let Some(views) = state.views.as_mut() {
             views
                 .viewport
                 .reload_world(world)
-                .map_err(|error| format!("enter-play viewport seed failed: {error}"))?;
+                .map_err(RenderCoordinatorError::SeedPlayWorld)?;
         }
         state.viewport_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         Ok(())
     }
 
-    pub fn restore_play_world(&self, world: &NodeFile) -> Result<(), String> {
+    pub fn restore_play_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         if let Some(views) = state.views.as_mut() {
             views
                 .viewport
                 .reload_world(world)
-                .map_err(|error| format!("exit-play reload failed: {error}"))?;
+                .map_err(RenderCoordinatorError::RestorePlayViewport)?;
             views
                 .game_view
                 .reload_runtime_world(world)
-                .map_err(|error| format!("exit-play game view reload failed: {error}"))?;
+                .map_err(RenderCoordinatorError::RestorePlayGameView)?;
         }
         state.viewport_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
@@ -531,13 +537,19 @@ impl RenderCoordinator {
         Ok(())
     }
 
-    fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), String> {
+    fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
-        let viewport = &mut state.views.as_mut().ok_or(NO_WORLD_VIEW)?.viewport;
+        let viewport = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .viewport;
         viewport.reload_world(world)?;
         state.timeline_scrub.begin();
-        let capture = viewport.capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT);
+        let capture = viewport
+            .capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT)
+            .map_err(RenderCoordinatorError::from);
         let width = viewport.width();
         let height = viewport.height();
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
@@ -549,9 +561,13 @@ impl RenderCoordinator {
         width: Option<u32>,
         height: Option<u32>,
         preview_target: Option<RenderBufferMetrics>,
-    ) -> Result<(Vec<u8>, u32, u32), String> {
+    ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
-        let renderer = &mut state.views.as_mut().ok_or(NO_WORLD_VIEW)?.viewport;
+        let renderer = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .viewport;
         let original_size = (renderer.width(), renderer.height());
         let original_scale = renderer.scale_factor();
         let resized_for_capture = width.is_some() && height.is_some();
@@ -564,7 +580,9 @@ impl RenderCoordinator {
         } else {
             renderer.clear_screen_camera_preview_target();
         }
-        let capture = renderer.capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT);
+        let capture = renderer
+            .capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT)
+            .map_err(RenderCoordinatorError::from);
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);
@@ -605,9 +623,13 @@ impl RenderCoordinator {
         width: Option<u32>,
         height: Option<u32>,
         world: &NodeFile,
-    ) -> Result<(Vec<u8>, u32, u32), String> {
+    ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
-        let renderer = &mut state.views.as_mut().ok_or(NO_WORLD_VIEW)?.game_view;
+        let renderer = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .game_view;
         let original_size = (renderer.width(), renderer.height());
         let original_scale = renderer.scale_factor();
         let resized_for_capture = width.is_some() && height.is_some();
@@ -616,14 +638,16 @@ impl RenderCoordinator {
         }
         let load_result = renderer
             .reload_runtime_world(world)
-            .map_err(|error| format!("game view reload failed: {error}"));
+            .map_err(RenderCoordinatorError::GameViewReload);
         if let Err(error) = load_result {
             if resized_for_capture {
                 renderer.resize_display(original_size.0, original_size.1, original_scale);
             }
             return Err(error);
         }
-        let capture = renderer.capture_frame(ViewportSurfaceKind::RuntimeGameView, CAPTURE_TIMEOUT);
+        let capture = renderer
+            .capture_frame(ViewportSurfaceKind::RuntimeGameView, CAPTURE_TIMEOUT)
+            .map_err(RenderCoordinatorError::from);
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);

@@ -24,7 +24,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 |---|---|
 | `routes` | `Terrain2DRoute`: five `ShapeOutline` queries and three shape tool routes |
 | `host`, `outline` | The session and live package route handlers; the outline answers |
-| `shape_tool` | `Terrain2DShapeTool` |
+| `shape_tool` | `Terrain2DShapeTool`, `Terrain2DShapeToolError` |
 | `src/world_view/` | `stages` (the plugins), `assets` (`ShapeProfile` loading), `picking` and `geometry` (the 2D hit test) |
 | `build.rs` | Compiles the package's editor assets from `dotnet/Acacia/Editor/Terrain2D`; `PointOverlay.html` ships through `package_asset!` |
 

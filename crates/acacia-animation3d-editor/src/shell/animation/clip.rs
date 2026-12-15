@@ -58,7 +58,10 @@ impl ClipPlayback {
             .then_some(TICK)
     }
 
-    pub(super) fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
@@ -95,7 +98,7 @@ impl ReferenceTarget for SelectedClip {
         true
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         let value = value.to_owned();
         session
             .command(move |session| {
@@ -106,7 +109,11 @@ impl ReferenceTarget for SelectedClip {
                 }
             })
             .map(acacia_editor_ui::actions::result)
-            .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+            .unwrap_or_else(|| {
+                Err(acacia_editor_ui::actions::ShellActionError::refused(
+                    "Editor session has stopped.",
+                ))
+            })
     }
 }
 

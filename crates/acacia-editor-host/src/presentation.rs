@@ -4,6 +4,18 @@ use acacia_core::Entity;
 
 pub type PresentationPayload = Box<dyn Any + Send>;
 
+#[derive(Debug, thiserror::Error)]
+pub enum PresentationError {
+    #[error("{0}")]
+    Endpoint(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl PresentationError {
+    pub fn endpoint(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Endpoint(Box::new(error))
+    }
+}
+
 /// The frontend's thread-confined endpoint. The host orders deliveries and
 /// batches without interpreting their contents.
 pub trait PresentationEndpoint {
@@ -11,8 +23,8 @@ pub trait PresentationEndpoint {
     fn receive(&self, payload: PresentationPayload);
     fn take(&self) -> Vec<Vec<u8>>;
     fn presents(&self, canvas: Entity) -> bool;
-    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, String>;
-    fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, String>;
+    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, PresentationError>;
+    fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, PresentationError>;
 }
 
 pub struct PresentationProvider {

@@ -130,7 +130,7 @@ impl Menus {
         event: &UiActionEvent,
         session: &SessionHandle,
         bounds: [f32; 4],
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id().starts_with("graph-") {
             self.window = event.window();
         }
@@ -222,7 +222,7 @@ impl Menus {
                 let point = session.with_services(move |services| {
                     let session = services.session().borrow();
                     let snapshot = session.graphs().graph_snapshot()?;
-                    let projection = crate::graph_surface::project_graph_snapshot(&snapshot).ok()?;
+                    let projection = crate::graph_surface::project_graph_snapshot(&snapshot);
                     let row = projection
                         .properties
                         .iter()
@@ -249,7 +249,8 @@ impl Menus {
         key: &str,
         session: &SessionHandle,
         bounds: [f32; 4],
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
+        use acacia_editor_ui::actions::ShellActionError;
         let owner = self.owner.clone()?;
         if self.context
             != session
@@ -261,7 +262,9 @@ impl Menus {
                 .map(|graph| (graph.asset_id, graph.revision))
         {
             self.cancel(session);
-            return Some(Err("The graph changed; the menu edit was discarded.".into()));
+            return Some(Err(ShellActionError::refused(
+                "The graph changed; the menu edit was discarded.",
+            )));
         }
         if key == "create" {
             self.open_create(session, self.point);
@@ -287,7 +290,9 @@ impl Menus {
                 .graph_snapshot()
                 .filter(|graph| (graph.asset_id, graph.revision) == context)
             else {
-                return Err("The graph changed; the menu edit was discarded.".into());
+                return Err(ShellActionError::refused(
+                    "The graph changed; the menu edit was discarded.",
+                ));
             };
             let result = if let Some(action) = action {
                 services
@@ -315,8 +320,16 @@ impl Menus {
         })
     }
 
-    pub(super) fn choose(&mut self, session: &SessionHandle, key: Option<String>) -> Result<(), String> {
-        let owner = self.owner.clone().ok_or("The graph window closed")?;
+    pub(super) fn choose(
+        &mut self,
+        session: &SessionHandle,
+        key: Option<String>,
+    ) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
+        use acacia_editor_ui::actions::ShellActionError;
+        let owner = self
+            .owner
+            .clone()
+            .ok_or_else(|| ShellActionError::refused("The graph window closed"))?;
         let current = self.current.take();
         session
             .with_services(move |services| {
@@ -337,10 +350,14 @@ impl Menus {
                 services.render().refresh_editor(&mut session, &result.refresh_hints);
                 acacia_editor_ui::actions::result(result)
             })
-            .unwrap_or_else(|| Err("Graph services are unavailable".into()))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Graph services are unavailable")))
     }
 
-    pub fn keyboard(&mut self, frames: &WindowInputFrames, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn keyboard(
+        &mut self,
+        frames: &WindowInputFrames,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let current = self.current?;
         // Slint's popovers stay open when their window loses focus: only
         // Escape, a choice or a click outside closes them.

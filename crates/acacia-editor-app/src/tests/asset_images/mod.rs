@@ -47,6 +47,7 @@ fn session(temp: &tempfile::TempDir) -> SessionThread {
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap()
 }

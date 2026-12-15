@@ -28,14 +28,17 @@ impl ReferenceTarget for IkReference {
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
+        use acacia_editor_ui::actions::ShellActionError;
         let snapshot = session.read().snapshot;
         let view = snapshot
             .extensions
             .get::<IkPanelView>()
             .filter(|view| stamp(view) == self.stamp)
-            .ok_or("The graph changed while this list was open.")?;
-        let node = view.node.ok_or("Select an inverse kinematics node.")?;
+            .ok_or_else(|| ShellActionError::refused("The graph changed while this list was open."))?;
+        let node = view
+            .node
+            .ok_or_else(|| ShellActionError::refused("Select an inverse kinematics node."))?;
         let path = self.path.clone();
         let value = value.to_owned();
         let outcome = run(session, move |session| {
@@ -45,7 +48,7 @@ impl ReferenceTarget for IkReference {
             };
             Ok(session.edit_ik_field(node, edit))
         });
-        outcome.unwrap_or_else(|| Err("Editor session has stopped.".into()))
+        outcome.unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {

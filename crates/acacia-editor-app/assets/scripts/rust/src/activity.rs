@@ -43,7 +43,11 @@ impl Activity {
         }
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if id == "console-command" {
             match event.what() {
@@ -56,7 +60,7 @@ impl Activity {
                     return Some(
                         session
                             .with_services(move |services| services.submit_console_command(&input))
-                            .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                            .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                     );
                 }
                 (UiEventId::Submit, UiEventPhase::Cancel) => {
@@ -85,7 +89,7 @@ impl Activity {
                 return Some(
                     session
                         .with_session(move |session| session.log_view().select(index))
-                        .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                        .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                 );
             }
         }
@@ -110,7 +114,7 @@ impl Activity {
                         }
                         session.log_view_mut().set_options(options);
                     })
-                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
             );
         }
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
@@ -122,23 +126,23 @@ impl Activity {
                     .with_session(|session| {
                         session.set_play_input_trace_paused(!session.play_input_trace_paused());
                     })
-                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
             ),
             "log-clear" => Some(
                 session
                     .command(|session| session.clear_console())
-                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned())
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED))
                     .and_then(crate::actions::result),
             ),
             "log-help" => Some(
                 session
                     .with_services(|services| services.submit_console_command("help"))
-                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
             ),
             "tasks-clear" => Some(
                 session
                     .command(|session| session.clear_finished_jobs())
-                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned())
+                    .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED))
                     .and_then(crate::actions::result),
             ),
             "task-cancel" => {
@@ -150,7 +154,7 @@ impl Activity {
                                 .background()
                                 .cancel_job(&mut services.session().borrow_mut(), EditorJobId::from_u64(job));
                         })
-                        .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+                        .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                 )
             }
             _ => None,

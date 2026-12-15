@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     EditorHostRequest,
-    routes::{LiveArguments, route_spec, validate_live_arguments},
+    routes::{LiveArguments, RouteArgumentError, route_spec, validate_live_arguments},
 };
 use serde_json::json;
 
@@ -13,7 +13,7 @@ fn request(arguments: serde_json::Value) -> EditorHostRequest {
     }
 }
 
-fn resolve_live_arguments(request: &EditorHostRequest) -> Result<LiveArguments, String> {
+fn resolve_live_arguments(request: &EditorHostRequest) -> Result<LiveArguments, RouteArgumentError> {
     validate_live_arguments(route_spec(&request.api).unwrap(), &request.arguments)
 }
 

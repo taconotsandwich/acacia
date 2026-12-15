@@ -20,8 +20,10 @@ fn assert_writer_lease_is_held(project: &Path) -> File {
     }
 }
 
-fn reject_live_recovery_reload(_project_root: &Path) -> Result<DescriptorManifest, String> {
-    Err("injected live package recovery reload failure".to_string())
+fn reject_live_recovery_reload(
+    _project_root: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    Err("injected live package recovery reload failure".into())
 }
 
 #[test]

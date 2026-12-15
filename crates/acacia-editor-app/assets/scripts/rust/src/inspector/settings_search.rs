@@ -27,7 +27,7 @@ pub(super) fn handle(
     event: &UiActionEvent,
     session: &SessionHandle,
     clear_focus: &mut Option<u64>,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), crate::actions::ShellActionError>> {
     if event.authored_id() != SEARCH {
         return None;
     }

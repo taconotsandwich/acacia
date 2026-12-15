@@ -52,7 +52,7 @@ impl Draft {
     }
 }
 
-pub(super) fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
+pub(super) fn commit(session: &SessionHandle, draft: Draft) -> Result<(), crate::actions::ShellActionError> {
     session
         .command(move |session| {
             let stamp = match &draft.edit {
@@ -83,5 +83,5 @@ pub(super) fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String
             result
         })
         .map(actions::result)
-        .unwrap_or_else(|| Err("Editor session has stopped.".to_owned()))
+        .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Editor session has stopped.")))
 }

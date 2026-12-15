@@ -6,8 +6,8 @@ pub(crate) fn ui_document(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) ->
     let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::Package("UI Document"));
     let outline = match crate::authoring_source::read_ui_document_outline(&snapshot.project_path, asset) {
         Ok(outline) => outline,
-        Err(message) => {
-            panel.status = message;
+        Err(error) => {
+            panel.status = error.to_string();
             return panel;
         }
     };
@@ -32,8 +32,8 @@ pub(crate) fn css_stylesheet(snapshot: &EditorPanelSnapshot, asset: &AssetEntry)
     let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::Package("CSS Stylesheet"));
     let css = match crate::authoring_source::read_css_asset_source(&snapshot.project_path, asset) {
         Ok((_, css)) => css,
-        Err(message) => {
-            panel.status = message;
+        Err(error) => {
+            panel.status = error.to_string();
             return panel;
         }
     };

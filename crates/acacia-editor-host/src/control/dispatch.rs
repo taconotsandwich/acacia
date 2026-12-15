@@ -56,7 +56,7 @@ pub fn dispatch_request(
     line: &str,
     stop: &AtomicBool,
     timeout: Duration,
-    post: impl FnOnce(QueuedRequest) -> Result<(), String>,
+    post: impl FnOnce(QueuedRequest) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 ) -> String {
     if stop.load(Ordering::SeqCst) {
         return protocol::session_error_json("editor is shutting down");
@@ -71,7 +71,7 @@ pub fn dispatch_request(
         state: Arc::clone(&state),
         reply: tx,
     }) {
-        return protocol::session_error_json(&error);
+        return protocol::session_error_json(&error.to_string());
     }
     loop {
         // Prefer an already completed response even if the waiting thread was

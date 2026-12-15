@@ -53,12 +53,19 @@ pub struct ZoneDebugQueryRequest {
     pub type_filter: Option<String>,
 }
 
+/// Failure decoding a zone inspection query payload.
+#[derive(Debug, thiserror::Error)]
+pub enum ZoneDebugQueryError {
+    #[error("invalid zone inspection query JSON: {0}")]
+    InvalidJson(#[from] serde_json::Error),
+}
+
 impl ZoneDebugQueryRequest {
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ZoneDebugQueryError> {
         if bytes.is_empty() {
             return Ok(Self::default());
         }
-        serde_json::from_slice(bytes).map_err(|err| format!("invalid zone inspection query JSON: {err}"))
+        serde_json::from_slice(bytes).map_err(ZoneDebugQueryError::InvalidJson)
     }
 }
 

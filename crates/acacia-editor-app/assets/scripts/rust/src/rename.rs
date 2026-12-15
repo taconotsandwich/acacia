@@ -16,7 +16,11 @@ pub struct Rename {
 }
 
 impl Rename {
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if !matches!(event.authored_id(), "hierarchy-rename-input" | "structure-rename-input") {
             return None;
         }

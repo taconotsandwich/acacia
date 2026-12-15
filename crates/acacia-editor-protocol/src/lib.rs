@@ -332,12 +332,32 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
     })
 }
 
-/// Joins non-empty provider or callback failure messages with newlines.
-pub fn join_failures(failures: Vec<String>) -> Result<(), String> {
+/// One or more provider or callback failure messages collected together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JoinedFailuresError {
+    pub failures: Vec<String>,
+}
+
+impl JoinedFailuresError {
+    pub fn failures(&self) -> &[String] {
+        &self.failures
+    }
+}
+
+impl std::fmt::Display for JoinedFailuresError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.failures.join("\n"))
+    }
+}
+
+impl std::error::Error for JoinedFailuresError {}
+
+/// Collects non-empty provider or callback failure messages into a single error.
+pub fn join_failures(failures: Vec<String>) -> Result<(), JoinedFailuresError> {
     if failures.is_empty() {
         Ok(())
     } else {
-        Err(failures.join("\n"))
+        Err(JoinedFailuresError { failures })
     }
 }
 

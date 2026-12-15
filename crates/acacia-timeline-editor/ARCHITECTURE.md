@@ -29,7 +29,7 @@ Package: `acacia-timeline`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `project` | `create_timeline_asset` and the journaled document edits; `TimelineTrackDescriptor` and `register_timeline_track` in `src/project/descriptor.rs`; `BUILTIN_TRACK_TYPES` and the per-type field schema in `src/project/schema.rs`; keys, fields, default clips, the panel view and sampling for the preview |
+| `project` | `create_timeline_asset` and the journaled document edits; `TimelineTrackDescriptor`, `TimelineTrackError` and `register_timeline_track` in `src/project/descriptor.rs`; `BUILTIN_TRACK_TYPES` and the per-type field schema in `src/project/schema.rs`; keys, fields, default clips, the panel view and sampling for the preview |
 | `session` | `TimelineEditing`, `TimelineGestures`, `TimelineKeys` and `TimelineScrub` on `EditorSession`; registers the panel file fact, `NEW_TIMELINE` and the `TIMELINE_PREVIEW` scene preview |
 | `shell` (private, with `shell`) | `Timeline`, a `ShellPanel` added to `SHELL_PANELS` through `linkme`; `src/shell/details.rs` for the selection's fields, `src/shell/tween.rs` for the tween view |
 

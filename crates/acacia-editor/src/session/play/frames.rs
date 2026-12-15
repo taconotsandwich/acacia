@@ -8,6 +8,8 @@ use crate::play::{
     FrameDescriptor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport, PresentTarget, SharedFrameSlots,
 };
 
+use super::error::FrameSlotExportError;
+
 /// Every ring this editor makes has a generation of its own, so a target the
 /// session still holds never names a ring made after it.
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -21,7 +23,7 @@ pub trait FrameSlotExporter: fmt::Debug + Send + Sync {
     /// [`FRAME_SLOT_USAGE`](crate::play::frame_handles::FRAME_SLOT_USAGE)
     /// says the slots are used, and return the memory the play session maps
     /// each by, in slot order.
-    fn export(&self, descriptor: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String>;
+    fn export(&self, descriptor: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, FrameSlotExportError>;
 }
 
 /// The rings a play session that draws its own frames presents into.
@@ -165,7 +167,9 @@ fn present_on_gpu(
     viewport: PlayViewport,
 ) -> Result<FrameRing, PlayError> {
     let (ring, target) = new_ring(viewport, FrameStorage::Gpu)?;
-    let memories = exporter.export(ring.descriptor()).map_err(PlayError::FramesNotShared)?;
+    let memories = exporter
+        .export(ring.descriptor())
+        .map_err(|error| PlayError::FramesNotShared(error.to_string()))?;
     backend.share_frame_slots(SharedFrameSlots {
         descriptor: ring.descriptor(),
         memories,

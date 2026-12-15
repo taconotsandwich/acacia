@@ -11,7 +11,7 @@ use acacia_graph::{
 
 use super::schemas::{choice, created_node, kind, port};
 use super::*;
-use crate::session::schemas::{GraphConnectionProposal, GraphSchemaHooks};
+use crate::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_editor::session::AssetCreation;
 use acacia_editor::state::ComponentArrayOp;
 
@@ -139,11 +139,11 @@ impl GraphSchemaHooks for AllowsAnything {
         &self,
         _graph: &GraphDocument,
         proposals: &[GraphConnectionProposal<'_>],
-    ) -> Result<Vec<ConnectionDecision>, String> {
+    ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
         Ok(vec![ConnectionDecision::Allowed; proposals.len()])
     }
 
-    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         Ok(Vec::new())
     }
 }

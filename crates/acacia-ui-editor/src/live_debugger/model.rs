@@ -2,8 +2,8 @@
 //! strictly over the generic Play inspection routes (`InspectionTransport`).
 
 use acacia_ui_mount::inspection::{
-    UI_INSPECTION_DOMAIN, UiCanvasInspection, UiComputedStyleEntry, UiElementInspection, UiInspectionQuery,
-    UiStyleInspectionMode, decode_ui_canvas, encode_ui_query,
+    UI_INSPECTION_DOMAIN, UiCanvasInspection, UiComputedStyleEntry, UiElementInspection, UiInspectionCodecError,
+    UiInspectionQuery, UiStyleInspectionMode, decode_ui_canvas, encode_ui_query,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -13,6 +13,23 @@ use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT as PLAY_INSPECT,
     EDITOR_APPLICATION_PLAY_INSPECTION_SESSION as PLAY_INSPECTION_SESSION,
 };
+
+/// Failure refreshing the UI Live Debugger model from Play inspection routes.
+#[derive(Debug, thiserror::Error)]
+pub enum LiveDebuggerError {
+    #[error("{message}")]
+    Route { api: &'static str, message: String },
+    #[error("{0}")]
+    EncodeQuery(#[source] UiInspectionCodecError),
+    #[error("Play inspection response missing records array")]
+    MissingRecords,
+    #[error("UI inspection record missing base64 payload")]
+    MissingPayload,
+    #[error("decode UI inspection base64 payload: {0}")]
+    DecodePayload(#[source] base64::DecodeError),
+    #[error("{0}")]
+    DecodeCanvas(#[source] UiInspectionCodecError),
+}
 
 /// Route callback matching `EditorContext::invoke` and test dispatchers.
 pub type DebuggerRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, String>;
@@ -181,8 +198,11 @@ impl UiLiveDebuggerModel {
         self.rebuild_views();
     }
 
-    pub fn refresh(&mut self, routes: DebuggerRoutes<'_>) -> Result<(), String> {
-        let session_reply = routes(PLAY_INSPECTION_SESSION, json!({}))?;
+    pub fn refresh(&mut self, routes: DebuggerRoutes<'_>) -> Result<(), LiveDebuggerError> {
+        let session_reply = routes(PLAY_INSPECTION_SESSION, json!({})).map_err(|message| LiveDebuggerError::Route {
+            api: PLAY_INSPECTION_SESSION,
+            message,
+        })?;
         let current_session = session_reply.get("session").and_then(Value::as_str).map(str::to_owned);
         let Some(session_id) = current_session else {
             self.clear_session("Not playing — enter Play mode to inspect live UI");
@@ -212,7 +232,7 @@ impl UiLiveDebuggerModel {
             },
             include_hidden: self.include_hidden,
         };
-        let encoded_query = STANDARD.encode(encode_ui_query(&query).map_err(|error| error.to_string())?);
+        let encoded_query = STANDARD.encode(encode_ui_query(&query).map_err(LiveDebuggerError::EncodeQuery)?);
         let inspect_reply = routes(
             PLAY_INSPECT,
             json!({
@@ -220,7 +240,11 @@ impl UiLiveDebuggerModel {
                 "domain": UI_INSPECTION_DOMAIN,
                 "query": encoded_query,
             }),
-        )?;
+        )
+        .map_err(|message| LiveDebuggerError::Route {
+            api: PLAY_INSPECT,
+            message,
+        })?;
 
         if inspect_reply.get("status").and_then(Value::as_str) != Some("ok") {
             let reason = inspect_reply
@@ -244,17 +268,15 @@ impl UiLiveDebuggerModel {
         let records = inspect_reply
             .get("records")
             .and_then(Value::as_array)
-            .ok_or_else(|| "Play inspection response missing records array".to_string())?;
+            .ok_or(LiveDebuggerError::MissingRecords)?;
         let mut canvases = Vec::with_capacity(records.len());
         for record in records {
             let payload_b64 = record
                 .get("payload")
                 .and_then(Value::as_str)
-                .ok_or_else(|| "UI inspection record missing base64 payload".to_string())?;
-            let bytes = STANDARD
-                .decode(payload_b64)
-                .map_err(|err| format!("decode UI inspection base64 payload: {err}"))?;
-            canvases.push(decode_ui_canvas(&bytes).map_err(|error| error.to_string())?);
+                .ok_or(LiveDebuggerError::MissingPayload)?;
+            let bytes = STANDARD.decode(payload_b64).map_err(LiveDebuggerError::DecodePayload)?;
+            canvases.push(decode_ui_canvas(&bytes).map_err(LiveDebuggerError::DecodeCanvas)?);
         }
 
         self.frame = frame;

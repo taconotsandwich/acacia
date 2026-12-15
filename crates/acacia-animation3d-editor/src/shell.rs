@@ -39,7 +39,7 @@ impl ShellPanel for SkeletonPreview {
         event: &UiActionEvent,
         _bounds: [f32; 4],
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }

@@ -3,9 +3,11 @@ use std::sync::Arc;
 use crate::play::{PlayError, PlayInput, PlayInputMirror, PlayInputQuery, PlayInputState, PlaySessionState};
 use crate::session::EditorSession;
 
+use super::error::{PlayKeyError, SessionPlayError};
+
 /// The checks of the key names the editor sends a play session: each linked
 /// package that reads keys checks the names it knows.
-pub struct PlayKeyCheck(pub fn(&str) -> Result<(), String>);
+pub struct PlayKeyCheck(pub fn(&str) -> Result<(), PlayKeyError>);
 
 #[derive(Debug, Default)]
 pub(super) struct PlayInputView {
@@ -85,13 +87,14 @@ impl super::PlayDomain {
 }
 
 impl super::PlayDomain {
-    pub(super) fn set_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), String> {
+    pub(super) fn set_key_labels(&mut self, labels: Vec<(String, String)>) -> Result<(), SessionPlayError> {
         if self.key_labels.as_ref() != Some(&labels) {
             self.key_labels = Some(labels);
             self.key_labels_sent = false;
         }
         if self.session_state.is_active() {
-            self.send_key_labels().map_err(|error| error.to_string())?;
+            self.send_key_labels()
+                .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
         }
         Ok(())
     }
@@ -110,17 +113,17 @@ impl super::PlayDomain {
         Ok(())
     }
 
-    pub(super) fn input_state(&self) -> Result<PlayInputState, String> {
+    pub(super) fn input_state(&self) -> Result<PlayInputState, SessionPlayError> {
         let backend = self.backend()?;
         backend
             .input_state()
-            .map_err(|error| format!("Game view input state failed: {error}"))
+            .map_err(|error| SessionPlayError::InputStateFailed(Box::new(error)))
     }
 
-    pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), String> {
+    pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), SessionPlayError> {
         let backend = self.backend_mut()?;
         backend
             .send_input(input)
-            .map_err(|error| format!("Send input failed: {error}"))
+            .map_err(|error| SessionPlayError::SendInputFailed(Box::new(error)))
     }
 }
