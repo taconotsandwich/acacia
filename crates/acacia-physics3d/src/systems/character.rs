@@ -8,7 +8,7 @@ use acacia_physics_core::{
 use glam::{Quat, Vec3};
 
 use crate::components::{CharacterController3D, CharacterShape3D};
-use crate::queries::QueryShape3D;
+use crate::queries::{PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::PhysicsWorld3D;
 
 pub use acacia_physics_core::MAX_DEPENETRATION_PER_FRAME;
@@ -30,6 +30,16 @@ pub fn shape_to_query(shape: &CharacterShape3D) -> QueryShape3D {
 
 struct WorldQuery3D<'a>(&'a PhysicsWorld3D);
 
+impl WorldQuery3D<'_> {
+    fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQueryFilter3D {
+        PhysicsQueryFilter3D {
+            layer_mask: layers,
+            ignore_entity: ignore,
+            ..PhysicsQueryFilter3D::default()
+        }
+    }
+}
+
 impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
     fn depenetration(
         &self,
@@ -37,10 +47,15 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         position: Vec3,
         skin_width: f32,
         layers: u32,
-        _ignore: Option<Entity>,
+        ignore: Option<Entity>,
     ) -> Vec3 {
-        self.0
-            .depenetration(&shape_to_query(shape), position, Quat::IDENTITY, skin_width, layers)
+        self.0.depenetration(
+            &shape_to_query(shape),
+            position,
+            Quat::IDENTITY,
+            skin_width,
+            Self::make_query(layers, ignore),
+        )
     }
 
     fn shapecast(
@@ -50,10 +65,17 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         dir: Vec3,
         max_distance: f32,
         layers: u32,
-        _ignore: Option<Entity>,
+        ignore: Option<Entity>,
     ) -> Option<CharacterHit<Vec3>> {
         self.0
-            .shapecast(&shape_to_query(shape), origin, dir, max_distance, layers)
+            .shapecast(
+                &shape_to_query(shape),
+                origin,
+                Quat::IDENTITY,
+                dir,
+                max_distance,
+                Self::make_query(layers, ignore),
+            )
             .map(|hit| CharacterHit {
                 entity: hit.entity,
                 normal: hit.normal,

@@ -184,20 +184,9 @@ pub trait PhysicsBackend3D: Send + Sync {
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D>;
 
-    /// Cast a shape and return the first hit.
-    fn shapecast(
-        &self,
-        shape: &QueryShape3D,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D>;
-
-    /// Cast a shape with rotation and a full query filter and return the first
-    /// hit.
+    /// Cast a shape with rotation and a query filter and return the first hit.
     #[allow(clippy::too_many_arguments)]
-    fn shapecast_query(
+    fn shapecast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -214,7 +203,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
-        layer_mask: u32,
+        query: PhysicsQueryFilter3D,
     ) -> Vec3;
 
     /// All colliders overlapping a sphere, with a query filter.
@@ -239,8 +228,8 @@ pub trait PhysicsBackend3D: Send + Sync {
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D>;
 
-    /// All colliders containing a point.
-    fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D>;
+    /// All colliders containing a point, with a query filter.
+    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D>;
 
     /// Downcast handle for white-box tests that need the concrete backend.
     fn as_any(&self) -> &dyn Any;

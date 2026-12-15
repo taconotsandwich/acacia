@@ -254,17 +254,24 @@
     fn shapecast_hit_returns_entity() {
         let (world, entity) = make_query_world();
         let shape = QueryShape3D::Sphere { radius: 0.5 };
-        let hit = world.shapecast(&shape, Vec3::ZERO, Vec3::Z, 100.0, u32::MAX);
+        let hit = world.shapecast(
+            &shape,
+            Vec3::ZERO,
+            Quat::IDENTITY,
+            Vec3::Z,
+            100.0,
+            PhysicsQueryFilter3D::default(),
+        );
         assert!(hit.is_some(), "expected a shapecast hit");
         assert_eq!(hit.unwrap().entity, entity);
     }
 
     #[test]
-    fn shapecast_query_computes_hit_point_and_distance() {
+    fn shapecast_computes_hit_point_and_distance() {
         let (world, entity) = make_query_world();
         let shape = QueryShape3D::Sphere { radius: 0.5 };
         let hit = world
-            .shapecast_query(
+            .shapecast(
                 &shape,
                 Vec3::ZERO,
                 Quat::IDENTITY,
@@ -466,7 +473,7 @@
     #[test]
     fn point_inside_finds_body() {
         let (world, entity) = make_query_world();
-        let hits = world.point_inside(Vec3::new(0.0, 0.0, 10.0), u32::MAX);
+        let hits = world.point_inside(Vec3::new(0.0, 0.0, 10.0), PhysicsQueryFilter3D::default());
         assert!(!hits.is_empty(), "expected point-inside hit at body center");
         assert!(hits.iter().any(|h| h.entity == entity));
     }
@@ -474,9 +481,109 @@
     #[test]
     fn point_inside_misses_outside() {
         let (world, _) = make_query_world();
-        let hits = world.point_inside(Vec3::new(50.0, 50.0, 50.0), u32::MAX);
+        let hits = world.point_inside(Vec3::new(50.0, 50.0, 50.0), PhysicsQueryFilter3D::default());
         assert!(
             hits.is_empty(),
             "expected no hit for point far from any body"
         );
+    }
+
+    #[test]
+    fn point_inside_honors_trigger_mode_and_ignore_entity() {
+        let mut world = RapierBackend3D::new();
+        let sensor_entity = Entity::new(70, 1);
+        let solid_entity = Entity::new(71, 1);
+
+        let sensor_handle = world.insert_body(sensor_entity, RigidBodyBuilder::fixed().build());
+        let solid_handle = world.insert_body(solid_entity, RigidBodyBuilder::fixed().build());
+        world.insert_collider(
+            sensor_entity,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            sensor_handle,
+        );
+        world.insert_collider(
+            solid_entity,
+            ColliderBuilder::ball(1.0).build(),
+            solid_handle,
+        );
+        step_world(&mut world, 1);
+
+        let triggers = world.point_inside(
+            Vec3::ZERO,
+            PhysicsQueryFilter3D {
+                trigger_mode: QueryTriggerMode3D::Only,
+                ..PhysicsQueryFilter3D::default()
+            },
+        );
+        assert_eq!(triggers.len(), 1);
+        assert_eq!(triggers[0].entity, sensor_entity);
+
+        let solids = world.point_inside(
+            Vec3::ZERO,
+            PhysicsQueryFilter3D {
+                trigger_mode: QueryTriggerMode3D::Ignore,
+                ..PhysicsQueryFilter3D::default()
+            },
+        );
+        assert_eq!(solids.len(), 1);
+        assert_eq!(solids[0].entity, solid_entity);
+
+        let filtered = world.point_inside(
+            Vec3::ZERO,
+            PhysicsQueryFilter3D {
+                ignore_entity: Some(solid_entity),
+                ..PhysicsQueryFilter3D::default()
+            },
+        );
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].entity, sensor_entity);
+    }
+
+    #[test]
+    fn depenetration_honors_trigger_mode_and_ignore_entity() {
+        let mut world = RapierBackend3D::new();
+        let sensor_entity = Entity::new(72, 1);
+        let sensor_handle = world.insert_body(sensor_entity, RigidBodyBuilder::fixed().build());
+        world.insert_collider(
+            sensor_entity,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            sensor_handle,
+        );
+        step_world(&mut world, 1);
+
+        let shape = QueryShape3D::Sphere { radius: 0.5 };
+        let origin = Vec3::new(0.5, 0.0, 0.0);
+
+        let ignored_sensor = world.depenetration(
+            &shape,
+            origin,
+            Quat::IDENTITY,
+            0.01,
+            PhysicsQueryFilter3D {
+                trigger_mode: QueryTriggerMode3D::Ignore,
+                ..PhysicsQueryFilter3D::default()
+            },
+        );
+        assert_eq!(ignored_sensor, Vec3::ZERO);
+
+        let ignored_entity = world.depenetration(
+            &shape,
+            origin,
+            Quat::IDENTITY,
+            0.01,
+            PhysicsQueryFilter3D {
+                ignore_entity: Some(sensor_entity),
+                ..PhysicsQueryFilter3D::default()
+            },
+        );
+        assert_eq!(ignored_entity, Vec3::ZERO);
+
+        let collided = world.depenetration(
+            &shape,
+            origin,
+            Quat::IDENTITY,
+            0.01,
+            PhysicsQueryFilter3D::default(),
+        );
+        assert_ne!(collided, Vec3::ZERO);
     }

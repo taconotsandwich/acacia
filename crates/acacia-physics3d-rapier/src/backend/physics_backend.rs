@@ -380,18 +380,8 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec<PhysicsHit3D> {
         self.raycast_all(origin, direction, max_distance, query)
     }
-    fn shapecast(
-        &self,
-        shape: &QueryShape3D,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
-        self.shapecast(shape, origin, direction, max_distance, layer_mask)
-    }
     #[allow(clippy::too_many_arguments)]
-    fn shapecast_query(
+    fn shapecast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -400,7 +390,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast_query(shape, origin, rotation, direction, max_distance, query)
+        self.shapecast(shape, origin, rotation, direction, max_distance, query)
     }
     fn depenetration(
         &self,
@@ -408,9 +398,9 @@ impl PhysicsBackend3D for RapierBackend3D {
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
-        layer_mask: u32,
+        query: PhysicsQueryFilter3D,
     ) -> Vec3 {
-        self.depenetration(shape, origin, rotation, skin_width, layer_mask)
+        self.depenetration(shape, origin, rotation, skin_width, query)
     }
     fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         self.overlap_sphere(center, radius, query)
@@ -434,8 +424,8 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec<OverlapHit3D> {
         self.overlap_capsule(center, half_height, radius, rotation, query)
     }
-    fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.point_inside(point, layer_mask)
+    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        self.point_inside(point, query)
     }
     fn as_any(&self) -> &dyn Any {
         self

@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_physics_core::CollisionFlags;
+use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
 use acacia_physics3d::{CharacterController3D, CharacterShape3D, PhysicsWorld3D};
 use glam::{Quat, Vec3};
@@ -314,15 +315,16 @@ fn depenetration_push_scales_with_depth_and_skips_rest() {
     let rest_y = half.y; // bottom face on the floor at y = 0.
 
     // Resting flush (separation within skin): no push.
-    let rest_push = world.depenetration(&qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, u32::MAX);
+    let all = PhysicsQueryFilter3D::default();
+    let rest_push = world.depenetration(&qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, all);
     assert_eq!(rest_push, Vec3::ZERO, "resting contact must not be pushed");
 
     // A real overlap pushes up, and a deeper overlap pushes further.
     let shallow = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, u32::MAX)
+        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, all)
         .y;
     let deeper = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, u32::MAX)
+        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, all)
         .y;
     assert!(shallow > 0.0, "overlap should push up, got {shallow}");
     assert!(
@@ -344,7 +346,14 @@ fn downcast_onto_floor_normal_points_up() {
     // Resting above the floor: a clean (non-penetrating) downward cast.
     let start = Vec3::new(0.0, 0.8 + 0.5, 0.0);
     let hit = world
-        .shapecast(&qs, start, -Vec3::Y, 2.0, controller.layers)
+        .shapecast(
+            &qs,
+            start,
+            Quat::IDENTITY,
+            -Vec3::Y,
+            2.0,
+            PhysicsQueryFilter3D::from_layer_mask(controller.layers),
+        )
         .expect("down-cast should hit the floor");
     assert!(
         hit.normal.dot(Vec3::Y) > 0.7,

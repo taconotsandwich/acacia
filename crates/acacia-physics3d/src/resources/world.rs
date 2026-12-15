@@ -281,23 +281,9 @@ impl PhysicsWorld3D {
         self.backend.raycast_all(origin, direction, max_distance, query)
     }
 
-    /// Cast a shape and return the first hit.
-    pub fn shapecast(
-        &self,
-        shape: &QueryShape3D,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
-        self.backend
-            .shapecast(shape, origin, direction, max_distance, layer_mask)
-    }
-
-    /// Cast a shape with rotation and a full query filter and return the first
-    /// hit.
+    /// Cast a shape with rotation and a query filter and return the first hit.
     #[allow(clippy::too_many_arguments)]
-    pub fn shapecast_query(
+    pub fn shapecast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -307,7 +293,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.backend
-            .shapecast_query(shape, origin, rotation, direction, max_distance, query)
+            .shapecast(shape, origin, rotation, direction, max_distance, query)
     }
 
     /// Compute the minimal translation that pushes a query shape out of any
@@ -318,10 +304,9 @@ impl PhysicsWorld3D {
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
-        layer_mask: u32,
+        query: PhysicsQueryFilter3D,
     ) -> Vec3 {
-        self.backend
-            .depenetration(shape, origin, rotation, skin_width, layer_mask)
+        self.backend.depenetration(shape, origin, rotation, skin_width, query)
     }
 
     /// Find all colliders overlapping a sphere, with a query filter.
@@ -353,9 +338,9 @@ impl PhysicsWorld3D {
             .overlap_capsule(center, half_height, radius, rotation, query)
     }
 
-    /// Find all colliders containing a point.
-    pub fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.backend.point_inside(point, layer_mask)
+    /// Find all colliders containing a point, with a query filter.
+    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        self.backend.point_inside(point, query)
     }
 
     /// Compute the effective friction and restitution for a contact pair between

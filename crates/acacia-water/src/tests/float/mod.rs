@@ -159,10 +159,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
             Vec::new()
         }
-        fn shapecast(&self, _: &QueryShape3D, _: Vec3, _: Vec3, _: f32, _: u32) -> Option<PhysicsHit3D> {
-            None
-        }
-        fn shapecast_query(
+        fn shapecast(
             &self,
             _: &QueryShape3D,
             _: Vec3,
@@ -173,7 +170,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         ) -> Option<PhysicsHit3D> {
             None
         }
-        fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: u32) -> Vec3 {
+        fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
             Vec3::ZERO
         }
         fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
@@ -185,7 +182,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
             Vec::new()
         }
-        fn point_inside(&self, _: Vec3, _: u32) -> Vec<OverlapHit3D> {
+        fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
             Vec::new()
         }
         fn as_any(&self) -> &dyn Any {
