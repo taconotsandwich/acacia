@@ -6,13 +6,16 @@
 //! - `naming-policy check`
 //! - `naming-policy rust-public-api --write`
 //! - `naming-policy rust-public-api --check`
+//! - `naming-policy script-seed [--output <path>] [--rust-api <path>]`
 
 #![forbid(unsafe_code)]
 
 use std::env;
+use std::fs;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-use acacia_dev_policy::naming_policy::{self, rust_public_api};
+use acacia_dev_policy::naming_policy::{self, rust_public_api, script_seed};
 use acacia_dev_support::workspace_root;
 
 fn main() -> ExitCode {
@@ -35,9 +38,10 @@ fn main() -> ExitCode {
             run_report(&root, true, verbose)
         }
         Some("rust-public-api") => run_public_api(&root, &args[1..]),
+        Some("script-seed") => run_script_seed(&root, &args[1..]),
         _ => {
             eprintln!(
-                "usage: naming-policy <report [--verbose] | check [--verbose] | rust-public-api <--write|--check>>"
+                "usage: naming-policy <report [--verbose] | check [--verbose] | rust-public-api <--write|--check> | script-seed [--output <path>] [--rust-api <path>]>"
             );
             ExitCode::from(2)
         }
@@ -102,4 +106,63 @@ fn run_public_api(root: &std::path::Path, args: &[String]) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn run_script_seed(root: &std::path::Path, args: &[String]) -> ExitCode {
+    let mut output_path: Option<PathBuf> = None;
+    let mut rust_api_path: Option<PathBuf> = None;
+    let mut idx = 0;
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--output" | "-o" => {
+                let Some(value) = args.get(idx + 1) else {
+                    eprintln!("naming-policy script-seed: --output requires a path");
+                    return ExitCode::from(2);
+                };
+                output_path = Some(PathBuf::from(value));
+                idx += 2;
+            }
+            "--rust-api" => {
+                let Some(value) = args.get(idx + 1) else {
+                    eprintln!("naming-policy script-seed: --rust-api requires a path");
+                    return ExitCode::from(2);
+                };
+                rust_api_path = Some(PathBuf::from(value));
+                idx += 2;
+            }
+            other => {
+                eprintln!("naming-policy script-seed: unknown argument `{other}`");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let rows = match script_seed::collect_script_seed(root, rust_api_path.as_deref()) {
+        Ok(rows) => rows,
+        Err(error) => {
+            eprintln!("naming-policy script-seed: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let rendered = script_seed::render_seed_tsv(&rows);
+    if let Some(path) = output_path {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(error) = fs::create_dir_all(parent)
+        {
+            eprintln!("naming-policy script-seed: create {}: {error}", parent.display());
+            return ExitCode::FAILURE;
+        }
+        if let Err(error) = fs::write(&path, &rendered) {
+            eprintln!("naming-policy script-seed: write {}: {error}", path.display());
+            return ExitCode::FAILURE;
+        }
+        println!("wrote {} seed entries to {}", rows.len(), path.display());
+        for (crate_name, count) in script_seed::counts_by_crate(&rows) {
+            println!("  {count:>4}  {crate_name}");
+        }
+    } else {
+        print!("{rendered}");
+    }
+    ExitCode::SUCCESS
 }

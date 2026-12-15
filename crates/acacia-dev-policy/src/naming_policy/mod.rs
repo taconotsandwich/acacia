@@ -11,6 +11,8 @@ pub mod derive_attributes;
 pub mod dimension_names;
 pub mod rust_public_api;
 pub mod script_crates;
+pub mod script_module;
+pub mod script_seed;
 pub mod vague_error_variant;
 
 #[cfg(test)]

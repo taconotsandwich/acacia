@@ -1,8 +1,17 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::c_abi::{DescriptorSymbol, check_symbols, parse_descriptor_symbols};
 use super::deprecated;
-use super::derive_attributes::{extract_attributes_from_source, extract_pub_structs_from_source};
+use super::derive_attributes::{
+    DeriveAttributeCatalog, extract_attributes_from_source, extract_pub_structs_from_source,
+};
 use super::dimension_names::{check_crate_name_list, check_module_names_in_source, has_separated_dimension};
-use super::rust_public_api::{parse_public_api_output, parse_public_api_output_with_structs};
+use super::rust_public_api::{
+    parse_public_api_output, parse_public_api_output_with_structs, parse_script_api_output_with_structs,
+};
+use super::script_crates::target_assembly_for_crate;
+use super::script_module::inspect_script_module_source;
+use super::script_seed::{SeedRow, parse_seed_diagnostics};
 use super::vague_error_variant;
 
 #[test]
@@ -327,5 +336,145 @@ pub const acacia_physics3d::MAX_HITS: usize
         entries
             .iter()
             .any(|e| { e.kind == "const" && e.member_name == "MAX_HITS" && e.detail == "mods=physics3d" })
+    );
+}
+
+#[test]
+fn script_module_discovery_enforces_no_globs_and_collects_explicit_exports() {
+    let valid_src = r#"
+pub struct RaycastHit2D;
+pub fn raycast() {}
+
+pub mod script {
+    pub use crate::{RaycastHit2D, raycast};
+    pub use crate::internal::OldName as NewName;
+}
+"#;
+    let exports = inspect_script_module_source("acacia-physics2d", valid_src)
+        .expect("valid script module parses")
+        .expect("script module is present");
+    assert!(exports.contains("RaycastHit2D"));
+    assert!(exports.contains("raycast"));
+    assert!(exports.contains("NewName"));
+
+    let private_mod_src = r#"
+mod script {
+    pub use crate::RaycastHit2D;
+}
+"#;
+    assert_eq!(
+        inspect_script_module_source("acacia-physics2d", private_mod_src).expect("private mod parses"),
+        None
+    );
+
+    let glob_src = r#"
+pub mod script {
+    pub use crate::*;
+}
+"#;
+    let err = inspect_script_module_source("acacia-physics2d", glob_src).unwrap_err();
+    assert!(err.contains("glob"), "expected glob error, got: {err}");
+}
+
+#[test]
+fn script_api_parser_includes_exported_types_members_and_attributes_only() {
+    let api_sample = r#"
+pub mod acacia_physics2d::script
+pub struct acacia_physics2d::ExportedHit
+pub struct acacia_physics2d::script::ExportedHit
+pub acacia_physics2d::ExportedHit::distance: f32
+impl acacia_physics2d::ExportedHit
+pub fn acacia_physics2d::ExportedHit::is_valid(&self) -> bool
+pub struct acacia_physics2d::InternalPlugin
+impl acacia_physics2d::InternalPlugin
+pub fn acacia_physics2d::InternalPlugin::build(&self)
+pub fn acacia_physics2d::raycast(f32) -> core::option::Option<bool>
+pub fn acacia_physics2d::script::raycast(f32) -> core::option::Option<bool>
+pub fn acacia_physics2d::internal_system()
+pub const acacia_physics2d::MAX_HITS: usize
+pub const acacia_physics2d::script::MAX_HITS: usize
+pub const acacia_physics2d::INTERNAL_LIMIT: usize
+pub use acacia_physics2d::script::script
+"#;
+    let mut attr_catalog = DeriveAttributeCatalog::default();
+    attr_catalog.proc_macro_attrs.insert("script".to_owned());
+    let script_exports = BTreeSet::from(["ExportedHit".to_owned(), "raycast".to_owned(), "MAX_HITS".to_owned()]);
+
+    let entries = parse_script_api_output_with_structs(
+        "acacia-physics2d",
+        target_assembly_for_crate("acacia-physics2d"),
+        api_sample,
+        &BTreeMap::new(),
+        &script_exports,
+        &attr_catalog,
+    );
+
+    assert!(entries.iter().all(|e| e.is_script_api));
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.kind == "struct" && e.type_name == "ExportedHit")
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.kind == "field" && e.type_name == "ExportedHit" && e.member_name == "distance")
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.kind == "method" && e.type_name == "ExportedHit" && e.member_name == "is_valid")
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| { e.kind == "fn" && e.member_name == "raycast" && e.detail == "mods=physics2d|fallible" })
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| { e.kind == "const" && e.member_name == "MAX_HITS" && e.detail == "mods=physics2d" })
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.kind == "attribute" && e.member_name == "script")
+    );
+
+    assert!(!entries.iter().any(|e| e.type_name == "InternalPlugin"));
+    assert!(!entries.iter().any(|e| e.member_name == "internal_system"));
+    assert!(!entries.iter().any(|e| e.member_name == "INTERNAL_LIMIT"));
+
+    assert_eq!(target_assembly_for_crate("acacia-editor-rs"), "Acacia.Editor");
+    assert_eq!(target_assembly_for_crate("acacia-test"), "Acacia.Testing");
+    assert_eq!(target_assembly_for_crate("acacia-physics2d"), "Acacia.Engine");
+}
+
+#[test]
+fn script_seed_parses_acaapi009_diagnostics() {
+    let sample = concat!(
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tfn\traycast\tPhysics2D.TryRaycast [/repo/Acacia.Engine.csproj]\n",
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
+    );
+    let rows = parse_seed_diagnostics(sample);
+    assert_eq!(
+        rows,
+        vec![
+            SeedRow {
+                crate_name: "acacia-physics2d".to_owned(),
+                target_assembly: "Acacia.Engine".to_owned(),
+                rust_kind: "fn".to_owned(),
+                rust_name: "raycast".to_owned(),
+                cs_twin: "Physics2D.TryRaycast".to_owned(),
+            },
+            SeedRow {
+                crate_name: "acacia-physics2d".to_owned(),
+                target_assembly: "Acacia.Engine".to_owned(),
+                rust_kind: "struct".to_owned(),
+                rust_name: "ContactPoint2D".to_owned(),
+                cs_twin: "ContactPoint2D".to_owned(),
+            },
+        ]
     );
 }

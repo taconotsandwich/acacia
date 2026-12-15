@@ -39,7 +39,37 @@ const SCRIPT_RS_ENGINE_ATTRS: &[&str] = &[
     "serializable",
 ];
 
-/// Collect all script attribute entries across the script derive crates.
+/// Workspace catalog of `#[proc_macro_attribute]` functions and
+/// `#[proc_macro_derive(Derive, attributes(...))]` helper attributes.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeriveAttributeCatalog {
+    /// Names of `#[proc_macro_attribute]` functions (including `editor_hook!`).
+    pub proc_macro_attrs: BTreeSet<String>,
+    /// Maps a derive macro name (e.g. `NetMessage`) to its `attributes(...)` helpers.
+    pub derive_helpers_by_macro: BTreeMap<String, Vec<String>>,
+    /// All derive helper attribute names across workspace derive crates.
+    pub all_derive_helpers: BTreeSet<String>,
+}
+
+/// Collect the workspace catalog of proc-macro attributes and derive helpers.
+pub fn collect_attribute_catalog(root: &Path) -> Result<DeriveAttributeCatalog, String> {
+    let mut catalog = DeriveAttributeCatalog::default();
+    for &(crate_name, _) in SCRIPT_DERIVE_CRATES {
+        let lib_path = root.join("crates").join(crate_name).join("src/lib.rs");
+        let Ok(source) = fs::read_to_string(&lib_path) else {
+            continue;
+        };
+        let Ok(parsed) = syn::parse_file(&source) else {
+            continue;
+        };
+        let mut visitor = CatalogAttrVisitor { catalog: &mut catalog };
+        visitor.visit_file(&parsed);
+    }
+    Ok(catalog)
+}
+
+/// Collect all script attribute entries across the script derive crates (used
+/// by seed generation across the full workspace API).
 pub fn collect_workspace_attributes(root: &Path) -> Result<Vec<RustApiEntry>, String> {
     let mut entries = BTreeSet::new();
     for &(crate_name, default_target) in SCRIPT_DERIVE_CRATES {
@@ -61,6 +91,7 @@ pub fn collect_workspace_attributes(root: &Path) -> Result<Vec<RustApiEntry>, St
                 type_name: String::new(),
                 member_name: name,
                 detail,
+                is_script_api: true,
             });
         }
     }
@@ -110,10 +141,11 @@ impl<'ast> Visit<'ast> for DeriveAttrVisitor {
     }
 }
 
-fn parse_derive_helper_attrs(attr: &Attribute) -> Vec<String> {
+fn parse_derive_name_and_helpers(attr: &Attribute) -> (Option<String>, Vec<String>) {
+    let mut derive_name = None;
     let mut helpers = Vec::new();
     let Meta::List(list) = &attr.meta else {
-        return helpers;
+        return (derive_name, helpers);
     };
     let _ = list.parse_nested_meta(|meta| {
         if meta.path.is_ident("attributes") {
@@ -123,10 +155,56 @@ fn parse_derive_helper_attrs(attr: &Attribute) -> Vec<String> {
             for ident in idents {
                 helpers.push(ident.to_string());
             }
+        } else if derive_name.is_none()
+            && let Some(ident) = meta.path.get_ident()
+        {
+            derive_name = Some(ident.to_string());
         }
         Ok(())
     });
-    helpers
+    (derive_name, helpers)
+}
+
+fn parse_derive_helper_attrs(attr: &Attribute) -> Vec<String> {
+    parse_derive_name_and_helpers(attr).1
+}
+
+struct CatalogAttrVisitor<'a> {
+    catalog: &'a mut DeriveAttributeCatalog,
+}
+
+impl<'ast> Visit<'ast> for CatalogAttrVisitor<'_> {
+    fn visit_item_fn(&mut self, item: &'ast ItemFn) {
+        for attr in &item.attrs {
+            if attr.path().is_ident("proc_macro_attribute") {
+                self.catalog.proc_macro_attrs.insert(item.sig.ident.to_string());
+            } else if attr.path().is_ident("proc_macro_derive") {
+                let (derive_name, helpers) = parse_derive_name_and_helpers(attr);
+                for helper in &helpers {
+                    self.catalog.all_derive_helpers.insert(helper.clone());
+                }
+                if let Some(name) = derive_name
+                    && !helpers.is_empty()
+                {
+                    self.catalog
+                        .derive_helpers_by_macro
+                        .entry(name)
+                        .or_default()
+                        .extend(helpers);
+                }
+            }
+        }
+        visit::visit_item_fn(self, item);
+    }
+
+    fn visit_item_macro(&mut self, item: &'ast ItemMacro) {
+        if item.mac.path.is_ident("editor_hook")
+            && let Some(ident) = parse_editor_hook_ident(&item.mac)
+        {
+            self.catalog.proc_macro_attrs.insert(ident);
+        }
+        visit::visit_item_macro(self, item);
+    }
 }
 
 fn parse_editor_hook_ident(mac: &syn::Macro) -> Option<String> {

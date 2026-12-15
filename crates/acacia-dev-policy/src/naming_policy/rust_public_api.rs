@@ -6,8 +6,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use super::derive_attributes;
-use super::script_crates::{SCRIPT_FACING_CRATES, ScriptFacingCrate};
+use super::derive_attributes::{self, DeriveAttributeCatalog};
+use super::script_crates::{features_for_crate, target_assembly_for_crate};
+use super::script_module;
 
 /// Checked-in Rust public API list consumed by `Acacia.Analyzers`.
 pub const RUST_PUBLIC_API_PATH: &str = ".config/rust-public-api.tsv";
@@ -21,13 +22,15 @@ pub struct RustApiEntry {
     pub type_name: String,
     pub member_name: String,
     pub detail: String,
+    pub is_script_api: bool,
 }
 
 impl RustApiEntry {
     pub fn to_tsv_line(&self) -> String {
+        let script_col = if self.is_script_api { "script" } else { "" };
         format!(
-            "{}\t{}\t{}\t{}\t{}\t{}",
-            self.crate_name, self.target_assembly, self.kind, self.type_name, self.member_name, self.detail
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            self.crate_name, self.target_assembly, self.kind, self.type_name, self.member_name, self.detail, script_col
         )
     }
 }
@@ -81,20 +84,56 @@ pub fn verify_tool_pin(pins: &PublicApiPins) -> Result<(), String> {
     Ok(())
 }
 
-/// Run `cargo-public-api` over all script-facing crates and render the full
-/// `.config/rust-public-api.tsv` document.
+/// Run `cargo-public-api` over every workspace crate that declares
+/// `pub mod script` and render the `.config/rust-public-api.tsv` document.
+///
+/// Crates without a `pub mod script` contribute nothing.
 pub fn generate_tsv(root: &Path) -> Result<String, String> {
+    let pins = read_pins(root)?;
+    verify_tool_pin(&pins)?;
+
+    let script_crates = script_module::discover_script_crates(root)?;
+    let attr_catalog = derive_attributes::collect_attribute_catalog(root)?;
+    let target_dir = root.join("target/acacia-dev/public-api");
+    let mut entries = BTreeSet::new();
+
+    for info in &script_crates {
+        let target_assembly = target_assembly_for_crate(&info.package);
+        let features = features_for_crate(&info.package);
+        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, &info.package, features)?;
+        let pub_structs = derive_attributes::collect_pub_struct_field_order(root, &info.package)?;
+        for entry in parse_script_api_output_with_structs(
+            &info.package,
+            target_assembly,
+            &raw,
+            &pub_structs,
+            &info.exported_names,
+            &attr_catalog,
+        ) {
+            entries.insert(entry);
+        }
+    }
+
+    Ok(render_tsv(&pins, &entries))
+}
+
+/// Run `cargo-public-api` over `packages` treating all public items as script
+/// candidates (used by the `script-seed` report mode).
+pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<String, String> {
     let pins = read_pins(root)?;
     verify_tool_pin(&pins)?;
 
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
 
-    for spec in SCRIPT_FACING_CRATES {
-        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, spec)?;
-        let pub_structs = derive_attributes::collect_pub_struct_field_order(root, spec.package)?;
-        for entry in parse_public_api_output_with_structs(spec.package, spec.target_assembly, &raw, &pub_structs) {
-            entries.insert(entry);
+    for &package in packages {
+        let target_assembly = target_assembly_for_crate(package);
+        let features = features_for_crate(package);
+        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, package, features)?;
+        let pub_structs = derive_attributes::collect_pub_struct_field_order(root, package)?;
+        for mut item in parse_public_api_output_with_structs(package, target_assembly, &raw, &pub_structs) {
+            item.is_script_api = true;
+            entries.insert(item);
         }
     }
 
@@ -113,7 +152,7 @@ pub fn render_tsv(pins: &PublicApiPins, entries: &BTreeSet<RustApiEntry>) -> Str
         "# Tool: cargo-public-api {} on {}\n",
         pins.cargo_public_api, pins.miri_toolchain
     ));
-    out.push_str("# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\n");
+    out.push_str("# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript\n");
     for entry in entries {
         out.push_str(&entry.to_tsv_line());
         out.push('\n');
@@ -162,28 +201,89 @@ fn run_cargo_public_api(
     root: &Path,
     target_dir: &Path,
     toolchain: &str,
-    spec: &ScriptFacingCrate,
+    package: &str,
+    features: &str,
 ) -> Result<String, String> {
     let mut cmd = Command::new("cargo-public-api");
     cmd.current_dir(root)
         .env("RUSTUP_TOOLCHAIN", toolchain)
         .env("CARGO_TARGET_DIR", target_dir)
-        .args(["-sss", "--color=never", "-p", spec.package]);
-    if !spec.features.is_empty() {
-        cmd.args(["--features", spec.features]);
+        .args(["-sss", "--color=never", "-p", package]);
+    if !features.is_empty() {
+        cmd.args(["--features", features]);
     }
     let output = cmd
         .output()
-        .map_err(|error| format!("run cargo-public-api for {}: {error}", spec.package))?;
+        .map_err(|error| format!("run cargo-public-api for {package}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "cargo-public-api -p {} failed ({}):\n{}",
-            spec.package,
+            "cargo-public-api -p {package} failed ({}):\n{}",
             output.status,
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    String::from_utf8(output.stdout).map_err(|error| format!("non-UTF-8 output for {}: {error}", spec.package))
+    String::from_utf8(output.stdout).map_err(|error| format!("non-UTF-8 output for {package}: {error}"))
+}
+
+/// Parse `cargo-public-api -sss --color=never` output for a single crate and
+/// return only items on the crate's script API (exported via `pub mod script`,
+/// directly or as a member of an exported type, plus any proc-macro or derive
+/// helper attributes exported through `pub mod script`).
+pub fn parse_script_api_output_with_structs(
+    crate_name: &str,
+    target_assembly: &str,
+    text: &str,
+    pub_structs: &BTreeMap<String, Vec<String>>,
+    script_exports: &BTreeSet<String>,
+    attr_catalog: &DeriveAttributeCatalog,
+) -> Vec<RustApiEntry> {
+    let mut entries: BTreeSet<RustApiEntry> =
+        parse_public_api_output_with_structs(crate_name, target_assembly, text, pub_structs)
+            .into_iter()
+            .filter(|item| item.is_script_api)
+            .collect();
+
+    let mut exported_names = script_exports.clone();
+    for raw_line in text.lines() {
+        let line = strip_leading_attrs(raw_line.trim());
+        if let Some(rest) = line.strip_prefix("pub use ") {
+            let path = rest.split(';').next().unwrap_or(rest).trim();
+            if is_script_module_path(path)
+                && let Some(ident) = last_ident(path)
+            {
+                exported_names.insert(ident);
+            }
+        }
+    }
+
+    for name in &exported_names {
+        if attr_catalog.proc_macro_attrs.contains(name) {
+            entries.insert(RustApiEntry {
+                crate_name: crate_name.to_owned(),
+                target_assembly: target_assembly.to_owned(),
+                kind: "attribute".to_owned(),
+                type_name: String::new(),
+                member_name: name.clone(),
+                detail: "proc_macro_attribute".to_owned(),
+                is_script_api: true,
+            });
+        }
+        if let Some(helpers) = attr_catalog.derive_helpers_by_macro.get(name) {
+            for helper in helpers {
+                entries.insert(RustApiEntry {
+                    crate_name: crate_name.to_owned(),
+                    target_assembly: target_assembly.to_owned(),
+                    kind: "attribute".to_owned(),
+                    type_name: String::new(),
+                    member_name: helper.clone(),
+                    detail: "derive_helper".to_owned(),
+                    is_script_api: true,
+                });
+            }
+        }
+    }
+
+    entries.into_iter().collect()
 }
 
 /// Parse `cargo-public-api -sss --color=never` output for a single crate into
@@ -215,6 +315,11 @@ pub fn parse_public_api_output_with_structs(
     let mut data_variants: BTreeSet<(String, String)> = BTreeSet::new();
     let mut free_fn_mods: BTreeMap<String, (BTreeSet<String>, bool)> = BTreeMap::new();
     let mut free_const_mods: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut script_types: BTreeSet<String> = BTreeSet::new();
+    let mut script_free_fns: BTreeSet<String> = BTreeSet::new();
+    let mut script_free_consts: BTreeSet<String> = BTreeSet::new();
+    let mut script_statics: BTreeSet<String> = BTreeSet::new();
+    let mut script_macros: BTreeSet<String> = BTreeSet::new();
     let mut in_trait_impl = false;
     let mut in_inherent_impl = false;
     let mut in_trait_def = false;
@@ -255,6 +360,9 @@ pub fn parse_public_api_output_with_structs(
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
             {
+                if is_script_decl_path(rest) {
+                    script_types.insert(type_name.clone());
+                }
                 let detail = pub_structs
                     .get(&type_name)
                     .filter(|fields| !fields.is_empty())
@@ -271,6 +379,9 @@ pub fn parse_public_api_output_with_structs(
             in_trait_def = false;
             if let Some(type_name) = last_type_ident(rest) {
                 if !is_excluded_type(&type_name) {
+                    if is_script_decl_path(rest) {
+                        script_types.insert(type_name.clone());
+                    }
                     enum_types.insert(type_name.clone());
                     current_enum = Some(type_name);
                 } else {
@@ -291,6 +402,9 @@ pub fn parse_public_api_output_with_structs(
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
             {
+                if is_script_decl_path(rest) {
+                    script_types.insert(type_name.clone());
+                }
                 raw_entries.push(entry(crate_name, target_assembly, "trait", &type_name, "", ""));
             }
             continue;
@@ -304,6 +418,9 @@ pub fn parse_public_api_output_with_structs(
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
             {
+                if is_script_decl_path(rest) {
+                    script_types.insert(type_name.clone());
+                }
                 raw_entries.push(entry(crate_name, target_assembly, "union", &type_name, "", ""));
             }
             continue;
@@ -319,6 +436,9 @@ pub fn parse_public_api_output_with_structs(
                 && let Some(type_name) = last_type_ident(path_part)
                 && !is_excluded_type(&type_name)
             {
+                if is_script_module_path(path_part) {
+                    script_types.insert(type_name.clone());
+                }
                 raw_entries.push(entry(crate_name, target_assembly, "type_alias", &type_name, "", ""));
             }
             continue;
@@ -351,6 +471,9 @@ pub fn parse_public_api_output_with_structs(
                     raw_entries.push(entry(crate_name, target_assembly, "method", &owner, &member, &detail));
                 }
             } else if let Some(fn_name) = last_ident(path_part) {
+                if is_script_module_path(path_part) {
+                    script_free_fns.insert(fn_name.clone());
+                }
                 let slot = free_fn_mods.entry(fn_name).or_default();
                 if let Some(home) = free_item_module_home(path_part) {
                     slot.0.insert(home);
@@ -373,6 +496,9 @@ pub fn parse_public_api_output_with_structs(
                     raw_entries.push(entry(crate_name, target_assembly, "const", &owner, &member, ""));
                 }
             } else if let Some(const_name) = last_ident(path_part) {
+                if is_script_module_path(path_part) {
+                    script_free_consts.insert(const_name.clone());
+                }
                 let slot = free_const_mods.entry(const_name).or_default();
                 if let Some(home) = free_item_module_home(path_part) {
                     slot.insert(home);
@@ -389,6 +515,9 @@ pub fn parse_public_api_output_with_structs(
             let end = find_single_colon(rest).unwrap_or(rest.len());
             let path_part = rest[..end].trim();
             if let Some(static_name) = last_ident(path_part) {
+                if is_script_module_path(path_part) {
+                    script_statics.insert(static_name.clone());
+                }
                 raw_entries.push(entry(crate_name, target_assembly, "static", "", &static_name, ""));
             }
             continue;
@@ -400,6 +529,9 @@ pub fn parse_public_api_output_with_structs(
             current_enum = None;
             let path_part = rest.split('!').next().unwrap_or(rest).trim();
             if let Some(macro_name) = last_ident(path_part) {
+                if is_script_module_path(path_part) {
+                    script_macros.insert(macro_name.clone());
+                }
                 raw_entries.push(entry(crate_name, target_assembly, "macro", "", &macro_name, ""));
             }
             continue;
@@ -516,10 +648,30 @@ pub fn parse_public_api_output_with_structs(
         }
     }
 
+    // Tag each entry with whether it belongs to the crate's `pub mod script`
+    // surface (directly exported, or a member of an exported type).
+    for item in &mut raw_entries {
+        if !item.type_name.is_empty() {
+            let owner = item.type_name.split("::").next().unwrap_or(&item.type_name);
+            item.is_script_api = script_types.contains(owner);
+        } else {
+            item.is_script_api = match item.kind.as_str() {
+                "fn" => script_free_fns.contains(&item.member_name),
+                "const" => script_free_consts.contains(&item.member_name),
+                "static" => script_statics.contains(&item.member_name),
+                "macro" => script_macros.contains(&item.member_name),
+                "attribute" => true,
+                _ => false,
+            };
+        }
+    }
+
     let mut deduped: BTreeSet<RustApiEntry> = raw_entries.into_iter().collect();
     // Drop `enum` if same type was also seen as `data_enum` via another path.
     for data_enum in &data_enums {
-        deduped.remove(&entry(crate_name, target_assembly, "enum", data_enum, "", ""));
+        let mut key = entry(crate_name, target_assembly, "enum", data_enum, "", "");
+        key.is_script_api = script_types.contains(data_enum);
+        deduped.remove(&key);
     }
     deduped.into_iter().collect()
 }
@@ -539,7 +691,24 @@ fn entry(
         type_name: type_name.to_owned(),
         member_name: member_name.to_owned(),
         detail: detail.to_owned(),
+        is_script_api: false,
     }
+}
+
+/// Returns true when a `cargo-public-api` path is exported through `<crate>::script::...`.
+fn is_script_module_path(path: &str) -> bool {
+    let segs = split_path_segments(path);
+    segs.len() >= 3 && strip_generics(segs[1]) == "script"
+}
+
+fn is_script_decl_path(rest: &str) -> bool {
+    let end = find_single_colon(rest).unwrap_or(rest.len());
+    let head = rest[..end]
+        .split(['=', '{', ';', ' ', '('])
+        .next()
+        .unwrap_or(rest)
+        .trim();
+    is_script_module_path(head)
 }
 
 fn is_excluded_type(name: &str) -> bool {
@@ -653,13 +822,14 @@ fn returns_option_or_result(fn_rest: &str) -> bool {
 }
 
 /// Returns the enclosing module name for a free function or constant path, or
-/// the crate domain (with `acacia_` stripped) when exported at the crate root.
+/// the crate domain (with `acacia_` stripped) when exported at the crate root
+/// or directly inside `pub mod script`.
 fn free_item_module_home(path: &str) -> Option<String> {
     let segs = split_path_segments(path);
     if segs.len() < 2 {
         return None;
     }
-    let home = if segs.len() == 2 {
+    let home = if segs.len() == 2 || (segs.len() == 3 && strip_generics(segs[1]) == "script") {
         let crate_seg = strip_generics(segs[0]);
         crate_seg.strip_prefix("acacia_").unwrap_or(crate_seg)
     } else {
