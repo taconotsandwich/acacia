@@ -239,18 +239,25 @@ fn duplicate_filters_and_a_second_testname_fail_closed() {
     for (args, expected) in [
         (
             &["test", "-p", "fixture", "--", "same", "other", "same"][..],
-            "libtest command duplicates positional filter `same`",
+            CargoSelectionError::DuplicatePositionalFilter {
+                filter: "same".to_owned(),
+            },
         ),
         (
             &["test", "-p", "fixture", "same", "--", "same"],
-            "libtest command duplicates positional filter `same`",
+            CargoSelectionError::DuplicatePositionalFilter {
+                filter: "same".to_owned(),
+            },
         ),
         (
             &["test", "-p", "fixture", "first", "second"],
-            "libtest command contains multiple positional filters `first` and `second`",
+            CargoSelectionError::MultiplePositionalFilters {
+                first: "first".to_owned(),
+                second: "second".to_owned(),
+            },
         ),
     ] {
-        assert_eq!(command_selection(args).unwrap_err().to_string(), expected, "{args:?}");
+        assert_eq!(command_selection(args).unwrap_err(), expected, "{args:?}");
     }
 }
 

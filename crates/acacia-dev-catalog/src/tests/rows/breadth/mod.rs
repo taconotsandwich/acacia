@@ -1,5 +1,6 @@
 use super::*;
 use crate::cargo_inventory::InventoryTarget;
+use crate::rows::RowsError;
 
 mod defaults;
 
@@ -233,22 +234,33 @@ fn policy_validation_rejects_stale_packages_and_features() {
     let breadth = packages(&["acacia-alpha"]);
     let stale_package =
         policy::parse(policy_fixture("default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n")).unwrap();
+    let error = generate_rows(&inventory, &stale_package, &breadth).unwrap_err();
     assert!(
-        generate_rows(&inventory, &stale_package, &breadth)
-            .unwrap_err()
-            .to_string()
-            .contains("absent from Cargo metadata")
+        matches!(
+            &error,
+            RowsError::BreadthPolicy(BreadthPolicyError::DefaultPackageAbsent { package })
+                if package == "acacia-missing"
+        ),
+        "{error}"
     );
 
     let stale_feature = policy::parse(policy_fixture(
         "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|missing\t-\t600\tnone\tnone\n",
     ))
     .unwrap();
+    let error = generate_rows(&inventory, &stale_feature, &breadth).unwrap_err();
     assert!(
-        generate_rows(&inventory, &stale_feature, &breadth)
-            .unwrap_err()
-            .to_string()
-            .contains("unknown feature")
+        matches!(
+            &error,
+            RowsError::BreadthPolicySelection {
+                package,
+                source: crate::cargo_selection::CargoSelectionError::UnknownFeature {
+                    package: feature_package,
+                    feature,
+                },
+            } if package == "acacia-alpha" && feature_package == "acacia-alpha" && feature == "missing"
+        ),
+        "{error}"
     );
 }
 
@@ -263,14 +275,26 @@ fn policy_validation_rejects_non_breadth_packages() {
         "explicit\tbreadth.acacia-named.extra\textra\tacacia-named\ttest|-p|acacia-named|--lib\tlib\t600\tnone\tnone\n",
     ))
     .unwrap();
-    let error = generate_rows(&inventory, &explicit, &breadth).unwrap_err().to_string();
-    assert!(error.contains("acacia-named"), "{error}");
-    assert!(error.contains("named-step or excluded"), "{error}");
+    let error = generate_rows(&inventory, &explicit, &breadth).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            RowsError::BreadthPolicy(BreadthPolicyError::StepPackageNotBreadth { step_id, package })
+                if step_id == "breadth.acacia-named.extra" && package == "acacia-named"
+        ),
+        "{error}"
+    );
 
     let default = policy::parse(policy_fixture("default\t-\t-\tacacia-named\t-\t-\t300\tnone\tnone\n")).unwrap();
-    let error = generate_rows(&inventory, &default, &breadth).unwrap_err().to_string();
-    assert!(error.contains("acacia-named"), "{error}");
-    assert!(error.contains("named-step or excluded"), "{error}");
+    let error = generate_rows(&inventory, &default, &breadth).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            RowsError::BreadthPolicy(BreadthPolicyError::DefaultPackageNotBreadth { package })
+                if package == "acacia-named"
+        ),
+        "{error}"
+    );
 }
 
 fn fixture_row(fixture: Fixture, capability: Capability) -> TargetRow {

@@ -1,7 +1,7 @@
 use super::*;
 
-fn split_lines(lines: &[&str]) -> Result<Body, String> {
-    split("recipe `verify::fixture`", lines).map_err(|error| error.to_string())
+fn split_lines(lines: &[&str]) -> Result<Body, RecipeError> {
+    split("recipe `verify::fixture`", lines)
 }
 
 fn command(lines: &[&str]) -> Vec<String> {
@@ -46,33 +46,72 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
 
 #[test]
 fn a_body_rejects_what_it_cannot_model() {
-    for (lines, expected) in [
-        (vec![], "one to three lines"),
-        (vec!["a", "b", "c", "d"], "one to three lines"),
-        (vec!["cargo build", "cargo test"], "one tool line"),
-        (vec!["rm -f x", "cargo build", "cargo test"], "one tool line"),
+    type Check = fn(&RecipeError) -> bool;
+    let cases: &[(Vec<&str>, Check)] = &[
+        (vec![], |e| matches!(e, RecipeError::BodyLineCount { .. })),
+        (vec!["a", "b", "c", "d"], |e| {
+            matches!(e, RecipeError::BodyLineCount { .. })
+        }),
+        (vec!["cargo build", "cargo test"], |e| {
+            matches!(e, RecipeError::BodyShape { .. })
+        }),
+        (vec!["rm -f x", "cargo build", "cargo test"], |e| {
+            matches!(e, RecipeError::BodyShape { .. })
+        }),
         (
             vec!["cargo build", "cargo run --quiet -p acacia-dev-formal -- kani"],
-            "one tool line",
+            |e| matches!(e, RecipeError::BodyShape { .. }),
         ),
-        (vec!["-cargo test"], "may not ignore its failure"),
-        (vec!["@-cargo test"], "may not ignore its failure"),
-        (vec!["cargo test \"x\""], "`\"` outside single quotes"),
-        (vec!["cargo test $HOME"], "`$` outside single quotes"),
-        (vec!["cargo test; true"], "`;` outside single quotes"),
-        (vec!["cargo test && true"], "`&` outside single quotes"),
-        (vec!["cargo test | cat"], "`|` outside single quotes"),
-        (vec!["cargo test a\\ b"], "`\\` outside single quotes"),
-        (vec!["cargo test\tx"], "outside single quotes"),
-        (vec!["cargo test 'open"], "single quote is not closed"),
-        (vec![""], "runs a program"),
-        (vec!["env -u A"], "runs a program"),
-        (vec!["A=1 cargo test"], "with env attributes"),
-        (vec!["env A=1 cargo test"], "with env attributes"),
-        (vec!["env -i cargo test"], "with env attributes"),
-    ] {
-        let error = split_lines(&lines).err().unwrap_or_default();
-        assert!(error.contains(expected), "{lines:?}: {error}");
+        (vec!["-cargo test"], |e| {
+            matches!(e, RecipeError::IgnoredLineFailure { .. })
+        }),
+        (vec!["@-cargo test"], |e| {
+            matches!(e, RecipeError::IgnoredLineFailure { .. })
+        }),
+        (vec!["cargo test \"x\""], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '"', .. })
+        }),
+        (vec!["cargo test $HOME"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '$', .. })
+        }),
+        (vec!["cargo test; true"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: ';', .. })
+        }),
+        (vec!["cargo test && true"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '&', .. })
+        }),
+        (vec!["cargo test | cat"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '|', .. })
+        }),
+        (vec!["cargo test a\\ b"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '\\', .. })
+        }),
+        (vec!["cargo test\tx"], |e| {
+            matches!(e, RecipeError::UnsupportedShellChar { character: '\t', .. })
+        }),
+        (vec!["cargo test 'open"], |e| {
+            matches!(e, RecipeError::UnclosedSingleQuote { .. })
+        }),
+        (vec![""], |e| matches!(e, RecipeError::MissingProgram { .. })),
+        (vec!["env -u A"], |e| matches!(e, RecipeError::MissingProgram { .. })),
+        (
+            vec!["A=1 cargo test"],
+            |e| matches!(e, RecipeError::InvalidProgramToken { token, .. } if token == "A=1"),
+        ),
+        (
+            vec!["env A=1 cargo test"],
+            |e| matches!(e, RecipeError::InvalidProgramToken { token, .. } if token == "A=1"),
+        ),
+        (
+            vec!["env -i cargo test"],
+            |e| matches!(e, RecipeError::InvalidProgramToken { token, .. } if token == "-i"),
+        ),
+    ];
+    for (lines, check) in cases {
+        let Err(error) = split_lines(lines) else {
+            panic!("expected error for {lines:?}");
+        };
+        assert!(check(&error), "{lines:?}: {error}");
     }
 }
 

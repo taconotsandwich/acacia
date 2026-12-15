@@ -1,12 +1,11 @@
 use super::*;
 
-fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, String> {
+fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, CargoInventoryError> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("target.rs");
     std::fs::write(&path, source).unwrap();
     FeaturePredicate::load(&path, &features.iter().map(|feature| (*feature).to_owned()).collect())
         .map(|gate| gate.predicate)
-        .map_err(|error| error.to_string())
 }
 
 /// The gated modules of the root `source`, written beside `files`, and the
@@ -111,14 +110,25 @@ fn mixed_feature_and_platform_disjunctions_fail_closed() {
         &["portable"],
     )
     .unwrap_err();
-    assert!(error.contains("cannot be projected honestly"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            CargoInventoryError::SourceModel { message, .. } if message.contains("cannot be projected honestly")
+        ),
+        "{error}"
+    );
 }
 
 #[test]
 fn undeclared_features_fail_inventory_construction() {
     let error = parse(r#"#![cfg(feature = "missing")]"#, &[]).unwrap_err();
-    assert!(error.contains("undeclared package features"), "{error}");
-    assert!(error.contains("missing"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            CargoInventoryError::UndeclaredFeatures { scope: None, features, .. } if features == &["missing"]
+        ),
+        "{error}"
+    );
 }
 
 #[test]
@@ -145,7 +155,10 @@ fn constant_cfg_forms_are_handled_without_inventing_a_feature_gate() {
     assert!(parse("#![cfg(all())]", &[]).unwrap().is_none());
     assert!(parse("#![cfg(not(any()))]", &[]).unwrap().is_none());
     let error = parse("#![cfg(any())]", &[]).unwrap_err();
-    assert!(error.contains("always false"), "{error}");
+    assert!(
+        matches!(&error, CargoInventoryError::AlwaysFalseCfg { scope, .. } if scope == "crate-level"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -166,7 +179,13 @@ fn cfg_attr_that_can_introduce_a_cfg_gate_fails_closed() {
         &["dynamic", "mesh"],
     )
     .unwrap_err();
-    assert!(error.contains("introduces `cfg` is not modeled"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            CargoInventoryError::SourceModel { message, .. } if message.contains("introduces `cfg` is not modeled")
+        ),
+        "{error}"
+    );
     assert!(
         parse("#![cfg_attr(feature = \"dynamic\", allow(dead_code))]", &["dynamic"],)
             .unwrap()

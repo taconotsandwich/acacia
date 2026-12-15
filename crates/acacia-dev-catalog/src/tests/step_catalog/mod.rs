@@ -51,7 +51,7 @@ fn with(mut recipe: Value, key: &str, value: Value) -> Value {
     recipe
 }
 
-fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
+fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let dump = serde_json::from_value::<dump::Dump>(json!({ "modules": { "verify": verify }, "recipes": {} }))
         .expect("a dump");
     // Only a rows recipe or a narrow profile reads the workspace, and these
@@ -63,10 +63,10 @@ fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
             "target/fixture-worker".to_owned(),
         )]),
     )]);
-    parse(Path::new("/nonexistent"), &dump, &fixtures, None).map_err(|error| error.to_string())
+    parse(Path::new("/nonexistent"), &dump, &fixtures, None)
 }
 
-fn load_recipes(recipes: Value) -> Result<Vec<CatalogStep>, String> {
+fn load_recipes(recipes: Value) -> Result<Vec<CatalogStep>, StepCatalogError> {
     load_verify(json!({ "recipes": recipes, "modules": {} }))
 }
 
@@ -196,191 +196,201 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
             &["cargo build"],
         )
     };
-    for (recipes, expected) in [
-        (
-            json!({ "a": with(step.clone(), "private", json!(false)) }),
-            "steps, rows and groups recipes are private",
-        ),
-        (
-            json!({ "a": with(step.clone(), "shebang", json!(true)) }),
-            "shebang recipes are not supported",
-        ),
+    use RecipeError as R;
+    use StepCatalogError::InvalidRecipe as Inv;
+    type Check = fn(&StepCatalogError) -> bool;
+    let cases: &[(Value, Check)] = &[
+        (json!({ "a": with(step.clone(), "private", json!(false)) }), |e| {
+            matches!(e, Inv(R::NotPrivate { .. }))
+        }),
+        (json!({ "a": with(step.clone(), "shebang", json!(true)) }), |e| {
+            matches!(e, Inv(R::ShebangUnsupported { .. }))
+        }),
         (
             json!({ "a": with(step.clone(), "parameters", json!([{ "name": "x" }])) }),
-            "take no parameters",
+            |e| matches!(e, Inv(R::ParameterizedUnsupported { .. })),
         ),
         (
             json!({ "a": with(step.clone(), "body", json!([["cargo test ", ["variable", "x"]]])) }),
-            "without interpolation",
+            |e| matches!(e, Inv(R::InterpolatedBodyLine { .. })),
         ),
-        (
-            json!({ "a": recipe(json!(["no-cd"]), &["cargo build"]) }),
-            "unsupported attribute",
-        ),
+        (json!({ "a": recipe(json!(["no-cd"]), &["cargo build"]) }), |e| {
+            matches!(e, Inv(R::UnsupportedAttribute { .. }))
+        }),
         (
             json!({ "a": recipe(json!([{ "group": "all", "extra": "x" }]), &["cargo build"]) }),
-            "unsupported attribute",
+            |e| matches!(e, Inv(R::UnsupportedAttribute { .. })),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "colour=red"]) }),
-            "unknown metadata key `colour`",
+            |e| matches!(e, Inv(R::UnknownMetadataKey { key, .. }) if key == "colour"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "optional"]) }),
-            "is not `key=value`",
+            |e| matches!(e, Inv(R::MalformedMetadata { entry, .. }) if entry == "\"optional\""),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "id=fixture.other"]) }),
-            "metadata key `id` is given twice",
+            |e| matches!(e, Inv(R::DuplicateMetadataKey { key, .. }) if key == "id"),
         ),
         (
             json!({ "a": metadata(&["id=Fixture.Step"]) }),
-            "`Fixture.Step` is not a step id",
+            |e| matches!(e, Inv(R::InvalidStepId { id, .. }) if id == "Fixture.Step"),
         ),
-        (
-            json!({ "a": metadata(&["id=fixture.step"]) }),
-            "host must name where the step runs, `any` if anywhere",
-        ),
+        (json!({ "a": metadata(&["id=fixture.step"]) }), |e| {
+            matches!(e, Inv(R::MissingHost { .. }))
+        }),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=moon"]) }),
-            "host `moon` is not one of",
+            |e| matches!(e, Inv(R::InvalidHost { host, .. }) if host == "moon"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=macos-gui,"]) }),
-            "probe lists an empty kind",
+            |e| matches!(e, Inv(R::EmptyProbeKind { .. })),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "profile=2d"]) }),
-            "profile `2d` must be `full`",
+            |e| matches!(e, Inv(R::InvalidProfile { profile, .. }) if profile == "2d"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=qemu,qemu"]) }),
-            "probe `qemu` is named twice",
+            |e| matches!(e, Inv(R::DuplicateProbe { kind, .. }) if kind == "qemu"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "resource=gpu,disk"]) }),
-            "resource `disk` is not one of",
+            |e| matches!(e, Inv(R::InvalidResource { resource, .. }) if resource == "disk"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "resource=gpu,gpu"]) }),
-            "resource `gpu` is named twice",
+            |e| matches!(e, Inv(R::DuplicateResource { resource, .. }) if resource == "gpu"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "kind=junit"]) }),
-            "kind `junit` is not one of",
+            |e| matches!(e, Inv(R::InvalidKind { kind, .. }) if kind == "junit"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=acacia-moon"]) }),
-            "package `acacia-moon` is neither a catalog package nor `every`",
+            |e| matches!(e, Inv(R::UnknownPackage { package, .. }) if package == "acacia-moon"),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=every,acacia-audio"]) }),
-            "`packages=every` names no other package",
+            |e| matches!(e, Inv(R::AllPackagesWithOthers { .. })),
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=acacia-ui,acacia-ui"]) }),
-            "package `acacia-ui` is named twice",
+            |e| matches!(e, Inv(R::DuplicatePackage { package, .. }) if package == "acacia-ui"),
         ),
-        (
-            json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }),
-            "a step cannot also be a rows recipe",
-        ),
+        (json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }), |e| {
+            matches!(e, Inv(R::ConflictingRecipeKind { other: "rows", .. }))
+        }),
         (
             json!({
                 "a": depending(json!({ "arguments": [], "recipe": "helper" }), 1),
                 "helper": recipe(json!([]), &["echo"]),
             }),
-            "dependency `helper` is not a step",
+            |e| matches!(e, Inv(R::NonStepDependency { dependency, .. }) if dependency == "helper"),
         ),
         (
             json!({
                 "a": depending(json!({ "arguments": [], "recipe": "b" }), 0),
                 "b": step_recipe("fixture.other"),
             }),
-            "dependencies after `&&` are not supported",
+            |e| matches!(e, Inv(R::PostDependenciesUnsupported { .. })),
         ),
         (
             json!({
                 "a": depending(json!({ "arguments": ["x"], "recipe": "b" }), 1),
                 "b": step_recipe("fixture.other"),
             }),
-            "dependency `b` takes no arguments",
+            |e| matches!(e, Inv(R::DependencyWithArguments { dependency, .. }) if dependency == "b"),
         ),
         (
             json!({ "a": step.clone(), "b": step.clone() }),
-            "step id `fixture.step` is declared twice",
+            |e| matches!(e, StepCatalogError::DuplicateStepId { id } if id == "fixture.step"),
         ),
         (
             json!({ "a": env(json!(["call", "env_var", "HOME"])) }),
-            "env `KEY` is neither a literal nor a path under the workspace",
+            |e| matches!(e, Inv(R::InvalidEnvValue { key, .. }) if key == "KEY"),
         ),
         (
             json!({ "a": env(json!(["join", ["call", "invocation_directory"], "x"])) }),
-            "env `KEY` is neither a literal nor a path under the workspace",
+            |e| matches!(e, Inv(R::InvalidEnvValue { key, .. }) if key == "KEY"),
         ),
         (
             json!({ "a": env(json!(["if", ["==", ["call", "arch"], "aarch64"], "a", "b"])) }),
-            "env `KEY` is neither a literal nor a path under the workspace",
+            |e| matches!(e, Inv(R::InvalidEnvValue { key, .. }) if key == "KEY"),
         ),
         (
             json!({ "a": recipe(
                 json!([{ "env": ["KEY", "a"] }, { "env": ["KEY", "b"] }]),
                 &["cargo build"],
             ) }),
-            "env `KEY` is given twice",
+            |e| matches!(e, Inv(R::DuplicateEnv { key, .. }) if key == "KEY"),
         ),
         (
             json!({ "a": recipe(json!([{ "metadata": ["rows=breadth", "timeout=5"] }]), &["x"]) }),
-            "a rows recipe has only `rows` metadata, not `timeout`",
+            |e| matches!(e, Inv(R::ExtraRowsMetadata { key, .. }) if key == "timeout"),
         ),
         (
             json!({ "a": recipe(json!([{ "metadata": ["rows=missing"] }]), &["x"]) }),
-            "`missing` is not a rows family",
+            |e| matches!(e, Inv(R::UnknownRowsFamily { family, .. }) if family == "missing"),
         ),
         (
             json!({ "a": recipe(
                 json!([{ "metadata": ["rows=breadth"] }]),
                 &["cargo run -p acacia-dev-catalog -- breadth"],
             ) }),
-            "a rows recipe runs only `@cargo run --quiet -p acacia-dev-catalog --locked -- breadth`",
+            |e| {
+                matches!(
+                    e,
+                    Inv(R::UnexpectedRowsCommand { expected, .. })
+                        if expected == "@cargo run --quiet -p acacia-dev-catalog --locked -- breadth"
+                )
+            },
         ),
-        (
-            json!({ "a": metadata(&["id=fixture.step", "groups=build"]) }),
-            "a step cannot also be a groups recipe",
-        ),
+        (json!({ "a": metadata(&["id=fixture.step", "groups=build"]) }), |e| {
+            matches!(e, Inv(R::ConflictingRecipeKind { other: "groups", .. }))
+        }),
         (
             json!({ "a": recipe(json!([{ "metadata": ["groups=build", "rows=breadth"] }]), &["x"]) }),
-            "a groups recipe has only `groups` metadata, not `rows`",
+            |e| matches!(e, Inv(R::ExtraGroupsMetadata { key, .. }) if key == "rows"),
         ),
         (
             json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=tests"] }])) }),
-            "`groups=tests` names no groups; the catalog has `groups=build`",
+            |e| matches!(e, Inv(R::UnknownGroupsSource { source, .. }) if source == "tests"),
         ),
         (
             json!({ "a": build_groups_recipe(json!([{ "group": "fast" }, { "metadata": ["groups=build"] }])) }),
-            "a groups recipe is no step, so it has no tier `fast`",
+            |e| matches!(e, Inv(R::GroupsRecipeHasTier { tier, .. }) if tier == "fast"),
         ),
         (
             json!({ "a": recipe(
                 json!([{ "metadata": ["groups=build"] }]),
                 &["cargo run -p acacia-dev-catalog -- build-groups"],
             ) }),
-            "a groups recipe runs only `@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups`",
+            |e| {
+                matches!(
+                    e,
+                    Inv(R::UnexpectedGroupsCommand { expected, .. })
+                        if *expected == "@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups"
+                )
+            },
         ),
         (
             json!({
                 "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])),
                 "b": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])),
             }),
-            "recipe `verify::b`: the catalog has one groups recipe, `verify::a`",
+            |e| matches!(e, StepCatalogError::MultipleGroupsRecipes { second, first } if second == "b" && first == "a"),
         ),
-    ] {
-        let error = load_recipes(recipes).unwrap_err();
-        assert!(error.contains(expected), "{expected}: {error}");
+    ];
+    for (recipes, check) in cases {
+        let error = load_recipes(recipes.clone()).unwrap_err();
+        assert!(check(&error), "{recipes}: {error}");
     }
     assert_eq!(
-        load_recipes(json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])) })),
-        Ok(Vec::new())
+        load_recipes(json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])) })).unwrap(),
+        Vec::new()
     );
 
     let error = load_verify(json!({
@@ -388,7 +398,10 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         "modules": { "nested": { "recipes": {}, "modules": {} } },
     }))
     .unwrap_err();
-    assert!(error.contains("submodule `nested`"), "{error}");
+    assert!(
+        matches!(&error, StepCatalogError::InvalidRecipe(RecipeError::VerifySubmodule { name }) if name == "nested"),
+        "{error}"
+    );
     let error = parse(
         Path::new("/nonexistent"),
         &serde_json::from_value(json!({ "modules": {}, "recipes": {} })).unwrap(),
@@ -396,7 +409,13 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         None,
     )
     .unwrap_err();
-    assert!(error.to_string().contains("no `verify` module"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            StepCatalogError::InvalidRecipe(RecipeError::MissingVerifyModule)
+        ),
+        "{error}"
+    );
 }
 
 /// A narrow profile rescopes a scoped host's step against the workspace's
@@ -585,6 +604,20 @@ fn shared_fixture_environment_is_resolved_and_validated() {
         steps[0].env["ACACIA_IMPORT_FIXTURE_WORKER_PATH"],
         EnvValue::Workspace("target/fixture-worker".to_owned())
     );
-    assert!(make("missing").unwrap_err().contains("unknown fixture environment"));
-    assert!(make("import-worker,import-worker").unwrap_err().contains("named twice"));
+    let missing = make("missing").unwrap_err();
+    assert!(
+        matches!(
+            &missing,
+            StepCatalogError::InvalidRecipe(RecipeError::UnknownFixtureEnv { name, .. }) if name == "missing"
+        ),
+        "{missing}"
+    );
+    let duplicate = make("import-worker,import-worker").unwrap_err();
+    assert!(
+        matches!(
+            &duplicate,
+            StepCatalogError::InvalidRecipe(RecipeError::DuplicateFixtureEnv { name, .. }) if name == "import-worker"
+        ),
+        "{duplicate}"
+    );
 }
