@@ -2383,53 +2383,53 @@ excluded_directories = ["Tests", "bin", "obj"]
 [[projects.groups]]
 requirements = []
 files = [
-  "AssetPostprocessing.cs",
-  "Build.cs",
-  "ComponentEditor.cs",
-  "Diagnostics.cs",
+  "Assets/AssetPostprocessing.cs",
+  "Build/Build.cs",
+  "Inspection/ComponentEditor.cs",
+  "Diagnostics/Diagnostics.cs",
   "EditorApi.cs",
   "EditorEvents.cs",
   "EditorHostBridge.cs",
   "EditorLighting.cs",
   "EditorReports.cs",
   "EditorRoutes.g.cs",
-  "Inspection.cs",
-  "InspectorTarget.cs",
-  "Launcher.cs",
+  "Inspection/Inspection.cs",
+  "Inspection/InspectorTarget.cs",
+  "Launcher/Launcher.cs",
   "ManagedBuildProcessors.cs",
   "ManagedEditorEvents.cs",
-  "Packages.cs",
+  "Packages/Packages.cs",
   "ProjectTestEditorHost.cs",
   "Properties/AssemblyInfo.cs",
-  "Reflection.cs",
+  "Reflection/Reflection.cs",
   "../Shared/EditorDeclarationValidation.cs",
   "../Shared/EditorShortcutChord.cs",
   "../Shared/EditorToolIcon.cs",
-  "World.cs",
+  "World/World.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-persistence"]]
 files = [
-  "Persistence.cs",
+  "Persistence/Persistence.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-rendering"], ["acacia-ui"]]
 files = [
-  "AssetImportWorkerBootstrap.cs",
+  "Assets/AssetImportWorkerBootstrap.cs",
   "Agentic/AgenticJsonResolver.cs",
   "Agentic/AgenticTool.cs",
   "Agentic/AgenticInvocations.cs",
   "EditorPluginBootstrap.Agentic.cs",
-  "AssetImporter.cs",
-  "Authoring.cs",
+  "Assets/AssetImporter.cs",
+  "Authoring/Authoring.cs",
   "CallbackEditorHostTransport.cs",
-  "ComponentEditor.InspectorGui.cs",
-  "ComponentEditorRegistry.Sections.cs",
-  "ComponentEditorRegistry.cs",
+  "Inspection/ComponentEditor.InspectorGui.cs",
+  "Inspection/ComponentEditorRegistry.Sections.cs",
+  "Inspection/ComponentEditorRegistry.cs",
   "EditorActionReads.cs",
-  "EditorAssets.cs",
+  "Assets/EditorAssets.cs",
   "EditorCodeUnloadWatch.cs",
   "EditorDeclarations.cs",
   "EditorGui.cs",
@@ -2442,14 +2442,14 @@ files = [
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",
   "EditorPluginStartupSession.cs",
-  "EditorTool.cs",
-  "EditorToolHost.cs",
+  "Authoring/EditorTool.cs",
+  "Authoring/EditorToolHost.cs",
   "EditorWindowAttribute.cs",
   "EditorWindowStateStore.cs",
-  "FieldDrawer.cs",
-  "Gizmos.cs",
-  "Handles.cs",
-  "InspectorGui.cs",
+  "Inspection/FieldDrawer.cs",
+  "Viewports/Gizmos.cs",
+  "Viewports/Handles.cs",
+  "Inspection/InspectorGui.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",
   "ManagedEditorOverlayHost.cs",
@@ -2461,17 +2461,17 @@ files = [
   "NativeEditorHost.Decoding.cs",
   "NativeEditorHost.Serialization.cs",
   "NativeEditorHost.cs",
-  "Settings.cs",
-  "ToolDrawContext.cs",
-  "Undo.cs",
-  "Viewports.cs",
-  "Windows.cs",
+  "Settings/Settings.cs",
+  "Authoring/ToolDrawContext.cs",
+  "Undo/Undo.cs",
+  "Viewports/Viewports.cs",
+  "Windows/Windows.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-rendering3d"], ["acacia-ui"]]
 files = [
-  "ToolDrawContext.Mesh.cs",
+  "Authoring/ToolDrawContext.Mesh.cs",
 ]
 
 [[projects.groups]]

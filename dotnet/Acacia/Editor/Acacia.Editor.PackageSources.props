@@ -7,47 +7,47 @@
     <CompilerVisibleItemMetadata Include="Compile" MetadataName="AcaciaEnginePackages" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="AssetPostprocessing.cs" />
-    <Compile Include="Build.cs" />
-    <Compile Include="ComponentEditor.cs" />
-    <Compile Include="Diagnostics.cs" />
+    <Compile Include="Assets/AssetPostprocessing.cs" />
+    <Compile Include="Build/Build.cs" />
+    <Compile Include="Inspection/ComponentEditor.cs" />
+    <Compile Include="Diagnostics/Diagnostics.cs" />
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorEvents.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorLighting.cs" />
     <Compile Include="EditorReports.cs" />
     <Compile Include="EditorRoutes.g.cs" />
-    <Compile Include="Inspection.cs" />
-    <Compile Include="InspectorTarget.cs" />
-    <Compile Include="Launcher.cs" />
+    <Compile Include="Inspection/Inspection.cs" />
+    <Compile Include="Inspection/InspectorTarget.cs" />
+    <Compile Include="Launcher/Launcher.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
     <Compile Include="ManagedEditorEvents.cs" />
-    <Compile Include="Packages.cs" />
+    <Compile Include="Packages/Packages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
-    <Compile Include="Reflection.cs" />
+    <Compile Include="Reflection/Reflection.cs" />
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
-    <Compile Include="World.cs" />
+    <Compile Include="World/World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
-    <Compile Include="Persistence.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/Persistence.cs" AcaciaEnginePackages="acacia-persistence" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="AssetImportWorkerBootstrap.cs" />
+    <Compile Include="Assets/AssetImportWorkerBootstrap.cs" />
     <Compile Include="Agentic/AgenticJsonResolver.cs" />
     <Compile Include="Agentic/AgenticTool.cs" />
     <Compile Include="Agentic/AgenticInvocations.cs" />
     <Compile Include="EditorPluginBootstrap.Agentic.cs" />
-    <Compile Include="AssetImporter.cs" />
-    <Compile Include="Authoring.cs" />
+    <Compile Include="Assets/AssetImporter.cs" />
+    <Compile Include="Authoring/Authoring.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />
-    <Compile Include="ComponentEditor.InspectorGui.cs" />
-    <Compile Include="ComponentEditorRegistry.Sections.cs" />
-    <Compile Include="ComponentEditorRegistry.cs" />
+    <Compile Include="Inspection/ComponentEditor.InspectorGui.cs" />
+    <Compile Include="Inspection/ComponentEditorRegistry.Sections.cs" />
+    <Compile Include="Inspection/ComponentEditorRegistry.cs" />
     <Compile Include="EditorActionReads.cs" />
-    <Compile Include="EditorAssets.cs" />
+    <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />
     <Compile Include="EditorGui.cs" />
@@ -60,14 +60,14 @@
     <Compile Include="EditorPluginLoadContext.cs" />
     <Compile Include="EditorPluginLiveHost.cs" />
     <Compile Include="EditorPluginStartupSession.cs" />
-    <Compile Include="EditorTool.cs" />
-    <Compile Include="EditorToolHost.cs" />
+    <Compile Include="Authoring/EditorTool.cs" />
+    <Compile Include="Authoring/EditorToolHost.cs" />
     <Compile Include="EditorWindowAttribute.cs" />
     <Compile Include="EditorWindowStateStore.cs" />
-    <Compile Include="FieldDrawer.cs" />
-    <Compile Include="Gizmos.cs" />
-    <Compile Include="Handles.cs" />
-    <Compile Include="InspectorGui.cs" />
+    <Compile Include="Inspection/FieldDrawer.cs" />
+    <Compile Include="Viewports/Gizmos.cs" />
+    <Compile Include="Viewports/Handles.cs" />
+    <Compile Include="Inspection/InspectorGui.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
@@ -79,14 +79,14 @@
     <Compile Include="NativeEditorHost.Decoding.cs" />
     <Compile Include="NativeEditorHost.Serialization.cs" />
     <Compile Include="NativeEditorHost.cs" />
-    <Compile Include="Settings.cs" />
-    <Compile Include="ToolDrawContext.cs" />
-    <Compile Include="Undo.cs" />
-    <Compile Include="Viewports.cs" />
-    <Compile Include="Windows.cs" />
+    <Compile Include="Settings/Settings.cs" />
+    <Compile Include="Authoring/ToolDrawContext.cs" />
+    <Compile Include="Undo/Undo.cs" />
+    <Compile Include="Viewports/Viewports.cs" />
+    <Compile Include="Windows/Windows.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
+    <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
