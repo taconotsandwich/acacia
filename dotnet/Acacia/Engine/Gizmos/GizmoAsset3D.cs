@@ -51,6 +51,10 @@ public sealed class GizmoAsset3D
     public void BoxFilled(NodePose3D pose, Vector3 size, Color color) =>
         _writer.WriteBox3D(pose, size, filled: true, color);
 
+    public void BoxFilled(Vector3 center, Vector3 size, Color color) =>
+        _writer.WriteBox3D(
+            new NodePose3D(center, Quaternion.Identity, Vector3.One), size, filled: true, color);
+
     public void WireSphere(Vector3 center, float radius, Color color) =>
         _writer.WriteSphere3D(center, radius, filled: false, color);
 
