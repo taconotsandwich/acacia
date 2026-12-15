@@ -27,6 +27,11 @@ tracing.workspace = true
 
 [dev-dependencies]
 acacia-image = { path = "../acacia-image", default-features = false }
+acacia-node = { path = "../acacia-node" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness", "dimension-3d"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 
 # The export-table completeness scan is textual: the editor exports are in
 # this crate's sources whether or not they compile, so only a build that
@@ -34,6 +39,10 @@ acacia-image = { path = "../acacia-image", default-features = false }
 [[test]]
 name = "integration"
 required-features = ["authoring"]
+
+[[test]]
+name = "terrain_scripting"
+path = "tests/terrain_scripting/main.rs"
 
 [lints]
 workspace = true

@@ -1,6 +1,4 @@
 fn register_test_packages() {
-    #[cfg(feature = "acacia-terrain3d")]
-    acacia_terrain3d_ffi::register();
     #[cfg(feature = "acacia-physics3d")]
     acacia_physics3d_ffi::register();
     #[cfg(feature = "acacia-networking")]
@@ -17,9 +15,6 @@ fn retain_managed_pinvoke_exports() {
 
         ffi_retain::retain_generated_ffi_exports();
     }
-
-    #[cfg(all(feature = "acacia-terrain3d", feature = "test-support"))]
-    terrain::retain_exports();
 
     test_harness::retain_core_ffi_exports();
 }

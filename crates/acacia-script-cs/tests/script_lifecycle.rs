@@ -129,10 +129,6 @@ include!("script_lifecycle/node_reparent.rs");
 #[path = "script_lifecycle/network.rs"]
 mod network;
 
-#[cfg(all(feature = "acacia-terrain3d", feature = "test-support"))]
-#[path = "script_lifecycle/terrain.rs"]
-mod terrain;
-
 #[cfg(feature = "dimension-3d")]
 #[path = "script_lifecycle/teleport.rs"]
 mod teleport;

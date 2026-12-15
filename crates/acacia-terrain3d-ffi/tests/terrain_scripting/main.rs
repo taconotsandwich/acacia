@@ -1,20 +1,26 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! A script reaches its node's native `Terrain3D` and reads it through the
 //! terrain FFI: the managed wrapper must report the Rust component's samples
 //! and configuration, not values of its own.
 
-use super::*;
+use std::path::{Path, PathBuf};
+use std::sync::{MutexGuard, OnceLock};
+
 use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
+use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
-
-use acacia_ffi_abi::{In, Out};
-use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
-use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
-use acacia_terrain3d_ffi::test_support::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState,
+use acacia_script_cs::systems::script_update;
+use acacia_script_cs::test_harness::{
+    CoreClrTestHost, attach_script_slot, install_fixture_world, managed_script_type_id, register_script_type,
 };
+use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
+use acacia_scripting_core::script_host::CallbackMask;
+use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_terrain::{HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 use acacia_terrain3d_ffi::{acacia_terrain3d_sample_normal, acacia_terrain3d_try_sample_height};
 use glam::{UVec2, Vec2};
 
@@ -26,45 +32,35 @@ const SAME_AS_OF: i32 = 2;
 const SAMPLED: i32 = 4;
 const READ_CONFIG: i32 = 8;
 
-#[path = "terrain_physics.rs"]
 mod physics;
-#[path = "terrain_settings.rs"]
 mod settings;
-#[path = "terrain_streaming_source.rs"]
 mod streaming_source;
 
-pub(super) fn retain_exports() {
-    use acacia_terrain3d_ffi as terrain;
-    type HeightFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>) -> StatusCode;
-    type NormalFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
-    type PairF32Fn = extern "C" fn(FfiEntity, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
-    type PairU32Fn = extern "C" fn(FfiEntity, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
-    std::hint::black_box(terrain::acacia_terrain3d_try_sample_height as HeightFn);
-    std::hint::black_box(terrain::acacia_terrain3d_sample_normal as NormalFn);
-    std::hint::black_box(terrain::acacia_terrain3d_get_height_range as PairF32Fn);
-    std::hint::black_box(terrain::acacia_terrain3d_get_grid_size as PairU32Fn);
-    std::hint::black_box(terrain::acacia_terrain3d_get_resolutions as PairU32Fn);
-    std::hint::black_box(terrain::acacia_terrain3d_get_layer_count as extern "C" fn(FfiEntity) -> i32);
-    std::hint::black_box(terrain::acacia_terrain3d_get_tile_world_size as extern "C" fn(FfiEntity) -> f32);
-    std::hint::black_box(
-        terrain::acacia_terrain3d_get_physics as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
-    );
-    std::hint::black_box(
-        terrain::acacia_terrain3d_get_settings as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
-    );
-    std::hint::black_box(
-        terrain::acacia_terrain3d_set_settings as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
-    );
-    // `TerrainStreamingSource.Enabled`, which the streaming-source probe
-    // reads and writes.
-    std::hint::black_box(
-        acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
-            as extern "C" fn(FfiEntity, u32, acacia_ffi_abi::Out<'_, FfiBool>) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::component_probe::acacia_component_set_enabled
-            as extern "C" fn(FfiEntity, u32, FfiBool) -> StatusCode,
-    );
+fn staged() -> &'static ScriptTestAssemblyPaths {
+    static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
+    PATHS.get_or_init(|| {
+        acacia_terrain3d_ffi::register();
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        build_script_test_assembly(&workspace).expect("stage ScriptTestAssembly")
+    })
+}
+
+fn host() -> (&'static CoreClrTestHost, PathBuf) {
+    let paths = staged();
+    let host = CoreClrTestHost::shared(&paths.runtime_config).expect("CoreCLR host init should succeed");
+    (host, paths.assembly_dll.clone())
+}
+
+fn setup_world() -> (MutexGuard<'static, ()>, &'static CoreClrTestHost, PathBuf, World) {
+    let (host, assembly_dll) = host();
+    let serial = host.serial();
+    let mut world = World::new();
+    acacia_terrain3d_ffi::register();
+    let dispatcher = host
+        .proxy_dispatcher(&assembly_dll)
+        .expect("ProxyDispatchPacket must be resolvable");
+    install_fixture_world(&mut world, dispatcher);
+    (serial, host, assembly_dll, world)
 }
 
 /// A 1x1 grid of 4 m tiles over heights 0..100 with a 4x4 R16 heightmap.
@@ -158,8 +154,8 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 }
 
 /// The height and normal the Rust FFI reports at the probe position.
-fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
-    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+fn native_samples(host: &CoreClrTestHost, world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
+    host.enter_world(world, |_| {
         let entity = FfiEntity::from(terrain);
         let mut height = 0.0_f32;
         let mut normal = [0.0_f32; 3];
@@ -169,7 +165,7 @@ fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
         );
         let [nx, ny, nz] = &mut normal;
         assert_eq!(
-            acacia_terrain3d_sample_normal(entity, PROBE_X, PROBE_Z, Out::from(nx), Out::from(ny), Out::from(nz),),
+            acacia_terrain3d_sample_normal(entity, PROBE_X, PROBE_Z, Out::from(nx), Out::from(ny), Out::from(nz)),
             StatusCode::Ok
         );
         (height, normal)
@@ -221,7 +217,7 @@ impl ProbeExports {
         register_script_type(world, probe_type, script_name, mask);
         let probe = (self.create)();
         assert_ne!(probe, 0);
-        add_script_slot(world, node, probe_type, probe, mask, false, true);
+        attach_script_slot(world, node, probe_type, probe, mask, false, true);
         script_update(world, 0.016);
     }
 
@@ -242,9 +238,8 @@ impl ProbeExports {
 
 #[test]
 fn script_samples_its_nodes_terrain_through_the_native_component() {
-    let (assembly_dll, _) = build_and_get_paths();
-    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
-    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainProbe");
+    let (_serial, host, assembly_dll, mut world) = setup_world();
+    let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainProbe");
     let terrain = spawn_terrain_node(&mut world);
     probe.run_on(&mut world, terrain, "TerrainProbe");
 
@@ -255,7 +250,7 @@ fn script_samples_its_nodes_terrain_through_the_native_component() {
         "TerrainProbe must get, sample and read its node's Terrain3D; flags={flags:#07b}, error={message:?}"
     );
 
-    let (height, normal) = native_samples(&mut world, terrain);
+    let (height, normal) = native_samples(host, &mut world, terrain);
     assert!(height > 0.0 && normal[0] < 0.0, "the probe sits on a slope");
     assert_eq!(values[0], height, "SampleHeight must return the Rust height");
     assert_eq!(&values[1..4], &normal, "SampleNormal must return the Rust normal");

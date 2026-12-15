@@ -65,9 +65,11 @@ Package: `acacia-terrain3d`. Zone: runtime.
   scan is textual) `include!`s one file per area: sampling, editor, tiles,
   settings, arguments. `domain_table_registers_every_no_mangle_export`
   holds invariant 1.
+- `tests/terrain_scripting/` drives the terrain sampling, physics,
+  settings and streaming-source exports from C# via
+  `acacia-script-cs::test_harness` and `ScriptTestAssembly`.
 - Steps: `breadth.acacia-terrain3d-ffi` (with `authoring`),
-  `fast.bindgen-consistency`; `breadth.acacia-script-cs.terrain` drives
-  the exports from C#.
+  `breadth.acacia-terrain3d-ffi.scripting`, `fast.bindgen-consistency`.
 
 ## Entry points
 
