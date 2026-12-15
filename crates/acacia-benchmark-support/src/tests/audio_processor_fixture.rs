@@ -7,8 +7,8 @@ const MONO: sdk::FfiAudioProcessorFormat = sdk::FfiAudioProcessorFormat {
     sample_rate: 48_000,
 };
 
-fn value(kind: u32) -> sdk::FfiAudioProcessorValue {
-    sdk::FfiAudioProcessorValue {
+fn value(kind: u32) -> sdk::FfiAudioEffectParameterValueView {
+    sdk::FfiAudioEffectParameterValueView {
         kind,
         float_value: 0.0,
         int_value: 0,
@@ -53,19 +53,19 @@ fn dsp_descriptor_runs_an_instance_from_create_to_release() {
 
     let curve = [5_u8];
     let settings = [
-        sdk::FfiAudioProcessorValue {
+        sdk::FfiAudioEffectParameterValueView {
             float_value: 2.0,
             ..value(0)
         },
-        sdk::FfiAudioProcessorValue {
+        sdk::FfiAudioEffectParameterValueView {
             int_value: 3,
             ..value(1)
         },
-        sdk::FfiAudioProcessorValue {
+        sdk::FfiAudioEffectParameterValueView {
             bool_value: 1,
             ..value(2)
         },
-        sdk::FfiAudioProcessorValue {
+        sdk::FfiAudioEffectParameterValueView {
             data: curve.as_ptr(),
             data_len: 1,
             ..value(3)

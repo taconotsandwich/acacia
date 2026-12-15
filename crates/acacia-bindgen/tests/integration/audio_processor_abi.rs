@@ -41,8 +41,8 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         sample_rate
     );
     layout!(
-        FfiAudioProcessorValue,
-        "acacia_audio_processor_value",
+        FfiAudioEffectParameterValueView,
+        "acacia_audio_effect_parameter_value_view",
         kind,
         float_value,
         int_value,

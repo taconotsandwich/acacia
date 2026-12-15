@@ -200,7 +200,7 @@ pub struct FfiAudioAutomationTarget {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioEffectParameter {
     pub index: u32,
-    pub value: FfiAudioProcessorValue,
+    pub value: FfiAudioEffectParameterValueView,
 }
 
 #[repr(C)]

@@ -101,20 +101,23 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         };
     }
 
-    private FfiAudioProcessorValue ConvertValue(AudioEffectParameterValue value)
+    private FfiAudioEffectParameterValueView ConvertValue(AudioEffectParameterValue value)
     {
         switch (value)
         {
             case AudioEffectParameterValue.Float number:
-                return new FfiAudioProcessorValue { Kind = 0, FloatValue = number.Value };
+                return new FfiAudioEffectParameterValueView { Kind = 0, FloatValue = number.Value };
             case AudioEffectParameterValue.Integer integer:
-                return new FfiAudioProcessorValue { Kind = 1, IntValue = integer.Value };
+                return new FfiAudioEffectParameterValueView { Kind = 1, IntValue = integer.Value };
             case AudioEffectParameterValue.Boolean boolean:
-                return new FfiAudioProcessorValue { Kind = 2, BoolValue = boolean.Value ? (byte)1 : (byte)0 };
+                return new FfiAudioEffectParameterValueView { Kind = 2, BoolValue = boolean.Value ? (byte)1 : (byte)0 };
             case AudioEffectParameterValue.Data data:
                 byte* bytes = Allocate<byte>(data.Value.Length);
                 data.Value.Span.CopyTo(new Span<byte>(bytes, data.Value.Length));
-                return new FfiAudioProcessorValue { Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Value.Length };
+                return new FfiAudioEffectParameterValueView
+                {
+                    Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Value.Length,
+                };
             default:
                 throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value));
         }

@@ -37,7 +37,7 @@ fn typed_preset_resolution_admits_all_copies_before_allocation() {
     let data = [2, 7, 9];
     let parameters = [FfiAudioEffectParameter {
         index: 3,
-        value: FfiAudioProcessorValue {
+        value: FfiAudioEffectParameterValueView {
             kind: 3,
             data: data.as_ptr(),
             data_len: data.len() as u32,
@@ -86,7 +86,7 @@ fn initial_playback_owns_typed_preset_copies_and_their_reservation() {
     let mut data = [2, 7];
     let parameters = [FfiAudioEffectParameter {
         index: 3,
-        value: FfiAudioProcessorValue {
+        value: FfiAudioEffectParameterValueView {
             kind: 3,
             data: data.as_ptr(),
             data_len: data.len() as u32,
@@ -142,28 +142,28 @@ fn invalid_preset_payloads_reject_without_copying_or_admission() {
     let memory = AudioMemory::default();
     let baseline = memory.usage(None);
     for value in [
-        FfiAudioProcessorValue {
+        FfiAudioEffectParameterValueView {
             kind: 0,
             float_value: f32::NAN,
             ..empty_value()
         },
-        FfiAudioProcessorValue {
+        FfiAudioEffectParameterValueView {
             kind: 2,
             bool_value: 2,
             ..empty_value()
         },
-        FfiAudioProcessorValue {
+        FfiAudioEffectParameterValueView {
             kind: 3,
             data: std::ptr::NonNull::<u8>::dangling().as_ptr(),
             data_len: MAX_AUDIO_EFFECT_DATA_BYTES as u32 + 1,
             ..empty_value()
         },
-        FfiAudioProcessorValue {
+        FfiAudioEffectParameterValueView {
             kind: 3,
             data_len: 1,
             ..empty_value()
         },
-        FfiAudioProcessorValue {
+        FfiAudioEffectParameterValueView {
             kind: 99,
             ..empty_value()
         },
@@ -188,8 +188,8 @@ fn invalid_preset_payloads_reject_without_copying_or_admission() {
     }
 }
 
-fn empty_value() -> FfiAudioProcessorValue {
-    FfiAudioProcessorValue {
+fn empty_value() -> FfiAudioEffectParameterValueView {
+    FfiAudioEffectParameterValueView {
         kind: 0,
         float_value: 0.0,
         int_value: 0,
@@ -257,14 +257,14 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
     let parameters = [
         FfiAudioEffectParameter {
             index: 0,
-            value: FfiAudioProcessorValue {
+            value: FfiAudioEffectParameterValueView {
                 float_value: -6.0,
                 ..empty_value()
             },
         },
         FfiAudioEffectParameter {
             index: 1,
-            value: FfiAudioProcessorValue {
+            value: FfiAudioEffectParameterValueView {
                 kind: 1,
                 int_value: 3,
                 ..empty_value()
@@ -272,7 +272,7 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
         },
         FfiAudioEffectParameter {
             index: 2,
-            value: FfiAudioProcessorValue {
+            value: FfiAudioEffectParameterValueView {
                 kind: 2,
                 bool_value: 1,
                 ..empty_value()

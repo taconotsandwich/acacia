@@ -166,8 +166,8 @@ pub(super) fn copy_value(destination: &mut AudioEffectParameterValue<'static>, v
     }
 }
 
-pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioProcessorValue {
-    let mut result = sdk::FfiAudioProcessorValue {
+pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioEffectParameterValueView {
+    let mut result = sdk::FfiAudioEffectParameterValueView {
         kind: 0,
         float_value: 0.0,
         int_value: 0,

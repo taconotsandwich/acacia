@@ -91,7 +91,7 @@ internal sealed class ProcessorFactory(ProcessorCounts counts)
             finally { Volatile.Write(ref processing, false); }
         }
 
-        public void SetParameter(int index, AudioProcessorValue value)
+        public void SetParameter(int index, AudioEffectParameterValueView value)
         {
             switch (index) {
                 case 0: gain = value.Float; break;

@@ -1,4 +1,4 @@
-use crate::ffi_types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorValue};
+use crate::ffi_types::{FfiAudioEffectParameterValueView, FfiAudioEffectPreset, FfiAudioPreset};
 use crate::ffi_types::{FfiAudioModulator, FfiAudioVoiceSend};
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -37,7 +37,7 @@ unsafe fn text<'a>(data: *const u8, count: u32, max: u32) -> Result<&'a str, Aud
 /// # Safety
 ///
 /// A data value's bytes satisfy the contract of [`slice`] for `'a`.
-unsafe fn parameter(value: &FfiAudioProcessorValue) -> Result<AudioEffectParameterValue<'_>, AudioError> {
+unsafe fn parameter(value: &FfiAudioEffectParameterValueView) -> Result<AudioEffectParameterValue<'_>, AudioError> {
     match value.kind {
         0 if value.float_value.is_finite() => Ok(AudioEffectParameterValue::Float(value.float_value)),
         1 => Ok(AudioEffectParameterValue::Integer(value.int_value)),

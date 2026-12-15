@@ -16,7 +16,7 @@ public interface IAudioProcessor : IDisposable
 public interface IAudioEffectProcessor : IAudioProcessor
 {
     /// <summary>Data is borrowed for this call only. Defaults are applied before processing.</summary>
-    void SetParameter(int index, AudioProcessorValue value);
+    void SetParameter(int index, AudioEffectParameterValueView value);
 }
 
 public interface IAudioSpatializer : IAudioProcessor
@@ -25,14 +25,14 @@ public interface IAudioSpatializer : IAudioProcessor
     void SetDirection(float azimuth, float elevation);
 }
 
-public enum AudioProcessorValueKind { Float, Integer, Boolean, Data }
+public enum AudioEffectParameterValueViewKind { Float, Integer, Boolean, Data }
 
-public readonly ref struct AudioProcessorValue
+public readonly ref struct AudioEffectParameterValueView
 {
-    private readonly FfiAudioProcessorValue _value;
+    private readonly FfiAudioEffectParameterValueView _value;
     private readonly ReadOnlySpan<byte> _data;
 
-    internal unsafe AudioProcessorValue(in FfiAudioProcessorValue value)
+    internal unsafe AudioEffectParameterValueView(in FfiAudioEffectParameterValueView value)
     {
         if (value.Kind > 3 || value.DataLen > 65_536 || (value.Kind == 3 && value.DataLen != 0 && value.Data == IntPtr.Zero))
             throw new ArgumentException("Invalid native processor parameter value.");
@@ -40,10 +40,11 @@ public readonly ref struct AudioProcessorValue
         _data = value.Kind == 3 ? new ReadOnlySpan<byte>((void*)value.Data, checked((int)value.DataLen)) : default;
     }
 
-    public AudioProcessorValueKind Kind => (AudioProcessorValueKind)_value.Kind;
-    public float Float => Kind == AudioProcessorValueKind.Float ? _value.FloatValue : throw WrongKind();
-    public int Integer => Kind == AudioProcessorValueKind.Integer ? _value.IntValue : throw WrongKind();
-    public bool Boolean => Kind == AudioProcessorValueKind.Boolean ? _value.BoolValue != 0 : throw WrongKind();
-    public ReadOnlySpan<byte> Data => Kind == AudioProcessorValueKind.Data ? _data : throw WrongKind();
+    public AudioEffectParameterValueViewKind Kind => (AudioEffectParameterValueViewKind)_value.Kind;
+    public float Float => Kind == AudioEffectParameterValueViewKind.Float ? _value.FloatValue : throw WrongKind();
+    public int Integer => Kind == AudioEffectParameterValueViewKind.Integer ? _value.IntValue : throw WrongKind();
+    public bool Boolean => Kind == AudioEffectParameterValueViewKind.Boolean
+        ? _value.BoolValue != 0 : throw WrongKind();
+    public ReadOnlySpan<byte> Data => Kind == AudioEffectParameterValueViewKind.Data ? _data : throw WrongKind();
     private static InvalidOperationException WrongKind() => new("The processor parameter has a different value type.");
 }

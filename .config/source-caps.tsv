@@ -9,7 +9,7 @@
 .config/just/ci/fixture.sh	-	4
 .config/just/ci/inputs.sh	-	8
 .config/just/ci/output.sh	-	2
-bindings/output/ffi_acacia_audio_plugin_api.rs	-	1
+bindings/output/ffi_acacia_audio_plugin_api.rs	-	2
 bindings/output/managed_component_enablement.rs	-	1
 bindings/output/pbr_parameters.rs	-	10
 bindings/output/pbr_slots.rs	-	1

@@ -11,7 +11,7 @@ Package: none. Zone: runtime.
 - Owns the layout of the processor ABI: `FfiAudioProcessorDescriptor`,
   `FfiAudioEffectDescriptor`, `FfiAudioSpatializerDescriptor`, their
   parameters (`FfiAudioEffectParameterInfo`, `FfiAudioProcessorParameter`,
-  `FfiAudioProcessorValue`), the fixed `FfiAudioProcessorFormat`, and the
+  `FfiAudioEffectParameterValueView`), the fixed `FfiAudioProcessorFormat`, and the
   plugin table `FfiAudioPluginDescriptor` of `FfiAudioPluginProcessor`s.
 - Owns the threading and ownership contract written in the crate docs of
   `src/lib.rs`: which callbacks run on the audio thread, who owns buffers,

@@ -91,7 +91,7 @@ public static class AudioProcessorProbe
         public ulong TailFrames => 0;
         public void Reset() { }
         public void Dispose() => Interlocked.Increment(ref _disposed);
-        public void SetParameter(int index, AudioProcessorValue value)
+        public void SetParameter(int index, AudioEffectParameterValueView value)
         {
             switch (index)
             {

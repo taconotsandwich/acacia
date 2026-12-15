@@ -14,13 +14,13 @@ fields = [
 ]
 
 [[types]]
-name = "AudioProcessorValue"
+name = "AudioEffectParameterValueView"
 web_borrows = [{ pointer = "data", length = "data_len" }]
 kind = "struct"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
-csharp_name = "FfiAudioProcessorValue"
+csharp_name = "FfiAudioEffectParameterValueView"
 fields = [
     { name = "kind", type = "u32" },
     { name = "float_value", type = "f32" },
@@ -168,7 +168,7 @@ returns = "u8"
 fields = [
     { name = "instance", type = "*mut u8" },
     { name = "index", type = "u32" },
-    { name = "value", type = "*const AudioProcessorValue" },
+    { name = "value", type = "*const AudioEffectParameterValueView" },
 ]
 
 [[types]]

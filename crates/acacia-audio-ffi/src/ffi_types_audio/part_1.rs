@@ -456,7 +456,7 @@ pub struct FfiAudioMusicTriggerStatus {
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
-pub use acacia_audio_plugin_api::FfiAudioProcessorValue;
+pub use acacia_audio_plugin_api::FfiAudioEffectParameterValueView;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorParameter;
 

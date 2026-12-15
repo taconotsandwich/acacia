@@ -121,7 +121,7 @@ typedef struct acacia_midi_sampler_options acacia_midi_sampler_options;
 typedef struct acacia_midi_sampler_status acacia_midi_sampler_status;
 typedef struct acacia_audio_music_trigger_status acacia_audio_music_trigger_status;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
-typedef struct acacia_audio_processor_value acacia_audio_processor_value;
+typedef struct acacia_audio_effect_parameter_value_view acacia_audio_effect_parameter_value_view;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
 typedef struct acacia_audio_processor_descriptor acacia_audio_processor_descriptor;
 typedef struct acacia_audio_effect_descriptor acacia_audio_effect_descriptor;
@@ -922,7 +922,7 @@ struct acacia_audio_processor_format {
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_process)(uint8_t* instance, float* samples, uint32_t frames);
 
-typedef uint8_t (ACACIA_CALL *acacia_audio_processor_set_param)(uint8_t* instance, uint32_t index, const acacia_audio_processor_value* value);
+typedef uint8_t (ACACIA_CALL *acacia_audio_processor_set_param)(uint8_t* instance, uint32_t index, const acacia_audio_effect_parameter_value_view* value);
 
 struct acacia_audio_plugin_descriptor {
     uint32_t abi_version;
@@ -2027,7 +2027,7 @@ struct acacia_audio_effect_parameter_info {
     uint8_t bool_default;
 };
 
-struct acacia_audio_processor_value {
+struct acacia_audio_effect_parameter_value_view {
     uint32_t kind;
     float float_value;
     int32_t int_value;
@@ -2038,7 +2038,7 @@ struct acacia_audio_processor_value {
 
 struct acacia_audio_effect_parameter {
     uint32_t index;
-    acacia_audio_processor_value value;
+    acacia_audio_effect_parameter_value_view value;
 };
 
 struct acacia_audio_processor_parameter {

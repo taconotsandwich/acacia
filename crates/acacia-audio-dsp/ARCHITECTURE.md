@@ -23,7 +23,7 @@ Package: `acacia-audio`. Zone: runtime.
 |---|---|
 | `processor` | `NativeEffectFactory`, its `NativeDsp` effect and `NativeEffectFactoryInternal` |
 | `src/processor/native.rs` | `Registration` (callbacks, fault and instance counters, the context lease) and `Instance` (one foreign instance, its format and fault flag) |
-| `src/processor/parameters.rs` | Parameter descriptor checks, storage sizing, defaults and conversion to `FfiAudioProcessorValue` |
+| `src/processor/parameters.rs` | Parameter descriptor checks, storage sizing, defaults and conversion to `FfiAudioEffectParameterValueView` |
 | `src/processor/spatializer.rs` | `NativeSpatializerFactory`, its stereo `HrtfSpatializer` and `NativeSpatializerFactoryInternal` |
 
 ## Key types

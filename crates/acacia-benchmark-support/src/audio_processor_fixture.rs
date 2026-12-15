@@ -110,7 +110,11 @@ unsafe extern "C" fn reset(instance: *mut u8) -> u8 {
     }
 }
 
-unsafe extern "C" fn set_param(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
+unsafe extern "C" fn set_param(
+    instance: *mut u8,
+    index: u32,
+    value: *const sdk::FfiAudioEffectParameterValueView,
+) -> u8 {
     // SAFETY: the host passes a live instance, accessed serially.
     let processor = unsafe { &mut *instance.cast::<Processor>() };
     // SAFETY: the host passes a live value for this call.

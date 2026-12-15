@@ -770,7 +770,7 @@ generate_ffi = true
 csharp_name = "FfiAudioEffectParameter"
 fields = [
     { name = "index", type = "u32" },
-    { name = "value", type = "AudioProcessorValue" },
+    { name = "value", type = "AudioEffectParameterValueView" },
 ]
 
 [[types]]

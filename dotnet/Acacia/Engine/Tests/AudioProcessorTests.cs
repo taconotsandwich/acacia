@@ -28,7 +28,7 @@ public unsafe class AudioProcessorTests
         public ulong LatencyFrames => counts.Fail ? throw new InvalidOperationException() : 3ul;
         public ulong TailFrames => counts.Fail ? throw new InvalidOperationException() : 8ul;
         public void SetDirection(float azimuth, float elevation) => GainValue = azimuth + elevation;
-        public void SetParameter(int index, AudioProcessorValue value)
+        public void SetParameter(int index, AudioEffectParameterValueView value)
         {
             if (counts.Fail) throw new InvalidOperationException();
             switch (index)
@@ -81,7 +81,8 @@ public unsafe class AudioProcessorTests
         var (descriptor, weak) = Descriptor(counts);
         var create = (delegate* unmanaged[Cdecl]<IntPtr, FfiAudioProcessorFormat*, IntPtr*, byte>)descriptor.Create;
         var process = (delegate* unmanaged[Cdecl]<IntPtr, float*, uint, byte>)descriptor.Process;
-        var set = (delegate* unmanaged[Cdecl]<IntPtr, uint, FfiAudioProcessorValue*, byte>)descriptor.SetParam;
+        var set = (delegate* unmanaged[Cdecl]<IntPtr, uint, FfiAudioEffectParameterValueView*, byte>)
+            descriptor.SetParam;
         var reset = (delegate* unmanaged[Cdecl]<IntPtr, byte>)descriptor.Reset;
         var latency = (delegate* unmanaged[Cdecl]<IntPtr, ulong*, byte>)descriptor.LatencyFrames;
         var destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)descriptor.Destroy;
@@ -97,7 +98,7 @@ public unsafe class AudioProcessorTests
             try
             {
                 Collect();
-                var value = new FfiAudioProcessorValue { Kind = 0, FloatValue = 0.5f };
+                var value = new FfiAudioEffectParameterValueView { Kind = 0, FloatValue = 0.5f };
                 Assert.Equal(1, set(instance, 0, &value));
                 value = new() { Kind = 1, IntValue = 3 };
                 Assert.Equal(1, set(instance, 1, &value));

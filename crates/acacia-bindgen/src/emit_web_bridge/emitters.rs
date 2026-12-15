@@ -27,7 +27,7 @@ pub fn emit_web_bridge_c(model: &ApiModel) -> String {
     if [
         "AudioProcessorDescriptor",
         "AudioProcessorFormat",
-        "AudioProcessorValue",
+        "AudioEffectParameterValueView",
     ]
     .iter()
     .all(|name| model.types.iter().any(|ty| ty.name == *name))

@@ -22,7 +22,7 @@ public sealed class AudioPresetTests
         byte[] name = new byte[effect.ProcessorLength];
         Marshal.Copy(effect.Processor, name, 0, name.Length);
         Assert.Equal("gain/音楽", System.Text.Encoding.UTF8.GetString(name));
-        FfiAudioProcessorValue[] values = new FfiAudioProcessorValue[4];
+        FfiAudioEffectParameterValueView[] values = new FfiAudioEffectParameterValueView[4];
         for (int index = 0; index < values.Length; index++)
             values[index] = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters + index * Marshal.SizeOf<FfiAudioEffectParameter>()).Value;
         Assert.Equal(0u, values[0].Kind);

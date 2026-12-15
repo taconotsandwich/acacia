@@ -24,7 +24,7 @@ pub struct FfiAudioProcessorFormat {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioProcessorValue {
+pub struct FfiAudioEffectParameterValueView {
     pub kind: u32,
     pub float_value: f32,
     pub int_value: i32,
@@ -84,7 +84,7 @@ pub type FfiAudioProcessorReset = Option<unsafe extern "C" fn(*mut u8) -> u8>;
 
 pub type FfiAudioProcessorFrames = Option<unsafe extern "C" fn(*mut u8, *mut u64) -> u8>;
 
-pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioProcessorValue) -> u8>;
+pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioEffectParameterValueView) -> u8>;
 
 pub type FfiAudioSpatializerDirection = Option<unsafe extern "C" fn(*mut u8, f32, f32) -> u8>;
 

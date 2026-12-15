@@ -196,7 +196,7 @@ impl Instance {
         frames.min(usize::MAX as u64) as usize
     }
 
-    pub fn set_param(&mut self, index: usize, value: &sdk::FfiAudioProcessorValue) -> bool {
+    pub fn set_param(&mut self, index: usize, value: &sdk::FfiAudioEffectParameterValueView) -> bool {
         let Some(set) = self.registration.callbacks.set_param else {
             return false;
         };
