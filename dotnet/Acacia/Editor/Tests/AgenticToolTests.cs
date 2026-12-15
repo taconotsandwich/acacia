@@ -98,8 +98,18 @@ public sealed class AgenticToolTests
         var descriptor = Assert.Single(session.Agentic.List(), entry => entry.Name == "tests.async");
         Assert.Null(descriptor.InputSchema["properties"]!["cancellation"]);
         Assert.Equal("integer", descriptor.OutputSchema["type"]!.GetValue<string>());
+        var key = Guid.NewGuid().ToString();
+        var gate = new TaskCompletionSource();
+        AppDomain.CurrentDomain.SetData(key, gate.Task);
+        try
+        {
+            var gated = Call(session, "agenticStart", "gated", "tests.external", JsonSerializer.Serialize(new { key }));
+            Assert.Equal("pending", gated.GetProperty("status").GetString());
+            gate.SetResult();
+            Wait(session, "gated", gated);
+        }
+        finally { gate.TrySetResult(); AppDomain.CurrentDomain.SetData(key, null); }
         var result = Call(session, "agenticStart", "async", "tests.async", "{\"value\":42}");
-        Assert.Equal("pending", result.GetProperty("status").GetString());
         Assert.Equal(42, Wait(session, "async", result).GetProperty("value").GetInt32());
         result = Call(session, "agenticStart", "value", "tests.valueTask", "{\"value\":\"kept\"}");
         Assert.Equal("kept", Wait(session, "value", result).GetProperty("value").GetString());
