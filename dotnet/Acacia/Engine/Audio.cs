@@ -344,7 +344,5 @@ public static partial class Audio
     {
         if (sound.Id.IsEmpty)
             throw new InvalidOperationException("Audio asset has no stable ID.");
-        if (sound.Handle == 0)
-            throw new InvalidOperationException("Audio asset has no loaded handle.");
     }
 }
