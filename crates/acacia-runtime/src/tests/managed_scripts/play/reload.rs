@@ -276,7 +276,7 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
         ManagedReloadIntent {
             entity,
             entity_bits: entity_bits(entity),
-            script_type_id: attached.0,
+            script_type_id: attached.get(),
             attachment_identity: attached_identity,
             script_type_name: "Game.Attached".to_string(),
             enabled: true,
@@ -284,7 +284,7 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
         ManagedReloadIntent {
             entity,
             entity_bits: entity_bits(entity),
-            script_type_id: missing.0,
+            script_type_id: missing.get(),
             attachment_identity: 1,
             script_type_name: "Game.Missing".to_string(),
             enabled: true,
