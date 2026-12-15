@@ -10,7 +10,7 @@ use acacia_core::OptionsChangedHandle;
 use acacia_core::persistence::validate_persistence_name;
 use acacia_ecs::World;
 
-use crate::tree::{self, LoadMode, Table, TreeObject, VERSION_KEY};
+use acacia_tree::{LoadMode, Table, TreeObject, VERSION_KEY};
 
 use super::{PersistenceError, PersistenceSeam, RawOptionsChangedHandler};
 
@@ -38,7 +38,7 @@ impl<'a> Options<'a> {
     pub fn get<T: TreeObject>(&self) -> Result<T, PersistenceError> {
         let mut bytes = Vec::new();
         if self.seam.load_options(self.world, T::TYPE_ID, &mut bytes)? {
-            return Ok(tree::read(&bytes, LoadMode::Strict)?);
+            return Ok(acacia_tree::read(&bytes, LoadMode::Strict)?);
         }
         self.reset()
     }
@@ -46,7 +46,7 @@ impl<'a> Options<'a> {
     /// Save `options` as the options of `T`. Writing runs the type's
     /// before-save hook, hence `&mut`.
     pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<(), PersistenceError> {
-        let bytes = tree::write(options)?;
+        let bytes = acacia_tree::write(options)?;
         self.seam.save_options(self.world, T::TYPE_ID, &bytes)
     }
 
@@ -64,7 +64,7 @@ impl<'a> Options<'a> {
     /// takes it.
     pub fn reset_field<T: TreeObject>(&self, field_name: &str) -> Result<T, PersistenceError> {
         validate_persistence_name(field_name, "An options field name")?;
-        let mut defaults = tree::write_table(&mut T::default())?;
+        let mut defaults = acacia_tree::write_table(&mut T::default())?;
         let value = defaults
             .remove(field_name)
             .ok_or_else(|| PersistenceError::InvalidArgument(format!("{} stores no field '{field_name}'.", T::NAME)))?;
@@ -76,7 +76,7 @@ impl<'a> Options<'a> {
             one.insert(VERSION_KEY.to_string(), version);
         }
         let mut current = self.get::<T>()?;
-        tree::read_table_into(&one, &mut current, LoadMode::Strict)?;
+        acacia_tree::read_table_into(&one, &mut current, LoadMode::Strict)?;
         self.save(&mut current)?;
         Ok(current)
     }
@@ -88,7 +88,7 @@ impl<'a> Options<'a> {
         handler: impl Fn(&T) + Send + Sync + 'static,
     ) -> Result<OptionsChangedHandle, PersistenceError> {
         let raw: RawOptionsChangedHandler = Arc::new(move |bytes: &[u8]| {
-            if let Ok(value) = tree::read::<T>(bytes, LoadMode::Strict) {
+            if let Ok(value) = acacia_tree::read::<T>(bytes, LoadMode::Strict) {
                 handler(&value);
             }
         });

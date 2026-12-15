@@ -127,7 +127,7 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 pub static OPTIONS_SCHEMA_BUILDERS: [fn() -> crate::PersistenceTypeSchema] = [..];
 
 /// Build the [`crate::PersistenceTypeSchema`] for a `#[serializable]` `#[options]` type.
-pub fn build_options_schema<T: crate::tree::TreeObject>() -> crate::PersistenceTypeSchema {
+pub fn build_options_schema<T: acacia_tree::TreeObject>() -> crate::PersistenceTypeSchema {
     let fields = T::FIELDS
         .iter()
         .map(|(name, type_name)| crate::PersistenceFieldSchema::new(*name, *type_name))

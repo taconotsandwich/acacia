@@ -4,7 +4,7 @@
 
 use crate::support::{authored_fixture, tree_fixture};
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, Implementation, LoadMode, Shared, TreeReference};
+use acacia_script_rs::acacia_tree::{self, Implementation, LoadMode, Shared, TreeReference};
 use std::collections::{HashMap, HashSet};
 
 type Ability = Shared<TreeAbility>;
@@ -159,8 +159,8 @@ fn a_contract_lists_its_implementations_in_variant_order() {
 #[test]
 fn references_write_and_read_the_csharp_fixture() {
     let bytes = tree_fixture("references.aval");
-    assert_eq!(tree::write(&mut sample()).expect("writes"), bytes);
-    let mut read: TreeAbilityBook = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    assert_eq!(acacia_tree::write(&mut sample()).expect("writes"), bytes);
+    let mut read: TreeAbilityBook = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     let head = read.first.clone().expect("first");
     let tail = next(&head).expect("head.next");
     assert_eq!((label(&head), label(&tail)), ("head".into(), "tail".into()));
@@ -170,7 +170,7 @@ fn references_write_and_read_the_csharp_fixture() {
     assert!(second.ptr_eq(read.all[1].as_ref().expect("all[1]")));
     assert!(read.named["$self"].as_ref().expect("named").ptr_eq(&head));
     assert!(read.all[0].is_none());
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 #[test]
@@ -188,15 +188,15 @@ fn a_reference_set_in_a_cycle_writes_the_csharp_fixture() {
     };
     // Each build hashes in its own order; the bytes do not follow it.
     for _ in 0..8 {
-        assert_eq!(tree::write(&mut linked()).expect("writes"), bytes);
+        assert_eq!(acacia_tree::write(&mut linked()).expect("writes"), bytes);
     }
-    let mut read: TreeAbilitySet = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let mut read: TreeAbilitySet = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     let left = read.set.iter().find(|item| label(item) == "left").cloned();
     let left = left.expect("the left link");
     let right = Vec::from_iter(links(&left));
     assert_eq!(right.iter().map(label).collect::<Vec<_>>(), ["right"]);
     assert!(links(&right[0]).contains(&left));
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 #[test]
@@ -214,12 +214,12 @@ fn invalid_references_fail_strict_with_the_managed_path_and_read_lenient_as_none
     ];
     for (name, path, detail) in cases {
         let bytes = tree_fixture(&format!("{name}.invalid.aval"));
-        let error = tree::read::<TreeAbilityBook>(&bytes, LoadMode::Strict).expect_err(name);
+        let error = acacia_tree::read::<TreeAbilityBook>(&bytes, LoadMode::Strict).expect_err(name);
         assert_eq!((error.path(), error.detail()), (path, detail), "{name}");
     }
     for name in ["ref_unresolved", "ref_unknown_type"] {
         let bytes = tree_fixture(&format!("{name}.invalid.aval"));
-        let read: TreeAbilityBook = tree::read(&bytes, LoadMode::Lenient).expect(name);
+        let read: TreeAbilityBook = acacia_tree::read(&bytes, LoadMode::Lenient).expect(name);
         assert!(read.first.is_none(), "{name}");
     }
 }
@@ -245,9 +245,9 @@ fn looped() -> TreeAbilityBook {
 fn a_rust_written_cycle_reads_back_shared() {
     let bytes = authored_fixture(
         "aval/tree/cycle.rust.aval",
-        &tree::write(&mut looped()).expect("writes"),
+        &acacia_tree::write(&mut looped()).expect("writes"),
     );
-    let mut read: TreeAbilityBook = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let mut read: TreeAbilityBook = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     let looped = read.first.clone().expect("first");
     assert!(next(&looped).expect("next").ptr_eq(&looped));
     assert!(read.all[2].as_ref().expect("all[2]").ptr_eq(&looped));
@@ -255,5 +255,5 @@ fn a_rust_written_cycle_reads_back_shared() {
     let dash = read.second.clone().expect("second");
     assert!(read.all[0].as_ref().expect("all[0]").ptr_eq(&dash));
     assert!(read.named["$dash"].as_ref().expect("$dash").ptr_eq(&dash));
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }

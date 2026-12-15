@@ -2,7 +2,7 @@ use super::types::{TreeAction, TreeDamage};
 use crate::support::tree_fixture;
 use acacia_core::{AssetRef, Color, Color32, Entity, Rect, RectInt, Resource};
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, LoadMode, RangeInt};
+use acacia_script_rs::acacia_tree::{self, LoadMode, RangeInt};
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
@@ -122,34 +122,34 @@ fn sample() -> TreeLeafSet {
 #[test]
 fn leaves_write_the_csharp_fixture() {
     let bytes = tree_fixture("leaves.aval");
-    assert_eq!(tree::write(&mut sample()).expect("writes"), bytes);
+    assert_eq!(acacia_tree::write(&mut sample()).expect("writes"), bytes);
 }
 
 #[test]
 fn leaves_read_back_to_the_same_value_and_bytes() {
     let bytes = tree_fixture("leaves.aval");
-    let mut read: TreeLeafSet = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let mut read: TreeLeafSet = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(read, sample());
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 #[test]
 fn an_undeclared_enum_value_fails_strict_and_keeps_the_field_lenient() {
     let bytes = tree_fixture("enum_undeclared.invalid.aval");
-    let error = tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
+    let error = acacia_tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
     assert_eq!(
         (error.path(), error.detail()),
         ("damageType", "99 is not a declared TreeDamage value.")
     );
-    let lenient: TreeAction = tree::read(&bytes, LoadMode::Lenient).expect("lenient");
+    let lenient: TreeAction = acacia_tree::read(&bytes, LoadMode::Lenient).expect("lenient");
     assert_eq!((lenient.damage_type, lenient.power), (TreeDamage::Blunt, 5));
 }
 
 #[test]
 fn an_unknown_key_fails_strict_and_is_ignored_lenient() {
     let bytes = tree_fixture("unknown_key.invalid.aval");
-    let error = tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
+    let error = acacia_tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
     assert_eq!((error.path(), error.detail()), ("bogus", "unknown key."));
-    let lenient: TreeAction = tree::read(&bytes, LoadMode::Lenient).expect("lenient");
+    let lenient: TreeAction = acacia_tree::read(&bytes, LoadMode::Lenient).expect("lenient");
     assert_eq!((lenient.name.as_str(), lenient.power), ("jab", 2));
 }

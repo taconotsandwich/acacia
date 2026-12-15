@@ -2,7 +2,7 @@
 //! and `#[key]`, skipped fields, former field and member names, and the canonical names.
 
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, LoadMode, Table, TreeEnum, TreeObject, Value};
+use acacia_script_rs::acacia_tree::{self, LoadMode, Table, TreeEnum, TreeObject, Value};
 
 #[serializable(name = "Tests.Element")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -40,7 +40,7 @@ fn text(value: &str) -> Value {
 
 fn strict(stored: &Table) -> Plain {
     let mut read = Plain::default();
-    tree::read_table_into(stored, &mut read, LoadMode::Strict).expect("reads");
+    acacia_tree::read_table_into(stored, &mut read, LoadMode::Strict).expect("reads");
     read
 }
 
@@ -55,7 +55,7 @@ fn keys_come_from_the_field_names_rename_all_and_key() {
         cache: 9,
     };
     assert_eq!(
-        tree::write_table(&mut plain).expect("writes"),
+        acacia_tree::write_table(&mut plain).expect("writes"),
         table(&[
             ("Element", text("Ice")),
             ("Level", Value::Integer(3)),
@@ -72,7 +72,7 @@ fn a_skipped_field_keeps_its_value_on_read() {
         cache: 9,
         ..Plain::default()
     };
-    tree::read_table_into(&table(&[("gold", Value::Integer(2))]), &mut read, LoadMode::Strict).expect("reads");
+    acacia_tree::read_table_into(&table(&[("gold", Value::Integer(2))]), &mut read, LoadMode::Strict).expect("reads");
     assert_eq!((read.coins, read.cache), (2, 9));
 }
 
@@ -88,7 +88,7 @@ fn a_former_field_name_fills_the_field_and_the_current_name_wins() {
 fn an_unknown_key_fails_strict_but_a_former_name_does_not() {
     let stored = table(&[("old_level", Value::Integer(4)), ("bogus", Value::Integer(1))]);
     let mut read = Plain::default();
-    let error = tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect_err("strict");
+    let error = acacia_tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect_err("strict");
     assert_eq!((error.path(), error.detail()), ("bogus", "unknown key."));
 }
 
@@ -103,7 +103,7 @@ fn a_former_member_name_reads_as_the_current_member() {
 fn an_unknown_member_names_the_simple_enum_name() {
     let mut read = Plain::default();
     let stored = table(&[("Element", text("Water"))]);
-    let error = tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect_err("strict");
+    let error = acacia_tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect_err("strict");
     assert_eq!(
         (error.path(), error.detail()),
         ("Element", "'Water' is not a Element member.")
@@ -114,7 +114,7 @@ fn an_unknown_member_names_the_simple_enum_name() {
 fn the_canonical_names_follow_the_arguments() {
     assert_eq!(Plain::NAME, "integration::Plain");
     assert_eq!(Plain::SIMPLE_NAME, "integration::Plain");
-    assert_eq!(Plain::TYPE_ID, tree::type_id("integration::Plain"));
+    assert_eq!(Plain::TYPE_ID, acacia_tree::type_id("integration::Plain"));
     assert_eq!(Element::TYPE_NAME, "Element");
     assert_eq!(Element::FORMER, [("Frost", "Ice")]);
     assert_eq!(

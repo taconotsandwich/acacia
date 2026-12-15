@@ -1,7 +1,7 @@
 use super::types::{TreeAction, TreeDamage, TreeStats};
 use crate::support::tree_fixture;
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, LoadMode};
+use acacia_script_rs::acacia_tree::{self, LoadMode};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The managed `TreeCollections`, field for field: hash and ordered collections both, which
@@ -86,15 +86,15 @@ fn sample() -> TreeCollections {
 #[test]
 fn collections_write_the_csharp_fixture() {
     let bytes = tree_fixture("collections.aval");
-    assert_eq!(tree::write(&mut sample()).expect("writes"), bytes);
+    assert_eq!(acacia_tree::write(&mut sample()).expect("writes"), bytes);
 }
 
 #[test]
 fn collections_read_back_to_the_same_value_and_bytes() {
     let bytes = tree_fixture("collections.aval");
-    let mut read: TreeCollections = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let mut read: TreeCollections = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(read, sample());
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn invalid_collections_fail_strict_with_the_managed_path() {
     ];
     for (name, path, detail) in cases {
         let bytes = tree_fixture(&format!("{name}.invalid.aval"));
-        let error = tree::read::<TreeCollections>(&bytes, LoadMode::Strict).expect_err(name);
+        let error = acacia_tree::read::<TreeCollections>(&bytes, LoadMode::Strict).expect_err(name);
         assert_eq!((error.path(), error.detail()), (path, detail), "{name}");
     }
 }
@@ -123,6 +123,6 @@ fn invalid_collections_fail_strict_with_the_managed_path() {
 #[test]
 fn a_repeated_set_element_keeps_the_field_lenient() {
     let bytes = tree_fixture("set_duplicate.invalid.aval");
-    let read: TreeCollections = tree::read(&bytes, LoadMode::Lenient).expect("lenient");
+    let read: TreeCollections = acacia_tree::read(&bytes, LoadMode::Lenient).expect("lenient");
     assert_eq!(read.numbers, BTreeSet::from([-2, 7, 10]));
 }

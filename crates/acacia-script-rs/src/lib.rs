@@ -182,7 +182,7 @@ pub mod rpc;
 // The author-facing macros. `#[script]` marks and registers a Rust script;
 // `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
 // declares a field attribute; `#[serializable]` gives a type a value-tree
-// codec through `tree`. The others' generated paths go through `__private`.
+// codec through `acacia_tree`. The others' generated paths go through `__private`.
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};
 
@@ -195,7 +195,7 @@ pub fn collect_linked_options_schemas() -> alloc::vec::Vec<PersistenceTypeSchema
 }
 
 // The value-tree codecs `#[serializable]` generates code against.
-pub use acacia_tree as tree;
+pub use acacia_tree;
 
 pub use access::{
     AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor,

@@ -1,6 +1,6 @@
 use crate::support::tree_fixture;
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, LoadMode, SerializationCallbacks, Table, Value};
+use acacia_script_rs::acacia_tree::{self, LoadMode, SerializationCallbacks, Table, Value};
 
 /// The managed `TreeTally` struct, whose callbacks change the value it writes and reads.
 /// The derive finds the hooks through the `SerializationCallbacks` impl alone.
@@ -80,9 +80,9 @@ fn inventory(items: &[&str]) -> TreeInventory {
 fn callbacks_write_and_read_the_csharp_fixture() {
     let expected = tree_fixture("callbacks.aval");
     let mut source = inventory(&["sword", "shield"]);
-    assert_eq!(tree::write(&mut source).expect("writes"), expected);
+    assert_eq!(acacia_tree::write(&mut source).expect("writes"), expected);
 
-    let copy: TreeInventory = tree::read(&expected, LoadMode::Strict).expect("reads");
+    let copy: TreeInventory = acacia_tree::read(&expected, LoadMode::Strict).expect("reads");
     assert_eq!(copy.items, ["sword", "shield"]);
     assert!(copy.tally.loaded);
 }
@@ -90,7 +90,7 @@ fn callbacks_write_and_read_the_csharp_fixture() {
 #[test]
 fn before_save_runs_before_the_fields_are_written() {
     let mut source = inventory(&["rope", "lamp"]);
-    let table = tree::write_table(&mut source).expect("writes");
+    let table = acacia_tree::write_table(&mut source).expect("writes");
     assert_eq!(
         table,
         Table::from([
@@ -108,7 +108,7 @@ fn after_load_runs_after_the_fields_are_filled() {
         (String::from("tally"), tally(4)),
     ]);
     let mut read = TreeInventory::default();
-    tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect("reads");
+    acacia_tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect("reads");
     assert_eq!(read.calls, ["load map,key 4"]);
     assert_eq!(read.items, ["map", "key"]);
     assert!(read.tally.loaded);
@@ -116,14 +116,14 @@ fn after_load_runs_after_the_fields_are_filled() {
 
 #[test]
 fn a_struct_root_sees_its_own_callbacks() {
-    let bytes = tree::write(&mut TreeTally::default()).expect("writes");
-    let tally: TreeTally = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let bytes = acacia_tree::write(&mut TreeTally::default()).expect("writes");
+    let tally: TreeTally = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!((tally.count, tally.loaded), (1, true));
 }
 
 #[test]
 fn the_default_callbacks_do_nothing() {
-    let bytes = tree::write(&mut TreeQuiet { value: 5 }).expect("writes");
-    let quiet: TreeQuiet = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let bytes = acacia_tree::write(&mut TreeQuiet { value: 5 }).expect("writes");
+    let quiet: TreeQuiet = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(quiet, TreeQuiet { value: 5 });
 }
