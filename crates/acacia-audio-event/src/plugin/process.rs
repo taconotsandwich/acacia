@@ -159,7 +159,8 @@ fn open_process_output(
     clock: Option<Arc<DspClock>>,
 ) -> Result<(OutputLifetime, acacia_audio_io::output::OutputResources), String> {
     let (stream, resources) =
-        acacia_audio_io::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)?;
+        acacia_audio_io::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)
+            .map_err(|error| error.to_string())?;
     #[cfg(not(target_arch = "wasm32"))]
     runtime_control
         .stream_driver(
@@ -188,7 +189,7 @@ pub(super) fn reopen_output(
         if !owns(runtime, control, generation) {
             return Err("the audio output belongs to another runtime".to_string());
         }
-        let opened = runtime.output.switch_device(config);
+        let opened = runtime.output.switch_device(config).map_err(|error| error.to_string());
         // The owner processes requests in order. A queued recovery may have
         // succeeded before a manual request that then failed; retain that
         // actual output instead of discarding its completion and stale metadata.
@@ -256,7 +257,10 @@ pub(super) fn select_web_output(
         .as_ref()
         .filter(|runtime| owns(runtime, control, generation))
         .ok_or_else(|| "the browser output belongs to no current runtime".to_string())?;
-    runtime.output.select_device(generation, device, name)
+    runtime
+        .output
+        .select_device(generation, device, name)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -361,7 +365,10 @@ pub(super) fn set_output_mode(
         .as_mut()
         .filter(|runtime| owns(runtime, control, generation))
         .ok_or_else(|| "audio has no current output runtime".to_owned())?;
-    let change = runtime.output.set_mode(mode, config)?;
+    let change = runtime
+        .output
+        .set_mode(mode, config)
+        .map_err(|error| error.to_string())?;
     if let Some(change) = &change {
         runtime.handles.output = change.format.clone();
         runtime.handles.output_error = None;

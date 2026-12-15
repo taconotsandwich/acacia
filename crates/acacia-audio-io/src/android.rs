@@ -1,10 +1,41 @@
 //! Shared Android activity access and JNI exception translation for audio.
 
 use std::ffi::c_void;
+use std::fmt;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use jni::objects::{JClass, JObject, JString};
 use jni::{Env, JavaVM};
+
+/// Failure when calling into the Android audio JNI layer.
+#[derive(Debug)]
+pub enum AndroidAudioError {
+    NoActivity,
+    Jni(jni::errors::Error),
+    JavaException {
+        exception: String,
+        source: jni::errors::Error,
+    },
+}
+
+impl fmt::Display for AndroidAudioError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoActivity => write!(f, "Android audio: no activity"),
+            Self::Jni(error) => write!(f, "Android audio: {error}"),
+            Self::JavaException { exception, .. } => write!(f, "Android audio: {exception}"),
+        }
+    }
+}
+
+impl std::error::Error for AndroidAudioError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NoActivity => None,
+            Self::Jni(error) | Self::JavaException { source: error, .. } => Some(error),
+        }
+    }
+}
 
 /// The process's JavaVM and a JNI reference to the activity, handed over
 /// from `android_main`. `ndk-context` is no use here: `android-activity`
@@ -29,11 +60,13 @@ pub unsafe fn set_android_activity(vm: *mut c_void, activity: *mut c_void) {
 
 /// Run `call` on this thread, attached to the VM, with the activity the
 /// runtime registered.
-pub fn with_activity<T>(call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>) -> Result<T, String> {
+pub fn with_activity<T>(
+    call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>,
+) -> Result<T, AndroidAudioError> {
     let raw_vm = VM.load(Ordering::Acquire);
     let raw_activity = ACTIVITY.load(Ordering::Acquire);
     if raw_vm.is_null() || raw_activity.is_null() {
-        return Err("Android audio: no activity".to_string());
+        return Err(AndroidAudioError::NoActivity);
     }
     // SAFETY: `set_android_activity` promised the process's JavaVM.
     let vm = unsafe { JavaVM::from_raw(raw_vm.cast()) };
@@ -44,13 +77,13 @@ pub fn with_activity<T>(call: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::er
         let activity = unsafe { JObject::from_raw(env, raw_activity.cast()) };
         call(env, &activity)
     })
-    .map_err(|error: jni::errors::Error| format!("Android audio: {error}"))
+    .map_err(AndroidAudioError::Jni)
 }
 
 pub fn call<'local, T>(
     env: &mut Env<'local>,
     operation: impl FnOnce(&mut Env<'local>) -> jni::errors::Result<T>,
-) -> Result<T, String> {
+) -> Result<T, AndroidAudioError> {
     operation(env).map_err(|error| {
         let exception = env.exception_occurred();
         env.exception_clear();
@@ -67,7 +100,13 @@ pub fn call<'local, T>(
             env.exception_clear();
             result.ok()
         });
-        format!("Android audio: {}", detail.unwrap_or_else(|| error.to_string()))
+        match detail {
+            Some(exception) => AndroidAudioError::JavaException {
+                exception,
+                source: error,
+            },
+            None => AndroidAudioError::Jni(error),
+        }
     })
 }
 

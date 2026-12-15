@@ -50,7 +50,7 @@ pub(crate) fn access_status() -> MidiAccessStatus {
         Err(error) => MidiAccessStatus {
             state: MidiAccessState::Failed,
             sysex_enabled: false,
-            last_error: Some(error),
+            last_error: Some(error.to_string()),
         },
     }
 }

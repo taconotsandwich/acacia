@@ -156,8 +156,8 @@ pub struct OutputModeChange {
 }
 
 impl AudioOutputStream {
-    pub(super) fn enter_manual(&mut self) -> Result<bool, String> {
-        if !self.access.enter_manual()? {
+    pub(super) fn enter_manual(&mut self) -> Result<bool, OutputError> {
+        if !self.access.enter_manual().map_err(OutputError::Platform)? {
             return Ok(false);
         }
         if let Some(stream) = self._stream.take() {

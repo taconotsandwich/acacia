@@ -25,7 +25,7 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
         let output = recover(&config, |requested| {
             attempts += 1;
             if requested.output_device.is_some() {
-                Err("disconnected".into())
+                Err(OutputError::Platform("disconnected".into()))
             } else {
                 assert_eq!(
                     requested.output_backend,
@@ -57,7 +57,7 @@ fn recovery_tries_the_selected_device_then_the_default_and_keeps_configuration()
         assert_eq!(requested.buffer_size, 128);
         assert_eq!(requested.sample_rate, 48_000);
         if requested.output_device.is_some() {
-            Err("disconnected".into())
+            Err(OutputError::Platform("disconnected".into()))
         } else {
             Ok(format())
         }
@@ -83,19 +83,30 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
         ..Default::default()
     };
     let result = recover(&config, |requested| {
-        Err(if requested.output_device.is_some() {
-            "gone"
-        } else {
-            "no default"
-        }
-        .into())
+        Err(OutputError::Platform(
+            if requested.output_device.is_some() {
+                "gone"
+            } else {
+                "no default"
+            }
+            .into(),
+        ))
     });
-    assert!(matches!(result, Err(error) if error.contains("gone") && error.contains("no default")));
+    assert!(matches!(
+        &result,
+        Err(OutputError::RecoveryFailed(selection))
+            if matches!(
+                selection.as_ref(),
+                acacia_audio_mixer::config::output::OutputSelectionError::DefaultFailed { .. }
+            )
+    ));
+    let message = result.err().unwrap().to_string();
+    assert!(message.contains("gone") && message.contains("no default"), "{message}");
     let mut attempts = 0;
     assert!(
         recover(&AudioConfig::default(), |_| {
             attempts += 1;
-            Err("unavailable".into())
+            Err(OutputError::Platform("unavailable".into()))
         })
         .is_err()
     );

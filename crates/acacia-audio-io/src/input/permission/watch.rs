@@ -9,7 +9,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-pub type Answer<T> = Result<T, String>;
+
+use super::PermissionError;
+
+pub type Answer<T> = Result<T, PermissionError>;
 
 /// What the system last said.
 #[derive(Debug)]
@@ -35,7 +38,7 @@ impl<T: Clone + Send + 'static> Watched<T> {
             });
         if let Err(error) = thread {
             *answer.lock().unwrap_or_else(PoisonError::into_inner) =
-                Err(format!("Nothing can watch the permission: {error}"));
+                Err(PermissionError::WatchSpawnFailed(Arc::new(error)));
         }
         Self(answer)
     }

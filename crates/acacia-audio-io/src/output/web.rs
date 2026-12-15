@@ -1,4 +1,7 @@
-use super::{AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputModeChange, OutputResources};
+use super::{
+    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputError, OutputModeChange,
+    OutputResources,
+};
 use acacia_audio_mixer::AudioOutputMode;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -52,10 +55,10 @@ impl OutputLifetime {
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
         clock: Option<Arc<acacia_audio_clock::DspClock>>,
-    ) -> Result<(Self, OutputResources), String> {
+    ) -> Result<(Self, OutputResources), OutputError> {
         let window = web_sys::window();
         if config.output_mode == AudioOutputMode::Realtime && window.is_none() {
-            return Err("audio output must be opened on the browser main thread".into());
+            return Err(OutputError::BrowserMainThreadRequired);
         }
         let (output, mut resources) = AudioOutputStream::open(config, diagnostics, control.clone(), clock)?;
         let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
@@ -113,25 +116,26 @@ impl OutputLifetime {
         Ok((lifetime, resources))
     }
 
-    pub fn set_mode(&self, mode: AudioOutputMode, config: &AudioConfig) -> Result<Option<OutputModeChange>, String> {
+    pub fn set_mode(
+        &self,
+        mode: AudioOutputMode,
+        config: &AudioConfig,
+    ) -> Result<Option<OutputModeChange>, OutputError> {
         OUTPUTS.with_borrow_mut(|outputs| {
             let output = outputs
                 .get_mut(&self.id)
-                .ok_or_else(|| "browser output mode requires its owner thread".to_owned())?;
+                .ok_or(OutputError::OwnerThreadRequired { operation: "mode" })?;
             output.set_mode(mode, config)
         })
     }
 
-    pub fn select_device(&self, generation: u64, device: Option<String>, name: String) -> Result<(), String> {
+    pub fn select_device(&self, generation: u64, device: Option<String>, name: String) -> Result<(), OutputError> {
         OUTPUTS.with(|outputs| {
             let outputs = outputs.borrow();
             let output = outputs
                 .get(&self.id)
-                .ok_or_else(|| "browser output selection requires its owner thread".to_string())?;
-            let selection = output
-                .selection
-                .as_ref()
-                .ok_or_else(|| "select realtime output mode before changing the device".to_owned())?;
+                .ok_or(OutputError::OwnerThreadRequired { operation: "selection" })?;
+            let selection = output.selection.as_ref().ok_or(OutputError::RealtimeModeRequired)?;
             selection.request(generation, device, name);
             Ok(())
         })
@@ -143,7 +147,7 @@ impl OutputLifetime {
 }
 
 impl WebOutput {
-    fn install_observer(&mut self) -> Result<(), String> {
+    fn install_observer(&mut self) -> Result<(), OutputError> {
         if self.observer.is_some() {
             return Ok(());
         }
@@ -161,7 +165,7 @@ impl WebOutput {
             });
             window
                 .add_event_listener_with_callback(event, listener.as_ref().unchecked_ref())
-                .map_err(|error| format!("failed to register audio activation: {error:?}"))?;
+                .map_err(|error| OutputError::Platform(format!("failed to register audio activation: {error:?}")))?;
             self.listeners.push((event, listener));
         }
         let closing = Arc::clone(&self.closed);
@@ -179,13 +183,17 @@ impl WebOutput {
         self.interval = Some(
             window
                 .set_interval_with_callback_and_timeout_and_arguments_0(observer.as_ref().unchecked_ref(), 100)
-                .map_err(|error| format!("failed to observe web audio activation: {error:?}"))?,
+                .map_err(|error| OutputError::Platform(format!("failed to observe web audio activation: {error:?}")))?,
         );
         self.observer = Some(observer);
         Ok(())
     }
 
-    fn set_mode(&mut self, mode: AudioOutputMode, config: &AudioConfig) -> Result<Option<OutputModeChange>, String> {
+    fn set_mode(
+        &mut self,
+        mode: AudioOutputMode,
+        config: &AudioConfig,
+    ) -> Result<Option<OutputModeChange>, OutputError> {
         match mode {
             AudioOutputMode::Manual => {
                 if self
@@ -194,7 +202,9 @@ impl WebOutput {
                     .as_ref()
                     .is_some_and(super::RenderWorker::has_failed)
                 {
-                    return Err("browser audio renderer stopped; restart the audio runtime".into());
+                    return Err(OutputError::Platform(
+                        "browser audio renderer stopped; restart the audio runtime".into(),
+                    ));
                 }
                 if !self.output.enter_manual()? {
                     return Ok(None);
@@ -210,9 +220,7 @@ impl WebOutput {
                 Ok(Some(OutputModeChange { format: None }))
             }
             AudioOutputMode::Realtime => {
-                self.window = Some(
-                    web_sys::window().ok_or_else(|| "realtime audio requires the browser main thread".to_owned())?,
-                );
+                self.window = Some(web_sys::window().ok_or(OutputError::BrowserMainThreadRequired)?);
                 self.install_observer()?;
                 let format = self.output.reopen_web(config)?;
                 let stream = self.output._stream.as_ref().expect("opened browser stream").stream();

@@ -32,8 +32,8 @@ pub use input::{
     AudioInputSessionInspection,
 };
 pub use output::{
-    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,
-    probe_default_audio_output_device,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, OutputError, OutputProbeError,
+    audio_has_error, probe_default_audio_output_device,
 };
 pub use session::{AudioSessionChange, AudioSessionReason, AudioSessionRecovery};
 

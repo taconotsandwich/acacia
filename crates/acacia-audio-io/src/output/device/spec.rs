@@ -15,7 +15,7 @@ pub(in crate::output) struct DeviceSpec {
 }
 
 impl DeviceSpec {
-    pub(in crate::output) fn current_format(&self) -> Result<cpal::SupportedStreamConfig, String> {
+    pub(in crate::output) fn current_format(&self) -> Result<cpal::SupportedStreamConfig, OutputError> {
         #[cfg(not(any(target_os = "macos", target_os = "ios")))]
         let OutputDevice::Native(device) = &self.device;
         #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -23,19 +23,18 @@ impl DeviceSpec {
             OutputDevice::Native(device) => device,
             OutputDevice::Phase(_) => return Ok(self.selected),
         };
-        let default = device.default_output_config().map_err(|e| e.to_string())?;
+        let default = device.default_output_config()?;
         let supported = device
             .supported_output_configs()
             .map(|configs| configs.collect::<Vec<_>>())
             .unwrap_or_default();
-        select_stream_config(default.sample_rate(), default, &supported)
-            .ok_or_else(|| "device has no supported PCM configuration at its current rate".into())
+        select_stream_config(default.sample_rate(), default, &supported).ok_or(OutputError::NoCurrentFormatConfig)
     }
 
     pub(in crate::output) fn select(
         config: &AudioConfig,
         required: Option<acacia_audio_pcm::AudioPcmFormat>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, OutputError> {
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         if config.output_backend.or_else(|| {
             config
@@ -44,12 +43,13 @@ impl DeviceSpec {
                 .and_then(acacia_audio_mixer::backend::AudioBackend::from_device_id)
         }) == Some(acacia_audio_mixer::backend::AudioBackend::Phase)
         {
-            super::super::phase::validate_device(config.output_device.as_deref())?;
+            super::super::phase::validate_device(config.output_device.as_deref()).map_err(OutputError::Platform)?;
             let format = required.unwrap_or(acacia_audio_pcm::AudioPcmFormat {
                 sample_rate: config.sample_rate,
                 channels: config.resolved_mix_layout(2).channels() as u16,
             });
-            let layout = super::super::phase::output_layout(&config.resolved_mix_layout(usize::from(format.channels)))?;
+            let layout = super::super::phase::output_layout(&config.resolved_mix_layout(usize::from(format.channels)))
+                .map_err(OutputError::Platform)?;
             let channels = layout.channels() as u16;
             let selected = cpal::SupportedStreamConfig::new(
                 channels,
@@ -71,24 +71,18 @@ impl DeviceSpec {
             });
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let host = acacia_audio_mixer::backend::host_for(config.output_backend, config.output_device.as_deref())
-            .map_err(|error| error.to_string())?;
+        let host = acacia_audio_mixer::backend::host_for(config.output_backend, config.output_device.as_deref())?;
         #[cfg(target_arch = "wasm32")]
         let host = {
-            acacia_audio_mixer::backend::validate_web_output(config.output_backend, config.output_device.as_deref())
-                .map_err(|error| error.to_string())?;
+            acacia_audio_mixer::backend::validate_web_output(config.output_backend, config.output_device.as_deref())?;
             cpal::default_host()
         };
         #[cfg(not(target_arch = "wasm32"))]
         let device =
             crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, config.output_device.as_deref())?;
         #[cfg(target_arch = "wasm32")]
-        let device = host
-            .default_output_device()
-            .ok_or_else(|| "no default audio output device found".to_string())?;
-        let default = device
-            .default_output_config()
-            .map_err(|e| format!("failed to get default output config: {e}"))?;
+        let device = host.default_output_device().ok_or(OutputError::NoDefaultDevice)?;
+        let default = device.default_output_config().map_err(OutputError::DefaultConfig)?;
         let supported = device
             .supported_output_configs()
             .map(|configs| configs.collect::<Vec<_>>())
@@ -99,17 +93,13 @@ impl DeviceSpec {
                     .filter(|candidate| candidate.channels() == format.channels)
             })
             .or_else(|| select_stream_config(config.sample_rate, default, &supported))
-            .ok_or_else(|| {
-                format!(
-                    "output device has no supported PCM configuration at {} Hz or its default rate {} Hz",
-                    config.sample_rate,
-                    default.sample_rate()
-                )
+            .ok_or(OutputError::UnsupportedPcmConfig {
+                requested_rate: config.sample_rate,
+                default_rate: default.sample_rate(),
             })?;
         let format = AudioOutputFormat {
             buffering: Default::default(),
-            backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
-                .map_err(|error| error.to_string())?,
+            backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
             device_name: device
                 .description()

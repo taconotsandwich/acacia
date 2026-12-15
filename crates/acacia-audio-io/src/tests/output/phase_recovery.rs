@@ -16,7 +16,7 @@ fn wait(mut predicate: impl FnMut() -> bool) {
     });
 }
 
-fn recover_output(owner: &OutputLifetime, config: &AudioConfig) -> Result<RecoveredOutput, String> {
+fn recover_output(owner: &OutputLifetime, config: &AudioConfig) -> Result<RecoveredOutput, OutputError> {
     owner
         .begin_recovery(config)?
         .recv_timeout(Duration::from_secs(3))

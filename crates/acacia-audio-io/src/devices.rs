@@ -66,7 +66,7 @@ pub mod native;
 #[cfg(not(feature = "test-support"))]
 mod native;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub use native::find_device as find_native_device;
+pub use native::{DeviceLookupError, find_device as find_native_device};
 
 #[cfg(target_os = "windows")]
 #[cfg(feature = "test-support")]

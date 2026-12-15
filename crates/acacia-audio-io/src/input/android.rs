@@ -71,7 +71,7 @@ impl Drop for Owner {
 
 pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
     with_activity(|env, _| Ok(effects::capabilities(env)))
-        .and_then(std::convert::identity)
+        .map_err(|error| AudioError::Device(error.to_string()))?
         .map_err(AudioError::Device)
 }
 
@@ -111,6 +111,7 @@ pub(super) fn open(
                     &mut ready,
                 ))
             })
+            .map_err(|error| error.to_string())
             .and_then(std::convert::identity);
             if let (Err(error), Some(ready)) = (result, ready) {
                 let _ = ready.send(Err(AudioError::Device(error)));

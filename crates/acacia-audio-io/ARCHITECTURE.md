@@ -25,16 +25,16 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `output` | `open_output`, `OutputLifetime` (native: owner thread with switch, mode and recover requests; web: browser context), `AudioOutputStream`, `AudioOutputFormat`, the default-device probe |
+| `output` | `open_output`, `OutputLifetime` (native: owner thread with switch, mode and recover requests; web: browser context), `AudioOutputStream`, `AudioOutputFormat`, `OutputError`, `OutputProbeError`, the default-device probe |
 | `output::prepared`, `output::worker`, `output::mode` | `RenderProducer` renders blocks into an `rtrb` ring that `PreparedConsumer` reads; `RenderWorker` pumps it; `OutputAccess` shares one mixer between worker, owner and manual rendering |
 | `output::device`, `output::convert`, `output::selection` | `DeviceConsumer`, the callback side, and CPAL stream building; rate and format conversion at the device boundary; device selection |
 | `output::phase`, `output::web`, `output::web_stream`, `output::lifetime` | Apple PHASE output; browser output on the main thread or in an AudioWorklet (`src/output/web_stream/worklet.js`, `src/output/worker/shared.js`); `ThreadOwner` keeps a thread-bound stream on its own thread |
-| `input` | `AudioInput` (permission, open, managed sessions, `watch`), per-platform backends `native`, `android`, `ios`, `web`, plus `convert`, `monitor`, `permission`, `processing` (voice processing) and `session` |
-| `devices` | `AudioDevices`, a watcher thread with platform notifications and polling fallback; one module per platform; `change` holds the change types |
+| `input` | `AudioInput` (permission with `PermissionError`, open, managed sessions, `watch`), per-platform backends `native`, `android` (`InputRecoveryError`), `ios`, `web`, plus `convert`, `monitor`, `permission`, `processing` (voice processing) and `session` |
+| `devices` | `AudioDevices`, `DeviceLookupError`, a watcher thread with platform notifications and polling fallback; one module per platform; `change` holds the change types |
 | `session` | `Session`, one per `DspClock` (`Session::for_clock`): suspension, device and capture epochs, iOS, Android and web controllers; `notice` holds `AudioSessionChange` |
 | `runtime_control` | `AudioRuntimeControl`: memory, runtime mailbox, generation, autoplay and render resources shared by the game and the output |
 | `device_config`, `device_pcm` | Stream config choice and sample-format ranking; fixed-storage conversion of CPAL PCM to `f32` |
-| `apple_io`, `android` | The shared iOS I/O unit per clock; Android activity and JNI access (`set_android_activity`) |
+| `apple_io`, `android` | The shared iOS I/O unit per clock; Android activity and JNI access (`set_android_activity`, `AndroidAudioError`) |
 | `workloads` | `wait_until` for tests and benchmarks |
 
 ## Key types

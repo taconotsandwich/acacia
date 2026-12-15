@@ -88,6 +88,7 @@ pub mod permission;
 
 #[cfg(not(feature = "test-support"))]
 mod permission;
+pub use permission::PermissionError;
 
 #[cfg(feature = "test-support")]
 pub mod processing;
@@ -236,7 +237,7 @@ impl AudioInput {
         self.permission.request()
     }
 
-    fn poll_permission(&mut self) -> Result<AudioInputPermission, String> {
+    fn poll_permission(&mut self) -> Result<AudioInputPermission, permission::PermissionError> {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(microphone) = &self.microphone {
             return microphone.poll();
@@ -247,9 +248,9 @@ impl AudioInput {
     fn refresh_permission(&mut self) {
         match self.poll_permission() {
             Ok(state) => self.permission_state = state,
-            Err(message) => {
+            Err(error) => {
                 self.permission_state = acacia_audio_core::AudioInputPermission::Undetermined;
-                self.error = Some(message);
+                self.error = Some(error.to_string());
             }
         }
     }

@@ -83,7 +83,9 @@ impl Notifications {
                     }
                 }
             }))
-        })??;
+        })
+        .and_then(std::convert::identity)
+        .map_err(|error| error.to_string())?;
         Ok(Self {
             registration,
             object,

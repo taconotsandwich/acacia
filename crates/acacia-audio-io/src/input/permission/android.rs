@@ -117,12 +117,13 @@ pub(in crate::input) use jni_calls::Permission;
 #[cfg(all(not(test), target_os = "android"))]
 #[cfg(feature = "test-support")]
 pub mod jni_calls {
-    use std::sync::OnceLock;
+    use std::sync::{Arc, OnceLock};
     use std::time::Duration;
 
     use jni::Env;
     use jni::objects::{JObject, JValue};
 
+    use super::super::PermissionError;
     use super::super::watch::Watched;
     use super::{Observation, RequestAction, Rules};
     use crate::android::with_activity;
@@ -145,7 +146,12 @@ pub mod jni_calls {
     /// The permission is the process's, so one watcher serves every engine in it.
     fn watched() -> &'static Watched<Observation> {
         static WATCHED: OnceLock<Watched<Observation>> = OnceLock::new();
-        WATCHED.get_or_init(|| Watched::start(|| with_activity(observe), REREAD))
+        WATCHED.get_or_init(|| {
+            Watched::start(
+                || with_activity(observe).map_err(|error| PermissionError::Android(Arc::new(error))),
+                REREAD,
+            )
+        })
     }
 
     /// The rules, fed from the activity through JNI.
@@ -155,15 +161,16 @@ pub mod jni_calls {
     }
 
     impl Permission {
-        pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
+        pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, PermissionError> {
             Ok(self.rules.observe(watched().latest()?))
         }
 
         pub(in crate::input) fn request(&mut self) -> Result<(), AudioError> {
-            let rationale = with_activity(should_show_rationale).map_err(AudioError::Device)?;
+            let rationale =
+                with_activity(should_show_rationale).map_err(|error| AudioError::Device(error.to_string()))?;
             match self.rules.decide(rationale) {
                 RequestAction::Ask => {
-                    with_activity(request_permissions).map_err(AudioError::Device)?;
+                    with_activity(request_permissions).map_err(|error| AudioError::Device(error.to_string()))?;
                     self.rules.asked();
                     Ok(())
                 }
@@ -228,12 +235,13 @@ pub mod jni_calls {
 #[cfg(all(not(test), target_os = "android"))]
 #[cfg(not(feature = "test-support"))]
 mod jni_calls {
-    use std::sync::OnceLock;
+    use std::sync::{Arc, OnceLock};
     use std::time::Duration;
 
     use jni::Env;
     use jni::objects::{JObject, JValue};
 
+    use super::super::PermissionError;
     use super::super::watch::Watched;
     use super::{Observation, RequestAction, Rules};
     use crate::android::with_activity;
@@ -256,7 +264,12 @@ mod jni_calls {
     /// The permission is the process's, so one watcher serves every engine in it.
     fn watched() -> &'static Watched<Observation> {
         static WATCHED: OnceLock<Watched<Observation>> = OnceLock::new();
-        WATCHED.get_or_init(|| Watched::start(|| with_activity(observe), REREAD))
+        WATCHED.get_or_init(|| {
+            Watched::start(
+                || with_activity(observe).map_err(|error| PermissionError::Android(Arc::new(error))),
+                REREAD,
+            )
+        })
     }
 
     /// The rules, fed from the activity through JNI.
@@ -266,15 +279,16 @@ mod jni_calls {
     }
 
     impl Permission {
-        pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
+        pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, PermissionError> {
             Ok(self.rules.observe(watched().latest()?))
         }
 
         pub(in crate::input) fn request(&mut self) -> Result<(), AudioError> {
-            let rationale = with_activity(should_show_rationale).map_err(AudioError::Device)?;
+            let rationale =
+                with_activity(should_show_rationale).map_err(|error| AudioError::Device(error.to_string()))?;
             match self.rules.decide(rationale) {
                 RequestAction::Ask => {
-                    with_activity(request_permissions).map_err(AudioError::Device)?;
+                    with_activity(request_permissions).map_err(|error| AudioError::Device(error.to_string()))?;
                     self.rules.asked();
                     Ok(())
                 }

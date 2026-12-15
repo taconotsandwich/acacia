@@ -266,7 +266,7 @@ fn select_device(
     let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref())
         .map_err(|error| AudioError::Device(error.to_string()))?;
     let device = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Input, options.device.as_deref())
-        .map_err(AudioError::Device)?;
+        .map_err(|error| AudioError::Device(error.to_string()))?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;
     let name = device
         .description()

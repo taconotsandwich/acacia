@@ -22,6 +22,9 @@ pub mod device;
 #[cfg(not(feature = "test-support"))]
 mod device;
 
+pub mod error;
+pub use error::{OutputError, OutputProbeError};
+
 pub mod mode;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -157,7 +160,7 @@ pub fn open_output(
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
-) -> Result<(OutputLifetime, OutputResources), String> {
+) -> Result<(OutputLifetime, OutputResources), OutputError> {
     OutputLifetime::open(config.clone(), diagnostics, control, clock)
 }
 
@@ -167,7 +170,7 @@ pub fn open_output(
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
-) -> Result<(OutputLifetime, OutputResources), String> {
+) -> Result<(OutputLifetime, OutputResources), OutputError> {
     OutputLifetime::open(config, diagnostics, control, clock)
 }
 
@@ -279,7 +282,7 @@ fn build_output_attempt(
         runtime_control,
         clock,
     )
-    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error))?;
+    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string()))?;
     let access = prepared.access;
     let consumer = access.consumer.clone();
     access.producer.lock().expect("new output renderer").pump();
@@ -377,7 +380,7 @@ impl AudioOutputStream {
         diagnostics: AudioDiagnostics,
         runtime_control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
-    ) -> Result<(Self, OutputResources), String> {
+    ) -> Result<(Self, OutputResources), OutputError> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
         if config.output_mode == acacia_audio_mixer::AudioOutputMode::Manual {
             let prepared = runtime::prepare(
@@ -467,7 +470,7 @@ impl AudioOutputStream {
 
 /// Open and start the default audio output stream, then verify that its DSP clock advances.
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub fn probe_default_audio_output_device() -> Result<(), String> {
+pub fn probe_default_audio_output_device() -> Result<(), OutputProbeError> {
     let config = AudioConfig {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
         ..AudioConfig::default()
@@ -475,8 +478,8 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
-    let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
-        .map_err(|err| format!("default audio output device probe could not open and start: {err}"))?;
+    let (stream, resources) =
+        AudioOutputStream::open(&config, diagnostics, runtime_control, None).map_err(OutputProbeError::Open)?;
     let clock = &resources.clock;
     let initial_samples = clock.current_samples();
     let deadline = Instant::now() + AUDIO_OUTPUT_PROBE_TIMEOUT;
@@ -484,9 +487,7 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
     loop {
         if audio_has_error() {
             drop(stream);
-            return Err(
-                "default audio output device reported a stream error before its DSP clock advanced".to_string(),
-            );
+            return Err(OutputProbeError::StreamErrorBeforeClockAdvance);
         }
 
         let observed_samples = clock.current_samples();
@@ -497,10 +498,10 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
 
         if Instant::now() >= deadline {
             drop(stream);
-            return Err(format!(
-                "default audio output device DSP clock did not advance within {} ms (remained at {initial_samples} samples)",
-                AUDIO_OUTPUT_PROBE_TIMEOUT.as_millis()
-            ));
+            return Err(OutputProbeError::ClockDidNotAdvance {
+                timeout: AUDIO_OUTPUT_PROBE_TIMEOUT,
+                initial_samples,
+            });
         }
 
         std::thread::sleep(AUDIO_OUTPUT_PROBE_POLL_INTERVAL);
@@ -509,11 +510,8 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
 
 /// Report that a synchronous output-device probe cannot run before Web Audio activation.
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-pub fn probe_default_audio_output_device() -> Result<(), String> {
-    Err(
-        "default audio output device probe requires native stream startup; Web Audio requires user activation"
-            .to_string(),
-    )
+pub fn probe_default_audio_output_device() -> Result<(), OutputProbeError> {
+    Err(OutputProbeError::WebActivationRequired)
 }
 
 impl Drop for AudioOutputStream {

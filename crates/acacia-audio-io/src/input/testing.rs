@@ -111,7 +111,7 @@ impl SyntheticMicrophone {
         }
     }
 
-    pub(super) fn poll(&self) -> Result<AudioInputPermission, String> {
+    pub(super) fn poll(&self) -> Result<AudioInputPermission, super::permission::PermissionError> {
         self.lock().permission.poll()
     }
 

@@ -30,7 +30,8 @@ pub(super) fn open(
                 &host,
                 acacia_audio_io::AudioDeviceKind::Output,
                 device.as_deref(),
-            )?;
+            )
+            .map_err(|error| error.to_string())?;
             let default = device
                 .default_output_config()
                 .map_err(|error| format!("failed to get default output config: {error}"))?;

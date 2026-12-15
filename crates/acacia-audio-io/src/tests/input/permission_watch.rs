@@ -17,7 +17,10 @@ fn a_read_does_not_wait_for_the_system_and_hears_what_it_says_next() {
     let (say, said) = mpsc::channel();
     say.send(Ok(AudioInputPermission::Undetermined)).unwrap();
     let watched = Watched::start(
-        move || said.recv().unwrap_or_else(|error| Err(error.to_string())),
+        move || {
+            said.recv()
+                .unwrap_or_else(|error| Err(PermissionError::QueryFailed(error.to_string())))
+        },
         Duration::ZERO,
     );
 
@@ -29,7 +32,7 @@ fn a_read_does_not_wait_for_the_system_and_hears_what_it_says_next() {
     say.send(granted.clone()).unwrap();
     heard(&watched, &granted);
 
-    let refused = Err("no answer".to_owned());
+    let refused = Err(PermissionError::QueryFailed("no answer".to_owned()));
     say.send(refused.clone()).unwrap();
     heard(&watched, &refused);
 }

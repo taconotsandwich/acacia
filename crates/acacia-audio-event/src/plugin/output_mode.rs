@@ -34,7 +34,7 @@ pub fn switch_audio_output_mode(world: &mut World, mode: AudioOutputMode) -> Res
             .output
             .as_ref()
             .ok_or_else(|| "audio output owner stopped".to_owned())
-            .and_then(|output| output.set_mode(mode, &config))
+            .and_then(|output| output.set_mode(mode, &config).map_err(|error| error.to_string()))
     } else {
         process::set_output_mode(&control, generation, mode, &config)
     };

@@ -1,5 +1,6 @@
 //! The permission the unit tests steer.
 
+use crate::input::permission::PermissionError;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioInputPermission;
 
@@ -21,7 +22,7 @@ impl Default for Permission {
 }
 
 impl Permission {
-    pub fn poll(&mut self) -> Result<AudioInputPermission, String> {
+    pub fn poll(&mut self) -> Result<AudioInputPermission, PermissionError> {
         Ok(self.state)
     }
 
