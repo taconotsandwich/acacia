@@ -11,7 +11,7 @@ use acacia_tween::TweenClip;
 use crate::project;
 
 pub use controls::TweenControls;
-pub use preview::TweenPreviewing;
+pub use preview::{TweenPreviewRequestError, TweenPreviewing};
 
 /// Edits to a tween asset, journaled with the session's history.
 pub trait TweenEditing {

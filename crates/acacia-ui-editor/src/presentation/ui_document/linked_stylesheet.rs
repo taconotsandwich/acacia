@@ -50,8 +50,8 @@ pub(super) fn ui_document_stylesheet_rows(snapshot: &EditorPanelSnapshot, asset:
                     }
                 }
             }
-            Err(message) => {
-                rows.push(ui_stylesheet_error_row(asset, href, &message));
+            Err(error) => {
+                rows.push(ui_stylesheet_error_row(asset, href, &error.to_string()));
             }
         }
     }

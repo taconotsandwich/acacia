@@ -9,7 +9,7 @@ pub fn css_asset_inspector_rows(
     let asset = css_asset_target_asset(snapshot)?;
     let (_source_file, css) = match read_css_asset_source(&snapshot.project_path, asset) {
         Ok(source) => source,
-        Err(message) => return Some(vec![css_asset_note_row(asset, "Error", message.as_str())]),
+        Err(error) => return Some(vec![css_asset_note_row(asset, "Error", &error.to_string())]),
     };
     let rules = crate::ui_document::stylesheet_rules(&css);
     let mut rows = Vec::new();

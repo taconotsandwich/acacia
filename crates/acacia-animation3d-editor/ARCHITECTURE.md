@@ -26,7 +26,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 |---|---|
 | `authoring_draft` | `AssetDraft<D>` over a `DraftDocument`: saved and active document, undo and redo, revision |
 | `montage_authoring`, `motion_database_authoring`, `retarget_authoring` | `MontageDocument`, `MotionDatabaseDocument`, `RetargetMapDocument`: parse, typed edits that keep the TOML layout, compile or validate, `check_saved_source`; each with a draft and preview submodule |
-| `clip_preview`, `pose_preview`, `pose_layers`, `ik_authoring` | `ClipPreviewPlayer` (one imported clip, sampled); `PoseGraphPreview` (a graph's imported artifact, run); the pose-layer stack and `PoseMaskEditor`; the IK panel's view of a graph node |
+| `clip_preview`, `pose_preview`, `pose_layers`, `ik_authoring` | `ClipPreviewPlayer` (`ClipPreviewLoadError`) (one imported clip, sampled); `PoseGraphPreview` (a graph's imported artifact, run); the pose-layer stack and `PoseMaskEditor`; the IK panel's view of a graph node |
 | `session` | The session traits implemented on `EditorSession`: `AnimationEditing`, `AnimationKeys`, `SpriteFrames`, `ClipPreviewing`, `MontageEditing`, `MotionDatabaseEditing`, `RetargetEditing`, `PosePreviewing`, `IkEditing`, `PoseMaskEditing`, `AnimatorPreviewing`, `AnimationInspecting`, `SpritePreviewing`; file facts and asset creation |
 | `project` | Clip documents and their keys, sprite frames, imported clips and editable copies, skeletons, montages, motion databases and retarget maps, read and written through the editor's project API |
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |

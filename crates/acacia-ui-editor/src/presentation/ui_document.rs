@@ -113,8 +113,8 @@ pub fn ui_document_inspector_rows(
                     rows.push(ui_document_error_row("UI document contains no authored elements."));
                 }
             }
-            Err(message) => {
-                rows.push(ui_document_error_row(&message));
+            Err(error) => {
+                rows.push(ui_document_error_row(&error.to_string()));
             }
         }
         rows.extend(ui_document_stylesheet_rows(snapshot, asset));

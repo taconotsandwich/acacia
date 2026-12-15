@@ -7,20 +7,26 @@ pub fn ui_document_source_path(path: &str) -> Option<String> {
     matches!(ext, "html" | "htm").then(|| source.to_string())
 }
 
-pub fn read_ui_document_source(project_path: &str, asset: &AssetEntry) -> Result<(PathBuf, String), String> {
-    let source = ui_document_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
+pub fn read_ui_document_source(
+    project_path: &str,
+    asset: &AssetEntry,
+) -> Result<(PathBuf, String), AuthoringSourceError> {
+    let source = ui_document_source_path(&asset.path).ok_or_else(|| AuthoringSourceError::NotUiDocument {
+        asset_id: asset.id.clone(),
+    })?;
     let source_file = project_source_file(project_path, &source)
-        .ok_or_else(|| format!("UI document source '{source}' was not found."))?;
-    let markup = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
+        .ok_or(AuthoringSourceError::UiDocumentNotFound { path: source })?;
+    let markup = std::fs::read_to_string(&source_file).map_err(|source| AuthoringSourceError::ReadFile {
+        path: source_file.clone(),
+        source,
+    })?;
     Ok((source_file, markup))
 }
 
 pub fn read_ui_document_outline(
     project_path: &str,
     asset: &AssetEntry,
-) -> Result<Vec<crate::ui_document::UiDocumentOutlineRow>, String> {
+) -> Result<Vec<crate::ui_document::UiDocumentOutlineRow>, AuthoringSourceError> {
     let (_source_file, markup) = read_ui_document_source(project_path, asset)?;
     let source = crate::ui_document::ui_source(&markup);
     Ok(crate::ui_document::outline_rows(&source))
@@ -40,21 +46,32 @@ pub fn css_stylesheet_source_path(path: &str) -> Option<String> {
     matches!(ext, "css").then(|| source.to_string())
 }
 
-pub fn read_css_asset_source(project_path: &str, asset: &AssetEntry) -> Result<(PathBuf, String), String> {
-    let source = css_stylesheet_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a CSS stylesheet source.", asset.id))?;
+pub fn read_css_asset_source(
+    project_path: &str,
+    asset: &AssetEntry,
+) -> Result<(PathBuf, String), AuthoringSourceError> {
+    let source = css_stylesheet_source_path(&asset.path).ok_or_else(|| AuthoringSourceError::NotCssStylesheet {
+        asset_id: asset.id.clone(),
+    })?;
     let source_file = project_source_file(project_path, &source)
-        .ok_or_else(|| format!("CSS stylesheet source '{source}' was not found."))?;
-    let css = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
+        .ok_or(AuthoringSourceError::CssStylesheetNotFound { path: source })?;
+    let css = std::fs::read_to_string(&source_file).map_err(|source| AuthoringSourceError::ReadFile {
+        path: source_file.clone(),
+        source,
+    })?;
     Ok((source_file, css))
 }
 
-pub fn read_linked_stylesheet(project_path: &str, ui_document_file: &Path, href: &str) -> Result<String, String> {
-    let stylesheet_file = resolve_linked_stylesheet_file(Path::new(project_path), ui_document_file, href)
-        .map_err(|error| error.to_string())?;
-    std::fs::read_to_string(&stylesheet_file)
-        .map_err(|err| format!("Failed to read {}: {err}", stylesheet_file.display()))
+pub fn read_linked_stylesheet(
+    project_path: &str,
+    ui_document_file: &Path,
+    href: &str,
+) -> Result<String, AuthoringSourceError> {
+    let stylesheet_file = resolve_linked_stylesheet_file(Path::new(project_path), ui_document_file, href)?;
+    std::fs::read_to_string(&stylesheet_file).map_err(|source| AuthoringSourceError::ReadFile {
+        path: stylesheet_file,
+        source,
+    })
 }
 
 pub fn resolve_linked_stylesheet_file(
@@ -96,6 +113,26 @@ pub fn resolve_linked_stylesheet_file(
         return Err(LinkedStylesheetError::OutsideProject);
     }
     Ok(candidate)
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AuthoringSourceError {
+    #[error("Asset {asset_id} is not a UIDocument source.")]
+    NotUiDocument { asset_id: String },
+    #[error("UI document source '{path}' was not found.")]
+    UiDocumentNotFound { path: String },
+    #[error("Asset {asset_id} is not a CSS stylesheet source.")]
+    NotCssStylesheet { asset_id: String },
+    #[error("CSS stylesheet source '{path}' was not found.")]
+    CssStylesheetNotFound { path: String },
+    #[error(transparent)]
+    LinkedStylesheet(#[from] LinkedStylesheetError),
+    #[error("Failed to read {}: {source}", .path.display())]
+    ReadFile {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::{FrameOverride, FrameOverrideError, WorldVie
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPreview};
 
 use super::TweenPreviewBinding;
-use super::bindings::resolve_bindings;
+use super::bindings::{TweenPreviewBindingError, resolve_bindings};
 
 /// A viewport's sample request, containing no borrowed world or sampled values.
 /// Every render uses the native restoration guard for exactly that frame.
@@ -78,6 +78,21 @@ impl TweenFramePreview {
     }
 }
 
+/// Failure installing or showing a tween frame preview in a World View.
+#[derive(Debug, thiserror::Error)]
+pub enum TweenPreviewShowError {
+    #[error("Preview time must be finite and nonnegative")]
+    InvalidTime { seconds: f64 },
+    #[error("Tween viewport preview needs a World View that draws a world")]
+    NoWorld,
+    #[error(transparent)]
+    Bindings(#[from] TweenPreviewBindingError),
+    #[error(transparent)]
+    Tween(#[from] TweenError),
+    #[error("{0}")]
+    RenderPreview(String),
+}
+
 /// Show `clip` at `seconds` in the scene and game views, its targets
 /// bound by `bindings`, over the session's world, until the render
 /// coordinator ends the frame preview.
@@ -87,11 +102,15 @@ pub fn preview(
     clip: &TweenClip,
     bindings: &[TweenPreviewBinding],
     seconds: f64,
-) -> Result<(), String> {
+) -> Result<(), TweenPreviewShowError> {
     if !seconds.is_finite() || seconds < 0. {
-        return Err("Preview time must be finite and nonnegative".into());
+        return Err(TweenPreviewShowError::InvalidTime { seconds });
     }
-    render.preview_frame(session, &mut |view| show(view, clip, bindings, seconds))
+    render
+        .preview_frame(session, &mut |view| {
+            show(view, clip, bindings, seconds).map_err(|error| error.to_string())
+        })
+        .map_err(TweenPreviewShowError::RenderPreview)
 }
 
 /// Draw `view`'s frames with `clip` sampled at `position` over its world,
@@ -101,13 +120,12 @@ pub fn show(
     clip: &TweenClip,
     bindings: &[TweenPreviewBinding],
     position: f64,
-) -> Result<(), String> {
-    const NO_WORLD: &str = "Tween viewport preview needs a World View that draws a world";
+) -> Result<(), TweenPreviewShowError> {
     let shown = &*view;
-    let world = shown.world().ok_or(NO_WORLD)?;
+    let world = shown.world().ok_or(TweenPreviewShowError::NoWorld)?;
     let bindings = resolve_bindings(world, bindings, |node| shown.node_entity(node))?;
-    let world = view.world_mut().ok_or(NO_WORLD)?;
-    let preview = TweenFramePreview::new(world, clip.clone(), bindings, position).map_err(|error| error.to_string())?;
+    let world = view.world_mut().ok_or(TweenPreviewShowError::NoWorld)?;
+    let preview = TweenFramePreview::new(world, clip.clone(), bindings, position)?;
     view.set_frame_override(Box::new(preview));
     Ok(())
 }

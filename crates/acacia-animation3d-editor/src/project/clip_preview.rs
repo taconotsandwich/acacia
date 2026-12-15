@@ -48,6 +48,7 @@ pub(crate) fn read_clip_preview(
             report_undecodable(state, &store, target, id, message);
         },
     )
+    .map_err(|error| error.to_string())
 }
 
 type CurveKeys = Vec<(f32, String)>;

@@ -64,7 +64,7 @@ impl LightingBakeJobs for LightingBakes {
         if self.active.is_some() {
             return Err("A lighting bake is already running.".into());
         }
-        let input = Input::saved(session)?;
+        let input = Input::saved(session).map_err(|error| error.to_string())?;
         let (label, work) = match request {
             LightingBakeAction::Reflections => {
                 render.reflect_authoring(session)?;
@@ -85,7 +85,7 @@ impl LightingBakeJobs for LightingBakes {
                 )
             }
             LightingBakeAction::Scene { profile } => {
-                let profile = input.profile(profile.as_deref())?;
+                let profile = input.profile(profile.as_deref()).map_err(|error| error.to_string())?;
                 let (sender, progress) = mpsc::channel();
                 let control = BakeControl::with_progress(sender);
                 let (thread, receiver) = worker::trace(input.clone(), profile, control.clone());
