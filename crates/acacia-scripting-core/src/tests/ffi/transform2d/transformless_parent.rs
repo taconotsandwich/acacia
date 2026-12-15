@@ -48,14 +48,14 @@ mod transformless_parent_read_through_tests_2d {
             enter_deferred();
             begin_script_overlay();
             let moved = FfiVec2 { x: 50.0, y: 0.0 };
-            let status = acacia_entity_set_position_2d(FfiEntity::from(top), Some(&moved));
+            let status = acacia_transform2d_set_position(FfiEntity::from(top), Some(&moved));
             assert_eq!(status, StatusCode::Ok);
             let mut read = FfiVec2 {
                 x: f32::NAN,
                 y: f32::NAN,
             };
             let status =
-                acacia_entity_get_global_position_2d(FfiEntity::from(child), Out::from(&mut read));
+                acacia_transform2d_get_world_position(FfiEntity::from(child), Out::from(&mut read));
             end_script_overlay();
             exit_deferred();
             let _ = take_commands();

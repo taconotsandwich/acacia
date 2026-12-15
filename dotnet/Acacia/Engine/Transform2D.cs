@@ -152,7 +152,7 @@ public sealed partial class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
-            var status = NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_get(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
             TransformFrameCache.StoreLocal2D(_entity, t);
             return FromFfiTransform(t);
@@ -169,7 +169,7 @@ public sealed partial class Transform2D : Component2D
             if (TransformFrameCache.TryQueueLocal2D(_entity, t))
                 return;
 
-            var status = NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_set(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
@@ -198,7 +198,7 @@ public sealed partial class Transform2D : Component2D
                 fixed (Vec2* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_position_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_get_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -243,7 +243,7 @@ public sealed partial class Transform2D : Component2D
                 fixed (Vec2* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_set_position_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_set_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -283,7 +283,7 @@ public sealed partial class Transform2D : Component2D
                 fixed (float* rotationPtr = rotations)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_rotation_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_get_rotation_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
@@ -323,7 +323,7 @@ public sealed partial class Transform2D : Component2D
                 fixed (float* rotationPtr = ffiRotations)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_set_rotation_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_set_rotation_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,

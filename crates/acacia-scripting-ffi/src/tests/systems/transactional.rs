@@ -255,10 +255,8 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
         ..Default::default()
     }
     .into();
-    let status = acacia_scripting_core::ffi::transform3d::local::acacia_entity_teleport_transform_3d(
-        entity.into(),
-        Some(&destination),
-    );
+    let status =
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_teleport(entity.into(), Some(&destination));
     SEALED_TELEPORT_STATUS.with(|value| value.set(Some(status)));
     assert_eq!(status, StatusCode::Ok, "the snapshot is still open during dispatch");
     assert_eq!(script_commands::overlay_get(entity).unwrap().position.unwrap().x, 10.0);

@@ -232,23 +232,23 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
 fn is_transform_2d_export(name: &str) -> bool {
     matches!(
         name,
-        "acacia_entity_get_global_position_2d"
-            | "acacia_entity_get_global_position_2d_batch"
-            | "acacia_entity_get_global_rotation_2d"
-            | "acacia_entity_get_global_rotation_2d_batch"
-            | "acacia_entity_get_global_transform_2d"
-            | "acacia_entity_get_global_transform_2d_batch"
-            | "acacia_entity_get_position_2d"
-            | "acacia_entity_get_position_2d_batch"
-            | "acacia_entity_get_rotation_2d"
-            | "acacia_entity_get_rotation_2d_batch"
-            | "acacia_entity_get_transform_2d"
-            | "acacia_entity_set_position_2d"
-            | "acacia_entity_set_position_2d_batch"
-            | "acacia_entity_set_rotation_2d"
-            | "acacia_entity_set_rotation_2d_batch"
-            | "acacia_entity_set_transform_2d"
-            | "acacia_entity_set_transform_2d_batch"
+        "acacia_transform2d_get_world_position"
+            | "acacia_transform2d_get_world_position_batch"
+            | "acacia_transform2d_get_world_rotation"
+            | "acacia_transform2d_get_world_rotation_batch"
+            | "acacia_transform2d_get_world"
+            | "acacia_transform2d_get_world_batch"
+            | "acacia_transform2d_get_position"
+            | "acacia_transform2d_get_position_batch"
+            | "acacia_transform2d_get_rotation"
+            | "acacia_transform2d_get_rotation_batch"
+            | "acacia_transform2d_get"
+            | "acacia_transform2d_set_position"
+            | "acacia_transform2d_set_position_batch"
+            | "acacia_transform2d_set_rotation"
+            | "acacia_transform2d_set_rotation_batch"
+            | "acacia_transform2d_set"
+            | "acacia_transform2d_set_batch"
     )
 }
 
@@ -272,7 +272,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
         return Some("acacia-window");
     }
-    if name.starts_with("acacia_entity_") && (name.ends_with("_3d") || name.contains("_3d_")) {
+    if name.starts_with("acacia_transform3d_") {
         return Some("dimension-3d");
     }
     if name.starts_with("acacia_input") || name.starts_with("acacia_cursor") {

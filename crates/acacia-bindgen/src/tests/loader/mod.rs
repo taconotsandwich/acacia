@@ -385,7 +385,7 @@ fn ffi_group_stamps_functions_from_file() {
         ffi_group = "Transform"
 
         [[functions]]
-        name = "acacia_entity_get_transform_3d"
+        name = "acacia_transform3d_get"
         returns = "void"
     "#,
     )

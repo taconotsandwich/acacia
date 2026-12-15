@@ -145,7 +145,7 @@
     fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order() {
     crate::register();
         use acacia_render::ViewHistoryStore;
-        use acacia_scripting_core::ffi::transform3d::local::acacia_entity_set_transform_3d;
+        use acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_set;
         for order in 0..3 {
             reset_dispatch_state();
             let mut world = setup_world();
@@ -171,12 +171,12 @@
                     })
                 };
                 assert_eq!(
-                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(1.0))),
+                    acacia_transform3d_set(camera.into(), Some(&transform(1.0))),
                     StatusCode::Ok
                 );
                 assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
                 assert_eq!(
-                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(42.0))),
+                    acacia_transform3d_set(camera.into(), Some(&transform(42.0))),
                     StatusCode::Ok
                 );
                 scope.with_mut(|world| {

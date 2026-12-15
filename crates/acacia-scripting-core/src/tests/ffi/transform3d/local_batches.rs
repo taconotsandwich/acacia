@@ -11,7 +11,7 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
         let mut statuses = [StatusCode::InternalError];
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let status = unsafe {
-            acacia_entity_set_transform_3d_batch(
+            acacia_transform3d_set_batch(
                 entities.as_ptr(),
                 transforms.as_ptr(),
                 statuses.as_mut_ptr(),
@@ -62,7 +62,7 @@ fn get_global_transform_3d_batch_reports_partial_statuses() {
         let mut statuses = [StatusCode::Ok, StatusCode::Ok];
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let status = unsafe {
-            acacia_entity_get_global_transform_3d_batch(
+            acacia_transform3d_get_world_batch(
                 entities.as_ptr(),
                 out.as_mut_ptr(),
                 statuses.as_mut_ptr(),
@@ -106,7 +106,7 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
         let mut statuses = [StatusCode::InternalError];
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let status = unsafe {
-            acacia_entity_set_position_3d_batch(
+            acacia_transform3d_set_position_batch(
                 entities.as_ptr(),
                 positions.as_ptr(),
                 statuses.as_mut_ptr(),
@@ -155,7 +155,7 @@ fn get_position_3d_batch_reports_partial_statuses() {
         let mut statuses = [StatusCode::Ok, StatusCode::Ok];
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let status = unsafe {
-            acacia_entity_get_position_3d_batch(
+            acacia_transform3d_get_position_batch(
                 entities.as_ptr(),
                 out.as_mut_ptr(),
                 statuses.as_mut_ptr(),
@@ -216,7 +216,7 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
 
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let position_status = unsafe {
-            acacia_entity_get_global_position_3d_batch(
+            acacia_transform3d_get_world_position_batch(
                 entities.as_ptr(),
                 positions.as_mut_ptr(),
                 position_statuses.as_mut_ptr(),
@@ -225,7 +225,7 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
         };
         // SAFETY: each buffer is a live local array of `entities.len()` items.
         let rotation_status = unsafe {
-            acacia_entity_get_global_rotation_3d_batch(
+            acacia_transform3d_get_world_rotation_batch(
                 entities.as_ptr(),
                 rotations.as_mut_ptr(),
                 rotation_statuses.as_mut_ptr(),
@@ -265,12 +265,12 @@ fn single_value_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_entity_get_transform_3d(entity, Out::null()),
+            acacia_transform3d_get(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
         assert_eq!(
-            acacia_entity_set_position_3d(entity, None),
+            acacia_transform3d_set_position(entity, None),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -278,7 +278,7 @@ fn single_value_arguments_report_uniform_errors() {
             "position: null pointer"
         );
         assert_eq!(
-            acacia_entity_teleport_transform_3d(entity, None),
+            acacia_transform3d_teleport(entity, None),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -286,7 +286,7 @@ fn single_value_arguments_report_uniform_errors() {
             "transform: null pointer"
         );
         assert_eq!(
-            acacia_entity_get_global_rotation_3d(entity, Out::null()),
+            acacia_transform3d_get_world_rotation(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
@@ -301,7 +301,7 @@ fn batch_arguments_report_uniform_errors() {
         let null_entities = std::ptr::null();
         // SAFETY: a null buffer with a zero count is an empty batch.
         let status = unsafe {
-            acacia_entity_get_position_3d_batch(
+            acacia_transform3d_get_position_batch(
                 null_entities,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -313,7 +313,7 @@ fn batch_arguments_report_uniform_errors() {
         let entities = [entity];
         // SAFETY: `entities` holds one item; the null `out` is rejected unread.
         let status = unsafe {
-            acacia_entity_get_position_3d_batch(
+            acacia_transform3d_get_position_batch(
                 entities.as_ptr(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -335,7 +335,7 @@ fn batch_arguments_report_uniform_errors() {
         // SAFETY: `entities` holds one item; the misaligned pointer is
         // rejected unread.
         let status = unsafe {
-            acacia_entity_set_position_3d_batch(
+            acacia_transform3d_set_position_batch(
                 entities.as_ptr(),
                 misaligned,
                 std::ptr::null_mut(),
@@ -358,7 +358,7 @@ fn batch_arguments_report_uniform_errors() {
         }];
         // SAFETY: both buffers hold one item; null `statuses` records none.
         let status = unsafe {
-            acacia_entity_set_position_3d_batch(
+            acacia_transform3d_set_position_batch(
                 entities.as_ptr(),
                 positions.as_ptr(),
                 std::ptr::null_mut(),

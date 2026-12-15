@@ -397,23 +397,23 @@ fn skinned_mesh_morph_exports_require_animation3d() {
 #[test]
 fn transform_2d_exports_require_the_core_2d_feature() {
     let names = [
-        "acacia_entity_get_global_position_2d",
-        "acacia_entity_get_global_position_2d_batch",
-        "acacia_entity_get_global_rotation_2d",
-        "acacia_entity_get_global_rotation_2d_batch",
-        "acacia_entity_get_global_transform_2d",
-        "acacia_entity_get_global_transform_2d_batch",
-        "acacia_entity_get_position_2d",
-        "acacia_entity_get_position_2d_batch",
-        "acacia_entity_get_rotation_2d",
-        "acacia_entity_get_rotation_2d_batch",
-        "acacia_entity_get_transform_2d",
-        "acacia_entity_set_position_2d",
-        "acacia_entity_set_position_2d_batch",
-        "acacia_entity_set_rotation_2d",
-        "acacia_entity_set_rotation_2d_batch",
-        "acacia_entity_set_transform_2d",
-        "acacia_entity_set_transform_2d_batch",
+        "acacia_transform2d_get_world_position",
+        "acacia_transform2d_get_world_position_batch",
+        "acacia_transform2d_get_world_rotation",
+        "acacia_transform2d_get_world_rotation_batch",
+        "acacia_transform2d_get_world",
+        "acacia_transform2d_get_world_batch",
+        "acacia_transform2d_get_position",
+        "acacia_transform2d_get_position_batch",
+        "acacia_transform2d_get_rotation",
+        "acacia_transform2d_get_rotation_batch",
+        "acacia_transform2d_get",
+        "acacia_transform2d_set_position",
+        "acacia_transform2d_set_position_batch",
+        "acacia_transform2d_set_rotation",
+        "acacia_transform2d_set_rotation_batch",
+        "acacia_transform2d_set",
+        "acacia_transform2d_set_batch",
     ];
     let functions = names
         .iter()
@@ -437,7 +437,7 @@ fn transform_2d_exports_require_the_core_2d_feature() {
 
 #[test]
 fn transform_2d_gate_does_not_capture_other_2d_entity_exports() {
-    for name in ["acacia_entity_get_position_2d_debug", "acacia_entity_get_position_3d"] {
+    for name in ["acacia_entity_get_position_2d_debug", "acacia_transform3d_get_position"] {
         assert!(!is_transform_2d_export(name), "{name}");
     }
 }

@@ -64,7 +64,7 @@ fn parse_function() {
 fn parse_function_ffi_classification() {
     let toml_str = r#"
         [[functions]]
-        name = "acacia_entity_get_transform_3d"
+        name = "acacia_transform3d_get"
         returns = "StatusCode"
         ffi_group = "Transform"
         ffi_mode = "snapshot_read"

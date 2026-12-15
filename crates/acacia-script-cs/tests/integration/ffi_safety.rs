@@ -8,7 +8,7 @@ use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
 use acacia_script_cs::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_script_cs::ffi::script::acacia_script_register_type;
-use acacia_script_cs::ffi::transform3d::local::acacia_entity_set_transform_3d;
+use acacia_script_cs::ffi::transform3d::local::acacia_transform3d_set;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::status::StatusCode;
 use acacia_script_cs::types::{
@@ -240,7 +240,7 @@ fn get_component_on_dead_entity_returns_entity_dead() {
             },
             scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         };
-        acacia_entity_set_transform_3d(entity, Some(&transform));
+        acacia_transform3d_set(entity, Some(&transform));
 
         // Destroy the entity.
         let status = acacia_entity_destroy(entity);

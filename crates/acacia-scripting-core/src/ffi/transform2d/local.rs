@@ -26,16 +26,16 @@ fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 /// Copy the entity's `Transform2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_transform_2d(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
-    tracing::trace!("acacia_entity_get_transform_2d called entity={:?}", entity);
+pub extern "C" fn acacia_transform2d_get(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
+    tracing::trace!("acacia_transform2d_get called entity={:?}", entity);
     write_checked_out(out, local_transform_2d(entity).map(Transform2dOps::local_to_ffi))
 }
 
 /// Overwrite the entity's `Transform2D`. Adds the component if absent.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_transform_2d(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
-    tracing::trace!("acacia_entity_set_transform_2d called entity={:?}", entity);
+pub extern "C" fn acacia_transform2d_set(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
+    tracing::trace!("acacia_transform2d_set called entity={:?}", entity);
     match required(transform) {
         Ok(&transform) => set_transform_2d(entity, transform),
         Err(err) => report("transform", err),
@@ -48,7 +48,7 @@ fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
 
 /// Overwrite a batch of entities' `Transform2D` components.
 ///
-/// Each item follows [`acacia_entity_set_transform_2d`] semantics, including
+/// Each item follows [`acacia_transform2d_set`] semantics, including
 /// deferred read-through overlay recording and node-dimension guards. When
 /// `statuses` is non-null, it receives one status per item. The return value is
 /// `Ok` only when every item succeeds; otherwise it is the first failing item
@@ -62,7 +62,7 @@ fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
 /// writable `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_set_batch(
     entities: *const FfiEntity,
     transforms: *const FfiTransform2D,
     statuses: *mut StatusCode,
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
 /// Read the position component of the entity's `Transform2D`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_position_2d(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_get_position(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     write_checked_out(out, local_position_2d(entity))
 }
 
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_entity_get_position_2d(entity: FfiEntity, out: Out<'_, 
 /// must already have a `Transform2D` component.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_position_2d(entity: FfiEntity, position: In<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_set_position(entity: FfiEntity, position: In<'_, FfiVec2>) -> StatusCode {
     match required(position) {
         Ok(&position) => set_position_2d(entity, position),
         Err(err) => report("position", err),
@@ -105,7 +105,7 @@ fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
 
 /// Read local 2D positions for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_get_position_2d`] semantics. When
+/// Each item follows [`acacia_transform2d_get_position`] semantics. When
 /// `statuses` is non-null, it receives one status per item. Failed items leave
 /// the corresponding output position unchanged. The return value is `Ok` only
 /// when every item succeeds; otherwise it is the first failing item status.
@@ -118,7 +118,7 @@ fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_get_position_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec2,
     statuses: *mut StatusCode,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
 
 /// Write local 2D positions for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_set_position_2d`] semantics, including
+/// Each item follows [`acacia_transform2d_set_position`] semantics, including
 /// deferred read-through overlay recording. When `statuses` is non-null, it
 /// receives one status per item. The return value is `Ok` only when every item
 /// succeeds; otherwise it is the first failing item status.
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_set_position_batch(
     entities: *const FfiEntity,
     positions: *const FfiVec2,
     statuses: *mut StatusCode,
@@ -156,14 +156,14 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
 /// Read the entity's local 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_rotation_2d(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_get_rotation(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     write_checked_out(out, local_rotation_2d(entity))
 }
 
 /// Write the entity's local 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_rotation_2d(entity: FfiEntity, rotation: In<'_, f32>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_set_rotation(entity: FfiEntity, rotation: In<'_, f32>) -> StatusCode {
     match required(rotation) {
         Ok(&rotation) => set_rotation_2d(entity, rotation),
         Err(err) => report("rotation", err),
@@ -184,7 +184,7 @@ fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
 
 /// Read local 2D rotations for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_get_rotation_2d`] semantics. When
+/// Each item follows [`acacia_transform2d_get_rotation`] semantics. When
 /// `statuses` is non-null, it receives one status per item. Failed items leave
 /// the corresponding output rotation unchanged. The return value is `Ok` only
 /// when every item succeeds; otherwise it is the first failing item status.
@@ -197,7 +197,7 @@ fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
 /// values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_get_rotation_batch(
     entities: *const FfiEntity,
     out: *mut f32,
     statuses: *mut StatusCode,
@@ -209,7 +209,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
 
 /// Write local 2D rotations for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_set_rotation_2d`] semantics, including
+/// Each item follows [`acacia_transform2d_set_rotation`] semantics, including
 /// deferred read-through overlay recording. When `statuses` is non-null, it
 /// receives one status per item. The return value is `Ok` only when every item
 /// succeeds; otherwise it is the first failing item status.
@@ -222,7 +222,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_rotation_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_set_rotation_batch(
     entities: *const FfiEntity,
     rotations: *const f32,
     statuses: *mut StatusCode,

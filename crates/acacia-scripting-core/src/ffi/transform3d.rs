@@ -1,5 +1,5 @@
-pub mod global;
 pub mod local;
+pub mod world;
 
 use acacia_core::Entity;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};

@@ -1,15 +1,15 @@
 use crate::abi::Out;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 
-use super::global::{
-    acacia_entity_get_global_position_3d, acacia_entity_get_global_position_3d_batch,
-    acacia_entity_get_global_rotation_3d, acacia_entity_get_global_rotation_3d_batch,
-    acacia_entity_get_global_transform_3d, acacia_entity_get_global_transform_3d_batch,
-};
 use super::local::{
-    acacia_entity_get_position_3d, acacia_entity_get_position_3d_batch, acacia_entity_get_transform_3d,
-    acacia_entity_set_position_3d, acacia_entity_set_position_3d_batch, acacia_entity_set_transform_3d,
-    acacia_entity_set_transform_3d_batch, acacia_entity_teleport_transform_3d,
+    acacia_transform3d_get, acacia_transform3d_get_position, acacia_transform3d_get_position_batch,
+    acacia_transform3d_set, acacia_transform3d_set_batch, acacia_transform3d_set_position,
+    acacia_transform3d_set_position_batch, acacia_transform3d_teleport,
+};
+use super::world::{
+    acacia_transform3d_get_world, acacia_transform3d_get_world_batch, acacia_transform3d_get_world_position,
+    acacia_transform3d_get_world_position_batch, acacia_transform3d_get_world_rotation,
+    acacia_transform3d_get_world_rotation_batch,
 };
 
 include!("local_support.rs");

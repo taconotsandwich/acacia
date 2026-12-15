@@ -41583,684 +41583,684 @@ internal static partial class NativeMethods
 
 #endif
     /// <summary>Read the entity's local 3D transform into the output pointer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_transform_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_transform_3d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_transform_3d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_transform_3d_native(entity, @out);
+            return acacia_transform3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_transform_3d_native(entity, @out);
+            return acacia_transform3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get", __ffiStart);
         }
     }
 
     /// <summary>Write a new local 3D transform to the entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_transform_3d_native(Entity entity, IntPtr transform);
+    private static partial StatusCode acacia_transform3d_set_native(Entity entity, IntPtr transform);
 
-    internal static StatusCode acacia_entity_set_transform_3d(Entity entity, IntPtr transform)
+    internal static StatusCode acacia_transform3d_set(Entity entity, IntPtr transform)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_transform_3d_native(entity, transform);
+            return acacia_transform3d_set_native(entity, transform);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_transform_3d_native(entity, transform);
+            return acacia_transform3d_set_native(entity, transform);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform3d_set", __ffiStart);
         }
     }
 
     /// <summary>Set the local 3D pose without its jump contributing object motion.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_teleport_transform_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_teleport")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_teleport_transform_3d_native(Entity entity, IntPtr transform);
+    private static partial StatusCode acacia_transform3d_teleport_native(Entity entity, IntPtr transform);
 
-    internal static StatusCode acacia_entity_teleport_transform_3d(Entity entity, IntPtr transform)
+    internal static StatusCode acacia_transform3d_teleport(Entity entity, IntPtr transform)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_teleport_transform_3d_native(entity, transform);
+            return acacia_transform3d_teleport_native(entity, transform);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_teleport_transform_3d_native(entity, transform);
+            return acacia_transform3d_teleport_native(entity, transform);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_teleport_transform_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform3d_teleport", __ffiStart);
         }
     }
 
     /// <summary>Write local 3D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_set_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_transform_3d_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_set_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_set_transform_3d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_set_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_transform_3d_batch_native(entities, transforms, statuses, count);
+            return acacia_transform3d_set_batch_native(entities, transforms, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_transform_3d_batch_native(entities, transforms, statuses, count);
+            return acacia_transform3d_set_batch_native(entities, transforms, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform3d_set_batch", __ffiStart);
         }
     }
 
     /// <summary>Read just the position component of the entity's local 3D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_position_3d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform3d_get_position_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_position_3d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform3d_get_position(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_position_3d_native(entity, @out);
+            return acacia_transform3d_get_position_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_position_3d_native(entity, @out);
+            return acacia_transform3d_get_position_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_position", __ffiStart);
         }
     }
 
     /// <summary>Read local 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_position_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_get_position_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_get_position_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_position_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_position_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_position_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_position_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Write just the position component of the entity's local 3D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_set_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_position_3d_native(Entity entity, IntPtr position);
+    private static partial StatusCode acacia_transform3d_set_position_native(Entity entity, IntPtr position);
 
-    internal static StatusCode acacia_entity_set_position_3d(Entity entity, IntPtr position)
+    internal static StatusCode acacia_transform3d_set_position(Entity entity, IntPtr position)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_position_3d_native(entity, position);
+            return acacia_transform3d_set_position_native(entity, position);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_position_3d_native(entity, position);
+            return acacia_transform3d_set_position_native(entity, position);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform3d_set_position", __ffiStart);
         }
     }
 
     /// <summary>Write local 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_set_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_position_3d_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_set_position_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_set_position_3d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_set_position_batch(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_position_3d_batch_native(entities, positions, statuses, count);
+            return acacia_transform3d_set_position_batch_native(entities, positions, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_position_3d_batch_native(entities, positions, statuses, count);
+            return acacia_transform3d_set_position_batch_native(entities, positions, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform3d_set_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's computed world-space 3D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_transform_3d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform3d_get_world_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_transform_3d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform3d_get_world(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_transform_3d_native(entity, @out);
+            return acacia_transform3d_get_world_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_transform_3d_native(entity, @out);
+            return acacia_transform3d_get_world_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world", __ffiStart);
         }
     }
 
     /// <summary>Read computed world-space 3D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_transform_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_get_world_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_transform_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_get_world_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_transform_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_transform_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's world-space 3D position.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_position_3d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform3d_get_world_position_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_position_3d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform3d_get_world_position(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_position_3d_native(entity, @out);
+            return acacia_transform3d_get_world_position_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_position_3d_native(entity, @out);
+            return acacia_transform3d_get_world_position_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world_position", __ffiStart);
         }
     }
 
     /// <summary>Read world-space 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_position_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_get_world_position_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_get_world_position_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_position_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_position_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_position_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_position_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's world-space 3D rotation.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_3d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_rotation_3d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform3d_get_world_rotation_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_rotation_3d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform3d_get_world_rotation(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_rotation_3d_native(entity, @out);
+            return acacia_transform3d_get_world_rotation_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_rotation_3d_native(entity, @out);
+            return acacia_transform3d_get_world_rotation_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_3d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world_rotation", __ffiStart);
         }
     }
 
     /// <summary>Read world-space 3D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_3d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform3d_get_world_rotation_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_rotation_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform3d_get_world_rotation_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_rotation_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform3d_get_world_rotation_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_rotation_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_rotation_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_rotation_3d_batch_native(entities, @out, statuses, count);
+            return acacia_transform3d_get_world_rotation_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_3d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get_world_rotation_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's local 2D transform into the output pointer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_transform_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_transform_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_transform_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_transform_2d_native(entity, @out);
+            return acacia_transform2d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_transform_2d_native(entity, @out);
+            return acacia_transform2d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get", __ffiStart);
         }
     }
 
     /// <summary>Write a new local 2D transform to the entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_transform_2d_native(Entity entity, IntPtr transform);
+    private static partial StatusCode acacia_transform2d_set_native(Entity entity, IntPtr transform);
 
-    internal static StatusCode acacia_entity_set_transform_2d(Entity entity, IntPtr transform)
+    internal static StatusCode acacia_transform2d_set(Entity entity, IntPtr transform)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_transform_2d_native(entity, transform);
+            return acacia_transform2d_set_native(entity, transform);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_transform_2d_native(entity, transform);
+            return acacia_transform2d_set_native(entity, transform);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set", __ffiStart);
         }
     }
 
     /// <summary>Write local 2D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_transform_2d_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_set_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_set_transform_2d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_set_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_transform_2d_batch_native(entities, transforms, statuses, count);
+            return acacia_transform2d_set_batch_native(entities, transforms, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_transform_2d_batch_native(entities, transforms, statuses, count);
+            return acacia_transform2d_set_batch_native(entities, transforms, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set_batch", __ffiStart);
         }
     }
 
     /// <summary>Read just the position component of the entity's local 2D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_position_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_position_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_position_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get_position(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_position_2d_native(entity, @out);
+            return acacia_transform2d_get_position_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_position_2d_native(entity, @out);
+            return acacia_transform2d_get_position_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_position", __ffiStart);
         }
     }
 
     /// <summary>Read local 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_position_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_get_position_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_get_position_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_position_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_position_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_position_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_position_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Write just the position component of the entity's local 2D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_position_2d_native(Entity entity, IntPtr position);
+    private static partial StatusCode acacia_transform2d_set_position_native(Entity entity, IntPtr position);
 
-    internal static StatusCode acacia_entity_set_position_2d(Entity entity, IntPtr position)
+    internal static StatusCode acacia_transform2d_set_position(Entity entity, IntPtr position)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_position_2d_native(entity, position);
+            return acacia_transform2d_set_position_native(entity, position);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_position_2d_native(entity, position);
+            return acacia_transform2d_set_position_native(entity, position);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set_position", __ffiStart);
         }
     }
 
     /// <summary>Write local 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_position_2d_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_set_position_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_set_position_2d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_set_position_batch(IntPtr entities, IntPtr positions, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_position_2d_batch_native(entities, positions, statuses, count);
+            return acacia_transform2d_set_position_batch_native(entities, positions, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_position_2d_batch_native(entities, positions, statuses, count);
+            return acacia_transform2d_set_position_batch_native(entities, positions, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's local 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_rotation_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_rotation_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_rotation_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_rotation_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get_rotation(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_rotation_2d_native(entity, @out);
+            return acacia_transform2d_get_rotation_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_rotation_2d_native(entity, @out);
+            return acacia_transform2d_get_rotation_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_rotation_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_rotation", __ffiStart);
         }
     }
 
     /// <summary>Read local 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_rotation_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_rotation_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_rotation_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_get_rotation_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_get_rotation_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_rotation_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_rotation_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_rotation_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_rotation_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_rotation_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_rotation_batch", __ffiStart);
         }
     }
 
     /// <summary>Write the entity's local 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_rotation_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_rotation_2d_native(Entity entity, IntPtr rotation);
+    private static partial StatusCode acacia_transform2d_set_rotation_native(Entity entity, IntPtr rotation);
 
-    internal static StatusCode acacia_entity_set_rotation_2d(Entity entity, IntPtr rotation)
+    internal static StatusCode acacia_transform2d_set_rotation(Entity entity, IntPtr rotation)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_rotation_2d_native(entity, rotation);
+            return acacia_transform2d_set_rotation_native(entity, rotation);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_rotation_2d_native(entity, rotation);
+            return acacia_transform2d_set_rotation_native(entity, rotation);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_rotation_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set_rotation", __ffiStart);
         }
     }
 
     /// <summary>Write local 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_rotation_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_rotation_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_set_rotation_2d_batch_native(IntPtr entities, IntPtr rotations, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_set_rotation_batch_native(IntPtr entities, IntPtr rotations, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_set_rotation_2d_batch(IntPtr entities, IntPtr rotations, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_set_rotation_batch(IntPtr entities, IntPtr rotations, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_set_rotation_2d_batch_native(entities, rotations, statuses, count);
+            return acacia_transform2d_set_rotation_batch_native(entities, rotations, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_set_rotation_2d_batch_native(entities, rotations, statuses, count);
+            return acacia_transform2d_set_rotation_batch_native(entities, rotations, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_rotation_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set_rotation_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's computed world-space 2D transform.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_transform_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_world_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_transform_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get_world(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_transform_2d_native(entity, @out);
+            return acacia_transform2d_get_world_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_transform_2d_native(entity, @out);
+            return acacia_transform2d_get_world_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world", __ffiStart);
         }
     }
 
     /// <summary>Read computed world-space 2D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_transform_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_get_world_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_transform_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_get_world_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_transform_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_transform_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's world-space 2D position.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_position_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_world_position_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_position_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get_world_position(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_position_2d_native(entity, @out);
+            return acacia_transform2d_get_world_position_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_position_2d_native(entity, @out);
+            return acacia_transform2d_get_world_position_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world_position", __ffiStart);
         }
     }
 
     /// <summary>Read world-space 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world_position_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_position_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_get_world_position_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_get_world_position_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_position_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_position_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_position_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_position_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world_position_batch", __ffiStart);
         }
     }
 
     /// <summary>Read the entity's world-space 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_2d")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_rotation_2d_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_transform2d_get_world_rotation_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_entity_get_global_rotation_2d(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_transform2d_get_world_rotation(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_rotation_2d_native(entity, @out);
+            return acacia_transform2d_get_world_rotation_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_rotation_2d_native(entity, @out);
+            return acacia_transform2d_get_world_rotation_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_2d", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world_rotation", __ffiStart);
         }
     }
 
     /// <summary>Read world-space 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_2d_batch")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_get_world_rotation_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_entity_get_global_rotation_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
+    private static partial StatusCode acacia_transform2d_get_world_rotation_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count);
 
-    internal static StatusCode acacia_entity_get_global_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
+    internal static StatusCode acacia_transform2d_get_world_rotation_batch(IntPtr entities, IntPtr @out, IntPtr statuses, nuint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_entity_get_global_rotation_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_rotation_batch_native(entities, @out, statuses, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_entity_get_global_rotation_2d_batch_native(entities, @out, statuses, count);
+            return acacia_transform2d_get_world_rotation_batch_native(entities, @out, statuses, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_2d_batch", __ffiStart);
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform2d_get_world_rotation_batch", __ffiStart);
         }
     }
 

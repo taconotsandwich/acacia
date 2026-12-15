@@ -4,7 +4,7 @@ use std::alloc::Layout;
 use super::*;
 use crate::abi::Out;
 use crate::ffi::entity::acacia_entity_create;
-use crate::ffi::transform3d::local::acacia_entity_set_transform_3d;
+use crate::ffi::transform3d::local::acacia_transform3d_set;
 use crate::ffi::world_ptr::enter_world;
 use crate::types::{FfiComponentTypeId, FfiQuat, FfiTransform3D, FfiVec3};
 
@@ -57,7 +57,7 @@ fn has_component_true_after_adding() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        acacia_entity_set_transform_3d(entity, Some(&t));
+        acacia_transform3d_set(entity, Some(&t));
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
         assert_eq!(result, FfiBool::TRUE);
@@ -71,7 +71,7 @@ fn has_component_false_for_dead_entity() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        acacia_entity_set_transform_3d(entity, Some(&t));
+        acacia_transform3d_set(entity, Some(&t));
         crate::ffi::entity::acacia_entity_destroy(entity);
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
@@ -305,7 +305,7 @@ fn remove_component_success() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        acacia_entity_set_transform_3d(entity, Some(&t));
+        acacia_transform3d_set(entity, Some(&t));
         let status = acacia_entity_remove_component(entity, local_transform_type_id());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(

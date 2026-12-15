@@ -11,5 +11,5 @@ internal static class TimelineFfiAvailability
 {
     public static bool IsAvailable => NativeFfiFixture.IsAvailable(
         "timeline",
-        "acacia_entity_set_position_3d");
+        "acacia_transform3d_set_position");
 }

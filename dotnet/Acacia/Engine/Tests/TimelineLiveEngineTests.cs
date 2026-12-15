@@ -217,7 +217,7 @@ public class TimelineLiveEngineTests
         Assert.True(TimelineFfiAvailability.IsAvailable,
             $"Bootstrapper selected '{NativeFfiFixture.SelectedPath}' but the FFI probe " +
             "reports unavailable -- the dylib may be missing " +
-            "acacia_entity_set_position_3d. " +
+            "acacia_transform3d_set_position. " +
             NativeFfiFixture.BootstrapProbe.Describe());
     }
 

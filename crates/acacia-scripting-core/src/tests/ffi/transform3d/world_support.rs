@@ -40,25 +40,25 @@
 
     fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
         let pos = FfiVec3 { x, y, z };
-        let status = acacia_entity_set_position_3d(entity, Some(&pos));
+        let status = acacia_transform3d_set_position(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn set_transform(entity: FfiEntity, t: FfiTransform3D) {
-        let status = acacia_entity_set_transform_3d(entity, Some(&t));
+        let status = acacia_transform3d_set(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec3 {
         let mut out = FfiVec3::from(Vec3::NAN);
-        let status = acacia_entity_get_global_position_3d(entity, Out::from(&mut out));
+        let status = acacia_transform3d_get_world_position(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Vec3::new(out.x, out.y, out.z)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> Quat {
         let mut out = FfiQuat::from(Quat::NAN);
-        let status = acacia_entity_get_global_rotation_3d(entity, Out::from(&mut out));
+        let status = acacia_transform3d_get_world_rotation(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Quat::from_xyzw(out.x, out.y, out.z, out.w)
     }
@@ -69,7 +69,7 @@
             rotation: Quat::NAN.into(),
             scale: Vec3::NAN.into(),
         };
-        let status = acacia_entity_get_global_transform_3d(entity, Out::from(&mut out));
+        let status = acacia_transform3d_get_world(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
             Vec3::new(out.position.x, out.position.y, out.position.z),

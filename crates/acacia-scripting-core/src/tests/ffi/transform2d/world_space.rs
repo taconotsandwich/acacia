@@ -54,7 +54,7 @@ mod world_space_read_your_writes_tests_2d {
 
     fn set_position(entity: FfiEntity, x: f32, y: f32) {
         let pos = FfiVec2 { x, y };
-        let status = acacia_entity_set_position_2d(entity, Some(&pos));
+        let status = acacia_transform2d_set_position(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -70,7 +70,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: scale.y,
             },
         };
-        let status = acacia_entity_set_transform_2d(entity, Some(&t));
+        let status = acacia_transform2d_set(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -89,13 +89,13 @@ mod world_space_read_your_writes_tests_2d {
             x: f32::NAN,
             y: f32::NAN,
         };
-        let status = acacia_entity_get_global_position_2d(entity, Out::from(&mut out));
+        let status = acacia_transform2d_get_world_position(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Vec2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
-        let (status, out) = out_value(|out| acacia_entity_get_global_rotation_2d(entity, out));
+        let (status, out) = out_value(|out| acacia_transform2d_get_world_rotation(entity, out));
         assert_eq!(status, StatusCode::Ok);
         out
     }
@@ -112,7 +112,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: f32::NAN,
             },
         };
-        let status = acacia_entity_get_global_transform_2d(entity, Out::from(&mut out));
+        let status = acacia_transform2d_get_world(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
             Vec2::new(out.position.x, out.position.y),

@@ -3,8 +3,8 @@
 //! All rotation values cross the FFI in **radians**. C# wrappers convert to
 //! degrees on the managed side per the pinned 2D conventions.
 
-pub mod global;
 pub mod local;
+pub mod world;
 
 use acacia_core::Entity;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
@@ -101,5 +101,5 @@ impl TransformOverlayOps for Transform2dOps {
 }
 
 #[cfg(test)]
-#[path = "../tests/ffi/transform_2d/mod.rs"]
+#[path = "../tests/ffi/transform2d/mod.rs"]
 mod tests;
