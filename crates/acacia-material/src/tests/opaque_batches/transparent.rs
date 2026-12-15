@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, Frustum, MaterialPipelineKind};
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_mesh::MeshVertexAttributes;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
@@ -234,7 +234,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         ..Default::default()
     };
 
-    let tf_pos_z = GlobalTransform3D {
+    let tf_pos_z = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 10.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -251,7 +251,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         .collect();
     assert_eq!(order_pos_z, vec![30, 10, 40, 20, 50]);
 
-    let tf_neg_z = GlobalTransform3D {
+    let tf_neg_z = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, -10.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -263,7 +263,7 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         .collect();
     assert_eq!(order_neg_z, vec![20, 10, 40, 30, 50]);
 
-    let tf_pos_x = GlobalTransform3D {
+    let tf_pos_x = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
         scale: Vec3::ONE,
@@ -469,7 +469,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
 
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let cam = world.spawn();
     world.add_component(
         cam,
@@ -486,7 +486,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     );
     world.add_component(
         cam,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

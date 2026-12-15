@@ -24,7 +24,7 @@ impl ViewportViewMode {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ViewportDebugStats {
     pub cameras_2d: usize,
-    pub global_transforms_2d: usize,
+    pub world_transforms_2d: usize,
     pub sprite_renderers: usize,
     pub sprite_catalog_hits: usize,
     pub sprite_loaded: usize,

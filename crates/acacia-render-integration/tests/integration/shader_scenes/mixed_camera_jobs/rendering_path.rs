@@ -4,7 +4,7 @@ use std::f32::consts::{FRAC_PI_4, PI};
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{
@@ -264,7 +264,7 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
         .unwrap()
         .exposure
         .ev100 = 0.0;
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: FACE + distance * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -315,7 +315,7 @@ fn lamp(app: &mut App) {
     );
     app.world.add_component(
         lamp,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + 2.0 * Vec3::Z,
             ..Default::default()
         },
@@ -336,7 +336,7 @@ fn sun(app: &mut App) {
     );
     app.world.add_component(
         sun,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
             ..Default::default()
         },
@@ -370,7 +370,7 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
     );
     app.world.add_component(
         occluder,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(size),
@@ -485,7 +485,7 @@ fn spawn_fading_sheet(app: &mut App) {
     );
     app.world.add_component(
         sheet,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 20.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(200.0, 200.0, 1.0),

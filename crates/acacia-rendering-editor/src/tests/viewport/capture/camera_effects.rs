@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_editor::viewport::ViewportSurfaceKind;
 
 use acacia_render3d::{Camera3D, CameraEffects, CameraLens};
@@ -29,7 +29,7 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
     );
     renderer.app.world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(20.0, 5.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

@@ -117,7 +117,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Features
 
 - `dimension-2d`, `dimension-3d`: world canvases read
-  `GlobalTransform2D` or `GlobalTransform3D` placements; without the
+  `WorldTransform2D` or `WorldTransform3D` placements; without the
   feature that placement resolves to none. Turned on by the matching
   `acacia-ui` features, which `acacia-runtime` and `acacia` forward.
 - `authoring`: turns on `acacia-render/authoring`; turned on by

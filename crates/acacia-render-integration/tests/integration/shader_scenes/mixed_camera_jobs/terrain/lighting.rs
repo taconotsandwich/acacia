@@ -90,7 +90,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
             }
             app.world.add_component(
                 entity,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: if matches!(control, Control::Far) {
                         Vec3::new(1000.0, -30.0, 0.0)
                     } else {

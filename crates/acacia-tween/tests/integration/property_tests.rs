@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use acacia_core::ComponentTypeId;
 use acacia_derive::Component;
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_tween::registry::TweenRegistry;
 use acacia_value::Value;
@@ -31,7 +31,7 @@ fn quat_close(a: Quat, b: Quat) -> bool {
 
 fn world_with_transform() -> World {
     let mut w = World::new();
-    w.register_component::<LocalTransform3D>("LocalTransform3D");
+    w.register_component::<Transform3D>("Transform3D");
     w
 }
 
@@ -58,7 +58,7 @@ struct Tint {
 fn position_lerps_to_target_at_t_05() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::Vec3(Vec3::ZERO);
     let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
@@ -71,7 +71,7 @@ fn position_lerps_to_target_at_t_05() {
         0.5,
     ));
 
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
         vec3_close(lt.position, Vec3::new(5.0, 0.0, 0.0)),
         "got {:?}",
@@ -83,7 +83,7 @@ fn position_lerps_to_target_at_t_05() {
 fn position_at_t_zero_equals_from() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::Vec3(Vec3::ZERO);
     let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
@@ -95,7 +95,7 @@ fn position_at_t_zero_equals_from() {
         &to,
         0.0,
     ));
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(vec3_close(lt.position, Vec3::ZERO), "got {:?}", lt.position);
 }
 
@@ -103,7 +103,7 @@ fn position_at_t_zero_equals_from() {
 fn position_at_t_one_equals_to() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::Vec3(Vec3::ZERO);
     let to = Value::Vec3(Vec3::new(10.0, 0.0, 0.0));
@@ -115,7 +115,7 @@ fn position_at_t_one_equals_to() {
         &to,
         1.0,
     ));
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
         vec3_close(lt.position, Vec3::new(10.0, 0.0, 0.0)),
         "got {:?}",
@@ -127,7 +127,7 @@ fn position_at_t_one_equals_to() {
 fn rotation_slerps_quaternions() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::Quat(Quat::IDENTITY);
     let to = Value::Quat(Quat::from_rotation_y(FRAC_PI_2));
@@ -140,7 +140,7 @@ fn rotation_slerps_quaternions() {
         0.5,
     ));
 
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     let expected = Quat::from_rotation_y(FRAC_PI_4);
     assert!(
         quat_close(lt.rotation, expected),
@@ -154,7 +154,7 @@ fn rotation_slerps_quaternions() {
 fn scale_lerps_vec3() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::Vec3(Vec3::ONE);
     let to = Value::Vec3(Vec3::splat(3.0));
@@ -167,7 +167,7 @@ fn scale_lerps_vec3() {
         0.5,
     ));
 
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(vec3_close(lt.scale, Vec3::splat(2.0)), "got {:?}", lt.scale);
 }
 
@@ -175,7 +175,7 @@ fn scale_lerps_vec3() {
 fn uniform_scale_broadcasts_f32() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     let from = Value::from_f32(1.0);
     let to = Value::from_f32(4.0);
@@ -188,7 +188,7 @@ fn uniform_scale_broadcasts_f32() {
         0.5,
     ));
 
-    let lt = world.get_component::<LocalTransform3D>(e).unwrap();
+    let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(vec3_close(lt.scale, Vec3::splat(2.5)), "got {:?}", lt.scale);
 }
 
@@ -329,7 +329,7 @@ fn float_write_out_of_bounds_returns_false() {
 fn property_variant_mismatch_returns_false() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     assert!(!write_interpolated_value(
         &mut world,
@@ -345,7 +345,7 @@ fn property_variant_mismatch_returns_false() {
 fn dead_entity_returns_false() {
     let mut world = world_with_transform();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
     assert!(world.despawn(e));
 
     let from = Value::Vec3(Vec3::ZERO);

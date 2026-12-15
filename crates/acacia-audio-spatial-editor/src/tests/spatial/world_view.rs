@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, DirectionalCone};
 use acacia_binary::{Table, Value};
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
 use acacia_editor_host::world_view::geometry::CIRCLE_SEGMENTS;
@@ -58,8 +58,8 @@ impl WorldViewGuidePainter for Recording {
     fn shows(&self, kind: GizmoKind) -> bool {
         kind == GizmoKind::Audio && self.shows
     }
-    fn rectangle_2d(&mut self, _: [f32; 4], _: &GlobalTransform2D, _: Vec2, _: [u8; 4]) {}
-    fn rectangle_3d(&mut self, _: &GlobalTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &WorldTransform2D, _: Vec2, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
     fn segment_3d(&mut self, _: Vec3, _: Vec3, _: Mat4, _: [u8; 4]) {}
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
@@ -103,8 +103,8 @@ fn world() -> World {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
     register_sources(&mut app);
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world
 }
 
@@ -125,7 +125,7 @@ impl Scene {
         let entity = self.world.spawn();
         self.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position,
                 rotation,
                 scale: Vec3::ONE,
@@ -145,7 +145,7 @@ impl Scene {
         let entity = self.world.spawn();
         self.world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
                 rotation,
                 scale: Vec2::ONE,

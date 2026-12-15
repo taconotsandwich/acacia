@@ -23,7 +23,7 @@ Package: `acacia-core`. Zone: runtime.
   per-frame system timings with `profiler`.
 - Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`,
   `Name`, `CollisionFilter` and `RenderLayers`, and the 2D and 3D local
-  and global transforms with their propagation and teleport resets.
+  and world transforms with their propagation and teleport resets.
 - Holds no I/O and no domain logic; `acacia-app` drives the schedule.
 
 ## Layout

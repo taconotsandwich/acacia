@@ -8,7 +8,7 @@ fn collider_filter_node_round_trip() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D2);
     app.world
-        .add_component(entity, LocalTransform2D::identity());
+        .add_component(entity, Transform2D::identity());
     set_filter_2d(&mut app, entity, 6, 9);
 
     let registry = app

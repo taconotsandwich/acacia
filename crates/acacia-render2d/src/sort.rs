@@ -13,7 +13,7 @@ use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
 use acacia_render::sort_key::encode;
 
-/// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
+/// Marker component: sort by `WorldTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
 /// screen" and renders in front.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
@@ -25,7 +25,7 @@ pub struct YSort;
 pub struct IsometricSort;
 
 /// Parallax scrolling: the `PreRender` system in `2d/sprite` offsets the
-/// entity's `GlobalTransform2D.position` by `(camera_position * scroll_factor)`
+/// entity's `WorldTransform2D.position` by `(camera_position * scroll_factor)`
 /// to simulate depth via differential scroll speeds.
 ///
 /// This first-slice implementation only differentially scrolls the layer; it

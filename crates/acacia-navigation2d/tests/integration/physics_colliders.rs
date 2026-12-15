@@ -1,6 +1,6 @@
 use acacia_app::{App, Time};
 use acacia_core::{BodyType, Entity};
-use acacia_ecs::{Children, CollisionFilter, FixedTimestep, GlobalTransform2D, Parent};
+use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{
@@ -27,7 +27,7 @@ fn app() -> App {
     app.world.register_component::<Collider2D>("Collider2D");
     app.world.register_component::<ColliderProps2D>("ColliderProps2D");
     app.world.register_component::<Rigidbody2D>("Rigidbody2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
@@ -54,7 +54,7 @@ fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
     app.world.add_component(entity, shape);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             ..Default::default()
         },
@@ -108,7 +108,7 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         let mut app = app();
         surface(&mut app);
         let entity = collider(&mut app, shape, Vec2::ZERO);
-        let transform = GlobalTransform2D {
+        let transform = WorldTransform2D {
             position: Vec2::new(3.0, 4.0),
             rotation: std::f32::consts::FRAC_PI_2,
             scale: Vec2::new(-2.0, 1.5),
@@ -284,7 +284,7 @@ fn auto_bake_tracks_collider_changes_and_removal() {
         generation
     );
     app.world
-        .get_component_mut::<GlobalTransform2D>(entity)
+        .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
         .position
         .x = 8.0;

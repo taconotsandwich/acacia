@@ -80,7 +80,7 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                acacia_ecs::GlobalTransform3D::default(),
+                acacia_ecs::WorldTransform3D::default(),
             );
         });
         assert_eq!(play_attached(bank.0, entity, Out::from(&mut voice)), StatusCode::Ok);

@@ -6,7 +6,7 @@ use super::*;
 pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut chosen: Option<(i32, Entity)> = None;
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, _)| {
+    world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
         // The last of the cameras that share the highest priority wins.
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
             && chosen.is_none_or(|(priority, _)| camera.priority >= priority)
@@ -21,7 +21,7 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     let uniforms = {
         let (Some(camera), Some(transform)) = (
             world.get_component::<Camera3D>(entity),
-            world.get_component::<GlobalTransform3D>(entity),
+            world.get_component::<WorldTransform3D>(entity),
         ) else {
             return;
         };
@@ -50,7 +50,7 @@ pub fn collect_draw_lists(
         '_,
         (
             Entity,
-            &GlobalTransform3D,
+            &WorldTransform3D,
             &MeshFilter3D,
             &MeshRenderer3D,
             Option<&SkinnedMeshRenderer3D>,
@@ -63,7 +63,7 @@ pub fn collect_draw_lists(
         '_,
         (
             Entity,
-            &GlobalTransform3D,
+            &WorldTransform3D,
             &MeshFilter3D,
             &MeshRenderer3D,
             &SkinnedMeshRenderer3D,
@@ -73,7 +73,7 @@ pub fn collect_draw_lists(
     >,
     visibility: Res<VisibilityBitset3D>,
     view_resources: (
-        Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+        Query<'_, (Entity, &Camera3D, &WorldTransform3D), Active>,
         Query<'_, (Entity, Option<&RenderLayers>), Active>,
         Option<Res<'_, ExclusiveCamera3D>>,
     ),

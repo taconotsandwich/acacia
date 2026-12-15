@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, RenderLayers};
+use acacia_ecs::{Active, RenderLayers, WorldTransform3D};
 use acacia_gpu::{
     BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, Tex2DRegistry,
     TextureStore,
@@ -58,7 +58,7 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
     let mut outputs = Vec::new();
     world.query_each::<(Entity, &Camera3D), acacia_ecs::IncludeInactive, ()>(|(_, (entity, camera))| {
         let transform = world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)
             .unwrap_or_default();
         let view = acacia_render3d::current_render_view_from_camera3d(entity, camera, &transform);

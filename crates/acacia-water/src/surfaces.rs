@@ -2,7 +2,7 @@
 //! makes against them.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, FixedTimestep, GlobalTransform3D, Query, Res, ResMut};
+use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate::{SurfaceWaves, WaterSample, WaterSurface};
@@ -96,7 +96,7 @@ impl WaterSurfaces {
 /// The waves stand at the moment the step starts, the same moment the
 /// bodies it moves start from: the first step sees them at time zero.
 pub fn update_water_surfaces(
-    surfaces: Query<'_, (Entity, &WaterSurface, &GlobalTransform3D), Active>,
+    surfaces: Query<'_, (Entity, &WaterSurface, &WorldTransform3D), Active>,
     fixed: Option<Res<'_, FixedTimestep>>,
     mut placed: ResMut<'_, WaterSurfaces>,
 ) {

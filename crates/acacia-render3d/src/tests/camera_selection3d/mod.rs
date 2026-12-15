@@ -4,7 +4,7 @@ use acacia_render::camera::CameraRenderType;
 fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -17,7 +17,7 @@ fn spawn_camera(world: &mut World, priority: i32) -> Entity {
             ..Camera3D::default()
         },
     );
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     entity
 }
 
@@ -118,12 +118,7 @@ fn render_camera_falls_back_when_drawn_components_are_disabled() {
     world.set_component_enabled::<Camera3D>(drawn, false);
     assert_eq!(render_entity(&world), Some(main));
     world.set_component_enabled::<Camera3D>(drawn, true);
-    assert!(!world.set_instance_enabled_by_id(
-        drawn,
-        acacia_core::ComponentTypeId::of::<GlobalTransform3D>(),
-        0,
-        false
-    ));
+    assert!(!world.set_instance_enabled_by_id(drawn, acacia_core::ComponentTypeId::of::<WorldTransform3D>(), 0, false));
     assert_eq!(render_entity(&world), Some(drawn));
 }
 
@@ -157,7 +152,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     let mut world = world();
     let main = spawn_camera(&mut world, 3);
     let probe = world.spawn();
-    world.add_component(probe, GlobalTransform3D::identity());
+    world.add_component(probe, WorldTransform3D::identity());
     world.insert_resource(CurrentRenderCameraOutput {
         clear_mode: acacia_render::CameraClearMode::Sky,
         clears_color: true,
@@ -175,7 +170,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
         target_texture: 7,
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: glam::Vec3::new(2.0, 3.0, 4.0),
         ..Default::default()
     };
@@ -193,7 +188,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     assert_eq!(camera.target_texture, 7);
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
-        world.get_component::<GlobalTransform3D>(probe).unwrap().position,
+        world.get_component::<WorldTransform3D>(probe).unwrap().position,
         glam::Vec3::ZERO
     );
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);
@@ -224,7 +219,7 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
     let mut world = world();
     let entity = spawn_camera(&mut world, 1);
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
-    let transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
 
     // Without CurrentRenderView, falls back to canonical render_camera3d.
     let (render_frustum, view_proj) = render_camera3d_frustum(&world);

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
@@ -77,14 +77,14 @@ fn plugin_registers_render_feature_during_pre_render() {
 fn plugin_builds_and_collects_trail_ribbon() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
     app.world.add_component(entity, TrailRendererData::default());
-    app.world.add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, WorldTransform3D::default());
 
     app.update();
     app.world
-        .get_component_mut::<GlobalTransform3D>(entity)
+        .get_component_mut::<WorldTransform3D>(entity)
         .unwrap()
         .position = Vec3::X;
     app.update();

@@ -46,8 +46,8 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // `RenderLayers`, `Tags`) and the dimension transform descriptors.
     for descriptor in registry.descriptors() {
         let packages: &'static [&'static str] = match descriptor.name {
-            "LocalTransform2D" | "GlobalTransform2D" => PACKAGES_2D,
-            "LocalTransform3D" | "GlobalTransform3D" => PACKAGES_3D,
+            "Transform2D" | "WorldTransform2D" => PACKAGES_2D,
+            "Transform3D" | "WorldTransform3D" => PACKAGES_3D,
             _ => &["acacia-core"],
         };
         owners.insert(descriptor.descriptor.id, packages);
@@ -227,8 +227,8 @@ pub(super) fn core_only_authoring_components() -> AuthoringComponents {
     let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
     for descriptor in registry.descriptors() {
         let packages: &'static [&'static str] = match descriptor.name {
-            "LocalTransform2D" | "GlobalTransform2D" => PACKAGES_2D,
-            "LocalTransform3D" | "GlobalTransform3D" => PACKAGES_3D,
+            "Transform2D" | "WorldTransform2D" => PACKAGES_2D,
+            "Transform3D" | "WorldTransform3D" => PACKAGES_3D,
             _ => &["acacia-core"],
         };
         owners.insert(descriptor.descriptor.id, packages);

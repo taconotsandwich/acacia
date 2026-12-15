@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
 
@@ -32,7 +32,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
             });
         }
     });
-    world.query_each::<(&GlobalTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
+    world.query_each::<(&WorldTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
         if lights.len() < MAX_LIGHTS_2D {
             let direction = light.direction.normalize_or_zero();
             lights.push(GpuLight2D {
@@ -44,7 +44,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         }
     });
     let shadow = world.get_resource::<ShadowPreparedFrame>();
-    world.query_each::<(Entity, &GlobalTransform2D, &PointLight2D), Active, ()>(|(entity, transform, light)| {
+    world.query_each::<(Entity, &WorldTransform2D, &PointLight2D), Active, ()>(|(entity, transform, light)| {
         if lights.len() >= MAX_LIGHTS_2D {
             return;
         }

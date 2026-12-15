@@ -4,7 +4,7 @@
 //! captured from.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::CurrentRenderCamera;
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -104,7 +104,7 @@ impl GpuSkyView {
 /// `None` when the output has no camera with a place in the world.
 pub(crate) fn sky_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyView> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    let position = world.get_component::<GlobalTransform3D>(camera)?.position;
+    let position = world.get_component::<WorldTransform3D>(camera)?.position;
     let pre_exposure = world
         .get_resource::<CurrentRenderCameraOutput>()
         .map_or(1.0, |output| output.pre_exposure);
@@ -153,7 +153,7 @@ pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLigh
 
 pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Option<(Entity, GpuSkyLight)>; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
-    world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(|(entity, light, transform)| {
+    world.query_each::<(Entity, &DirectionalLight3D, &WorldTransform3D), Active, ()>(|(entity, light, transform)| {
         let slot = match light.atmosphere_light {
             AtmosphereLight::None => return,
             AtmosphereLight::Primary => &mut slots[0],

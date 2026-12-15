@@ -9,7 +9,7 @@
 //!   unit-testable.
 //! - [`prepare_tilemap_frame_system`] — `PreRender` system, runs over the
 //!   whole World: picks the active `Camera2D`, walks every entity with
-//!   `Tilemap2D + GlobalTransform2D`, drives `prepare_tilemap` for each, and
+//!   `Tilemap2D + WorldTransform2D`, drives `prepare_tilemap` for each, and
 //!   stores the sorted result in the [`TilemapPreparedFrame`] resource.
 //!
 //! The downstream GPU work — the resident cell grid and uniform/storage
@@ -25,7 +25,7 @@ use std::{
 };
 
 use acacia_core::{AssetId, Entity, Resource, TypedComponentTypeId};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
@@ -273,7 +273,7 @@ struct TilemapPreparedTables {
 /// or when the viewport doesn't intersect the tilemap — the render feature
 /// filters these out before issuing a draw call.
 ///
-/// The `world_origin` argument is the tilemap entity's `GlobalTransform2D`
+/// The `world_origin` argument is the tilemap entity's `WorldTransform2D`
 /// position; tilemap rotation/scale are not supported by the
 /// visible-range formula and are silently ignored here.
 ///

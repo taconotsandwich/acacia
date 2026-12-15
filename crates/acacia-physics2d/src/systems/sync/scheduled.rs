@@ -57,8 +57,8 @@ pub fn physics_sync_2d(
                 c.clone(),
                 p.copied(),
                 parent.map(|parent| parent.0),
-                lt.copied().unwrap_or_else(acacia_ecs::LocalTransform2D::identity),
-                gt.copied().unwrap_or_else(acacia_ecs::GlobalTransform2D::identity),
+                lt.copied().unwrap_or_else(acacia_ecs::Transform2D::identity),
+                gt.copied().unwrap_or_else(acacia_ecs::WorldTransform2D::identity),
             )
         }));
 

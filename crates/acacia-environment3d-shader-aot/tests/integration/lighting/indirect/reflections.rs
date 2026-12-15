@@ -1,7 +1,7 @@
 use super::reflection_assets::{cube, packed_probes, solid};
 use crate::lighting::direct::scene::{LitScene, configs, shader_library, wall_point};
 use crate::lighting::fixture::{fill_sky, reflection_sky as sky};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, ReflectionProbe, ReflectionProbeInfluence};
 use acacia_material::PbrMaterial;
@@ -38,7 +38,7 @@ fn check_reflections(gpu: &GpuDevice) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(probe)
+            .get_component_mut::<WorldTransform3D>(probe)
             .unwrap()
             .position = Vec3::X * 20.0;
         near(
@@ -48,7 +48,7 @@ fn check_reflections(gpu: &GpuDevice) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(probe)
+            .get_component_mut::<WorldTransform3D>(probe)
             .unwrap()
             .position = Vec3::ZERO;
         near(
@@ -120,7 +120,7 @@ fn check_blending(gpu: &GpuDevice) {
         let point = wall_point(size / 2, size / 2, size, size);
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(blue_entity)
+            .get_component_mut::<WorldTransform3D>(blue_entity)
             .unwrap()
             .position = point + Vec3::X * 1.5;
         for influence in [ReflectionProbeInfluence::Box, ReflectionProbeInfluence::Sphere] {
@@ -183,7 +183,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         let entity = probes[0].entity;
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position = Vec3::new(-3.0, 0.0, 0.0);
         {
@@ -212,7 +212,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let rotated = scene.render();
@@ -223,7 +223,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position = Vec3::ZERO;
         assert!(

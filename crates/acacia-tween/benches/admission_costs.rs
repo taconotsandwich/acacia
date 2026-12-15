@@ -1,5 +1,5 @@
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::Vec3;
@@ -11,12 +11,12 @@ fn advance(world: &mut World, delta: f64) {
 
 fn prepared(live: u32, mode: u8, offset: f32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, live * 2 + 1).unwrap();
     let mut clips = Vec::with_capacity(live as usize);
     for _ in 0..live {
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         let clip = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
             Vec3::splat(offset),
@@ -61,10 +61,10 @@ fn suite(c: &mut Criterion<Instructions>) {
         b.iter_batched_ref(
             || {
                 let mut world = World::new();
-                world.register_component::<LocalTransform3D>("Transform");
+                world.register_component::<Transform3D>("Transform");
                 TweenPlugin::initialize(&mut world, 1).unwrap();
                 let entity = world.spawn();
-                world.add_component(entity, LocalTransform3D::default());
+                world.add_component(entity, Transform3D::default());
                 let clip = TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
                     Vec3::splat(offset),

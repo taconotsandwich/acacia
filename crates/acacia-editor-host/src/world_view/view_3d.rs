@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor::theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec3};
@@ -20,7 +20,7 @@ use super::light_handles::LightHandle;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ViewPose {
     Perspective {
-        transform: GlobalTransform3D,
+        transform: WorldTransform3D,
         fov_y: f32,
         aspect: f32,
         near: f32,

@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_window::WindowState;
 use acacia_window::Windows;
@@ -62,7 +62,7 @@ fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
     );
     r.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(12.5, -3.25),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -93,7 +93,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     );
     r.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(2.0, 3.0),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -110,7 +110,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     let first_transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(editor)
+        .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist");
 
     r.resize(1280, 1440);
@@ -123,7 +123,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     let resized_transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(editor)
+        .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist after resize");
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
@@ -151,7 +151,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, WorldTransform2D::identity());
 
     r.app
         .world

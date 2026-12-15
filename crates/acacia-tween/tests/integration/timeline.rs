@@ -2,7 +2,7 @@ use super::outcomes::{reported_outcome, settled};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;
-use acacia_ecs::{transform3d::LocalTransform3D, world::World};
+use acacia_ecs::{transform3d::Transform3D, world::World};
 use acacia_tween::{
     Ease, TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime::{self, TweenRuntime},
@@ -11,14 +11,14 @@ use glam::Vec3;
 
 fn world(capacity: u32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.insert_resource(TweenRuntime::new(capacity));
     world
 }
 
 fn entity(world: &mut World) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     entity
 }
 
@@ -38,7 +38,7 @@ fn tick(world: &mut World, delta: f64) {
 }
 
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         if paused {
             handle.pause(&mut world).unwrap();
         }
-        world.remove_component::<LocalTransform3D>(target);
+        world.remove_component::<Transform3D>(target);
         tick(&mut world, 0.0);
         assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     }

@@ -10,7 +10,7 @@ use acacia_app::{App, FrameExecution};
 #[cfg(feature = "acacia-cloth")]
 use acacia_cloth::{ClothData, ClothParticle, ClothPlugin};
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, Phase, Resource};
+use acacia_ecs::{Active, Phase, Resource, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_mesh::primitives::sphere_mesh;
 use acacia_render::FrameTargetDescriptor;
@@ -44,7 +44,7 @@ fn wave(step: u32) -> f32 {
 fn deform_app(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
     app.world
-        .get_component_mut::<GlobalTransform3D>(camera)
+        .get_component_mut::<WorldTransform3D>(camera)
         .unwrap()
         .rotation = Quat::from_rotation_y(PI);
     app.add_resource(Clock::default());
@@ -53,11 +53,11 @@ fn deform_app(gpu: &GpuDevice) -> App {
 }
 
 /// The `index`th of `count` spheres, in rows of a square eight units ahead.
-fn placement(index: usize, count: usize) -> GlobalTransform3D {
+fn placement(index: usize, count: usize) -> WorldTransform3D {
     let columns = (count as f32).sqrt().ceil() as usize;
     let rows = count.div_ceil(columns);
     let offset = |cell: usize, cells: usize| 1.25 * (cell as f32 - (cells - 1) as f32 / 2.0);
-    GlobalTransform3D {
+    WorldTransform3D {
         position: Vec3::new(offset(index % columns, columns), offset(index / columns, rows), -8.0),
         ..Default::default()
     }

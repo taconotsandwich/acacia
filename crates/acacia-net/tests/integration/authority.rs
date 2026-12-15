@@ -3,8 +3,8 @@
 //! Covers:
 //!
 //! 1. `NetworkOwner` allows multi-entity per `ConnectionId`.
-//! 2. `LocalTransform3D` speed-hack rejection — 100m in 1ms at max_speed=50
-//!    triggers `ViolationKind::SpeedHack`; mirrored for `LocalTransform2D`.
+//! 2. `Transform3D` speed-hack rejection — 100m in 1ms at max_speed=50
+//!    triggers `ViolationKind::SpeedHack`; mirrored for `Transform2D`.
 //! 3. `Health` range clamp — setting `current = -10.0` clamps to 0.
 //! 4. `AuthHandler::Reject` closes the connection before any
 //!    `NetEvent::Connected` is emitted; the section-4 tests run over real
@@ -20,9 +20,9 @@ use std::time::{Duration, Instant};
 #[cfg(feature = "quic")]
 use acacia_app::App;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_ecs::World;
 #[cfg(feature = "quic")]
 use acacia_net::{
@@ -45,7 +45,7 @@ fn network_owner_supports_multi_entity_per_connection() {
 
     let mut world = World::new();
     world.register_component::<NetworkOwner>("NetworkOwner");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
 
     let mut registry = ValidatorRegistry::new();
     acacia_net::authority::register_default_validators(&mut registry);
@@ -61,7 +61,7 @@ fn network_owner_supports_multi_entity_per_connection() {
     let pet = world.spawn();
     for e in [player, vehicle, pet] {
         world.add_component(e, NetworkOwner(client_id));
-        world.add_component(e, LocalTransform3D::identity());
+        world.add_component(e, Transform3D::identity());
     }
 
     // All three carry the same owner; the engine does not enforce
@@ -78,7 +78,7 @@ fn network_owner_supports_multi_entity_per_connection() {
 }
 
 // ---------------------------------------------------------------------------
-// 2) LocalTransform3D speed-hack rejection.
+// 2) Transform3D speed-hack rejection.
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "dimension-3d")]
@@ -90,7 +90,7 @@ fn local_transform_speed_hack_rejected() {
 
     let mut world = World::new();
     world.register_component::<NetworkOwner>("NetworkOwner");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
 
     let mut registry = ValidatorRegistry::new();
     acacia_net::authority::register_default_validators(&mut registry);
@@ -99,13 +99,13 @@ fn local_transform_speed_hack_rejected() {
 
     let e = world.spawn();
     world.add_component(e, NetworkOwner(ConnectionId(1)));
-    world.add_component(e, LocalTransform3D::identity());
+    world.add_component(e, Transform3D::identity());
 
     // Tick 1: seed the baseline at the origin.
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Try to teleport 100m in 1ms.
-    if let Some(t) = world.get_component_mut::<LocalTransform3D>(e) {
+    if let Some(t) = world.get_component_mut::<Transform3D>(e) {
         t.position = Vec3::new(100.0, 0.0, 0.0);
     }
     // dt = 1ms (the malicious "shortcut" frame).
@@ -114,7 +114,7 @@ fn local_transform_speed_hack_rejected() {
     acacia_net::authority::run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world.get_component::<LocalTransform3D>(e).expect("present").position;
+    let final_pos = world.get_component::<Transform3D>(e).expect("present").position;
     assert_eq!(
         final_pos,
         Vec3::ZERO,
@@ -123,7 +123,7 @@ fn local_transform_speed_hack_rejected() {
 }
 
 // ---------------------------------------------------------------------------
-// 2b) LocalTransform2D speed-hack rejection.
+// 2b) Transform2D speed-hack rejection.
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "dimension-2d")]
@@ -135,7 +135,7 @@ fn local_transform_2d_speed_hack_rejected() {
 
     let mut world = World::new();
     world.register_component::<NetworkOwner>("NetworkOwner");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
 
     let mut registry = ValidatorRegistry::new();
     acacia_net::authority::register_default_validators(&mut registry);
@@ -144,13 +144,13 @@ fn local_transform_2d_speed_hack_rejected() {
 
     let e = world.spawn();
     world.add_component(e, NetworkOwner(ConnectionId(1)));
-    world.add_component(e, LocalTransform2D::identity());
+    world.add_component(e, Transform2D::identity());
 
     // Tick 1: seed the baseline at the origin.
     run_validation_once(&mut world, 1.0 / 60.0);
 
     // Try to teleport 100m in 1ms.
-    if let Some(t) = world.get_component_mut::<LocalTransform2D>(e) {
+    if let Some(t) = world.get_component_mut::<Transform2D>(e) {
         t.position = Vec2::new(100.0, 0.0);
     }
     // dt = 1ms (the malicious "shortcut" frame).
@@ -158,7 +158,7 @@ fn local_transform_2d_speed_hack_rejected() {
     run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world.get_component::<LocalTransform2D>(e).expect("present").position;
+    let final_pos = world.get_component::<Transform2D>(e).expect("present").position;
     assert_eq!(
         final_pos,
         Vec2::ZERO,

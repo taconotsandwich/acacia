@@ -8,7 +8,7 @@
 
 use acacia_app::App;
 use acacia_core::{AssetId, RectInt};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
@@ -61,8 +61,8 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     // Active camera at origin.
     let camera_entity = app.world.spawn();
     app.world.add_component(camera_entity, Camera2D::default());
-    app.world.add_component(camera_entity, LocalTransform2D::default());
-    app.world.add_component(camera_entity, GlobalTransform2D::default());
+    app.world.add_component(camera_entity, Transform2D::default());
+    app.world.add_component(camera_entity, WorldTransform2D::default());
 
     // One tilemap layer at origin with a fully-populated 2x2 grid.
     let atlas_id = AssetId::new();
@@ -73,8 +73,8 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
-    app.world.add_component(entity, LocalTransform2D::default());
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, Transform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
 
     app.run_once();
 
@@ -133,8 +133,8 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
 
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, LocalTransform2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, Transform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     // Place the tilemap far outside the camera viewport. With a 32x32 screen,
     // ppu 100, zoom 1, the half-extents are (0.16, 0.16) world units. A
@@ -147,14 +147,14 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(100.0, 100.0),
             ..Default::default()
         },
     );
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(100.0, 100.0),
             ..Default::default()
         },
@@ -219,8 +219,8 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
-    app.world.add_component(entity, LocalTransform2D::default());
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, Transform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
 
     app.run_once();
 
@@ -249,8 +249,8 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
 
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, LocalTransform2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, Transform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     // Spawn the foreground (higher sort_layer) tilemap FIRST. If the prep
     // system forgot to call `sort_unstable_by_key`, the prepared frame
@@ -260,16 +260,16 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     let fg_tilemap = Tilemap2D::empty(ts_fg, td_fg, RectInt::default(), 5, 0);
     let fg_entity = app.world.spawn();
     app.world.add_component(fg_entity, fg_tilemap);
-    app.world.add_component(fg_entity, LocalTransform2D::default());
-    app.world.add_component(fg_entity, GlobalTransform2D::default());
+    app.world.add_component(fg_entity, Transform2D::default());
+    app.world.add_component(fg_entity, WorldTransform2D::default());
 
     let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let td_bg = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
     let bg_tilemap = Tilemap2D::empty(ts_bg, td_bg, RectInt::default(), 1, 0);
     let bg_entity = app.world.spawn();
     app.world.add_component(bg_entity, bg_tilemap);
-    app.world.add_component(bg_entity, LocalTransform2D::default());
-    app.world.add_component(bg_entity, GlobalTransform2D::default());
+    app.world.add_component(bg_entity, Transform2D::default());
+    app.world.add_component(bg_entity, WorldTransform2D::default());
 
     app.run_once();
 

@@ -1,6 +1,6 @@
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -34,7 +34,7 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
             ShapePoint::linear(Vec2::Y),
         ])
         .unwrap();
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::new(0.5, 0.0),
         rotation: 0.0,
         scale: Vec2::splat(2.0),
@@ -76,7 +76,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
             ShapePoint::linear(Vec2::new(1.0, 0.0)),
         ])
         .unwrap();
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::ZERO,
         rotation: 0.0,
         scale: Vec2::ONE,

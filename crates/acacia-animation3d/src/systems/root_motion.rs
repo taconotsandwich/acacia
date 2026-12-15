@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::Active;
 use acacia_ecs::system::param::Query;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::{Deactivated, IncludeInactive};
 
@@ -21,7 +21,7 @@ use super::socket_attachments::entity_global_transform_from_snapshots;
 /// Apply root motion deltas to entity transforms.
 ///
 /// Reads [`RootMotionDelta`] produced by animation evaluation and applies it to
-/// the entity's `LocalTransform3D` according to the animator's
+/// the entity's `Transform3D` according to the animator's
 /// [`RootMotionMode`](crate::root_motion::RootMotionMode).
 ///
 /// Runs after evaluation on the animator's simulation clock, never on redraw.
@@ -63,7 +63,7 @@ pub(crate) fn root_motion_clear_deactivated(
 pub(super) fn apply_root_motion_to_transform(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
-    transform: &mut LocalTransform3D,
+    transform: &mut Transform3D,
 ) {
     if mode != RootMotionMode::Transform {
         return;
@@ -76,7 +76,7 @@ pub(super) fn apply_root_motion_to_transform(
 pub(super) fn apply_root_motion_to_global(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
-    transform: &mut GlobalTransform3D,
+    transform: &mut WorldTransform3D,
 ) {
     if mode != RootMotionMode::Transform {
         return;
@@ -88,7 +88,7 @@ pub(super) fn apply_root_motion_to_global(
 
 /// Recompute render-visible globals after animation mutates transforms.
 ///
-/// Socket attachments own their `GlobalTransform3D` directly, so they are treated
+/// Socket attachments own their `WorldTransform3D` directly, so they are treated
 /// as world-space roots for this propagation pass.
 pub(crate) fn animation_transform_propagate(mut query: Query<TransformPropagateItem<'_>, Active>) {
     let mut snapshots = HashMap::new();

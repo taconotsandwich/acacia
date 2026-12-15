@@ -37,7 +37,7 @@
 //! [`Collider3D`]: acacia_physics3d::Collider3D
 
 use acacia_app::{App, Plugin};
-use acacia_ecs::{Active, GlobalTransform3D, Phase, World};
+use acacia_ecs::{Active, Phase, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
@@ -86,7 +86,7 @@ impl Plugin for TerrainPlugin3D {
         app.world.register_component::<TerrainTile>("TerrainTile");
         // Normally owned by NodePlugin. Registration is idempotent and keeps
         // standalone TerrainPlugin3D embeddings able to query source transforms.
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         // Collider3D component registration + the collider-sync system
         // itself only exist when the `physics-3d` feature links
         // `acacia-physics3d` into the build.
@@ -170,7 +170,7 @@ fn terrain_streaming_with_sources(world: &mut World) {
 
 fn terrain_streaming_source_positions(world: &World) -> Vec<Vec3> {
     let mut sources = Vec::new();
-    world.query_each::<(&TerrainStreamingSource, &GlobalTransform3D), Active, ()>(|(_, transform)| {
+    world.query_each::<(&TerrainStreamingSource, &WorldTransform3D), Active, ()>(|(_, transform)| {
         if transform.position.is_finite() {
             sources.push(transform.position);
         }

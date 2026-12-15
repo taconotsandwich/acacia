@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
@@ -16,7 +16,7 @@ impl ViewportRenderer {
     pub(super) fn draw_canvas3d_rect(
         &self,
         marks: &mut OverlayMarks,
-        transform: &GlobalTransform3D,
+        transform: &WorldTransform3D,
         world_size: [f32; 2],
         view_proj: Mat4,
         color: [u8; 4],

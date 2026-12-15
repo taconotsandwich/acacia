@@ -7,12 +7,12 @@ fn assert_load_rejected_without_spawning(toml: &str) {
 
 /// A strict file with general/2D/3D nodes loads with the authoritative marker
 /// taken from the `dimension` key, and each node carries exactly the
-/// transform components its kind dictates: 3D -> LocalTransform3D only, 2D ->
-/// LocalTransform2D only, general -> none.
+/// transform components its kind dictates: 3D -> Transform3D only, 2D ->
+/// Transform2D only, general -> none.
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn dimension_key_is_authoritative_and_sets_components() {
-    use acacia_ecs::transform2d::LocalTransform2D as Lt2;
+    use acacia_ecs::transform2d::Transform2D as Lt2;
 
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world_2d();
@@ -79,7 +79,7 @@ dimension = "general"
         crate::plugin::node_dimension(&world, node_3d),
         Some(NodeDimension::D3)
     );
-    assert!(world.get_component::<LocalTransform3D>(node_3d).is_some());
+    assert!(world.get_component::<Transform3D>(node_3d).is_some());
     assert!(world.get_component::<Lt2>(node_3d).is_none());
 
     assert_eq!(
@@ -87,7 +87,7 @@ dimension = "general"
         Some(NodeDimension::D2)
     );
     assert!(world.get_component::<Lt2>(node_2d).is_some());
-    assert!(world.get_component::<LocalTransform3D>(node_2d).is_none());
+    assert!(world.get_component::<Transform3D>(node_2d).is_none());
 
     // A general node carries no transform component of any kind.
     assert_eq!(
@@ -95,7 +95,7 @@ dimension = "general"
         Some(NodeDimension::General)
     );
     assert!(world
-        .get_component::<LocalTransform3D>(node_general)
+        .get_component::<Transform3D>(node_general)
         .is_none());
     assert!(world.get_component::<Lt2>(node_general).is_none());
 }
@@ -374,7 +374,7 @@ dimension = "general"
         Some(NodeDimension::General)
     );
     assert!(world
-        .get_component::<LocalTransform3D>(child_general)
+        .get_component::<Transform3D>(child_general)
         .is_none());
 
     let mut world2 = setup_world();
@@ -418,7 +418,7 @@ dimension = "general"
         &mut world,
         &registry,
         toml,
-        Some(NodeRootPlacement::D3(LocalTransform3D {
+        Some(NodeRootPlacement::D3(Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -462,7 +462,7 @@ scale = [1.0, 1.0]
         &mut world,
         &registry,
         toml,
-        Some(NodeRootPlacement::D3(LocalTransform3D {
+        Some(NodeRootPlacement::D3(Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -506,7 +506,7 @@ scale = [1.0, 1.0, 1.0]
         &mut world,
         &registry,
         toml,
-        Some(NodeRootPlacement::D3(LocalTransform3D {
+        Some(NodeRootPlacement::D3(Transform3D {
             position: Vec3::new(5.0, 6.0, 7.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -514,6 +514,6 @@ scale = [1.0, 1.0, 1.0]
     )
     .expect("3D-rooted asset accepts a root_transform override");
     let root = result.root_entities[0];
-    let transform = world.get_component::<LocalTransform3D>(root).unwrap();
+    let transform = world.get_component::<Transform3D>(root).unwrap();
     assert_eq!(transform.position, Vec3::new(5.0, 6.0, 7.0));
 }

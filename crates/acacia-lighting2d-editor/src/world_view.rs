@@ -8,7 +8,7 @@
 //! take the palette's guide color, and the accent for every selected light.
 
 use acacia_app::App;
-use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_ecs::{Active, WorldTransform2D};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewSurface,
@@ -44,7 +44,7 @@ impl WorldViewExtension for LightShapes2D {
         let color = |entity| rgba_u8(context.info.palette.guide(context.is_selected(entity)));
         let position = |entity| {
             world
-                .get_component::<GlobalTransform2D>(entity)
+                .get_component::<WorldTransform2D>(entity)
                 .map(|transform| transform.position)
         };
 

@@ -1,5 +1,5 @@
 use super::outcomes::{reported_outcome, settled};
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
@@ -12,9 +12,9 @@ use std::sync::{
 
 fn setup() -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     (world, entity)
 }
 fn movement(entity: acacia_core::Entity, to: f32, duration: f64) -> TweenClip {
@@ -31,7 +31,7 @@ fn tick(world: &mut World, delta: f64) {
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn x(world: &World, entity: acacia_core::Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
 #[test]
 fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     let (mut world, entity) = setup();
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().scale = Vec3::new(2., 3., 4.);
+    world.get_component_mut::<Transform3D>(entity).unwrap().scale = Vec3::new(2., 3., 4.);
     let scale = TweenClip::to(
         TweenTarget::uniform_scale_3d(entity).unwrap(),
         10.,
@@ -273,7 +273,7 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     scale.seek(&mut world, 1.5).unwrap();
     scale.seek(&mut world, 0.).unwrap();
     assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().scale,
+        world.get_component::<Transform3D>(entity).unwrap().scale,
         Vec3::new(2., 3., 4.)
     );
     let explicit = TweenClip::from_to(
@@ -304,7 +304,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     let (mut world, parent) = setup();
     world.register_component::<Parent>("Parent");
     let child = world.spawn();
-    world.add_component(child, LocalTransform3D::default());
+    world.add_component(child, Transform3D::default());
     world.add_component(child, Parent(parent));
     let clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),

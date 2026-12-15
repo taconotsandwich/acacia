@@ -10,7 +10,7 @@ use acacia_app::App;
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_loader::AssetServer;
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -61,14 +61,14 @@ fn fixture(
     shaders: &Arc<ShaderLibrary>,
     effect: &ParticleEffect,
     backend: ParticleBackend,
-    transform: GlobalTransform2D,
+    transform: WorldTransform2D,
 ) -> (App, Entity) {
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     app.world.insert_resource(acacia_app::Time::new());
     app.add_plugin(acacia_particles2d::ParticlePlugin2D);
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     let id = AssetId::new();
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
@@ -129,7 +129,7 @@ fn assert_same(frame: usize, cpu: &Particle2D, gpu: &Particle2D) {
     }
 }
 
-fn assert_parity(effect: &ParticleEffect, transform: GlobalTransform2D) {
+fn assert_parity(effect: &ParticleEffect, transform: WorldTransform2D) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -161,7 +161,7 @@ fn assert_parity(effect: &ParticleEffect, transform: GlobalTransform2D) {
 #[test]
 fn gpu_2d_particles_match_the_cpu_backend_from_a_circle() {
     let effect = spray(EmitterShapeDesc::Circle { radius: 0.5 }, SimulationSpace::World);
-    assert_parity(&effect, GlobalTransform2D::identity());
+    assert_parity(&effect, WorldTransform2D::identity());
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
         },
         SimulationSpace::Local,
     );
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::new(3.0, -1.0),
         rotation: 0.7,
         scale: Vec2::ONE,
@@ -183,7 +183,7 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
 #[test]
 fn gpu_2d_particles_match_the_cpu_backend_from_an_edge() {
     let effect = spray(EmitterShapeDesc::Edge { length: 2.0 }, SimulationSpace::World);
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::new(-2.0, 1.0),
         rotation: -0.5,
         scale: Vec2::ONE,

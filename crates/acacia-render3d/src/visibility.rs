@@ -1,6 +1,6 @@
 use acacia_core::Aabb3D;
-use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Resource;
+use acacia_ecs::WorldTransform3D;
 use glam::Vec3;
 
 /// One bit per entity index. Set by frustum culling, read by draw passes.
@@ -64,8 +64,8 @@ impl Default for VisibilityBitset3D {
     }
 }
 
-/// Compute a world-space bounding sphere from an AABB and a GlobalTransform3D.
-pub fn bounding_sphere(bounds: &Aabb3D, transform: &GlobalTransform3D) -> (Vec3, f32) {
+/// Compute a world-space bounding sphere from an AABB and a WorldTransform3D.
+pub fn bounding_sphere(bounds: &Aabb3D, transform: &WorldTransform3D) -> (Vec3, f32) {
     let center = transform.position + transform.rotation * (bounds.center() * transform.scale);
     let max_scale = transform
         .scale
@@ -82,7 +82,7 @@ pub fn bounding_sphere(bounds: &Aabb3D, transform: &GlobalTransform3D) -> (Vec3,
 /// by the undeformed bounds of a different pose.
 pub fn render_bounding_sphere(
     bounds: &Aabb3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     skinned: Option<&crate::SkinnedMeshRenderer3D>,
 ) -> (Vec3, f32) {
     match skinned {

@@ -523,7 +523,7 @@ fn player_mover_60_frames() {
     // Read the position back from the world: proves the woven Speed getter
     // pulled the blob-seeded 10.0 inside Update on every frame.
     let actual_x = world
-        .get_component::<LocalTransform3D>(entity)
+        .get_component::<Transform3D>(entity)
         .expect("PlayerMover entity must keep its transform")
         .position
         .x;

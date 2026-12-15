@@ -2,7 +2,7 @@
 //! seeded from the camera a player would draw through.
 
 use acacia_core::{Aabb2D, Entity};
-use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
+use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
 use acacia_editor_host::world_view::view_2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_node::NodeComponent;
@@ -37,11 +37,11 @@ fn pixels_per_unit(world: &World) -> PixelsPerUnit {
 /// Where 2D camera `entity` stands: its world position, else its local one.
 fn camera_position(world: &World, entity: Entity) -> Vec2 {
     world
-        .get_component::<GlobalTransform2D>(entity)
+        .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position)
         .or_else(|| {
             world
-                .get_component::<LocalTransform2D>(entity)
+                .get_component::<Transform2D>(entity)
                 .map(|transform| transform.position)
         })
         .unwrap_or(Vec2::ZERO)
@@ -110,7 +110,7 @@ impl WorldView2d for Editor2dView {
             camera.zoom = zoom;
             camera.background_color = background;
         }
-        if let Some(transform) = world.get_component_mut::<GlobalTransform2D>(self.camera) {
+        if let Some(transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
             transform.position = self.position;
             transform.rotation = 0.0;
             transform.scale = Vec2::ONE;
@@ -127,7 +127,7 @@ impl WorldView2d for Editor2dView {
             return None;
         }
         let position = world
-            .get_component::<GlobalTransform2D>(self.camera)
+            .get_component::<WorldTransform2D>(self.camera)
             .map(|transform| transform.position)?;
         Some(acacia_render2d::viewport_rect(
             &camera,
@@ -240,7 +240,7 @@ impl WorldView2d for Editor2dView {
 
     fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<Aabb2D> {
         let camera = world.get_component::<Camera2D>(entity)?;
-        let position = world.get_component::<GlobalTransform2D>(entity)?.position;
+        let position = world.get_component::<WorldTransform2D>(entity)?.position;
         Some(acacia_render2d::viewport_rect(
             &camera,
             position,
@@ -297,7 +297,7 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform2D::identity());
+    app.world.add_component(camera, WorldTransform2D::identity());
     app.world.set_component_enabled::<Camera2D>(camera, false);
     Box::new(Editor2dView {
         camera,

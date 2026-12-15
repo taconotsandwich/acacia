@@ -2,7 +2,7 @@ use super::*;
 use crate::ContactShadowOverride;
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_render::CurrentRenderZones;
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
@@ -63,7 +63,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
             ..Default::default()
         },
     );
-    app.world.add_component(entity, GlobalTransform3D::identity());
+    app.world.add_component(entity, WorldTransform3D::identity());
     let base = ContactShadowConfig {
         steps: 33,
         half_resolution: false,

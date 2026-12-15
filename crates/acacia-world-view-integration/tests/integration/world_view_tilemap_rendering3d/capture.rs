@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_core::RectInt;
-use acacia_ecs::GlobalTransform2D;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform2D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_render3d::Camera3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -45,7 +45,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         );
         tilemap.set_tile(glam::IVec2::new(0, 0), TileCell::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
-        renderer.app.world.add_component(entity, GlobalTransform2D::default());
+        renderer.app.world.add_component(entity, WorldTransform2D::default());
         renderer.app.world.add_component(entity, layers);
         renderer.app.world.add_component(entity, tilemap);
         maps.push(entity);
@@ -61,7 +61,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
                 ..Default::default()
             },
         );
-        renderer.app.world.add_component(camera, GlobalTransform2D::default());
+        renderer.app.world.add_component(camera, WorldTransform2D::default());
         cameras.push(camera);
     }
     // A 3D output does not draw tile contributions. Its prepared tile data
@@ -74,7 +74,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
             ..Default::default()
         },
     );
-    renderer.app.world.add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, WorldTransform3D::default());
     let counters = |stats: acacia_editor_host::viewport_contract::ViewportDebugStats| {
         [
             stats.prepared_tilemaps,

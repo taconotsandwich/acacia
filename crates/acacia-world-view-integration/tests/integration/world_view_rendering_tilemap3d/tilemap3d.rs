@@ -1,5 +1,5 @@
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_3d;
 use acacia_editor_test_support::world_view::test_world;
@@ -151,7 +151,7 @@ fn the_nearest_of_a_mesh_and_a_tile_wins() {
 
     r.app.world.add_component(
         cube,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::splat(0.4),
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(0.2),

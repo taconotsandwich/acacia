@@ -59,7 +59,7 @@ fn time_with_delta(delta_secs: f32) -> Time {
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
     world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent3D>();
     world.register_event::<ParticleCollisionEvent3D>();
@@ -72,10 +72,10 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world
 }
 
-fn transform_3d(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn transform_3d(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     }
 }
 

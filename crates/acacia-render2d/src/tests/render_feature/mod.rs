@@ -1,5 +1,5 @@
 use acacia_core::{Aabb2D, AssetId, FilterMode};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
 use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::Handle;
@@ -57,8 +57,8 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     h
 }
 
-fn make_global(pos: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn make_global(pos: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -68,7 +68,7 @@ fn make_global(pos: Vec2) -> GlobalTransform2D {
 fn world_with_camera(view: (u32, u32)) -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
@@ -89,7 +89,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
 fn collect_is_empty_without_camera() {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     let frame = collect_sprites(&world);
     assert!(frame.sprites.is_empty());
     assert!(frame.atlases.is_empty());

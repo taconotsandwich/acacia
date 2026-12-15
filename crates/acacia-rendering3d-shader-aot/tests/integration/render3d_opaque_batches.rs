@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{Aabb3D, AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_loader::Handle;
@@ -358,7 +358,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
 
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
@@ -386,7 +386,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
     app.world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 10.0),
             rotation: Quat::from_rotation_y(PI),
             scale: Vec3::ONE,
@@ -403,7 +403,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 4.0, 8.0),
             rotation: Quat::from_rotation_x(-0.35),
             scale: Vec3::ONE,
@@ -438,7 +438,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         );
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: pos,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(0.75),
@@ -536,7 +536,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
     app.world.add_component(
         crossfade_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-1.6, 0.6, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(0.75),

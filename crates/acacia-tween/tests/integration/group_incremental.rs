@@ -1,13 +1,13 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::{Quat, Vec3};
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     (world, entity)
 }
 fn move_to(entity: Entity, to: f32) -> TweenClip {
@@ -29,7 +29,7 @@ fn tick(world: &mut World, dt: f64) {
     runtime::advance(world, dt, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn nested_incremental_groups_keep_their_distinct_displacements() {
 fn delayed_children_hold_carried_values_and_joined_targets_keep_separate_offsets() {
     let (mut world, entity) = setup();
     let other = world.spawn();
-    world.add_component(other, LocalTransform3D::default());
+    world.add_component(other, Transform3D::default());
     let clip = TweenClip::delay(1.)
         .unwrap()
         .append(move_to(entity, 10.))
@@ -122,7 +122,7 @@ fn incremental_group_uses_actual_final_pose_for_yoyo_and_quaternions() {
     assert_eq!(x(&world, entity), 0.);
     assert!(
         world
-            .get_component::<LocalTransform3D>(entity)
+            .get_component::<Transform3D>(entity)
             .unwrap()
             .rotation
             .abs_diff_eq(Quat::from_rotation_z(1.5), 1e-5)
@@ -157,12 +157,12 @@ fn world_and_local_targets_keep_independent_group_offsets() {
     use acacia_ecs::hierarchy::Parent;
     let (mut world, parent) = setup();
     world.register_component::<Parent>("Parent");
-    world.get_component_mut::<LocalTransform3D>(parent).unwrap().position.x = 4.;
+    world.get_component_mut::<Transform3D>(parent).unwrap().position.x = 4.;
     let child = world.spawn();
     world.add_component(child, Parent(parent));
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::X,
             ..Default::default()
         },

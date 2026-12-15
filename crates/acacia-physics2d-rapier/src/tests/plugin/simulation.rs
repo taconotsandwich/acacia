@@ -269,9 +269,9 @@ fn default_gravity_propagates_to_new_worlds() {
     });
     app.add_plugin(PhysicsPlugin2D);
     app.world
-        .register_component::<LocalTransform2D>("LocalTransform2D");
+        .register_component::<Transform2D>("Transform2D");
     app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+        .register_component::<WorldTransform2D>("WorldTransform2D");
 
     // World 0 (created at plugin build) should have inherited the custom gravity.
     let g0 = app
@@ -357,7 +357,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         commands.insert(e, Collider2D::circle(0.5));
         commands.insert(
             e,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(0.0, 10.0),
                 rotation: 0.0,
                 scale: Vec2::ONE,
@@ -365,7 +365,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         );
         commands.insert(
             e,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(0.0, 10.0),
                 rotation: 0.0,
                 scale: Vec2::ONE,

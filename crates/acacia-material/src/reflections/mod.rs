@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Entity, Resource, World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, api};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode};
 use acacia_loader::{AssetServer, Handle};
@@ -70,7 +70,7 @@ pub(crate) struct ReflectionLighting {
 }
 impl Resource for ReflectionLighting {}
 
-fn valid(probe: &ReflectionProbe, transform: &GlobalTransform3D) -> bool {
+fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
     transform.position.is_finite()
         && transform.rotation.is_finite()
         && transform.rotation.length_squared() > 0.001
@@ -84,7 +84,7 @@ fn valid(probe: &ReflectionProbe, transform: &GlobalTransform3D) -> bool {
         }
 }
 
-fn record(probe: &ReflectionProbe, transform: &GlobalTransform3D, layer: i32) -> GpuReflectionProbe {
+fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> GpuReflectionProbe {
     let rotation = transform.rotation.normalize();
     let inverse = Mat4::from_rotation_translation(rotation, transform.position).inverse();
     let half = probe.size * 0.5;

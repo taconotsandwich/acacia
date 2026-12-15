@@ -7,7 +7,7 @@ use super::*;
 fn save_rejects_live_store_entries_without_authoritative_metadata() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     let script_type_id = ScriptTypeId(0xBAD5_7000);
     insert_managed_script(
@@ -36,7 +36,7 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
     for case in ["missing-layout", "mismatched-size", "invalid-utf8", "invalid-toml"] {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
-        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        let entity = spawn_3d(&mut world, Transform3D::default());
         world.assign_id(entity);
         let mut pending = PendingScriptFields::default();
 
@@ -88,7 +88,7 @@ fn save_rejects_unencodable_pending_scripts_without_reference_tables() {
 fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     let pending_type_id = 0xBAD5_7200;
     let carrier_type_id = ScriptTypeId(0xBAD5_7201);
@@ -161,7 +161,7 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
 fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     let script_type_id = ScriptTypeId(0xBAD5_7001);
     let field_entry = canonical_field_blob(FieldBlobEntry {
@@ -356,7 +356,7 @@ fn save_active_dictionary_and_set_match_unknowns_by_live_identity() {
 fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
     let type_id = 0xC10E_u64;

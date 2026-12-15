@@ -10,7 +10,7 @@ use acacia_audio_ffi::{
     acacia_audio_source3d_pause_all, acacia_audio_source3d_play, acacia_audio_source3d_resume_all,
     acacia_audio_source3d_stop_all,
 };
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -126,7 +126,7 @@ fn source3d_play_tracks_domain_and_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: Vec3::new(1.0, 2.0, 3.0),
                     ..Default::default()
                 },
@@ -197,7 +197,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                GlobalTransform2D {
+                WorldTransform2D {
                     position: Vec2::new(5.0, 6.0),
                     ..Default::default()
                 },
@@ -253,7 +253,7 @@ fn source_stop_all_only_clears_matching_domain() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: Vec3::new(1.0, 0.0, 0.0),
                     ..Default::default()
                 },
@@ -262,7 +262,7 @@ fn source_stop_all_only_clears_matching_domain() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                GlobalTransform2D {
+                WorldTransform2D {
                     position: Vec2::new(2.0, 0.0),
                     ..Default::default()
                 },

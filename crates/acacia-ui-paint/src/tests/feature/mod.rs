@@ -2,7 +2,7 @@ use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_render::ScreenSize;
 
@@ -261,9 +261,9 @@ fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
 #[test]
 fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world_size() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
-    world.add_component(entity, GlobalTransform2D::identity());
+    world.add_component(entity, WorldTransform2D::identity());
     let mut entry = entry(PRIMARY_WINDOW_ID);
     entry.world_placement = Some(entity);
     entry.layout_size = [64.0; 2];

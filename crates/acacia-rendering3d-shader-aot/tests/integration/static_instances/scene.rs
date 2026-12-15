@@ -43,7 +43,7 @@ impl Scene {
             width: SIZE,
             height: SIZE,
         });
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
@@ -69,7 +69,7 @@ impl Scene {
         );
         app.world.add_component(
             camera,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, 6.0),
                 rotation: Quat::from_rotation_y(std::f32::consts::PI),
                 scale: Vec3::ONE,

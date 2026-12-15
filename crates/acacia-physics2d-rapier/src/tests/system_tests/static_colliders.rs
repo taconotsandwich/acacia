@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_physics2d::{AppQueriesExt2D, Collider2D, PhysicsQuery2D, PhysicsWorlds2D, WorldId2D};
 use glam::Vec2;
 use rapier2d::prelude::RigidBodyHandle;
@@ -11,21 +11,21 @@ fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(PhysicsPlugin2D);
-    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<Transform2D>("Transform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app
 }
 
-fn local_transform(position: Vec2) -> LocalTransform2D {
-    LocalTransform2D {
+fn local_transform(position: Vec2) -> Transform2D {
+    Transform2D {
         position,
         rotation: 0.0,
         scale: Vec2::ONE,
     }
 }
 
-fn global_transform(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn global_transform(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
         rotation: 0.0,
         scale: Vec2::ONE,

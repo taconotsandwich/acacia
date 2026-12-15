@@ -4,7 +4,7 @@ use crate::{CpuParticleSystem3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
 use acacia_app::Time;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
+use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_render3d::Camera3D;
 use acacia_vfx::unstable::component_kit::CompiledEffectCache;

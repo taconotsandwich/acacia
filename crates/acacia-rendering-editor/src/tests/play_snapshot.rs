@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::viewport::ViewportRenderer;
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::PlaySessionState;
 use acacia_editor::session::EditorSession;
@@ -70,7 +70,7 @@ pub(super) fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
 pub(super) fn position(renderer: &dyn WorldView, id: Uuid) -> Vec2 {
     let world = renderer.world().expect("the rendering World View keeps a world");
     let entity = world.lookup_by_id(id).unwrap();
-    let transform = world.get_component::<LocalTransform2D>(entity).unwrap();
+    let transform = world.get_component::<Transform2D>(entity).unwrap();
     transform.position
 }
 

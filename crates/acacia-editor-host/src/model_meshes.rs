@@ -4,14 +4,14 @@
 //! them through here rather than knowing 3D rendering.
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 
 /// The mesh one node of a loaded model draws.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ModelMesh {
     pub mesh: AssetId,
     pub material: AssetId,
-    pub transform: GlobalTransform3D,
+    pub transform: WorldTransform3D,
     pub casts_shadows: bool,
 }
 

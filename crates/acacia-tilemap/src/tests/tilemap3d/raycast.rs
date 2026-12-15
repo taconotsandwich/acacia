@@ -1,4 +1,4 @@
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Quat, Vec3};
 use proptest::prelude::*;
 
@@ -65,7 +65,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_cell_size(Vec3::new(1.0, 0.5, 1.0)).unwrap();
     tilemap.set_tile(IVec3::new(3, 0, 0), tile(4)).unwrap();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::splat(2.0),
@@ -80,7 +80,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
 
     // Turned a quarter about y, local +x points along world -z, so the
     // tile spans world z -8 to -6. The normal stays in cell coordinates.
-    let turned = GlobalTransform3D {
+    let turned = WorldTransform3D {
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         ..transform
     };
@@ -90,7 +90,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     assert_eq!((found.cell, found.normal), (IVec3::new(3, 0, 0), IVec3::NEG_X));
     assert!((found.distance - 26.0).abs() < 1e-4, "{found:?}");
 
-    let flat = GlobalTransform3D {
+    let flat = WorldTransform3D {
         scale: Vec3::new(1.0, 0.0, 1.0),
         ..transform
     };

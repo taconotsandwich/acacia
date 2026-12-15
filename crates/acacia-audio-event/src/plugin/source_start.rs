@@ -59,7 +59,7 @@ fn start_sources(
         (
             Entity,
             &'static mut AudioSource3D,
-            Option<&'static acacia_ecs::GlobalTransform3D>,
+            Option<&'static acacia_ecs::WorldTransform3D>,
         ),
         Active,
     >,
@@ -68,7 +68,7 @@ fn start_sources(
         (
             Entity,
             &'static mut AudioSource2D,
-            Option<&'static acacia_ecs::GlobalTransform2D>,
+            Option<&'static acacia_ecs::WorldTransform2D>,
         ),
         Active,
     >,

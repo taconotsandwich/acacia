@@ -1,6 +1,6 @@
 use super::outcomes::settled;
 
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
@@ -12,9 +12,9 @@ use std::sync::{
 
 fn world() -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     (world, entity)
 }
 
@@ -47,10 +47,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         assert_eq!(result.outcome, TweenOutcome::Completed);
         assert_eq!(result.completed_cycles, 2);
         assert_eq!(result.elapsed, 2.0);
-        assert_eq!(
-            world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
-            expected
-        );
+        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, expected);
     }
 }
 
@@ -84,10 +81,7 @@ fn forced_completion_activates_frozen_children_and_delivers_crossed_markers_once
         .unwrap();
     let handle = clip.play(&mut world).unwrap();
     handle.complete(&mut world).unwrap();
-    assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
-        20.0
-    );
+    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 20.0);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(calls.load(Ordering::Relaxed), 1);

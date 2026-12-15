@@ -1,6 +1,6 @@
 use super::outcomes::reported_outcome;
 
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
 use glam::Vec3;
 use std::sync::{
@@ -12,9 +12,9 @@ use std::sync::{
 fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers() {
     fn fixture(general: bool, mode: TweenCycleMode) -> (World, acacia_core::Entity, TweenHandle, Arc<AtomicUsize>) {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         let calls = Arc::new(AtomicUsize::new(0));
         let mut clip = TweenClip::sequence();
         for i in 0..8 {
@@ -70,8 +70,8 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
                     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
                 }
                 assert_eq!(
-                    fast.get_component::<LocalTransform3D>(a).unwrap().position,
-                    general.get_component::<LocalTransform3D>(b).unwrap().position,
+                    fast.get_component::<Transform3D>(a).unwrap().position,
+                    general.get_component::<Transform3D>(b).unwrap().position,
                     "{mode:?}, delta={delta}"
                 );
                 let a = left.get_snapshot(&fast);

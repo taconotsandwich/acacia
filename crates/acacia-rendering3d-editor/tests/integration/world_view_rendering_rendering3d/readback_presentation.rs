@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::{Presentation, PublishedSurface};
 use acacia_gpu::TextureStore;
@@ -6,8 +6,8 @@ use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::{ViewportRenderer, gpu_ready_or_skip};
 use glam::{Quat, Vec3};
 
-fn at_origin() -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at_origin() -> WorldTransform3D {
+    WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

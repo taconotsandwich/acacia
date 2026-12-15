@@ -63,16 +63,16 @@ fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
-    use acacia_ecs::{World, transform3d::LocalTransform3D};
+    use acacia_ecs::{World, transform3d::Transform3D};
     use acacia_tween::{TweenBindings, TweenClock, TweenOutcome, TweenUpdatePhase, runtime};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let count = Arc::new(AtomicUsize::new(0));
     let called = count.clone();
     let mut bindings = TweenBindings::new();
@@ -88,17 +88,17 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     for (delta, x) in [(0.5, 2.5), (1.25, 11.5), (0.75, 10.)] {
         runtime::advance(&mut world, delta, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
-        assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, x);
+        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, x);
     }
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     // Another play captures the current pose independently.
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position.x = 4.;
+    world.get_component_mut::<Transform3D>(entity).unwrap().position.x = 4.;
     clip.play_with(&mut world, &bindings)
         .unwrap()
         .seek(&mut world, 0.5)
         .unwrap();
-    assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 5.5);
+    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 5.5);
 }
 
 #[test]

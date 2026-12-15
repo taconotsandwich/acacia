@@ -3,8 +3,8 @@ use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
+use acacia_ecs::transform2d::WorldTransform2D;
+use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -151,7 +151,7 @@ pub(super) fn composed_mixed_app(
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);
     }
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
@@ -166,7 +166,7 @@ pub(super) fn composed_mixed_app(
             ..Default::default()
         },
     );
-    app.world.add_component(camera3d, GlobalTransform3D::default());
+    app.world.add_component(camera3d, WorldTransform3D::default());
     (app, target, camera3d)
 }
 
@@ -181,7 +181,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     entity
 }
 
@@ -215,7 +215,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
     let (mut app, target) = mixed_app(gpu, lit);
     let camera2d = app.world.spawn();
     app.world.add_component(camera2d, Camera2D::default());
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     for &(mode, viewport, x, left, right) in cases {
         *app.world.get_component_mut::<Camera2D>(camera2d).unwrap() = Camera2D {
             priority: 1,
@@ -225,7 +225,7 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
             ..Default::default()
         };
         app.world
-            .get_component_mut::<GlobalTransform2D>(camera2d)
+            .get_component_mut::<WorldTransform2D>(camera2d)
             .unwrap()
             .position = Vec2::new(x, 0.0);
         let pixels = render(&mut app, &target, gpu);
@@ -306,7 +306,7 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     );
     app.world.add_component(
         camera2d,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(32.0, 0.0),
             ..Default::default()
         },
@@ -372,7 +372,7 @@ pub(super) fn world_space_app(
     );
     app.world.add_component(
         blue_box,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-16.0, 0.0, 10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(32.0, 32.0, 1.0),
@@ -399,7 +399,7 @@ pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -448,7 +448,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     );
     app.world.add_component(
         camera2d,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(1000.0, 0.0),
             ..Default::default()
         },

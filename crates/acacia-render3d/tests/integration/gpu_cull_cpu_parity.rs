@@ -1,5 +1,5 @@
 use acacia_core::Frustum;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render3d::InstanceData;
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Quat, Vec3};
@@ -28,7 +28,7 @@ fn make_instance(position: Vec3, radius: f32) -> InstanceData {
     }
 }
 
-fn default_camera_setup() -> (Camera3D, GlobalTransform3D) {
+fn default_camera_setup() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D {
         projection: Projection::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
@@ -38,7 +38,7 @@ fn default_camera_setup() -> (Camera3D, GlobalTransform3D) {
         },
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,

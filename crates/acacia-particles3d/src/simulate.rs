@@ -1,6 +1,6 @@
 use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, IncludeInactive, Query, Res, ResMut};
+use acacia_ecs::{Active, IncludeInactive, Query, Res, ResMut, WorldTransform3D};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::PhysicsWorld3D;
@@ -23,7 +23,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// visibility from, and the one camera that excludes the rest when present.
 /// Grouped into one system parameter to keep the signature readable.
 type Camera3dInputs<'w> = (
-    Query<'w, (Entity, &'static Camera3D, &'static GlobalTransform3D), Active>,
+    Query<'w, (Entity, &'static Camera3D, &'static WorldTransform3D), Active>,
     Option<Res<'w, acacia_render3d::ExclusiveCamera3D>>,
 );
 
@@ -31,7 +31,7 @@ type Camera3dInputs<'w> = (
 /// GPU one records its frame plan).
 ///
 /// Reads `Res<Time>` for the frame delta and `Res<AssetServer>` to resolve each
-/// emitter's [`acacia_vfx::ParticleEffect`]; reads `&GlobalTransform3D` for the emitter world
+/// emitter's [`acacia_vfx::ParticleEffect`]; reads `&WorldTransform3D` for the emitter world
 /// position (and rotation, applied to spawned particles). Threads the shared
 /// [`VfxBudget`] through each emitter so spawns are globally clamped, and
 /// forwards captured [`crate::ParticleDeathEvent3D`]s to the `EventWriter`. Emitters with
@@ -51,7 +51,7 @@ type Camera3dInputs<'w> = (
 /// visibility; with no camera in the world every emitter simulates at full LOD
 /// and is never culled.
 pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events = ParticleEvents3D>>(
-    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static GlobalTransform3D>), IncludeInactive>,
+    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static WorldTransform3D>), IncludeInactive>,
     (cameras, exclusive): Camera3dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,

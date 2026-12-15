@@ -1,7 +1,7 @@
 //! The ground grid the 3D view draws under the world.
 
 use acacia_core::{Aabb3D, Color};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor::theme::viewport::{
     AXIS_X, AXIS_Z, CANVAS_BG, GRID_3D_FADE_OUTER_FRACTION, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8,
 };
@@ -93,7 +93,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
     );
     app.world.add_component(
         grid_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

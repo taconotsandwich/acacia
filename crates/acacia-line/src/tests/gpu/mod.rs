@@ -14,7 +14,7 @@ fn spawn_camera(world: &mut World, priority: i32, position: Vec3) -> Entity {
     );
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             ..Default::default()
         },
@@ -25,7 +25,7 @@ fn spawn_camera(world: &mut World, priority: i32, position: Vec3) -> Entity {
 #[test]
 fn view_uniform_uses_camera_view_projection_and_position() {
     let camera = Camera3D::default();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 5.0),
         ..Default::default()
     };
@@ -43,12 +43,12 @@ fn view_uniform_uses_camera_view_projection_and_position() {
 fn each_output_views_lines_from_the_camera_drawing_it() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let main = spawn_camera(&mut world, 5, Vec3::new(0.0, 0.0, 10.0));
     let secondary = spawn_camera(&mut world, 0, Vec3::new(4.0, 2.0, -3.0));
     let view_of = |world: &World, entity| {
         let camera = Camera3D::clone(&world.get_component::<Camera3D>(entity).unwrap());
-        let transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+        let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
         LineViewUniform::from_camera(&camera, &transform)
     };
 
@@ -71,7 +71,7 @@ fn each_output_views_lines_from_the_camera_drawing_it() {
 fn an_output_without_a_camera_has_no_view() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     assert_eq!(output_view(&world), None);
 }
 
@@ -174,7 +174,7 @@ fn render_and_view_upload_require_draws_and_a_camera_view() {
     assert_eq!(render_inputs(Some(7_u32), &[] as &[u32]), None);
     assert_eq!(render_inputs(Some(7_u32), &[1_u32]), Some((7_u32, &[1_u32][..])));
 
-    let view = LineViewUniform::from_camera(&Camera3D::default(), &GlobalTransform3D::default());
+    let view = LineViewUniform::from_camera(&Camera3D::default(), &WorldTransform3D::default());
     assert_eq!(view_to_upload(0, Some(view)), None);
     assert_eq!(view_to_upload(1, None), None);
     assert_eq!(view_to_upload(1, Some(view)), Some(view));

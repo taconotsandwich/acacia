@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use acacia_core::Entity;
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::AssetServer;
@@ -37,7 +37,7 @@ pub fn add_tilemap3d_navigation_surfaces(builder: &mut NavMeshBuilder3D, world: 
             continue;
         };
         let transform = world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)
             .unwrap_or_default();
         add_tilemap(builder, server.as_deref(), entity, &tilemap, transform);
@@ -49,7 +49,7 @@ fn add_tilemap(
     server: Option<&AssetServer>,
     entity: Entity,
     tilemap: &Tilemap3D,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
 ) {
     let cells = tilemap.cells();
     let keys = cells.chunk_keys();

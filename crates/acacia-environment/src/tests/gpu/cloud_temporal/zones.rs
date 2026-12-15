@@ -37,7 +37,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     );
     fixture.scene.app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
             ..Default::default()
         },
@@ -156,7 +156,7 @@ fn qualify(gpu: &GpuDevice) {
         .scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(zone)
+        .get_component_mut::<WorldTransform3D>(zone)
         .unwrap()
         .position = Vec3::ZERO;
     acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
@@ -167,7 +167,7 @@ fn qualify(gpu: &GpuDevice) {
         .scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(zone)
+        .get_component_mut::<WorldTransform3D>(zone)
         .unwrap()
         .position = a.position;
     acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
@@ -231,7 +231,7 @@ fn qualify(gpu: &GpuDevice) {
         .scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(zone)
+        .get_component_mut::<WorldTransform3D>(zone)
         .unwrap()
         .position = Vec3::ZERO;
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
@@ -281,7 +281,7 @@ fn qualify(gpu: &GpuDevice) {
         .scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(zone)
+        .get_component_mut::<WorldTransform3D>(zone)
         .unwrap()
         .position = a.position;
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);

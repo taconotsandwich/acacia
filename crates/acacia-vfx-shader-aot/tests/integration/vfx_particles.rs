@@ -12,7 +12,7 @@ use acacia_app::{App, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -67,14 +67,14 @@ fn fixture(
     shaders: &Arc<ShaderLibrary>,
     effect: &ParticleEffect,
     backend: ParticleBackend,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
 ) -> (App, Entity) {
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
     app.world.insert_resource(Time::new());
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let id = AssetId::new();
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
@@ -137,7 +137,7 @@ fn assert_same(frame: usize, cpu: &Particle3D, gpu: &Particle3D) {
     }
 }
 
-fn assert_parity(space: SimulationSpace, transform: GlobalTransform3D) {
+fn assert_parity(space: SimulationSpace, transform: WorldTransform3D) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -169,12 +169,12 @@ fn assert_parity(space: SimulationSpace, transform: GlobalTransform3D) {
 
 #[test]
 fn gpu_particles_match_the_cpu_backend_in_world_space() {
-    assert_parity(SimulationSpace::World, GlobalTransform3D::identity());
+    assert_parity(SimulationSpace::World, WorldTransform3D::identity());
 }
 
 #[test]
 fn gpu_particles_match_the_cpu_backend_in_a_moved_local_frame() {
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(3.0, -1.0, 2.0),
         rotation: Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3),
         scale: Vec3::ONE,
@@ -208,7 +208,7 @@ fn a_changed_cap_resizes_both_backends_alike() {
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
     effect.emission.rate_over_time = ParticleValue::constant(90.0);
-    let at = GlobalTransform3D::identity();
+    let at = WorldTransform3D::identity();
     let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
     let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
     // Saturate a small cap, grow it while full, then lower it below the
@@ -279,7 +279,7 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
     effect.lifecycle.looping = false;
     effect.lifecycle.duration = Some(0.5);
     for readback in [true, false] {
-        let at = GlobalTransform3D::identity();
+        let at = WorldTransform3D::identity();
         let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
         let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
         acacia_vfx::unstable::set_gpu_particle_readback(&mut gpu_app.world, readback);

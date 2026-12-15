@@ -1,7 +1,7 @@
 use crate::backend::RapierBackend3D;
 use crate::backend::builders::build_rapier_joint;
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_physics_core::JointMotor;
 use acacia_physics3d::{
     Collider3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
@@ -485,12 +485,12 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
         gravity_scale: 0.0,
         ..Rigidbody3D::default()
     };
-    let tf_a = GlobalTransform3D {
+    let tf_a = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let tf_b = GlobalTransform3D {
+    let tf_b = WorldTransform3D {
         position: Vec3::new(2.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -544,7 +544,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
         mass_override: Some(5.0),
         ..Rigidbody3D::default()
     };
-    let tf = GlobalTransform3D {
+    let tf = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -581,12 +581,12 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
         gravity_scale: 0.0,
         ..Rigidbody3D::default()
     };
-    let tf_a = GlobalTransform3D {
+    let tf_a = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let tf_b = GlobalTransform3D {
+    let tf_b = WorldTransform3D {
         position: Vec3::new(2.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -661,7 +661,7 @@ fn a_spherical_joint_carries_force_and_no_torque() {
         gravity_scale: 0.0,
         ..Rigidbody3D::default()
     };
-    let at = |position| GlobalTransform3D {
+    let at = |position| WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

@@ -1,10 +1,10 @@
 mod teleport_tests {
     use super::*;
-    use acacia_ecs::{Children, GlobalTransform3D, Parent, TransformMotionResets};
+    use acacia_ecs::{Children, WorldTransform3D, Parent, TransformMotionResets};
 
     fn teleport_world() -> (World, FfiEntity) {
         let (mut world, entity) = setup();
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<WorldTransform3D>("WorldTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         (world, entity)
@@ -52,7 +52,7 @@ mod teleport_tests {
             );
             assert_eq!(
                 world
-                    .get_component::<GlobalTransform3D>(entity)
+                    .get_component::<WorldTransform3D>(entity)
                     .unwrap()
                     .position
                     .x,
@@ -69,7 +69,7 @@ mod teleport_tests {
             let destination = sample_transform(10.0, 0.0, 0.0);
             world.add_component(
                 acacia_core::Entity::from(entity),
-                LocalTransform3D::from(destination),
+                Transform3D::from(destination),
             );
             enter_world(&mut world, |_| {
                 if deferred {
@@ -131,8 +131,8 @@ mod teleport_tests {
             let (mut world, entity) = teleport_world();
             let native = acacia_core::Entity::from(entity);
             world.propagate_transforms_3d();
-            let original_local = *world.get_component::<LocalTransform3D>(native).unwrap();
-            let original_global = *world.get_component::<GlobalTransform3D>(native).unwrap();
+            let original_local = *world.get_component::<Transform3D>(native).unwrap();
+            let original_global = *world.get_component::<WorldTransform3D>(native).unwrap();
             world.begin_transform_motion_frame();
             enter_world(&mut world, |_| {
                 if deferred {
@@ -157,11 +157,11 @@ mod teleport_tests {
             })
             .expect("no world is bound");
             assert_eq!(
-                *world.get_component::<LocalTransform3D>(native).unwrap(),
+                *world.get_component::<Transform3D>(native).unwrap(),
                 original_local
             );
             assert_eq!(
-                *world.get_component::<GlobalTransform3D>(native).unwrap(),
+                *world.get_component::<WorldTransform3D>(native).unwrap(),
                 original_global
             );
             assert!(
@@ -174,7 +174,7 @@ mod teleport_tests {
             world
                 .teleport_transform_3d(
                     native,
-                    LocalTransform3D::from(sample_transform(10.0, 0.0, 0.0)),
+                    Transform3D::from(sample_transform(10.0, 0.0, 0.0)),
                 )
                 .unwrap();
             world.begin_transform_motion_frame();
@@ -195,8 +195,8 @@ mod teleport_tests {
         let (mut world, entity) = teleport_world();
         let native = acacia_core::Entity::from(entity);
         world.propagate_transforms_3d();
-        let original = *world.get_component::<LocalTransform3D>(native).unwrap();
-        let original_global = *world.get_component::<GlobalTransform3D>(native).unwrap();
+        let original = *world.get_component::<Transform3D>(native).unwrap();
+        let original_global = *world.get_component::<WorldTransform3D>(native).unwrap();
         enter_world(&mut world, |_| {
             enter_deferred();
             begin_script_overlay();
@@ -219,11 +219,11 @@ mod teleport_tests {
         crate::script_fatal::clear();
         assert!(take_commands().is_empty());
         assert_eq!(
-            *world.get_component::<LocalTransform3D>(native).unwrap(),
+            *world.get_component::<Transform3D>(native).unwrap(),
             original
         );
         assert_eq!(
-            *world.get_component::<GlobalTransform3D>(native).unwrap(),
+            *world.get_component::<WorldTransform3D>(native).unwrap(),
             original_global
         );
         assert!(

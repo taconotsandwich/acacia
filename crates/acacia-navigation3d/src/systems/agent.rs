@@ -6,7 +6,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
-use acacia_ecs::{Active, FixedTimestep, GlobalTransform3D};
+use acacia_ecs::{Active, FixedTimestep, WorldTransform3D};
 use acacia_navigation::agent::{
     advance_agent_waypoints, auto_braking_speed, navigation_delta_secs, steer_agent_velocity, stop_agent,
     sync_rvo_agent,
@@ -24,7 +24,7 @@ use crate::resources::{Avoidance3D, NavigationWorld3D};
 /// the link as soon as it is within this radius of the link's start point.
 const OFF_MESH_LINK_TRIGGER_RADIUS: f32 = 0.5;
 
-pub type AgentQuery3D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent3D, &'static GlobalTransform3D), Active>;
+pub type AgentQuery3D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent3D, &'static WorldTransform3D), Active>;
 
 /// Updates agent paths, steers each agent toward its next waypoint, fires
 /// off-mesh-link events when relevant, and publishes a preferred velocity

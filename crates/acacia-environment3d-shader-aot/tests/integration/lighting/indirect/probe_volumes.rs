@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, ProbeVolume, ProbeVolumeData, ProbeVolumeSample};
 use acacia_material::PbrMaterial;
@@ -70,7 +70,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         );
         assert_eq!(handles[0].get().as_deref(), Some(&data));
         NodeInstanceSource::register(scene.world_mut());
-        let entity = scene.spawn(volume, GlobalTransform3D::default());
+        let entity = scene.spawn(volume, WorldTransform3D::default());
         let source_by_id = config.samples == 4;
         scene.world_mut().add_component(
             entity,

@@ -199,13 +199,13 @@ fn materialization_panic_retires_components_and_restores_the_registry() {
 #[test]
 fn two_dimensional_world_placement_survives_parenting() {
     use acacia_core::NodePose2D;
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         parent,
-        LocalTransform2D {
+        Transform2D {
             position: glam::Vec2::new(100.0, 50.0),
             rotation: 0.0,
             scale: glam::Vec2::splat(2.0),
@@ -230,10 +230,10 @@ fn two_dimensional_world_placement_survives_parenting() {
         },
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
-    let local = world.get_component::<LocalTransform2D>(root).unwrap();
+    let local = world.get_component::<Transform2D>(root).unwrap();
     assert_eq!(local.position, glam::Vec2::splat(10.0));
     assert_eq!(local.scale, glam::Vec2::splat(0.5));
-    let global = world.get_component::<GlobalTransform2D>(root).unwrap();
+    let global = world.get_component::<WorldTransform2D>(root).unwrap();
     assert_eq!(global.position, glam::Vec2::new(120.0, 70.0));
     assert_eq!(global.scale, glam::Vec2::ONE);
 }
@@ -246,7 +246,7 @@ fn two_dimensional_world_placement_survives_parenting() {
 #[test]
 fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
     use acacia_core::NodePose2D;
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     use glam::Vec2;
     let pose = acacia_node::TransformData2D {
@@ -264,7 +264,7 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
         world.add_component(
             parent,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(100.0, 50.0),
                 rotation: 0.0,
                 scale: Vec2::new(2.0, -2.0),
@@ -285,14 +285,14 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
             },
         );
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
-        let local = *world.get_component::<LocalTransform2D>(root).unwrap();
+        let local = *world.get_component::<Transform2D>(root).unwrap();
         assert!(
             local.position.abs_diff_eq(Vec2::new(10.0, -10.0), 1e-4)
                 && (local.rotation + 0.3).abs() < 1e-5
                 && local.scale.abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5),
             "{local:?}"
         );
-        let global = *world.get_component::<GlobalTransform2D>(root).unwrap();
+        let global = *world.get_component::<WorldTransform2D>(root).unwrap();
         assert!(
             global.position.abs_diff_eq(Vec2::new(120.0, 70.0), 1e-4)
                 && (global.rotation - 0.3).abs() < 1e-5
@@ -309,7 +309,7 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
 #[test]
 fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
     use acacia_core::NodePose2D;
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let pose = acacia_node::TransformData2D {
         position: [120.0, 70.0],
@@ -340,9 +340,9 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         );
         assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
         assert_eq!(world.get_component::<acacia_ecs::Parent>(root).unwrap().0, parent);
-        let local = world.get_component::<LocalTransform2D>(root).unwrap();
+        let local = world.get_component::<Transform2D>(root).unwrap();
         assert_eq!(local.position, glam::Vec2::new(120.0, 70.0));
-        let global = world.get_component::<GlobalTransform2D>(root).unwrap();
+        let global = world.get_component::<WorldTransform2D>(root).unwrap();
         assert_eq!(global.position, glam::Vec2::new(120.0, 70.0));
     }
 }
@@ -408,13 +408,13 @@ fn three_dimensional_placement_requires_the_3d_package() {
 #[test]
 fn three_dimensional_world_placement_survives_parenting() {
     use acacia_core::NodePose3D;
-    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+    use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
     let parent = acacia_node::create_node(&mut world, NodeDimension::D3);
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: glam::Vec3::splat(10.0),
             rotation: glam::Quat::IDENTITY,
             scale: glam::Vec3::splat(2.0),
@@ -439,9 +439,9 @@ fn three_dimensional_world_placement_survives_parenting() {
         },
     );
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
-    let local = world.get_component::<LocalTransform3D>(root).unwrap();
+    let local = world.get_component::<Transform3D>(root).unwrap();
     assert_eq!(local.position, glam::Vec3::splat(5.0));
-    let global = world.get_component::<GlobalTransform3D>(root).unwrap();
+    let global = world.get_component::<WorldTransform3D>(root).unwrap();
     assert_eq!(global.position, glam::Vec3::splat(20.0));
     assert_eq!(global.scale, glam::Vec3::ONE);
 }

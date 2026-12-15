@@ -5,7 +5,7 @@ mod zones;
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
@@ -241,7 +241,7 @@ impl Fixture {
         let app = &mut self.scene.app;
         app.world.insert(
             view.camera,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: view.position,
                 ..Default::default()
             },

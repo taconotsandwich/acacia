@@ -134,7 +134,7 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
         let (id, _handles) = load_behavior_data(&mut scene, &data);
         set_sky(&mut scene, gpu, sky);
         expect_diffuse(&mut scene, sky, &format!("{role} {config} no-volume sky"));
-        let a = scene.spawn(volume(5), GlobalTransform3D::default());
+        let a = scene.spawn(volume(5), WorldTransform3D::default());
         attach_source(&mut scene, a, Some(id), 0);
         expect_diffuse(&mut scene, red, "full baked replacement");
         change_data(&mut scene, a, 1);
@@ -168,9 +168,9 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
         change_data(&mut scene, a, 8);
         expect_diffuse(&mut scene, fresh, "fresh recovery after missing data");
         change_data(&mut scene, a, 5);
-        let b = scene.spawn(volume(5), GlobalTransform3D::default());
+        let b = scene.spawn(volume(5), WorldTransform3D::default());
         attach_source(&mut scene, b, Some(id), 3);
-        let c = scene.spawn(volume(0), GlobalTransform3D::default());
+        let c = scene.spawn(volume(0), WorldTransform3D::default());
         attach_source(&mut scene, c, Some(id), 6);
         expect_diffuse(
             &mut scene,
@@ -281,14 +281,14 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
                 blend_distance: 0.0,
                 ..Default::default()
             },
-            GlobalTransform3D::default(),
+            WorldTransform3D::default(),
         );
         attach_source(&mut scene, entity, Some(id), 0);
         for (masked, z_shift) in [(false, 0.0), (false, 0.75), (true, 0.0)] {
             change_data(&mut scene, entity, usize::from(masked));
             scene
                 .world_mut()
-                .get_component_mut::<GlobalTransform3D>(entity)
+                .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap()
                 .position
                 .z = z_shift;
@@ -345,7 +345,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
                 size: Vec3::new(4.0, 8.0, 2.0),
                 ..volume(0)
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.25, 0.0, 0.0),
                 rotation,
                 scale: Vec3::new(0.01, 7.0, 2.0),
@@ -359,13 +359,13 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position = Vec3::new(100.0, 0.0, 0.0);
         expect_diffuse(&mut scene, sky, "outside transformed box falls back to sky");
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position = Vec3::new(0.25, 0.0, 0.0);
         scene.set_exposure(2.0);
@@ -399,7 +399,7 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
         scene.paint(PbrMaterial::default());
         let sky = Vec3::new(0.2, 0.4, 0.6);
         set_sky(&mut scene, gpu, sky);
-        let entity = scene.spawn(volume(0), GlobalTransform3D::default());
+        let entity = scene.spawn(volume(0), WorldTransform3D::default());
         attach_source(&mut scene, entity, None, 0);
         expect_diffuse(&mut scene, sky, "cold missing catalog uses ordinary sky");
         let physical = Vec3::new(1.0, 0.25, 0.125);

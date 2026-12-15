@@ -57,7 +57,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
    `nav_mesh_obstacle_system_2d` rebuilds the avoidance walls and recarves
    the navmeshes; `nav_mesh_agent_system_2d` plans paths and steers;
    `rvo_step_system_2d` steps avoidance and `rvo_system_2d` moves each
-   agent's `LocalTransform2D`.
+   agent's `Transform2D`.
 4. In `PreRender`, `nav_debug_draw_navmesh_2d` and `nav_debug_draw_2d`
    fill `NavDebugDrawBuffer`.
 

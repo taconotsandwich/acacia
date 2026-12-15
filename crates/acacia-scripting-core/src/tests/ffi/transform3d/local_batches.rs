@@ -24,7 +24,7 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_transform(entity), transforms[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform3D>(e).unwrap().position,
+                world.get_component::<Transform3D>(e).unwrap().position,
                 Vec3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -36,7 +36,7 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
     exit_deferred();
     crate::script_commands::flush_core_commands(&mut world);
 
-    let live = world.get_component::<LocalTransform3D>(e).unwrap();
+    let live = world.get_component::<Transform3D>(e).unwrap();
     assert_eq!(live.position, Vec3::new(8.0, 9.0, 10.0));
     assert_eq!(live.scale, Vec3::new(3.0, 4.0, 5.0));
 }
@@ -44,12 +44,12 @@ fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
 #[test]
 fn get_global_transform_3d_batch_reports_partial_statuses() {
     let (mut world, entity) = setup();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let e = acacia_core::Entity::from(entity);
     let missing_global = world.spawn();
     world.add_component(
         e,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(11.0, 12.0, 13.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(2.0, 2.0, 2.0),
@@ -119,7 +119,7 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_position(entity), positions[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform3D>(e).unwrap().position,
+                world.get_component::<Transform3D>(e).unwrap().position,
                 Vec3::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -131,7 +131,7 @@ fn set_position_3d_batch_deferred_reads_through_and_flushes() {
     exit_deferred();
     crate::script_commands::flush_core_commands(&mut world);
 
-    let live = world.get_component::<LocalTransform3D>(e).unwrap();
+    let live = world.get_component::<Transform3D>(e).unwrap();
     assert_eq!(live.position, Vec3::new(14.0, 15.0, 16.0));
     assert_eq!(
         live.scale,
@@ -185,12 +185,12 @@ fn get_position_3d_batch_reports_partial_statuses() {
 #[test]
 fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
     let (mut world, entity) = setup();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let e = acacia_core::Entity::from(entity);
     let missing_global = world.spawn();
     world.add_component(
         e,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(21.0, 22.0, 23.0),
             rotation: Quat::from_rotation_y(0.75),
             scale: Vec3::ONE,

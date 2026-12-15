@@ -1,7 +1,7 @@
 use acacia_audio::{AudioCommand, AudioState, VoiceId};
 use acacia_audio_ffi::ffi_types::FfiAudioOscillatorOptions;
 use acacia_audio_ffi::*;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -184,8 +184,8 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
         let entity = acacia_entity_create();
         let native_entity = acacia_core::Entity::from(entity);
         scope.with_mut(|world| {
-            world.add_component(native_entity, GlobalTransform3D::default());
-            world.add_component(native_entity, GlobalTransform2D::default());
+            world.add_component(native_entity, WorldTransform3D::default());
+            world.add_component(native_entity, WorldTransform2D::default());
         });
         let mut voice = 0;
         for dimension in [2, 3] {

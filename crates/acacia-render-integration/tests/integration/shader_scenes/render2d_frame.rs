@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
@@ -113,7 +113,7 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::splat(-32.0),
             ..Default::default()
         },
@@ -167,7 +167,7 @@ fn fixture(gpu: &GpuDevice) -> App {
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
     app
 }
 

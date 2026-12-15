@@ -28,9 +28,9 @@ use acacia_audio_spatial::{
 };
 use acacia_core::{AssetId, AssetState, Entity};
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Resource, World};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
@@ -86,7 +86,7 @@ fn place_zone_2d(
     kind: &str,
     name: &str,
     zone: &Zone2D,
-    tx: Option<&GlobalTransform2D>,
+    tx: Option<&WorldTransform2D>,
     issues: &mut Vec<String>,
 ) -> Option<(ZoneGeometry2D, i32)> {
     if matches!(zone.shape, ZoneShape2D::Global) {
@@ -95,7 +95,7 @@ fn place_zone_2d(
     }
     let Some(tx) = tx else {
         issues.push(format!(
-            "{kind} '{name}': finite Zone2D requires an active GlobalTransform2D"
+            "{kind} '{name}': finite Zone2D requires an active WorldTransform2D"
         ));
         return None;
     };
@@ -113,7 +113,7 @@ fn place_zone_3d(
     kind: &str,
     name: &str,
     zone: &Zone3D,
-    tx: Option<&GlobalTransform3D>,
+    tx: Option<&WorldTransform3D>,
     issues: &mut Vec<String>,
 ) -> Option<(ZoneGeometry3D, i32)> {
     if matches!(zone.shape, ZoneShape3D::Global) {
@@ -122,7 +122,7 @@ fn place_zone_3d(
     }
     let Some(tx) = tx else {
         issues.push(format!(
-            "{kind} '{name}': finite Zone3D requires an active GlobalTransform3D"
+            "{kind} '{name}': finite Zone3D requires an active WorldTransform3D"
         ));
         return None;
     };
@@ -223,7 +223,7 @@ fn run_room_update(
             (Some(_zone_2d), None) => {
                 #[cfg(feature = "dimension-2d")]
                 {
-                    let q_tx = world.query_one::<&GlobalTransform2D, Active, ()>(entity);
+                    let q_tx = world.query_one::<&WorldTransform2D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
                     if let Some((geom, priority)) = place_zone_2d("room", &room.name, _zone_2d, tx, &mut issues) {
                         if room.validate().is_ok() {
@@ -236,7 +236,7 @@ fn run_room_update(
             (None, Some(_zone_3d)) => {
                 #[cfg(feature = "dimension-3d")]
                 {
-                    let q_tx = world.query_one::<&GlobalTransform3D, Active, ()>(entity);
+                    let q_tx = world.query_one::<&WorldTransform3D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
                     if let Some((geom, priority)) = place_zone_3d("room", &room.name, _zone_3d, tx, &mut issues) {
                         if room.validate().is_ok() {
@@ -317,7 +317,7 @@ fn run_room_update(
                         ));
                         return;
                     }
-                    let q_tx = world.query_one::<&GlobalTransform2D, Active, ()>(entity);
+                    let q_tx = world.query_one::<&WorldTransform2D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
                     if let Some((geom, _)) = place_zone_2d("portal", &portal.name, _zone_2d, tx, &mut issues) {
                         placed_portals_2d.push((portal.clone(), geom));
@@ -345,7 +345,7 @@ fn run_room_update(
                         ));
                         return;
                     }
-                    let q_tx = world.query_one::<&GlobalTransform3D, Active, ()>(entity);
+                    let q_tx = world.query_one::<&WorldTransform3D, Active, ()>(entity);
                     let tx = q_tx.as_ref().map(|r| r.get());
                     if let Some((geom, _)) = place_zone_3d("portal", &portal.name, _zone_3d, tx, &mut issues) {
                         placed_portals_3d.push((portal.clone(), geom));
@@ -528,12 +528,12 @@ fn run_room_update(
 
 fn emitter_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
     #[cfg(feature = "dimension-3d")]
-    if let Some(tx) = world.query_one::<&GlobalTransform3D, Active, ()>(entity) {
+    if let Some(tx) = world.query_one::<&WorldTransform3D, Active, ()>(entity) {
         let tx = tx.get();
         return (tx.position, tx.rotation);
     }
     #[cfg(feature = "dimension-2d")]
-    if let Some(tx) = world.query_one::<&GlobalTransform2D, Active, ()>(entity) {
+    if let Some(tx) = world.query_one::<&WorldTransform2D, Active, ()>(entity) {
         let tx = tx.get();
         return (tx.position.extend(0.0), Quat::from_rotation_z(tx.rotation));
     }

@@ -1,6 +1,6 @@
 use acacia_app::{App, SettingsProvider};
 use acacia_binary::{Table, Value};
-use acacia_ecs::{Children, GlobalTransform2D, Parent};
+use acacia_ecs::{Children, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{
@@ -16,7 +16,7 @@ fn outline() -> Vec<Vec2> {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(NavigationPlugin2D);
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world
@@ -85,7 +85,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     );
     app.world.add_component(
         surface,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(10.0, 20.0),
             ..Default::default()
         },
@@ -103,7 +103,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     );
     app.world.add_component(
         obstacle,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(14.0, 24.0),
             ..Default::default()
         },
@@ -163,7 +163,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
             obstructions: Vec::new(),
         },
     );
-    app.world.add_component(source, GlobalTransform2D::identity());
+    app.world.add_component(source, WorldTransform2D::identity());
     app.world.set_parent(source, root);
     let outside = app.world.spawn();
     app.world.add_component(

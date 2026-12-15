@@ -8,7 +8,7 @@ namespace Acacia.Engine.Lighting2D;
 /// lights, producing hard shadows.
 ///
 /// Vertices wind consistently and describe a closed polygon; the renderer
-/// transforms them to world space via <c>GlobalTransform2D</c> each frame.
+/// transforms them to world space via <c>WorldTransform2D</c> each frame.
 /// Concave polygons are supported. An empty polygon disables shadow casting
 /// without removing the component.
 ///

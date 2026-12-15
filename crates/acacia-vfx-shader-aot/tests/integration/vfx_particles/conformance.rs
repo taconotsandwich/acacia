@@ -19,7 +19,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
         &shaders,
         &effect,
         ParticleBackend::Gpu,
-        GlobalTransform3D::identity(),
+        WorldTransform3D::identity(),
     );
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
     {
@@ -65,7 +65,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
         &shaders,
         &effect,
         ParticleBackend::Gpu,
-        GlobalTransform3D::identity(),
+        WorldTransform3D::identity(),
     );
     {
         let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
@@ -114,7 +114,7 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
             &shaders,
             &effect,
             ParticleBackend::Gpu,
-            GlobalTransform3D::identity(),
+            WorldTransform3D::identity(),
         );
         app.world.insert_resource(VfxBudget::with_global_budget(100));
         acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, readback);
@@ -155,7 +155,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
         &shaders,
         &effect,
         ParticleBackend::Gpu,
-        GlobalTransform3D::identity(),
+        WorldTransform3D::identity(),
     );
     let effect_ref = {
         let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
@@ -196,7 +196,7 @@ fn gpu_children_cannot_release_more_than_the_global_reservation() {
         &shaders,
         &parent,
         ParticleBackend::Gpu,
-        GlobalTransform3D::identity(),
+        WorldTransform3D::identity(),
     );
     let child_ref = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().effect;
     parent.sub_emitters = vec![SubEmitterDesc::new(SubEmitterEventDesc::Birth, child_ref, 10)];

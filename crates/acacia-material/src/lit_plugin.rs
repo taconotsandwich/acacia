@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
+use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
     AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
@@ -55,7 +55,7 @@ fn atmosphere_role(role: AtmosphereLight) -> u32 {
 /// nothing farther than `range` from its centre.
 fn area_light(
     light_type: f32,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     color: Vec3,
     luminance: f32,
     half_extents: Vec2,
@@ -82,11 +82,11 @@ fn area_light(
 /// shadow pass relies on.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_lights(
-    dir_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
-    rect_lights: Query<'_, (Entity, &RectLight, &GlobalTransform3D), Active>,
-    disc_lights: Query<'_, (Entity, &DiscLight, &GlobalTransform3D), Active>,
+    dir_lights: Query<'_, (Entity, &DirectionalLight3D, &WorldTransform3D), Active>,
+    point_lights: Query<'_, (Entity, &PointLight3D, &WorldTransform3D), Active>,
+    spot_lights: Query<'_, (Entity, &SpotLight3D, &WorldTransform3D), Active>,
+    rect_lights: Query<'_, (Entity, &RectLight, &WorldTransform3D), Active>,
+    disc_lights: Query<'_, (Entity, &DiscLight, &WorldTransform3D), Active>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,

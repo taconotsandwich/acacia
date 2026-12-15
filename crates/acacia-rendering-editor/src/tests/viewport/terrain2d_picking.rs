@@ -12,7 +12,7 @@ pub fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
 
 /// Spawn a Terrain2D node at `transform`, build its mesh and register it for
 /// picking.
-pub fn spawn_terrain_node(r: &mut ViewportRenderer, id: &str, transform: GlobalTransform2D, terrain: Terrain2D) {
+pub fn spawn_terrain_node(r: &mut ViewportRenderer, id: &str, transform: WorldTransform2D, terrain: Terrain2D) {
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, transform);
     r.app.world.add_component(entity, terrain);

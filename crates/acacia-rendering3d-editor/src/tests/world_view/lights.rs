@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -25,9 +25,9 @@ impl WorldViewGuidePainter for Recorder {
         !self.hidden.contains(&kind)
     }
 
-    fn rectangle_2d(&mut self, _: [f32; 4], _: &GlobalTransform2D, _: Vec2, _: [u8; 4]) {}
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &WorldTransform2D, _: Vec2, _: [u8; 4]) {}
 
-    fn rectangle_3d(&mut self, _: &GlobalTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
 
     fn segment_3d(&mut self, from: Vec3, to: Vec3, _: Mat4, color: [u8; 4]) {
         self.segments.push((from, to, color));
@@ -51,7 +51,7 @@ fn view_from(eye: Vec3) -> Mat4 {
 /// A world that holds transforms, lights and cameras.
 fn world() -> World {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<PointLight3D>("PointLight3D");
     world.register_component::<SpotLight3D>("SpotLight3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
@@ -63,7 +63,7 @@ fn placed(world: &mut World, position: Vec3, rotation: Quat) -> Entity {
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation,
             scale: Vec3::ONE,

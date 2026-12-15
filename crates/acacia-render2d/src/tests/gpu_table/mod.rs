@@ -39,7 +39,7 @@ fn sorted_asset_ids<const N: usize>() -> [AssetId; N] {
 fn base_world() -> World {
     let mut world = World::new();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<YSort>("YSort");
@@ -136,7 +136,7 @@ fn build_gpu_sprite_record_populates_affine_uv_flags_and_previous() {
         .with_color(Color::new(1.0, 0.5, 0.25, 0.5));
     renderer.flags.set(crate::renderer::FLAG_FLIP_X, true);
     renderer.flags.set(crate::renderer::FLAG_FLIP_Y, false);
-    let tx = GlobalTransform2D {
+    let tx = WorldTransform2D {
         position: Vec2::new(10.0, 20.0),
         rotation: 0.0,
         scale: Vec2::new(2.0, 3.0),
@@ -183,11 +183,11 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
 
     let e1 = world.spawn();
     world.add_component(e1, SpriteRenderer::new(sprite_a.clone()));
-    world.add_component(e1, GlobalTransform2D::default());
+    world.add_component(e1, WorldTransform2D::default());
 
     let e2 = world.spawn();
     world.add_component(e2, SpriteRenderer::new(sprite_b));
-    world.add_component(e2, GlobalTransform2D::default());
+    world.add_component(e2, WorldTransform2D::default());
     world.add_component(e2, RenderLayers(1 << 1));
 
     let mut table = SpriteGpuTable::new();
@@ -219,7 +219,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.dirty_slot_count(), 0);
 
     // Move e1: only e1's slot is dirty and preserves previous transform.
-    world.get_component_mut::<GlobalTransform2D>(e1).unwrap().position = Vec2::new(12.0, 4.0);
+    world.get_component_mut::<WorldTransform2D>(e1).unwrap().position = Vec2::new(12.0, 4.0);
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);
     let slot_e1 = *table.entity_to_slot.get(&e1).unwrap() as usize;
@@ -247,7 +247,7 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
 
     let e3 = world.spawn();
     world.add_component(e3, SpriteRenderer::new(sprite_a));
-    world.add_component(e3, GlobalTransform2D::default());
+    world.add_component(e3, WorldTransform2D::default());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.live_count(), 2);
     assert_eq!(table.high_water(), 2);
@@ -273,7 +273,7 @@ fn sync_cpu_refreshes_effective_sprite_and_placeholder_atlas() {
 
     let entity = world.spawn();
     world.add_component(entity, SpriteRenderer::new(sprite_authored));
-    world.add_component(entity, GlobalTransform2D::default());
+    world.add_component(entity, WorldTransform2D::default());
     world.add_component(entity, OverrideMarker(None));
 
     let mut table = SpriteGpuTable::new();
@@ -337,7 +337,7 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
 
     let entity = world.spawn();
     world.add_component(entity, SpriteRenderer::new(sprite));
-    world.add_component(entity, GlobalTransform2D::default());
+    world.add_component(entity, WorldTransform2D::default());
 
     let mut bindings = SpriteNormalMapBindings::new();
     bindings.insert(AssetId::NIL, GpuTextureId::from_parts(1, 1).unwrap());

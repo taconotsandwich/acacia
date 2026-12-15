@@ -27,7 +27,7 @@ fn set_lod(app: &mut App, entity: Entity, mode: AnimationLodMode, level: u8) {
 /// Everything a tick simulated that does not name an asset: the node's clip
 /// selection, cursor and query countdown, the applied root motion and the tag
 /// events.
-type Simulated = (Vec<u8>, LocalTransform3D, Vec<(String, TagEventType)>);
+type Simulated = (Vec<u8>, Transform3D, Vec<(String, TagEventType)>);
 
 fn simulated(app: &mut App, entity: Entity) -> Simulated {
     let state = app
@@ -37,7 +37,7 @@ fn simulated(app: &mut App, entity: Entity) -> Simulated {
         .graph_instance
         .state
         .clone();
-    let root = *app.world.get::<LocalTransform3D>(entity).unwrap();
+    let root = *app.world.get::<Transform3D>(entity).unwrap();
     app.world.swap_events();
     let events = app
         .world

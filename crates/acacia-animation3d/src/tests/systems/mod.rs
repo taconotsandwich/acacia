@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_app::{FrameDemand, Time};
 use acacia_core::{AssetId, AssetState, Entity};
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 #[cfg(feature = "runtime-render")]

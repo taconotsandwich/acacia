@@ -1,6 +1,6 @@
 //! Opaque atmosphere transport in complete forward and deferred frames.
 use acacia_core::{Entity, MaterialPipelineKind};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
@@ -84,7 +84,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     meshes.push(entity)
                                 });
                             for entity in meshes {
-                                let transform = app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap();
+                                let transform = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
                                 transform.position.z = distance;
                                 transform.scale = Vec3::splat(distance * 0.5);
                             }

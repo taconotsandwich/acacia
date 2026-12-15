@@ -2,7 +2,7 @@
 
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_water::{Buoyancy, WaterPlugin, WaterSurface};
@@ -39,7 +39,7 @@ fn still_water(app: &mut App) {
             ..WaterSurface::default()
         },
     );
-    app.world.insert(water, GlobalTransform3D::identity());
+    app.world.insert(water, WorldTransform3D::identity());
 }
 
 /// A wide, shallow box of `mass` kg, which floats upright, at `position`.
@@ -56,7 +56,7 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     app.world.insert(body, Collider3D::cuboid(size * 0.5));
     app.world.insert(
         body,
-        LocalTransform3D {
+        Transform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -64,9 +64,9 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     );
     app.world.insert(
         body,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     app.world.insert(
@@ -162,8 +162,8 @@ fn a_heeled_mass_overridden_raft_rights_itself() {
     let mut app = floating_app();
     let body = raft(&mut app, 1000.0, Vec3::ZERO);
     let heel = Quat::from_rotation_z(0.2);
-    app.world.get_mut::<LocalTransform3D>(body).unwrap().rotation = heel;
-    app.world.get_mut::<GlobalTransform3D>(body).unwrap().rotation = heel;
+    app.world.get_mut::<Transform3D>(body).unwrap().rotation = heel;
+    app.world.get_mut::<WorldTransform3D>(body).unwrap().rotation = heel;
 
     run(&mut app, 600);
 

@@ -13,9 +13,9 @@ fn get_enabled(entity: FfiEntity, kind: u32, output: &mut FfiBool) -> StatusCode
 #[test]
 fn transform_enablement_is_rejected_immediately_and_when_deferred() {
     let mut world = World::new();
-    let id = world.register_component::<LocalTransform3D>("LocalTransform3D");
+    let id = world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         let ffi = FfiEntity::from(entity);
         for deferred in [false, true] {
@@ -41,7 +41,7 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
             scope.with_mut(script_commands::flush_core_commands);
             script_commands::end_script_overlay();
             scope.with_mut(|world| {
-                assert!(world.get_component::<LocalTransform3D>(entity).is_some());
+                assert!(world.get_component::<Transform3D>(entity).is_some());
                 assert!(world.is_active_in_hierarchy(entity));
             });
         }

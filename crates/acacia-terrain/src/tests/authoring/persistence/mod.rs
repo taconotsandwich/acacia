@@ -498,8 +498,7 @@ fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
     app.add_plugin(crate::TerrainPlugin3D);
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
-    app.world
-        .register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
+    app.world.register_component::<acacia_ecs::Transform3D>("Transform3D");
     let terrain_entity = spawn_terrain(&mut app.world, prefix.clone(), /* auto_save */ true);
     let original = small_tile(UVec2::new(0, 0), u16::MAX / 2);
     spawn_active_tile(
@@ -533,8 +532,7 @@ fn an_inactive_latched_tile_is_saved_once() {
     app.add_plugin(crate::TerrainPlugin3D);
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
-    app.world
-        .register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
+    app.world.register_component::<acacia_ecs::Transform3D>("Transform3D");
     let terrain_entity = spawn_terrain(&mut app.world, prefix.clone(), /* auto_save */ true);
     let tile_entity = spawn_active_tile(
         &mut app.world,

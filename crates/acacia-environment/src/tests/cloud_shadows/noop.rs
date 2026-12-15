@@ -70,7 +70,7 @@ fn active_shadow_sun_and_receiver_require_a_gpu_and_restore_the_owner_on_error()
 
 #[test]
 fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycle() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
     let mut world = World::new();
     let cloud = world.spawn();
@@ -90,7 +90,7 @@ fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycl
                 ..Default::default()
             },
         );
-        world.insert(entity, GlobalTransform3D::default());
+        world.insert(entity, WorldTransform3D::default());
         entity
     };
     let unrelated = spawn(&mut world, AtmosphereLight::None);

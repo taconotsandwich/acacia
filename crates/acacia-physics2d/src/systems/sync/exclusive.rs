@@ -1,7 +1,7 @@
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::Without;
-use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
 use hashbrown::HashMap;
 
 use crate::components::{Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
@@ -73,16 +73,16 @@ pub(crate) fn collect_child_collider_snapshots_into(world: &World, out: &mut Vec
         &Collider2D,
         Option<&ColliderProps2D>,
         Option<&Parent>,
-        Option<&LocalTransform2D>,
-        Option<&GlobalTransform2D>,
+        Option<&Transform2D>,
+        Option<&WorldTransform2D>,
     ), Active, Without<Rigidbody2D>>(|(entity, collider, props, parent, lt, gt)| {
         out.push((
             entity,
             collider.clone(),
             props.copied(),
             parent.map(|parent| parent.0),
-            lt.copied().unwrap_or_else(LocalTransform2D::identity),
-            gt.copied().unwrap_or_else(GlobalTransform2D::identity),
+            lt.copied().unwrap_or_else(Transform2D::identity),
+            gt.copied().unwrap_or_else(WorldTransform2D::identity),
         ));
     });
 }
@@ -99,14 +99,14 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
     world.query_each::<(
         Entity,
         &Rigidbody2D,
-        Option<&GlobalTransform2D>,
+        Option<&WorldTransform2D>,
         Option<&Collider2D>,
         Option<&ColliderProps2D>,
     ), Active, ()>(|(entity, rb, gt, collider, props)| {
         out.push((
             entity,
             *rb,
-            gt.copied().unwrap_or_else(GlobalTransform2D::identity),
+            gt.copied().unwrap_or_else(WorldTransform2D::identity),
             collider.cloned(),
             props.copied(),
         ));
@@ -115,16 +115,16 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
 
 /// For each active Rigidbody2D entity whose `interpolation` was toggled this
 /// frame OR which has no `PrevGlobalTransform2D` yet, mark for a refresh from
-/// the current `GlobalTransform2D`.
+/// the current `WorldTransform2D`.
 pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(Entity, PrevGlobalTransform2D)>) {
     out.clear();
     world.query_each::<(
         Entity,
         &Rigidbody2D,
-        Option<&GlobalTransform2D>,
+        Option<&WorldTransform2D>,
         Option<&PrevGlobalTransform2D>,
     ), Active, ()>(|(entity, rb, gt, prev)| {
-        let gt = gt.copied().unwrap_or_else(GlobalTransform2D::identity);
+        let gt = gt.copied().unwrap_or_else(WorldTransform2D::identity);
         if prev.is_none() || rb.interpolation == Interpolation2D::Interpolate {
             out.push((
                 entity,

@@ -8,7 +8,7 @@ use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{Name, Tags};
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
 #[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -41,9 +41,9 @@ fn canonical_field_blob(
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "dimension-3d")]
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     #[cfg(feature = "dimension-3d")]
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");

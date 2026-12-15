@@ -1,16 +1,16 @@
 use super::*;
 use acacia_app::App;
-use acacia_ecs::{LocalTransform3D, Parent};
+use acacia_ecs::{Parent, Transform3D};
 use acacia_tween::TweenTarget;
 
 fn world_with_node() -> (App, Entity) {
     let mut app = App::new();
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<Parent>("Parent");
     let entity = app.world.spawn();
-    app.world.add_component(entity, LocalTransform3D::default());
-    app.world.add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, Transform3D::default());
+    app.world.add_component(entity, WorldTransform3D::default());
     (app, entity)
 }
 
@@ -59,11 +59,11 @@ fn sampling_evaluates_the_clip_at_evenly_spaced_times_and_restores_the_node() {
     assert_eq!(path[64], Vec3::new(10.0, 0.0, 0.0));
     assert!(path.windows(2).all(|pair| pair[0].x < pair[1].x));
     assert_eq!(
-        app.world.get_component::<LocalTransform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().position,
         Vec3::ZERO
     );
     assert_eq!(
-        app.world.get_component::<GlobalTransform3D>(entity).unwrap().position,
+        app.world.get_component::<WorldTransform3D>(entity).unwrap().position,
         Vec3::ZERO
     );
 }
@@ -81,13 +81,13 @@ fn a_local_frame_carries_a_value_into_the_world_through_the_parent_and_back() {
     let parent = app.world.spawn();
     app.world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             scale: Vec3::splat(2.0),
             ..Default::default()
         },
     );
-    app.world.add_component(parent, GlobalTransform3D::default());
+    app.world.add_component(parent, WorldTransform3D::default());
     app.world.add_component(child, Parent(parent));
     app.world.propagate_transforms_3d();
     let local = PositionProbe {

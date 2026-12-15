@@ -2,7 +2,7 @@ mod support;
 
 use acacia_app::FrameExecution;
 use acacia_core::Color;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry};
 use acacia_material::DrawLists;
 use acacia_mesh::primitives::{cube_mesh, sphere_mesh};
@@ -26,8 +26,8 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     *uniform_scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(uniform_scene.camera)
-        .unwrap() = GlobalTransform3D {
+        .get_component_mut::<WorldTransform3D>(uniform_scene.camera)
+        .unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 80.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -74,7 +74,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
         culling_mask: 1,
         ..Default::default()
     };
-    let pos_z_tf = GlobalTransform3D {
+    let pos_z_tf = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 12.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -96,7 +96,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     *uniform_scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(uniform_scene.camera)
+        .get_component_mut::<WorldTransform3D>(uniform_scene.camera)
         .unwrap() = pos_z_tf;
     let rb_uniform = readback_transparent_graph(gpu, &mut uniform_scene.app.world, 1, uniform_items.len());
     assert_eq!(rb_uniform.args[0].index_count, cube_indices);
@@ -115,8 +115,8 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     *mm_scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(mm_scene.camera)
-        .unwrap() = GlobalTransform3D {
+        .get_component_mut::<WorldTransform3D>(mm_scene.camera)
+        .unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 80.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -164,7 +164,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     *mm_scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(mm_scene.camera)
+        .get_component_mut::<WorldTransform3D>(mm_scene.camera)
         .unwrap() = pos_z_tf;
     let rb_mm = readback_transparent_graph(gpu, &mut mm_scene.app.world, mm_items.len(), mm_items.len() * stride);
     let decoded_mm = decode_interleaved_or_multimesh_order(&rb_mm, mm_items.len(), 1, first_inst, min_align);
@@ -178,8 +178,8 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
     *scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(scene.camera)
-        .unwrap() = GlobalTransform3D {
+        .get_component_mut::<WorldTransform3D>(scene.camera)
+        .unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 80.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -268,7 +268,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         let forward = (-pos).normalize();
         let right = Vec3::Y.cross(forward).normalize();
         let up = forward.cross(right);
-        GlobalTransform3D {
+        WorldTransform3D {
             position: pos,
             rotation: Quat::from_mat3(&glam::Mat3::from_cols(right, up, forward)),
             scale: Vec3::ONE,
@@ -278,7 +278,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_+Z",
             ortho_cam(0b011),
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, 12.0),
                 rotation: Quat::from_rotation_y(std::f32::consts::PI),
                 scale: Vec3::ONE,
@@ -287,7 +287,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_-Z_opposing",
             ortho_cam(0b011),
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, -12.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -296,7 +296,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_+X_side_mask_101",
             ortho_cam(0b101),
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(12.0, 0.0, 0.0),
                 rotation: Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
                 scale: Vec3::ONE,
@@ -334,7 +334,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         *scene
             .app
             .world
-            .get_component_mut::<GlobalTransform3D>(scene.camera)
+            .get_component_mut::<WorldTransform3D>(scene.camera)
             .unwrap() = *tf;
 
         let rb = readback_transparent_graph(
@@ -413,8 +413,8 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     *scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(scene.camera)
-        .unwrap() = GlobalTransform3D {
+        .get_component_mut::<WorldTransform3D>(scene.camera)
+        .unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 10.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -448,7 +448,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     );
     scene.app.world.add_component(
         extra_cam,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, -10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

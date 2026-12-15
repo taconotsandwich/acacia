@@ -10,12 +10,12 @@ use crate::change_detection::{ChangeRead, ChangeReader};
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{GlobalTransform3D, LocalTransform3D};
+use super::{Transform3D, WorldTransform3D};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world
@@ -25,8 +25,8 @@ fn approx_eq(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5
 }
 
-fn at(position: Vec3) -> LocalTransform3D {
-    LocalTransform3D {
+fn at(position: Vec3) -> Transform3D {
+    Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -34,13 +34,13 @@ fn at(position: Vec3) -> LocalTransform3D {
 }
 
 fn global_transform_changed(world: &World, entity: Entity, read: ChangeRead) -> bool {
-    let tid = ComponentTypeId::of::<GlobalTransform3D>();
+    let tid = ComponentTypeId::of::<WorldTransform3D>();
     world
         .component_change_by_id(entity, tid, read)
         .is_some_and(|change| change.added || change.changed)
 }
 
-/// Parent moves while the child's `LocalTransform3D` stays clean: the
+/// Parent moves while the child's `Transform3D` stays clean: the
 /// `parent_changed` branch must still recompute the child.
 #[test]
 fn parent_change_forces_clean_child_update() {
@@ -54,13 +54,13 @@ fn parent_change_forces_clean_child_update() {
     world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
     world.propagate_transforms_3d();
-    let g0 = *world.get_component::<GlobalTransform3D>(child).unwrap();
+    let g0 = *world.get_component::<WorldTransform3D>(child).unwrap();
     assert!(approx_eq(g0.position.x, 15.0));
 
     world.add_component(parent, at(Vec3::new(100.0, 0.0, 0.0)));
     world.propagate_transforms_3d();
 
-    let g1 = world.get_component::<GlobalTransform3D>(child).unwrap();
+    let g1 = world.get_component::<WorldTransform3D>(child).unwrap();
     assert!(approx_eq(g1.position.x, 105.0));
 }
 
@@ -76,21 +76,21 @@ fn reparent_and_detach_recompute_clean_local_transform() {
     world.set_parent(child, first);
     world.propagate_transforms_3d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         15.0
     ));
 
     world.set_parent(child, second);
     world.propagate_transforms_3d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         105.0
     ));
 
     world.remove_parent(child);
     world.propagate_transforms_3d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         5.0
     ));
 }
@@ -116,7 +116,7 @@ fn unchanged_dirty_root_does_not_rewrite_global_transforms() {
     assert!(!global_transform_changed(&world, parent, read));
     assert!(!global_transform_changed(&world, child, read));
     assert!(approx_eq(
-        world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         15.0,
     ));
 }
@@ -164,11 +164,11 @@ fn dead_child_in_hierarchy_is_skipped() {
     world.add_component(parent, at(Vec3::new(20.0, 0.0, 0.0)));
     world.propagate_transforms_3d();
 
-    let pg = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    let pg = world.get_component::<WorldTransform3D>(parent).unwrap();
     assert!(approx_eq(pg.position.x, 20.0));
 }
 
-/// A child listed in `Children` but missing its `LocalTransform3D` is
+/// A child listed in `Children` but missing its `Transform3D` is
 /// skipped; the parent still propagates.
 #[test]
 fn child_without_local_transform_is_skipped() {
@@ -182,11 +182,11 @@ fn child_without_local_transform_is_skipped() {
 
     world.propagate_transforms_3d();
 
-    assert!(world.get_component::<GlobalTransform3D>(parent).is_some());
-    assert!(world.get_component::<GlobalTransform3D>(child).is_none());
+    assert!(world.get_component::<WorldTransform3D>(parent).is_some());
+    assert!(world.get_component::<WorldTransform3D>(child).is_none());
 }
 
-/// When a (clean) parent root has no `GlobalTransform3D` yet, a dirty child
+/// When a (clean) parent root has no `WorldTransform3D` yet, a dirty child
 /// hits the missing-parent-global guard and is skipped.
 #[test]
 fn child_skipped_when_parent_global_missing() {
@@ -205,11 +205,11 @@ fn child_skipped_when_parent_global_missing() {
 
     world.propagate_transforms_3d();
 
-    assert!(world.get_component::<GlobalTransform3D>(parent).is_none());
-    assert!(world.get_component::<GlobalTransform3D>(child).is_none());
+    assert!(world.get_component::<WorldTransform3D>(parent).is_none());
+    assert!(world.get_component::<WorldTransform3D>(child).is_none());
 }
 
-/// A parent without a `LocalTransform3D` (a general node) leaves its child a
+/// A parent without a `Transform3D` (a general node) leaves its child a
 /// transform root: the child's subtree propagates from the child's own local,
 /// and moving it under a 3D parent and back recomputes it each time.
 #[test]
@@ -226,7 +226,7 @@ fn child_of_a_transformless_parent_is_a_root() {
     world.add_component(parent_3d, at(Vec3::new(10.0, 0.0, 0.0)));
     let assert_at = |world: &World, entity: Entity, expected: Vec3| {
         let global = world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .expect("propagated global transform");
         assert!(
             global.position.abs_diff_eq(expected, 1e-5),
@@ -236,7 +236,7 @@ fn child_of_a_transformless_parent_is_a_root() {
     };
 
     world.propagate_transforms_3d();
-    assert!(world.get_component::<GlobalTransform3D>(general).is_none());
+    assert!(world.get_component::<WorldTransform3D>(general).is_none());
     assert_at(&world, child, Vec3::new(3.0, 4.0, 5.0));
     assert_at(&world, grandchild, Vec3::new(4.0, 4.0, 5.0));
 
@@ -267,9 +267,9 @@ fn child_moved_alone_composes_under_its_unchanged_parent() {
     world.add_component(child, at(Vec3::new(2.0, 0.0, 0.0)));
     world.propagate_transforms_3d();
 
-    let child_global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    let child_global = world.get_component::<WorldTransform3D>(child).unwrap();
     assert!(approx_eq(child_global.position.x, 12.0));
-    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    let parent_global = world.get_component::<WorldTransform3D>(parent).unwrap();
     assert!(approx_eq(parent_global.position.x, 10.0));
 }
 
@@ -298,9 +298,9 @@ fn grandchild_moved_with_its_grandparent_is_composed_once() {
     world.add_component(grandchild, at(Vec3::new(-89.5, 0.0, 0.0)));
     world.propagate_transforms_3d();
 
-    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    let parent_global = world.get_component::<WorldTransform3D>(parent).unwrap();
     assert!(approx_eq(parent_global.position.x, 101.0));
-    let grandchild_global = world.get_component::<GlobalTransform3D>(grandchild).unwrap();
+    let grandchild_global = world.get_component::<WorldTransform3D>(grandchild).unwrap();
     assert!(approx_eq(grandchild_global.position.x, 11.5));
     let read = world.change_read(&reader);
     assert!(!global_transform_changed(&world, grandchild, read));
@@ -326,14 +326,14 @@ fn many_bodies_under_a_root_propagate_like_a_few() {
     let reader = ChangeReader::from_cursor(world.change_cursor());
 
     for body in bodies.iter().step_by(3) {
-        world.get_component_mut::<LocalTransform3D>(*body).unwrap().position.y = 1.0;
+        world.get_component_mut::<Transform3D>(*body).unwrap().position.y = 1.0;
     }
     world.propagate_transforms_3d();
 
     let read = world.change_read(&reader);
     for (index, body) in bodies.iter().enumerate() {
         let moved = index % 3 == 0;
-        let global = world.get_component::<GlobalTransform3D>(*body).unwrap();
+        let global = world.get_component::<WorldTransform3D>(*body).unwrap();
         assert!(approx_eq(global.position.x, 10.0 + index as f32));
         assert!(approx_eq(global.position.y, if moved { 1.0 } else { 0.0 }));
         assert_eq!(global_transform_changed(&world, *body, read), moved);
@@ -358,7 +358,7 @@ fn moved_root_composes_children_across_tables() {
     let root = world.spawn();
     world.add_component(
         root,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::from_rotation_y(0.5),
             scale: Vec3::splat(2.0),
@@ -369,7 +369,7 @@ fn moved_root_composes_children_across_tables() {
             let child = world.spawn();
             world.add_component(
                 child,
-                LocalTransform3D {
+                Transform3D {
                     position: Vec3::new(index as f32, 1.0, 0.0),
                     rotation: Quat::from_rotation_x(0.1 * index as f32),
                     scale: Vec3::ONE,
@@ -390,15 +390,15 @@ fn moved_root_composes_children_across_tables() {
     world.propagate_transforms_3d();
     let reader = ChangeReader::from_cursor(world.change_cursor());
 
-    world.get_component_mut::<LocalTransform3D>(root).unwrap().position.x = 20.0;
+    world.get_component_mut::<Transform3D>(root).unwrap().position.x = 20.0;
     let late = world.spawn();
     world.add_component(late, at(Vec3::new(0.0, 3.0, 0.0)));
     world.set_parent(late, root);
     children.push(late);
     world.propagate_transforms_3d();
 
-    let global = |entity: Entity| *world.get_component::<GlobalTransform3D>(entity).unwrap();
-    let local = |entity: Entity| *world.get_component::<LocalTransform3D>(entity).unwrap();
+    let global = |entity: Entity| *world.get_component::<WorldTransform3D>(entity).unwrap();
+    let local = |entity: Entity| *world.get_component::<Transform3D>(entity).unwrap();
     let read = world.change_read(&reader);
     let root_global = global(root);
     assert_eq!(root_global.position, Vec3::new(20.0, 0.0, 0.0));
@@ -428,7 +428,7 @@ fn children_loop_ends_the_walk() {
 
     world.propagate_transforms_3d();
 
-    let child_global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    let child_global = world.get_component::<WorldTransform3D>(child).unwrap();
     assert!(approx_eq(child_global.position.x, 11.0));
 }
 
@@ -452,7 +452,7 @@ fn a_children_list_places_a_child_whose_parent_disagrees() {
     world.add_component(child, at(Vec3::new(5.0, 0.0, 0.0)));
     world.add_component(child, Parent(named));
     world.add_component(owner, Children(SmallVec::from_slice(&[child])));
-    let x = |world: &World, entity| world.get_component::<GlobalTransform3D>(entity).unwrap().position.x;
+    let x = |world: &World, entity| world.get_component::<WorldTransform3D>(entity).unwrap().position.x;
 
     world.propagate_transforms_3d();
     assert!(approx_eq(x(&world, child), 16.0));

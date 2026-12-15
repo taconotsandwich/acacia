@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, SettingsProvider};
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::{GlobalTransform3D, IncludeInactive};
+use acacia_ecs::{IncludeInactive, WorldTransform3D};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
@@ -332,7 +332,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     app.world.add_component(
         project_box,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(16.0, 0.0, 10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(32.0, 32.0, 1.0),

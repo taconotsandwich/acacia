@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 
 use acacia_core::{AssetId, Color as CoreColor};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{
     CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     RenderPassColorAttachment, RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
@@ -203,7 +203,7 @@ fn cpu_reference_billboard_model_matrix(
     center: Vec3,
     size: Vec2,
     transform_scale: Vec3,
-    camera_transform: &GlobalTransform3D,
+    camera_transform: &WorldTransform3D,
 ) -> Mat4 {
     let camera_forward = camera_transform.rotation * Vec3::Z;
     let normal = cpu_safe_normalize(
@@ -248,7 +248,7 @@ fn cpu_reference_transform_tangent(model: Mat4, tangent: Vec4, world_normal: Vec
     world_tangent.extend(tangent.w * mirror_sign)
 }
 
-fn build_camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) -> (CameraUniforms, Mat4) {
+fn build_camera_uniforms(camera: &Camera3D, transform: &WorldTransform3D) -> (CameraUniforms, Mat4) {
     let view_matrix = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
     let view_proj = proj * view_matrix;
@@ -337,8 +337,8 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
     struct Case {
         label: &'static str,
         record: InstanceData,
-        expected_model: Box<dyn Fn(&GlobalTransform3D) -> Mat4>,
-        camera_transform: GlobalTransform3D,
+        expected_model: Box<dyn Fn(&WorldTransform3D) -> Mat4>,
+        camera_transform: WorldTransform3D,
     }
 
     let mesh_pose = Mat4::from_scale_rotation_translation(
@@ -353,7 +353,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(0.0, 0.0, 4.0), Vec2::new(2.0, 3.0), Vec3::ONE, cam)
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, -6.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -374,7 +374,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(7.5, -3.2, -4.0),
                 rotation: Quat::from_euler(EulerRot::YXZ, -0.6, 0.35, 0.42),
                 scale: Vec3::ONE,
@@ -386,7 +386,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(2.0, 1.0, -3.0), Vec2::new(3.0, 1.5), Vec3::ONE, cam)
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(2.0, 15.0, -3.0),
                 // Camera up_hint = rotation * +Y = +Y, parallel to normal = +Y (|normal.y| == 1.0 >= 0.95).
                 rotation: Quat::IDENTITY,
@@ -399,7 +399,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(2.0, 1.0, 3.0), Vec2::new(1.2, 2.4), Vec3::ONE, cam)
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(2.0, 1.0, 9.0),
                 // Camera up_hint = rotation * +Y = +Z, parallel to normal = +Z (|normal.y| == 0.0 < 0.95).
                 rotation: Quat::from_rotation_x(FRAC_PI_2),
@@ -417,7 +417,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(-4.0, 2.0, 5.0),
                 rotation: Quat::from_euler(EulerRot::YXZ, 0.5, -0.25, 0.1),
                 scale: Vec3::ONE,
@@ -438,7 +438,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(-1.0, 0.75, -2.0),
                 rotation: Quat::from_euler(EulerRot::YXZ, 0.2, -0.1, -0.3),
                 scale: Vec3::ONE,
@@ -453,7 +453,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                 ..InstanceData::zeroed()
             },
             expected_model: Box::new(move |_| mesh_pose),
-            camera_transform: GlobalTransform3D {
+            camera_transform: WorldTransform3D {
                 position: Vec3::new(3.0, 2.0, -5.0),
                 rotation: Quat::from_euler(EulerRot::YXZ, -0.4, 0.2, 0.15),
                 scale: Vec3::ONE,
@@ -652,7 +652,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     );
     app.world.add_component(
         billboard,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 30.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -685,7 +685,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     // Orbit the camera 90 degrees to (+30, 0, 30) looking -X toward (0, 0, 30).
     // An unoriented XY quad would be edge-on and invisible; the vertex shader
     // rotates the billboard toward the view while leaving its GPU record untouched.
-    *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
         position: Vec3::new(30.0, 0.0, 30.0),
         rotation: Quat::from_rotation_y(-FRAC_PI_2),
         scale: Vec3::ONE,

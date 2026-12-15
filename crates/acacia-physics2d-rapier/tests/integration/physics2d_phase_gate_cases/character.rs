@@ -45,7 +45,7 @@ fn queue_motion(app: &mut App, entity: Entity, motion: Vec2) {
 
 fn character_position(app: &App, e: Entity) -> Vec2 {
     app.world
-        .get_component::<LocalTransform2D>(e)
+        .get_component::<Transform2D>(e)
         .map(|t| t.position)
         .unwrap_or(Vec2::ZERO)
 }
@@ -121,7 +121,7 @@ fn character_controller_2d_slides_along_slope() {
     app.world.insert(slope, Collider2D::rect(half));
     app.world.insert(
         slope,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(1.0, 0.0),
             rotation: -std::f32::consts::FRAC_PI_6,
             scale: Vec2::ONE,
@@ -129,7 +129,7 @@ fn character_controller_2d_slides_along_slope() {
     );
     app.world.insert(
         slope,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(1.0, 0.0),
             rotation: -std::f32::consts::FRAC_PI_6,
             scale: Vec2::ONE,

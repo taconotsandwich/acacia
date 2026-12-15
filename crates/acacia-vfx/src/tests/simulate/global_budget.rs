@@ -139,7 +139,7 @@ keys = ["project://assets/child.acaciadata"]
     assert_eq!(fixture_emitter(&world, first).sub_emitter_particle_count(), 5);
 
     world.set_component_enabled::<TestCpuSystem>(first, false);
-    world.remove_component::<GlobalTransform3D>(first);
+    world.remove_component::<WorldTransform3D>(first);
     let second = spawn_fixture(&mut world, id, Vec3::ZERO);
     for _ in 0..3 {
         begin_budget(&mut world);

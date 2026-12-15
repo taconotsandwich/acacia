@@ -38,7 +38,7 @@
         world.set_component_enabled::<acacia_render3d::Camera3D>(entity.into(), enabled != 0);
         world.add_component(
             acacia_core::Entity::from(entity),
-            acacia_ecs::GlobalTransform3D::identity(),
+            acacia_ecs::WorldTransform3D::identity(),
         );
         entity
     }

@@ -7,18 +7,18 @@ use acacia_ecs::world::World;
 use glam::{Quat, Vec3};
 
 /// Reset all thread-local dispatch state and build a world with a single
-/// entity that owns an identity `LocalTransform3D`.
+/// entity that owns an identity `Transform3D`.
 fn setup() -> (World, FfiEntity) {
     exit_deferred();
     let _ = take_commands();
     end_script_overlay();
 
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 0.0),
             rotation: Quat::from_rotation_z(1.0),
             scale: Vec3::new(2.0, 3.0, 4.0),

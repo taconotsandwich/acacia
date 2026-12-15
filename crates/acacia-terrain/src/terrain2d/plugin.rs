@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::{GlobalTransform2D, Phase};
+use acacia_ecs::{Phase, WorldTransform2D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
@@ -20,7 +20,7 @@ impl Plugin for TerrainPlugin2D {
                 .register_component::<super::collider::ShapeColliderWarning>("ShapeColliderWarning");
         }
         app.world.register_component::<ShapeMeshCache>("ShapeMeshCache");
-        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<WorldTransform2D>("WorldTransform2D");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_terrain2d_descriptor(registry);
         }

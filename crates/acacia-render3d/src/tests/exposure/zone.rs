@@ -1,13 +1,13 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_zone::{Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue};
 use glam::{Quat, Vec3};
 
 use super::*;
 
-fn placed(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn placed(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

@@ -52,7 +52,7 @@ impl RenderFeature for ObserveOutput {
 #[derive(Clone, Copy)]
 struct RetainedOutput {
     camera: Entity,
-    pose: GlobalTransform3D,
+    pose: WorldTransform3D,
     view: CurrentRenderView,
     pre_exposure: f32,
     mismatch: bool,
@@ -80,9 +80,9 @@ fn plan(world: &World, _: Entity) -> Option<PlannedOutput> {
 fn render(world: &mut World, frame: &mut RenderPipelineFrame<'_>, _: Entity) {
     let state = *world.resource::<RetainedOutput>();
     let camera = world.get_component::<Camera3D>(state.camera).unwrap().clone();
-    let pose = *world.get_component::<GlobalTransform3D>(state.camera).unwrap();
+    let pose = *world.get_component::<WorldTransform3D>(state.camera).unwrap();
     world.get_component_mut::<Camera3D>(state.camera).unwrap().render_type = CameraRenderType::Base;
-    *world.get_component_mut::<GlobalTransform3D>(state.camera).unwrap() = GlobalTransform3D {
+    *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = WorldTransform3D {
         position: state.pose.position + if state.mismatch { Vec3::X * 20.0 } else { Vec3::ZERO },
         ..state.pose
     };
@@ -91,7 +91,7 @@ fn render(world: &mut World, frame: &mut RenderPipelineFrame<'_>, _: Entity) {
     let descriptor = output(world);
     let result = catch_unwind(AssertUnwindSafe(|| frame.render_output(world, descriptor)));
     *world.get_component_mut::<Camera3D>(state.camera).unwrap() = camera;
-    *world.get_component_mut::<GlobalTransform3D>(state.camera).unwrap() = pose;
+    *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = pose;
     match result {
         Ok(encoded) => assert!(encoded, "entityless canonical output must actually submit"),
         Err(payload) => resume_unwind(payload),
@@ -150,7 +150,7 @@ pub(super) fn check(fixture: &mut HitScene) {
     let pose = *fixture
         .scene
         .world_mut()
-        .get_component::<GlobalTransform3D>(camera)
+        .get_component::<WorldTransform3D>(camera)
         .unwrap();
     fixture.scene.world_mut().insert_resource(RetainedOutput {
         camera,
@@ -230,7 +230,7 @@ pub(super) fn check(fixture: &mut HitScene) {
     *fixture
         .scene
         .world_mut()
-        .get_component_mut::<GlobalTransform3D>(camera)
+        .get_component_mut::<WorldTransform3D>(camera)
         .unwrap() = pose;
     assert!(removed);
     if let Err(payload) = result {

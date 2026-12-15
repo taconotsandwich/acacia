@@ -6,7 +6,7 @@ use acacia_tween_ffi::{acacia_tween_init, acacia_tween_reset};
 fn initialization_preserves_active_playback_and_pending_observers() {
     let mut world = make_world(4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         let lease = Lease::play(&position(entity), 1).unwrap();
         assert_eq!(acacia_tween_init(4), StatusCode::Ok);
@@ -23,7 +23,7 @@ fn initialization_preserves_active_playback_and_pending_observers() {
 fn reset_suppresses_pending_success_and_retains_stale_lease_results() {
     let mut world = make_world(2);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |_scope| {
         let complete = Lease::play(&position(entity), 1).unwrap();
         assert_eq!(complete.control(4, 0.0), StatusCode::Ok);

@@ -28,7 +28,7 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
         camera.environment_effects = EnvironmentEffects::ALL;
         camera.clone()
     };
-    let transform = *app.world.get_component::<GlobalTransform3D>(left).unwrap();
+    let transform = *app.world.get_component::<WorldTransform3D>(left).unwrap();
     right_camera.priority = 1;
     right_camera.viewport.x = 0.5;
     right_camera.environment_effects = EnvironmentEffects::NONE;

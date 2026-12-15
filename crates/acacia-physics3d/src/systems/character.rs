@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, Deactivated, IncludeInactive, LocalTransform3D};
+use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform3D};
 use acacia_physics_core::{
     CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, clear_deactivated_controller_state,
     resolve_character_motion, update_character_controller_state,
@@ -73,15 +73,7 @@ pub fn resolve_motion(
 }
 
 pub fn character_move(
-    mut query: Query<
-        '_,
-        (
-            Entity,
-            &'static mut CharacterController3D,
-            &'static mut LocalTransform3D,
-        ),
-        Active,
-    >,
+    mut query: Query<'_, (Entity, &'static mut CharacterController3D, &'static mut Transform3D), Active>,
     mut motion_buffer: ResMut<CharacterMotionBuffer3D>,
     physics_world: ResMut<PhysicsWorld3D>,
 ) {

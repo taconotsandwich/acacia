@@ -1,5 +1,5 @@
 use acacia_core::Frustum;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render3d::Camera3D;
 use glam::Vec3;
 
@@ -20,9 +20,7 @@ impl CameraView3D {
     /// Deliberately the same selection rule as
     /// [`acacia_render3d::frustum_cull_system`], so an emitter is culled against
     /// the very camera the mesh renderers are culled against.
-    pub(crate) fn resolve<'a>(
-        cameras: impl IntoIterator<Item = (&'a Camera3D, &'a GlobalTransform3D)>,
-    ) -> Option<Self> {
+    pub(crate) fn resolve<'a>(cameras: impl IntoIterator<Item = (&'a Camera3D, &'a WorldTransform3D)>) -> Option<Self> {
         let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority)?;
         Some(Self {
             position: transform.position,

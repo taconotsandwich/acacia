@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, IncludeInactive, With};
 use acacia_loader::AssetServer;
@@ -104,7 +104,7 @@ pub fn generate_tilemap3d_colliders_system(world: &mut World) {
 struct Plan {
     placement: CollisionPlacement,
     all_built: bool,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
     rebuilt: Vec<(IVec3, u64, ChunkMesh)>,
     removed: Vec<IVec3>,
 }
@@ -114,7 +114,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
     let server = world.get_resource::<AssetServer>();
     let tileset = loaded_tileset(server.as_deref(), tilemap.tileset())?;
     let transform = world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)
         .unwrap_or_default();
     let placement = CollisionPlacement {
@@ -202,14 +202,14 @@ fn spawn_child(
     chunk: IVec3,
     mesh: ChunkMesh,
     placement: &CollisionPlacement,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
 ) -> Entity {
     let child = world.spawn();
     world.add_component(child, Collider3D::trimesh(mesh.vertices, mesh.indices));
     if let Some(props) = &placement.props {
         world.add_component(child, *props);
     }
-    world.add_component(child, LocalTransform3D::identity());
+    world.add_component(child, Transform3D::identity());
     world.add_component(child, transform);
     world.add_component(child, ChunkColliderChild { chunk });
     world.set_parent(child, tilemap);

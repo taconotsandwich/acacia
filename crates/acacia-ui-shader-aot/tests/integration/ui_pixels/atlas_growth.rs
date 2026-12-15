@@ -1,6 +1,6 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
@@ -39,7 +39,7 @@ fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
                 ..Default::default()
             });
             let canvas = app.world.spawn();
-            app.world.add_component(canvas, GlobalTransform2D::identity());
+            app.world.add_component(canvas, WorldTransform2D::identity());
             let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
             let compiled = acacia_ui_compiler::compile_ui_document(
                 "atlas-growth.html",
@@ -77,7 +77,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             );
             app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
             let label = app.world.spawn();
-            app.world.add_component(label, GlobalTransform2D::identity());
+            app.world.add_component(label, WorldTransform2D::identity());
             app.world.add_component(
                 label,
                 TextRenderer {
@@ -109,7 +109,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
             if growth_frames > 0 {
                 let growth = app.world.spawn();
-                app.world.add_component(growth, GlobalTransform2D::identity());
+                app.world.add_component(growth, WorldTransform2D::identity());
                 let distinct_glyphs: String = ('\u{0021}'..='\u{04FF}').filter(|ch| !ch.is_control()).collect();
                 app.world.add_component(
                     growth,

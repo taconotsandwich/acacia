@@ -68,7 +68,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
                 (IVec3::new(8, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
             ],
         );
-        let mut transform = GlobalTransform3D::identity();
+        let mut transform = WorldTransform3D::identity();
         transform.position = Vec3::new(1.0, 0.0, 0.0);
         add_transform(entity, transform);
 
@@ -85,7 +85,7 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
 
         // Distances are world units: twice the scale, twice as far.
         with_world_mut(|w| {
-            w.get_component_mut::<GlobalTransform3D>(acacia_core::Entity::from(entity))
+            w.get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
                 .expect("transform present")
                 .scale = Vec3::splat(2.0);
         });

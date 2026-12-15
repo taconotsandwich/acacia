@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -87,7 +87,7 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
 
 /// The camera, 3 m in front of the wall looking down -Z, its view spanning
 /// the wall from -1.5 m to 1.5 m both ways, at a fixed EV100 of 0.
-fn camera() -> (Camera3D, GlobalTransform3D) {
+fn camera() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D {
         projection: Projection::Perspective {
             fov_y: 2.0 * 0.5f32.atan(),
@@ -103,7 +103,7 @@ fn camera() -> (Camera3D, GlobalTransform3D) {
         },
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 3.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -181,7 +181,7 @@ impl LitScene {
             width: SIZE,
             height: SIZE,
         });
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
         app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
@@ -217,7 +217,7 @@ impl LitScene {
         app.world.add_component(wall, MeshRenderer3D::default());
         app.world.add_component(
             wall,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, -0.5),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::new(40.0, 40.0, 1.0),
@@ -283,7 +283,7 @@ impl LitScene {
     pub(in crate::lighting) fn spawn<L: Send + Sync + 'static>(
         &mut self,
         light: L,
-        transform: GlobalTransform3D,
+        transform: WorldTransform3D,
     ) -> Entity {
         let entity = self.app.world.spawn();
         self.app.world.add_component(entity, light);
@@ -309,8 +309,8 @@ impl LitScene {
         *self
             .app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.camera)
-            .unwrap() = GlobalTransform3D {
+            .get_component_mut::<WorldTransform3D>(self.camera)
+            .unwrap() = WorldTransform3D {
             position: rotation * source.position,
             rotation: rotation * source.rotation,
             scale: source.scale,
@@ -320,22 +320,14 @@ impl LitScene {
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
             .culling_mask = culling_mask;
-        let wall = self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform3D>(self.wall)
-            .unwrap();
+        let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
         wall.rotation = rotation;
     }
 
     /// Tilt only the receiver; the authored camera and its readback stay fixed.
     pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
-        let wall = self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform3D>(self.wall)
-            .unwrap();
+        let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
         wall.rotation = rotation;
     }
@@ -351,7 +343,7 @@ impl LitScene {
 
     pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
         let camera = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
-        let transform = *self.app.world.get_component::<GlobalTransform3D>(self.camera).unwrap();
+        let transform = *self.app.world.get_component::<WorldTransform3D>(self.camera).unwrap();
         let entity = self.app.world.spawn();
         self.app.world.add_component(entity, camera);
         self.app.world.add_component(entity, transform);
@@ -367,7 +359,7 @@ impl LitScene {
             );
         }
         let authored = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
-        let transform = *self.app.world.get_component::<GlobalTransform3D>(self.camera).unwrap();
+        let transform = *self.app.world.get_component::<WorldTransform3D>(self.camera).unwrap();
         let view = authored.view_matrix(&transform);
         let proj = authored.projection_matrix();
         let view_proj = proj * view;

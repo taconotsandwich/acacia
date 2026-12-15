@@ -5,7 +5,7 @@ use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{Sprite, TextureAtlas};
 use acacia_core::{Aabb2D, Asset};
 use acacia_ecs::World;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use glam::Vec2;
 
@@ -115,7 +115,7 @@ fn entries_are_stored_in_ascending_uuid_index_order() {
 fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.insert_resource(ScreenSize {
         width: 800,
@@ -169,18 +169,18 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     world.add_component(e_a, SpriteRenderer::new(sprite_a));
     world.add_component(
         e_a,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(5000.0, 0.0),
             ..Default::default()
         },
     );
     let e_b = world.spawn();
     world.add_component(e_b, SpriteRenderer::new(sprite_b));
-    world.add_component(e_b, GlobalTransform2D::default());
+    world.add_component(e_b, WorldTransform2D::default());
 
     let cam = world.spawn();
     world.add_component(cam, Camera2D::default());
-    world.add_component(cam, GlobalTransform2D::default());
+    world.add_component(cam, WorldTransform2D::default());
 
     let frame = collect_sprites(&world);
     assert_eq!(frame.sprites.len(), 1);

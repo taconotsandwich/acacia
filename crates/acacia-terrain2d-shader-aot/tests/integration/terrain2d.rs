@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
@@ -134,14 +134,14 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.world.add_component(entity, terrain);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             scale: if reflected { Vec2::new(-1.0, 1.0) } else { Vec2::ONE },
-            ..GlobalTransform2D::default()
+            ..WorldTransform2D::default()
         },
     );
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
     let color = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
     let normal = texture(gpu, &mut textures, TextureFormat::Rgba16Float);
     app.world.insert_resource(textures);

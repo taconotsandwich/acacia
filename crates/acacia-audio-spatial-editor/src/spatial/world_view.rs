@@ -19,9 +19,9 @@ use acacia_audio::AudioSourceSettings;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::Active;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -148,7 +148,7 @@ impl WorldViewExtension for SourceRanges {
                     if !context.is_selected(entity) {
                         return;
                     }
-                    if let Some(transform) = world.get_component::<GlobalTransform3D>(entity) {
+                    if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
                         source_3d(source, transform.position, transform.rotation, colors, &mut line);
                     }
                 });
@@ -159,7 +159,7 @@ impl WorldViewExtension for SourceRanges {
                     if !context.is_selected(entity) {
                         return;
                     }
-                    if let Some(transform) = world.get_component::<GlobalTransform2D>(entity) {
+                    if let Some(transform) = world.get_component::<WorldTransform2D>(entity) {
                         source_2d(source, transform.position, transform.rotation, colors, &mut line);
                     }
                 });

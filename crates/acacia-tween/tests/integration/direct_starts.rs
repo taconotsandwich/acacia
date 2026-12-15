@@ -1,13 +1,13 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{Tween, TweenClip, TweenClock, TweenError, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::{Quat, Vec3};
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     (world, entity)
 }
 
@@ -15,8 +15,8 @@ fn tick(world: &mut World, seconds: f64) {
     runtime::advance(world, seconds, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
-fn pose(world: &World, entity: Entity) -> LocalTransform3D {
-    *world.get_component::<LocalTransform3D>(entity).unwrap()
+fn pose(world: &World, entity: Entity) -> Transform3D {
+    *world.get_component::<Transform3D>(entity).unwrap()
 }
 
 #[test]
@@ -25,7 +25,7 @@ fn every_way_to_start_a_local_transform_tween_animates_alike() {
     let (by_target, by_clip, by_from) = {
         let mut spawn = || {
             let entity = world.spawn();
-            world.add_component(entity, LocalTransform3D::default());
+            world.add_component(entity, Transform3D::default());
             entity
         };
         (spawn(), spawn(), spawn())
@@ -101,17 +101,17 @@ fn a_direct_start_refuses_what_a_clip_refuses() {
 fn a_direct_start_refuses_a_transform_already_holding_a_bad_value() {
     let (mut world, entity) = setup();
     let settings = TweenSettings::default;
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position = Vec3::NAN;
+    world.get_component_mut::<Transform3D>(entity).unwrap().position = Vec3::NAN;
     assert_eq!(
         Tween::position(&mut world, entity, Vec3::X, 1., settings()).err(),
         Some(TweenError::MissingBinding)
     );
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 0.);
+    world.get_component_mut::<Transform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 0.);
     assert_eq!(
         Tween::rotation(&mut world, entity, Quat::IDENTITY, 1., settings()).err(),
         Some(TweenError::MissingBinding)
     );
     // A nonzero rotation too small to square is still one a tween can normalize.
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 1e-30);
+    world.get_component_mut::<Transform3D>(entity).unwrap().rotation = Quat::from_xyzw(0., 0., 0., 1e-30);
     assert!(Tween::rotation(&mut world, entity, Quat::IDENTITY, 1., settings()).is_ok());
 }

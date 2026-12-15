@@ -3,7 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, Deactivated, IncludeInactive, LocalTransform2D};
+use acacia_ecs::{Active, Deactivated, IncludeInactive, Transform2D};
 use acacia_physics_core::{
     CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, clear_deactivated_controller_state,
     resolve_character_motion, update_character_controller_state,
@@ -110,7 +110,7 @@ pub fn character_move_2d(
         (
             Entity,
             &'static mut CharacterController2D,
-            &'static mut LocalTransform2D,
+            &'static mut Transform2D,
             Option<&'static Rigidbody2D>,
         ),
         Active,

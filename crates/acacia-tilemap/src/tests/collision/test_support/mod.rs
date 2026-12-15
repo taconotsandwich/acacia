@@ -1,7 +1,7 @@
 use acacia_core::{Aabb2D, AssetId, BodyType, Entity, RectInt};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
@@ -19,8 +19,8 @@ pub(super) fn setup_world() -> World {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_component::<TilemapColliderState>("TilemapColliderState");

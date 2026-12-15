@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use acacia_core::{Color, Entity};
-use acacia_ecs::{Active, Component, GlobalTransform3D};
+use acacia_ecs::{Active, Component, WorldTransform3D};
 use glam::{Affine3A, Vec3};
 
 use crate::ribbon::{LineRibbon, RibbonShape};
@@ -94,7 +94,7 @@ impl LineRendererData {
     /// ribbon to face each view it is drawn in.
     ///
     /// Returns true when the ribbon was rebuilt.
-    pub fn rebuild_ribbon(&mut self, transform: Option<&GlobalTransform3D>) -> bool {
+    pub fn rebuild_ribbon(&mut self, transform: Option<&WorldTransform3D>) -> bool {
         let shape = RibbonShape {
             start_width: self.start_width,
             end_width: self.end_width,
@@ -129,7 +129,7 @@ impl LineRendererData {
 fn world_points<'a>(
     points: &'a [Vec3],
     use_world_space: bool,
-    transform: Option<&GlobalTransform3D>,
+    transform: Option<&WorldTransform3D>,
 ) -> Cow<'a, [Vec3]> {
     let Some(transform) = transform.filter(|_| !use_world_space) else {
         return Cow::Borrowed(points);
@@ -138,13 +138,13 @@ fn world_points<'a>(
     points.iter().map(|point| affine.transform_point3(*point)).collect()
 }
 
-fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
+fn transform_z_axis(transform: Option<&WorldTransform3D>) -> Vec3 {
     transform.map_or(Vec3::Z, |transform| (transform.rotation * Vec3::Z).normalize_or_zero())
 }
 
 /// Rebuild the ribbons of changed lines before rendering.
 pub fn line_renderer_rebuild_meshes(
-    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform3D>), Active>,
+    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&WorldTransform3D>), Active>,
 ) {
     for (line, transform) in lines.iter_mut() {
         line.rebuild_ribbon(transform);
@@ -152,7 +152,7 @@ pub fn line_renderer_rebuild_meshes(
 }
 
 pub(crate) fn active_camera_position(
-    cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<&acacia_render3d::ExclusiveCamera3D>,
 ) -> Vec3 {
     acacia_render3d::select_main_camera3d(

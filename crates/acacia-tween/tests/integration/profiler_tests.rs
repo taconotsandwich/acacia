@@ -1,7 +1,7 @@
 use std::sync::{Mutex, MutexGuard};
 
 use crate::outcomes::reported_outcome;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_profiler::{CounterRecord, GaugeRecord};
 use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat, TweenSettings,
@@ -73,7 +73,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 },
             )
             .unwrap();
-            world.register_component::<LocalTransform3D>("Transform");
+            world.register_component::<Transform3D>("Transform");
             let settings = TweenSettings {
                 clock: TweenClock::Manual,
                 ..Default::default()
@@ -97,7 +97,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 TweenOutcome::BindingInvalidated,
             ] {
                 let entity = world.spawn();
-                world.add_component(entity, LocalTransform3D::identity());
+                world.add_component(entity, Transform3D::identity());
                 let handle = TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
                     glam::Vec3::X,
@@ -121,7 +121,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                         world.despawn(entity);
                     }
                     TweenOutcome::BindingInvalidated => {
-                        world.remove_component::<LocalTransform3D>(entity);
+                        world.remove_component::<Transform3D>(entity);
                     }
                     _ => unreachable!(),
                 }

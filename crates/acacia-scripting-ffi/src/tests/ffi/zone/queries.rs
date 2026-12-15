@@ -115,7 +115,7 @@ fn query_buffer_create_reserve_info_and_release_work_without_dimensions() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
-    use acacia_ecs::GlobalTransform2D;
+    use acacia_ecs::WorldTransform2D;
     use acacia_loader::Handle;
     use acacia_zone::{Zone2D, ZoneProfile, ZoneShape2D};
 
@@ -170,7 +170,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
                     ..Default::default()
                 },
             );
-            world.add_component(e, GlobalTransform2D::identity());
+            world.add_component(e, WorldTransform2D::identity());
         });
 
         let mut snap0 = 0_u64;
@@ -281,7 +281,7 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_loader::Handle;
     use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
@@ -341,7 +341,7 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                         ..Default::default()
                     },
                 );
-                world.add_component(e, GlobalTransform3D::identity());
+                world.add_component(e, WorldTransform3D::identity());
             }
         });
 

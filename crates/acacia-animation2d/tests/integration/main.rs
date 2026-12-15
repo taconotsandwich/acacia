@@ -8,7 +8,7 @@
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
 use acacia_app::App;
 use acacia_core::{Aabb2D, AssetId, FilterMode};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, TextureAtlas};
 use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
@@ -53,8 +53,8 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     handle
 }
 
-fn make_global(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn make_global(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
         rotation: 0.0,
         scale: Vec2::ONE,

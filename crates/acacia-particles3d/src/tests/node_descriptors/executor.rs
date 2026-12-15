@@ -1,19 +1,19 @@
 use crate::components::{node_pose_3d, register_gpu_executor};
 use crate::view::camera_mask;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render3d::Camera3D;
 use glam::{Quat, Vec3};
 
 #[test]
 fn node_pose_3d_reads_transform_or_defaults_to_origin() {
     let mut world = acacia_ecs::world::World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let plain = world.spawn();
     let transformed = world.spawn();
     let rotation = Quat::from_rotation_y(0.7);
     world.add_component(
         transformed,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 2.0, -3.0),
             rotation,
             scale: Vec3::ONE,
@@ -28,7 +28,7 @@ fn node_pose_3d_reads_transform_or_defaults_to_origin() {
 fn camera_mask_3d_uses_highest_priority_camera_or_all_bits() {
     let mut world = acacia_ecs::world::World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     assert_eq!(camera_mask(&world), u32::MAX);
 
@@ -39,7 +39,7 @@ fn camera_mask_3d_uses_highest_priority_camera_or_all_bits() {
         ..Default::default()
     };
     world.add_component(low, cam_low);
-    world.add_component(low, GlobalTransform3D::default());
+    world.add_component(low, WorldTransform3D::default());
 
     let high = world.spawn();
     let cam_high = Camera3D {
@@ -48,7 +48,7 @@ fn camera_mask_3d_uses_highest_priority_camera_or_all_bits() {
         ..Default::default()
     };
     world.add_component(high, cam_high);
-    world.add_component(high, GlobalTransform3D::default());
+    world.add_component(high, WorldTransform3D::default());
 
     assert_eq!(camera_mask(&world), 1 << 5);
 }

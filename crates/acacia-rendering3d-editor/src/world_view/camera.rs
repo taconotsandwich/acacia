@@ -1,7 +1,7 @@
 //! The editor camera's pose and projection, as `Camera3D` draws them.
 
 use acacia_core::Aabb2D;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::world_view::view_3d::ViewPose;
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Quat, Vec3};
@@ -11,7 +11,7 @@ use glam::{Mat4, Quat, Vec3};
 pub const EDITOR_2D_VIEW_DEPTH: f32 = 1000.0;
 
 /// The transform and projection a `Camera3D` draws `pose` with.
-pub fn camera_of(pose: ViewPose) -> (GlobalTransform3D, Projection) {
+pub fn camera_of(pose: ViewPose) -> (WorldTransform3D, Projection) {
     match pose {
         ViewPose::Perspective {
             transform,
@@ -34,7 +34,7 @@ pub fn camera_of(pose: ViewPose) -> (GlobalTransform3D, Projection) {
 
 /// The view-projection of a camera at `transform` with `projection`, as
 /// `Camera3D` draws it.
-pub fn view_projection(transform: &GlobalTransform3D, projection: Projection) -> Mat4 {
+pub fn view_projection(transform: &WorldTransform3D, projection: Projection) -> Mat4 {
     let camera = Camera3D {
         projection,
         ..Camera3D::default()
@@ -45,10 +45,10 @@ pub fn view_projection(transform: &GlobalTransform3D, projection: Projection) ->
 /// The pose and projection that draw the 3D world over `rect` of the z = 0
 /// plane where the 2D view draws its layer: looking down -Z with +Y up, from
 /// in front of everything within [`EDITOR_2D_VIEW_DEPTH`] of the plane.
-pub fn orthographic_view_of(rect: Aabb2D) -> (GlobalTransform3D, Projection) {
+pub fn orthographic_view_of(rect: Aabb2D) -> (WorldTransform3D, Projection) {
     let center = (rect.min + rect.max) * 0.5;
     let half = (rect.max - rect.min) * 0.5;
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: center.extend(EDITOR_2D_VIEW_DEPTH),
         // Exactly half a turn about +Y, which turns the camera's forward, +Z,
         // to -Z.

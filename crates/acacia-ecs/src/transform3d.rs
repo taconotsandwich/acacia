@@ -14,13 +14,13 @@ use crate::{TransformMotionResets, TransformTeleportError};
 
 /// Parent-relative transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
-pub struct LocalTransform3D {
+pub struct Transform3D {
     pub position: Vec3,
     pub rotation: Quat,
     pub scale: Vec3,
 }
 
-impl LocalTransform3D {
+impl Transform3D {
     pub fn identity() -> Self {
         Self {
             position: Vec3::ZERO,
@@ -29,8 +29,8 @@ impl LocalTransform3D {
         }
     }
 
-    pub fn to_global(&self) -> GlobalTransform3D {
-        GlobalTransform3D {
+    pub fn to_world(&self) -> WorldTransform3D {
+        WorldTransform3D {
             position: self.position,
             rotation: self.rotation,
             scale: self.scale,
@@ -38,7 +38,7 @@ impl LocalTransform3D {
     }
 }
 
-impl Default for LocalTransform3D {
+impl Default for Transform3D {
     fn default() -> Self {
         Self::identity()
     }
@@ -46,13 +46,13 @@ impl Default for LocalTransform3D {
 
 /// World-space transform, computed by the engine. Never written by gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
-pub struct GlobalTransform3D {
+pub struct WorldTransform3D {
     pub position: Vec3,
     pub rotation: Quat,
     pub scale: Vec3,
 }
 
-impl GlobalTransform3D {
+impl WorldTransform3D {
     pub fn identity() -> Self {
         Self {
             position: Vec3::ZERO,
@@ -68,12 +68,12 @@ impl GlobalTransform3D {
     /// callers outside this crate (e.g. the scripting read-through overlay) can
     /// recompute a world transform from an overlaid local transform without
     /// duplicating the affine math.
-    pub fn combined_with_local(&self, child: &LocalTransform3D) -> GlobalTransform3D {
+    pub fn combined_with_local(&self, child: &Transform3D) -> WorldTransform3D {
         combine(self, child)
     }
 }
 
-impl Default for GlobalTransform3D {
+impl Default for WorldTransform3D {
     fn default() -> Self {
         Self::identity()
     }
@@ -81,12 +81,12 @@ impl Default for GlobalTransform3D {
 
 /// Combine a parent's world-space transform with a child's local-space transform
 /// to produce the child's world-space transform.
-pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> GlobalTransform3D {
+pub(crate) fn combine(parent: &WorldTransform3D, child: &Transform3D) -> WorldTransform3D {
     let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
     let child_affine = Affine3A::from_scale_rotation_translation(child.scale, child.rotation, child.position);
     let combined = parent_affine * child_affine;
     let (scale, rotation, position) = combined.to_scale_rotation_translation();
-    GlobalTransform3D {
+    WorldTransform3D {
         position,
         rotation,
         scale,
@@ -105,20 +105,16 @@ impl World {
     /// Set a local pose without its jump contributing object motion. Later
     /// ordinary writes are measured from this destination. Descendants whose
     /// world pose follows this transform share the reset.
-    pub fn teleport_transform_3d(
-        &mut self,
-        entity: Entity,
-        pose: LocalTransform3D,
-    ) -> Result<(), TransformTeleportError> {
+    pub fn teleport_transform_3d(&mut self, entity: Entity, pose: Transform3D) -> Result<(), TransformTeleportError> {
         self.validate_transform_motion_write(entity)?;
-        if let Some(local) = self.get_component_mut::<LocalTransform3D>(entity) {
+        if let Some(local) = self.get_component_mut::<Transform3D>(entity) {
             *local = pose;
         } else {
             self.add_component(entity, pose);
         }
         self.propagate_transforms_3d();
         let mut poses = Vec::new();
-        if let Some(global) = self.get_component::<GlobalTransform3D>(entity) {
+        if let Some(global) = self.get_component::<WorldTransform3D>(entity) {
             poses.push((entity, *global));
         }
         let children_tid = ComponentTypeId::of::<Children>();
@@ -127,10 +123,10 @@ impl World {
         seen.insert(entity);
         enqueue_children(self, children_tid, &mut stack, entity);
         while let Some(child) = stack.pop() {
-            if !seen.insert(child) || self.get_component::<LocalTransform3D>(child).is_none() {
+            if !seen.insert(child) || self.get_component::<Transform3D>(child).is_none() {
                 continue;
             }
-            if let Some(global) = self.get_component::<GlobalTransform3D>(child) {
+            if let Some(global) = self.get_component::<WorldTransform3D>(child) {
                 poses.push((child, *global));
             }
             enqueue_children(self, children_tid, &mut stack, child);
@@ -148,8 +144,8 @@ impl World {
         Ok(())
     }
 
-    /// Propagate LocalTransform3D components through the hierarchy to compute
-    /// GlobalTransform3D components.
+    /// Propagate Transform3D components through the hierarchy to compute
+    /// WorldTransform3D components.
     ///
     /// Starts from changed local transforms and parent assignments. Clean
     /// roots and unrelated child links are not visited. A node whose parent
@@ -163,14 +159,14 @@ impl World {
 struct Space3D;
 
 impl TransformSpace for Space3D {
-    type Local = LocalTransform3D;
-    type Global = GlobalTransform3D;
+    type Local = Transform3D;
+    type Global = WorldTransform3D;
 
-    fn root(local: &LocalTransform3D) -> GlobalTransform3D {
-        local.to_global()
+    fn root(local: &Transform3D) -> WorldTransform3D {
+        local.to_world()
     }
 
-    fn combine(parent: &GlobalTransform3D, local: &LocalTransform3D) -> GlobalTransform3D {
+    fn combine(parent: &WorldTransform3D, local: &Transform3D) -> WorldTransform3D {
         combine(parent, local)
     }
 

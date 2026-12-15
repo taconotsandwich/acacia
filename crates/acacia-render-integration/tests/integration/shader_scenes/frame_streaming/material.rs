@@ -2,7 +2,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
@@ -67,7 +67,7 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         );
         app.world.add_component(
             decal,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(x, 0.0, 10.5),
                 rotation: Quat::from_rotation_x(FRAC_PI_2),
                 scale: Vec3::new(8.0, 100.0, 8.0),
@@ -78,7 +78,7 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
     app.world.add_component(light, DirectionalLight3D::default());
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_x(-FRAC_PI_2 / 2.0),
             ..Default::default()
         },

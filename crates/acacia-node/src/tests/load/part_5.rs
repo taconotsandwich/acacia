@@ -198,7 +198,7 @@ fn ten_entity_integration() {
     world.assign_id(root1);
     world.add_component(
         root1,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -214,7 +214,7 @@ fn ten_entity_integration() {
 
     let root2 = world.spawn();
     world.assign_id(root2);
-    world.add_component(root2, LocalTransform3D::default());
+    world.add_component(root2, Transform3D::default());
     world.set_parent(root2, root1);
 
     let mut entities = vec![root1, root2];
@@ -225,7 +225,7 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(0.0, i as f32, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -247,7 +247,7 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(0.0, 0.0, i as f32),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -264,7 +264,7 @@ fn ten_entity_integration() {
         world.assign_id(grandchild);
         world.add_component(
             grandchild,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(i as f32, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -301,9 +301,9 @@ fn ten_entity_integration() {
         assert!(world2.is_alive(loaded_entity));
 
         // Verify transforms match
-        let orig_lt = world.get_component::<LocalTransform3D>(entity).unwrap();
+        let orig_lt = world.get_component::<Transform3D>(entity).unwrap();
         let loaded_lt = world2
-            .get_component::<LocalTransform3D>(loaded_entity)
+            .get_component::<Transform3D>(loaded_entity)
             .unwrap();
         assert_eq!(orig_lt.position, loaded_lt.position);
         assert_eq!(orig_lt.scale, loaded_lt.scale);
@@ -333,7 +333,7 @@ fn round_trip_identity() {
     world1.add_component(root, NodeDimension::D3);
     world1.add_component(
         root,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -352,7 +352,7 @@ fn round_trip_identity() {
     world1.add_component(child, NodeDimension::D3);
     world1.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(4.0, 5.0, 6.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -452,7 +452,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(matches!(
         result,
         Err(NodeError::ComponentDeserialize { component, message })
-            if component == "LocalTransform3D" && message.contains("position[0]")
+            if component == "Transform3D" && message.contains("position[0]")
     ));
     assert_eq!(world.alive_count(), 0);
 }
@@ -485,7 +485,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(matches!(
         result,
         Err(NodeError::ComponentDeserialize { component, message })
-            if component == "LocalTransform3D" && message.contains("non-zero length")
+            if component == "Transform3D" && message.contains("non-zero length")
     ));
     assert_eq!(world.alive_count(), 0);
 }

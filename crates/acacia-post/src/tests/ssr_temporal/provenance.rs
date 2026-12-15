@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
 use glam::{Quat, Vec2};
@@ -7,10 +7,10 @@ use glam::{Quat, Vec2};
 fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     let camera = Camera3D::default();
-    let pose = GlobalTransform3D {
+    let pose = WorldTransform3D {
         position: Vec3::new(1_000_000.0, -4.0, 9.0),
         rotation: Quat::from_rotation_y(0.37),
         ..Default::default()
@@ -30,7 +30,7 @@ fn canonical_prepared_pose_admits_jitter_without_associativity_comparison() {
     assert_eq!(actual.space, RenderViewSpace::World3D);
     let admitted = SsrCamera::of(&world, &actual).expect("same canonical pose is admissible");
     let camera = world.get_component::<Camera3D>(entity).unwrap();
-    let pose = world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let pose = world.get_component::<WorldTransform3D>(entity).unwrap();
     assert_eq!(admitted.proj, actual.jitter_projection(camera.projection_matrix()));
     assert_eq!(admitted.view, camera.view_matrix(&pose));
     assert!(admitted.inv_proj.is_finite() && admitted.inv_view.is_finite());
@@ -39,12 +39,12 @@ fn canonical_prepared_pose_admits_jitter_without_associativity_comparison() {
 #[test]
 fn entityless_output_rejects_different_missing_and_invalid_canonical_pose() {
     let (mut world, entity, actual) = fixture();
-    let original = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let original = *world.get_component::<WorldTransform3D>(entity).unwrap();
     // A magnitude-scaled matrix epsilon could admit this representable metre
     // at a large world translation. Identical canonical construction cannot.
-    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position.x += 1.0;
+    world.get_component_mut::<WorldTransform3D>(entity).unwrap().position.x += 1.0;
     assert!(SsrCamera::of(&world, &actual).is_none());
-    *world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = original;
+    *world.get_component_mut::<WorldTransform3D>(entity).unwrap() = original;
     assert!(world.set_component_enabled::<Camera3D>(entity, false));
     assert!(SsrCamera::of(&world, &actual).is_none());
     assert!(world.set_component_enabled::<Camera3D>(entity, true));

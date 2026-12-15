@@ -12,7 +12,7 @@ use acacia_core::__private::collections::HashSet;
 use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::layers::RenderLayers;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
 use acacia_ecs::World;
 use acacia_node::{
     load_node, register_render_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
@@ -47,8 +47,8 @@ struct Damage {
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<NodeDimension>("NodeDimension");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_component::<RenderLayers>("RenderLayers");
@@ -118,7 +118,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_a = spawn_3d(&mut world);
     world.add_component(
         root_a,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -136,7 +136,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a1 = spawn_3d(&mut world);
     world.add_component(
         child_a1,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -154,7 +154,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1a = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1a,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -166,7 +166,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1b = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1b,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 2.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -179,7 +179,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a2 = spawn_3d(&mut world);
     world.add_component(
         child_a2,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 2.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -204,7 +204,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_b = spawn_3d(&mut world);
     world.add_component(
         root_b,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -216,7 +216,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b1 = spawn_3d(&mut world);
     world.add_component(
         child_b1,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 3.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -228,7 +228,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b2 = spawn_3d(&mut world);
     world.add_component(
         child_b2,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 4.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -239,7 +239,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_b2a = spawn_3d(&mut world);
     world.add_component(
         grandchild_b2a,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -265,7 +265,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_c = spawn_3d(&mut world);
     world.add_component(
         root_c,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(20.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -347,10 +347,10 @@ fn phase_gate_10_entity_full_round_trip() {
 
         // Transform
         let orig_lt = world
-            .get_component::<LocalTransform3D>(orig_entity)
+            .get_component::<Transform3D>(orig_entity)
             .unwrap();
         let loaded_lt = world2
-            .get_component::<LocalTransform3D>(loaded_entity)
+            .get_component::<Transform3D>(loaded_entity)
             .unwrap();
         assert_eq!(
             orig_lt.position, loaded_lt.position,

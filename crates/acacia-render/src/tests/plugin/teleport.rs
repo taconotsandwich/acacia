@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D, TransformTeleportError};
+use acacia_ecs::{Transform3D, TransformTeleportError, WorldTransform3D};
 
 struct TeleportProbe {
     parent: acacia_ecs::Entity,
@@ -10,8 +10,8 @@ struct TeleportProbe {
 
 impl acacia_ecs::Resource for TeleportProbe {}
 
-fn local_at(x: f32) -> LocalTransform3D {
-    LocalTransform3D {
+fn local_at(x: f32) -> Transform3D {
+    Transform3D {
         position: glam::Vec3::new(x, 0.0, 0.0),
         ..Default::default()
     }
@@ -20,8 +20,8 @@ fn local_at(x: f32) -> LocalTransform3D {
 fn fixture(child_offset: f32) -> App {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<acacia_ecs::Parent>("Parent");
     app.world.register_component::<acacia_ecs::Children>("Children");
     let parent = app.world.spawn();
@@ -56,20 +56,17 @@ fn first_teleport_reader(world: &mut acacia_ecs::World) {
     };
     if !attempted {
         world.resource_mut::<TeleportProbe>().late_attempted = true;
-        let local_before = *world.get_component::<LocalTransform3D>(parent).unwrap();
-        let global_before = *world.get_component::<GlobalTransform3D>(parent).unwrap();
+        let local_before = *world.get_component::<Transform3D>(parent).unwrap();
+        let global_before = *world.get_component::<WorldTransform3D>(parent).unwrap();
         assert_eq!(
             world.teleport_transform_3d(parent, local_at(20.0)),
             Err(TransformTeleportError::RenderSnapshotInUse),
         );
-        assert_eq!(*world.get_component::<LocalTransform3D>(parent).unwrap(), local_before);
-        assert_eq!(
-            *world.get_component::<GlobalTransform3D>(parent).unwrap(),
-            global_before
-        );
+        assert_eq!(*world.get_component::<Transform3D>(parent).unwrap(), local_before);
+        assert_eq!(*world.get_component::<WorldTransform3D>(parent).unwrap(), global_before);
         // A refused teleport must not leave a late pose queue that can
         // overwrite an ordinary relative write.
-        world.get_component_mut::<LocalTransform3D>(parent).unwrap().position.x += 1.0;
+        world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 1.0;
     }
 }
 
@@ -90,10 +87,7 @@ fn teleport_requests_are_shared_until_the_render_frame_ends() {
         vec![Some(glam::Mat4::from_translation(glam::Vec3::new(12.0, 0.0, 0.0))); 2],
         "all consumers must see the same descendant destination",
     );
-    assert_eq!(
-        app.world.get_component::<LocalTransform3D>(parent).unwrap().position.x,
-        11.0
-    );
+    assert_eq!(app.world.get_component::<Transform3D>(parent).unwrap().position.x, 11.0);
     app.world.resource_mut::<TeleportProbe>().observed.clear();
     app.world.teleport_transform_3d(parent, local_at(20.0)).unwrap();
     app.run_frame(FrameExecution::RenderOnly);
@@ -121,7 +115,7 @@ fn a_late_pre_render_teleport_reaches_this_frames_history_consumers() {
     app.add_exclusive_system(Phase::Render, observe_teleport);
     app.run_frame(acacia_app::FrameExecution::RenderOnly);
     assert_eq!(
-        app.world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        app.world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         10.0
     );
     assert_eq!(
@@ -139,11 +133,7 @@ fn equal_and_repeated_teleports_keep_the_last_destination_and_later_motion() {
     app.world.teleport_transform_3d(parent, local_at(10.0)).unwrap();
     app.world.teleport_transform_3d(parent, local_at(10.0)).unwrap();
     app.world.teleport_transform_3d(parent, local_at(20.0)).unwrap();
-    app.world
-        .get_component_mut::<LocalTransform3D>(parent)
-        .unwrap()
-        .position
-        .x += 1.0;
+    app.world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 1.0;
     app.world.propagate_transforms_3d();
     app.world.begin_transform_motion_frame();
     app.world.begin_transform_motion_frame();
@@ -157,7 +147,7 @@ fn equal_and_repeated_teleports_keep_the_last_destination_and_later_motion() {
         22.0
     );
     assert_eq!(
-        app.world.get_component::<GlobalTransform3D>(child).unwrap().position.x,
+        app.world.get_component::<WorldTransform3D>(child).unwrap().position.x,
         23.0
     );
     app.world.end_transform_motion_frame();

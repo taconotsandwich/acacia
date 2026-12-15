@@ -5,7 +5,7 @@
 #![cfg(feature = "dimension-3d")]
 use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
 use glam::{Quat, Vec3};
 use std::{hint::black_box, time::Instant};
@@ -24,11 +24,11 @@ const SEQUENCES: usize = ITERATIONS / 4 - 1;
 
 fn world(count: usize, shared: bool) -> (World, Vec<Entity>) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, count as u32 + 1).unwrap();
     let spawn = |world: &mut World| {
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         entity
     };
     let targets = if shared {

@@ -10,9 +10,9 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ecs::tags::Name;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 #[cfg(feature = "scripting")]
 use acacia_script_fields::PendingScriptFields;
 #[cfg(feature = "managed-scripting")]
@@ -32,9 +32,9 @@ use super::node_name::validate_node_name;
 #[cfg(feature = "scripting")]
 use super::remap::remap_node_ref_fields;
 #[cfg(feature = "dimension-2d")]
-use super::transforms::{local_transform_2d_from_data, validate_root_transform_2d_override};
+use super::transforms::{transform_2d_from_data, validate_root_transform_2d_override};
 #[cfg(feature = "dimension-3d")]
-use super::transforms::{local_transform_from_data, validate_root_transform_override};
+use super::transforms::{transform_from_data, validate_root_transform_override};
 #[cfg(feature = "managed-scripting")]
 use super::validation::attach_reference_tables;
 #[cfg(feature = "managed-scripting")]
@@ -160,10 +160,10 @@ fn attach_node_transform(
                     (true, Some(NodeRootPlacement::D3(_))) => unreachable!("placement was validated"),
                     _ => {
                         let t2 = node.transform_2d.clone().unwrap_or_default();
-                        local_transform_2d_from_data(node.id, &t2)?
+                        transform_2d_from_data(node.id, &t2)?
                     }
                 };
-                world.register_component::<LocalTransform2D>("LocalTransform2D");
+                world.register_component::<Transform2D>("Transform2D");
                 world.add_component(entity, local_2d);
             }
             #[cfg(not(feature = "dimension-2d"))]
@@ -183,10 +183,10 @@ fn attach_node_transform(
                     (true, Some(NodeRootPlacement::D2(_))) => unreachable!("placement was validated"),
                     _ => {
                         let t3 = node.transform_3d.clone().unwrap_or_default();
-                        local_transform_from_data(node.id, &t3)?
+                        transform_from_data(node.id, &t3)?
                     }
                 };
-                world.register_component::<LocalTransform3D>("LocalTransform3D");
+                world.register_component::<Transform3D>("Transform3D");
                 world.add_component(entity, local_transform);
             }
             #[cfg(not(feature = "dimension-3d"))]

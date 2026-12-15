@@ -199,7 +199,7 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
         &assembly_dll,
     )));
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
 
     let callback_mask = CallbackMask(CallbackMask::CB_UPDATE);
     let empty_type_id = managed_script_type_id("ScriptTestAssembly.EmptyUpdateScript");
@@ -235,7 +235,7 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     );
 
     let speed = 10.0f32;
-    let local = LocalTransform3D::identity();
+    let local = Transform3D::identity();
     let mut mover_entities = Vec::with_capacity(PLAYER_MOVER_COUNT);
     for _ in 0..PLAYER_MOVER_COUNT {
         let handle = create_mover();
@@ -275,7 +275,7 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     let expected_x = speed / 60.0;
     assert!(mover_entities.iter().all(|entity| {
         world
-            .get_component::<LocalTransform3D>(*entity)
+            .get_component::<Transform3D>(*entity)
             .is_some_and(|transform| (transform.position.x - expected_x).abs() < 1e-5)
     }));
 }

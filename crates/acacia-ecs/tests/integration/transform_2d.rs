@@ -2,14 +2,14 @@
 //!
 //! Covers:
 //! - `Affine2D` composition associativity
-//! - `LocalTransform2D` propagation is correct for an n-parent chain
+//! - `Transform2D` propagation is correct for an n-parent chain
 //! - `Camera2D` viewport rect formula (lives in acacia-render2d; that crate
 //!   has its own unit test for the formula. Here we only test the
 //!   ECS-side propagation/associativity properties.)
 
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use glam::{Affine2, Vec2};
 use proptest::prelude::*;
 use smallvec::SmallVec;
@@ -56,14 +56,14 @@ proptest! {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world
 }
 
-/// `LocalTransform2D` propagation is correct for a chain of n parents.
+/// `Transform2D` propagation is correct for a chain of n parents.
 ///
 /// Construction: grandparent -> parent -> child, each with non-trivial
 /// position, rotation, and **uniform** scale. Decomposition of
@@ -72,7 +72,7 @@ fn setup_world() -> World {
 /// reproduces the manually composed affine.
 ///
 /// **Documented limitation**: non-uniform scale chained with rotation is lossy
-/// because `GlobalTransform2D` stores `(position, rotation, scale)` rather
+/// because `WorldTransform2D` stores `(position, rotation, scale)` rather
 /// than the raw affine, and `decompose_affine_2d` collapses the resulting
 /// sheared matrix back to an orthogonal frame. See
 /// `non_uniform_scale_chain_is_lossy_but_finite` below for the boundary test.
@@ -80,17 +80,17 @@ fn setup_world() -> World {
 fn three_level_chain_propagation_matches_composed_affines() {
     let mut world = setup_world();
 
-    let grandparent_local = LocalTransform2D {
+    let grandparent_local = Transform2D {
         position: Vec2::new(1.0, 2.0),
         rotation: 0.3,
         scale: Vec2::splat(2.0),
     };
-    let parent_local = LocalTransform2D {
+    let parent_local = Transform2D {
         position: Vec2::new(4.0, 1.0),
         rotation: 0.2,
         scale: Vec2::splat(1.5),
     };
-    let child_local = LocalTransform2D {
+    let child_local = Transform2D {
         position: Vec2::new(3.0, 0.5),
         rotation: 0.5,
         scale: Vec2::ONE,
@@ -112,9 +112,9 @@ fn three_level_chain_propagation_matches_composed_affines() {
     world.propagate_transforms_2d();
 
     let child_global = world
-        .get_component::<GlobalTransform2D>(child)
+        .get_component::<WorldTransform2D>(child)
         .map(|value| *value)
-        .expect("Child should have GlobalTransform2D");
+        .expect("Child should have WorldTransform2D");
 
     // Manually compose the affines and compare.
     let composed = grandparent_local.affine() * parent_local.affine() * child_local.affine();
@@ -135,14 +135,14 @@ fn three_level_chain_propagation_matches_composed_affines() {
 fn non_uniform_scale_chain_is_lossy_but_finite() {
     let mut world = setup_world();
 
-    let parent_local = LocalTransform2D {
+    let parent_local = Transform2D {
         position: Vec2::new(0.0, 0.0),
         rotation: 0.3,
         // Non-uniform scale composed with rotation creates a sheared matrix
         // that cannot be losslessly decomposed back to (scale, angle).
         scale: Vec2::new(2.0, 1.0),
     };
-    let child_local = LocalTransform2D {
+    let child_local = Transform2D {
         position: Vec2::new(1.0, 0.0),
         rotation: 0.4,
         scale: Vec2::ONE,
@@ -158,9 +158,9 @@ fn non_uniform_scale_chain_is_lossy_but_finite() {
     world.propagate_transforms_2d();
 
     let child_global = world
-        .get_component::<GlobalTransform2D>(child)
+        .get_component::<WorldTransform2D>(child)
         .map(|value| *value)
-        .expect("Child should have GlobalTransform2D");
+        .expect("Child should have WorldTransform2D");
 
     // The translation should still be reasonable (within a few units of the
     // composed result). Mostly we're asserting "finite and not NaN".
@@ -177,14 +177,14 @@ fn single_root_propagation_is_identity_through_chain() {
     let e = world.spawn();
     world.add_component(
         e,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(5.5, -2.0),
             rotation: 0.75,
             scale: Vec2::new(1.5, 1.5),
         },
     );
     world.propagate_transforms_2d();
-    let g = world.get_component::<GlobalTransform2D>(e).map(|value| *value).unwrap();
+    let g = world.get_component::<WorldTransform2D>(e).map(|value| *value).unwrap();
     assert!(vec2_approx_eq(g.position, Vec2::new(5.5, -2.0), 1e-4));
     assert!(approx_eq(g.rotation, 0.75, 1e-4));
     assert!(vec2_approx_eq(g.scale, Vec2::new(1.5, 1.5), 1e-4));
@@ -205,19 +205,19 @@ fn propagation_ignores_entities_without_local_transform_2d() {
     let two_d = world.spawn();
     world.add_component(
         two_d,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(1.0, 0.0),
             rotation: 0.0,
             scale: Vec2::ONE,
         },
     );
 
-    // Entity with neither LocalTransform2D nor LocalTransform3D (e.g., an
+    // Entity with neither Transform2D nor Transform3D (e.g., an
     // organizational node). Propagation must not visit it.
     let bare = world.spawn();
 
     world.propagate_transforms_2d();
 
-    assert!(world.get_component::<GlobalTransform2D>(two_d).is_some());
-    assert!(world.get_component::<GlobalTransform2D>(bare).is_none());
+    assert!(world.get_component::<WorldTransform2D>(two_d).is_some());
+    assert!(world.get_component::<WorldTransform2D>(bare).is_none());
 }

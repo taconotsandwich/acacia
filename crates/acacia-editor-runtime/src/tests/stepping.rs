@@ -91,7 +91,7 @@ fn reentering_after_mutated_play_discards_prior_session_state() {
 
     fn advance_height_system(world: &mut acacia_ecs::World) {
         let entity = world.entities().next().expect("single node entity");
-        if let Some(transform) = world.get_component_mut::<LocalTransform3D>(entity) {
+        if let Some(transform) = world.get_component_mut::<Transform3D>(entity) {
             transform.position.y -= 0.1;
         }
     }

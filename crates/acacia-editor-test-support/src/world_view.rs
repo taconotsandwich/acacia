@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_node::{NodeData, NodeFile, NodeHeader, TransformData2D, TransformData3D};
 use glam::{Quat, Vec3};
 use uuid::Uuid;
@@ -11,8 +11,8 @@ use uuid::Uuid;
 /// not the cost of a frame.
 pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub fn at(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+pub fn at(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

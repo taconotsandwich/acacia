@@ -15,8 +15,8 @@
         end_script_overlay();
 
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<Transform3D>("Transform3D");
+        world.register_component::<WorldTransform3D>("WorldTransform3D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world
@@ -24,12 +24,12 @@
 
     /// Spawn a root entity with the given local transform and a matching global
     /// (as transform propagation would have produced at start-of-phase).
-    fn spawn_root(world: &mut World, local: LocalTransform3D) -> FfiEntity {
+    fn spawn_root(world: &mut World, local: Transform3D) -> FfiEntity {
         let e = world.spawn();
         world.add_component(e, local);
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: local.position,
                 rotation: local.rotation,
                 scale: local.scale,

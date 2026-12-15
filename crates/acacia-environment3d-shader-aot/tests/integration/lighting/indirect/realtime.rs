@@ -3,7 +3,7 @@ use super::reflections::center;
 use crate::lighting::direct::scene::{Config, LitScene, configs, shader_library};
 use crate::lighting::fixture::reflection_sky as sky;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_material::{MaterialStore, PbrMaterial};
@@ -39,7 +39,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 material,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 // Entirely behind the ordinary camera at z3, facing the probe.
                 position: Vec3::Z * 6.0,
                 scale: Vec3::new(2.0, 2.0, 0.125),
@@ -69,7 +69,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 box_projection: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::Z,
                 ..Default::default()
             },
@@ -123,7 +123,7 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
             material,
             ..Default::default()
         },
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation,
             scale,
@@ -163,7 +163,7 @@ fn probe(scene: &mut LitScene, update: ReflectionProbeUpdate, sliced: bool) -> E
             box_projection: false,
             ..Default::default()
         },
-        GlobalTransform3D::default(),
+        WorldTransform3D::default(),
     )
 }
 
@@ -204,7 +204,7 @@ fn check_policies(gpu: &GpuDevice) {
         assert_eq!(
             scene
                 .world_mut()
-                .get_component::<GlobalTransform3D>(entity)
+                .get_component::<WorldTransform3D>(entity)
                 .unwrap()
                 .position,
             Vec3::ZERO

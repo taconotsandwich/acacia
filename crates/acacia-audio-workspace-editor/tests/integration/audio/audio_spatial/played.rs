@@ -11,7 +11,7 @@ use acacia_audio::{
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_editor::state::ComponentArrayOp;
 use acacia_editor_theme::{DIM_TEXT, ERROR_TEXT, INFO_TEXT, Rgba8, WARN_TEXT};
 use acacia_loader::Handle;
@@ -102,7 +102,7 @@ impl Played {
             .engine
             .app
             .world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+            .register_component::<WorldTransform3D>("WorldTransform3D");
         Self { stage, voice: None }
     }
 
@@ -111,7 +111,7 @@ impl Played {
         let entity = world.spawn();
         world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: at.into(),
                 ..Default::default()
             },

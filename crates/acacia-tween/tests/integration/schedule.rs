@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin, Time};
-use acacia_ecs::{FixedTimestep, transform3d::LocalTransform3D};
+use acacia_ecs::{FixedTimestep, transform3d::Transform3D};
 use acacia_script_time::time::TimeResource;
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use glam::Vec3;
@@ -11,7 +11,7 @@ use std::sync::{
 #[test]
 fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     let mut app = App::new();
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
     let mut time = Time::new();
     time.set_scale(0.5).unwrap();
     time.advance_seconds_before_schedule(0.25);
@@ -36,7 +36,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         (TweenClock::REAL, TweenUpdatePhase::EarlyUpdate),
     ] {
         let entity = app.world.spawn();
-        app.world.add_component(entity, LocalTransform3D::identity());
+        app.world.add_component(entity, Transform3D::identity());
         TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
             Vec3::X,
@@ -55,7 +55,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     app.update();
     for (entity, expected) in targets.into_iter().zip([0.125, 0.25, 0.125, 0.25, 0.0, 0.125, 0.25]) {
         assert_eq!(
-            app.world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
+            app.world.get_component::<Transform3D>(entity).unwrap().position.x,
             expected
         );
     }

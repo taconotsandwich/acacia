@@ -240,7 +240,7 @@ fn clone_glue_round_trips_a_value() {
 // -----------------------------------------------------------------------
 
 #[derive(Default)]
-struct Transform3D {
+struct TestTransform3D {
     x: f32,
     y: f32,
     z: f32,
@@ -249,12 +249,12 @@ struct Transform3D {
 #[test]
 fn add_required_populates_field() {
     let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
-    info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
+    info.add_required::<TestTransform3D>("TestTransform3D", RemovalPolicy::Prevent);
 
     assert_eq!(info.required_components.len(), 1);
     let req = &info.required_components[0];
-    assert_eq!(req.type_id, ComponentTypeId::of::<Transform3D>());
-    assert_eq!(req.name, "Transform3D");
+    assert_eq!(req.type_id, ComponentTypeId::of::<TestTransform3D>());
+    assert_eq!(req.name, "TestTransform3D");
     assert_eq!(req.removal_policy, RemovalPolicy::Prevent);
     assert!(req.default_fn.is_some());
 }
@@ -262,8 +262,8 @@ fn add_required_populates_field() {
 #[test]
 fn add_required_by_id_populates_field() {
     let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
-    let transform_id = ComponentTypeId::of::<Transform3D>();
-    info.add_required_by_id(transform_id, "Transform3D", None, RemovalPolicy::Warn);
+    let transform_id = ComponentTypeId::of::<TestTransform3D>();
+    info.add_required_by_id(transform_id, "TestTransform3D", None, RemovalPolicy::Warn);
 
     assert_eq!(info.required_components.len(), 1);
     assert_eq!(info.required_components[0].type_id, transform_id);
@@ -274,11 +274,11 @@ fn add_required_by_id_populates_field() {
 #[test]
 fn default_fn_produces_the_default_value() {
     let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
-    info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
+    info.add_required::<TestTransform3D>("TestTransform3D", RemovalPolicy::Prevent);
 
     let default_fn = info.required_components[0].default_fn.as_ref().unwrap();
     let value = default_fn();
-    let val = value.downcast::<Transform3D>().expect("typed default");
+    let val = value.downcast::<TestTransform3D>().expect("typed default");
     assert_eq!(val.x, 0.0);
     assert_eq!(val.y, 0.0);
     assert_eq!(val.z, 0.0);
@@ -287,10 +287,10 @@ fn default_fn_produces_the_default_value() {
 #[test]
 fn required_by_reverse_map() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let transform_id = reg.register::<TestTransform3D>("TestTransform3D", CloneBehavior::Copy);
     let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
 
-    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "TestTransform3D", None, RemovalPolicy::Prevent,));
     reg.rebuild_required_by();
 
     assert_eq!(reg.required_by(transform_id), &[camera_id]);
@@ -300,12 +300,12 @@ fn required_by_reverse_map() {
 #[test]
 fn required_by_multiple_dependents() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let transform_id = reg.register::<TestTransform3D>("TestTransform3D", CloneBehavior::Copy);
     let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
     let light_id = reg.register::<Velocity>("Light", CloneBehavior::Copy);
 
-    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
-    assert!(reg.add_required_by_id(light_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "TestTransform3D", None, RemovalPolicy::Prevent,));
+    assert!(reg.add_required_by_id(light_id, transform_id, "TestTransform3D", None, RemovalPolicy::Prevent,));
     reg.rebuild_required_by();
 
     let dependents = reg.required_by(transform_id);
@@ -323,10 +323,10 @@ fn component_info_starts_with_empty_requirements() {
 #[test]
 fn registry_clone_preserves_requirements() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let transform_id = reg.register::<TestTransform3D>("TestTransform3D", CloneBehavior::Copy);
     let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
 
-    assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Cascade,));
+    assert!(reg.add_required_by_id(camera_id, transform_id, "TestTransform3D", None, RemovalPolicy::Cascade,));
     reg.rebuild_required_by();
 
     let cloned = reg.clone();

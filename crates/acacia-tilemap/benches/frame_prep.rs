@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{Aabb2D, Asset, AssetId, Entity, RectInt};
 use acacia_ecs::World;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, PixelsPerUnit, TextureAtlas};
@@ -58,7 +58,7 @@ impl Fixture {
         let travel = PAN * self.frame as f32;
         let position = view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y);
         self.world
-            .get_component_mut::<GlobalTransform2D>(self.camera)
+            .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera")
             .position = position;
     }
@@ -75,7 +75,7 @@ fn fixture(side: u32, layers: u32) -> Fixture {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(SCREEN);
     world.insert_resource(PixelsPerUnit(1.0));
 
@@ -117,11 +117,11 @@ fn fixture(side: u32, layers: u32) -> Fixture {
         .expect("benchmark tile count matches its dimensions");
         let entity = world.spawn();
         world.add_component(entity, tilemap);
-        world.add_component(entity, GlobalTransform2D::default());
+        world.add_component(entity, WorldTransform2D::default());
     }
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
 
     let mut fixture = Fixture {
         world,

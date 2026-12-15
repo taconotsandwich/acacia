@@ -5,7 +5,7 @@ use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zo
 fn camera_jobs_carry_their_zone_position_and_layers() {
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let position = glam::Vec3::new(3.0, -4.0, 5.0);
     let entity = world.spawn();
     world.add_component(
@@ -17,9 +17,9 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     );
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     let jobs = camera_render_jobs(&world);
@@ -38,7 +38,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     Zones::install(&mut world);
     acacia_render3d::ZoneOverrides::register(&mut world);
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let binding = world
         .resource::<acacia_zone::ZoneOverrideRegistry>()
@@ -71,18 +71,18 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     );
     world.add_component(
         zone,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: glam::Vec3::new(50.0, 0.0, 0.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 
     let anchor = world.spawn();
     world.add_component(
         anchor,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: glam::Vec3::new(50.0, 0.0, 0.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 
@@ -101,9 +101,9 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     );
     world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: cam_pos,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 

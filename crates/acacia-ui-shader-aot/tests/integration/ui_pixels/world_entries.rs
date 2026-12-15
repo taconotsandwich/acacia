@@ -1,6 +1,6 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
@@ -38,7 +38,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                 ..Default::default()
             });
             let text = app.world.spawn();
-            app.world.add_component(text, GlobalTransform2D::identity());
+            app.world.add_component(text, WorldTransform2D::identity());
             app.world.add_component(
                 text,
                 TextRenderer {
@@ -55,7 +55,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                 text
             } else {
                 let entity = app.world.spawn();
-                app.world.add_component(entity, GlobalTransform2D::identity());
+                app.world.add_component(entity, WorldTransform2D::identity());
                 entity
             };
             let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
@@ -200,7 +200,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                 let mut spawn_world_canvas =
                     |doc: &acacia_ui_core::CompiledUiDocument, layer_name: &str, order: i16| {
                         let e = app.world.spawn();
-                        app.world.add_component(e, GlobalTransform2D::identity());
+                        app.world.add_component(e, WorldTransform2D::identity());
                         let sort_layer = layers.lookup_or_warn(layer_name);
                         let state = build_canvas_state_from_doc(
                             doc,

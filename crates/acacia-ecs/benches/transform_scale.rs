@@ -1,7 +1,7 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_core::Entity;
 use acacia_ecs::{
-    Children, GlobalTransform2D, GlobalTransform3D, IncludeInactive, LocalTransform2D, LocalTransform3D, Parent, World,
+    Children, IncludeInactive, Parent, Transform2D, Transform3D, World, WorldTransform2D, WorldTransform3D,
 };
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
@@ -25,7 +25,7 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
     world.register_component::<Children>("Children");
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|_| {
-            world.spawn_bundle((LocalTransform2D {
+            world.spawn_bundle((Transform2D {
                 position: Vec2::new(1.0 + sample_offset, sample_offset),
                 rotation: 0.0,
                 scale: Vec2::ONE,
@@ -33,9 +33,9 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
         })
         .collect();
     link_chain(&mut world, &entities);
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.propagate_transforms_2d();
-    world.query_each_mut::<&mut LocalTransform2D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
+    world.query_each_mut::<&mut Transform2D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
     Fixture2D {
         world,
         leaf: entities[NODE_COUNT - 1],
@@ -48,7 +48,7 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     world.register_component::<Children>("Children");
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|_| {
-            world.spawn_bundle((LocalTransform3D {
+            world.spawn_bundle((Transform3D {
                 position: Vec3::new(1.0 + sample_offset, sample_offset, sample_offset),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -56,9 +56,9 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
         })
         .collect();
     link_chain(&mut world, &entities);
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.propagate_transforms_3d();
-    world.query_each_mut::<&mut LocalTransform3D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
+    world.query_each_mut::<&mut Transform3D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
     Fixture3D {
         world,
         leaf: entities[NODE_COUNT - 1],
@@ -71,10 +71,10 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entities: Vec<_> = (0..NODE_COUNT)
         .map(|index| {
-            world.spawn_bundle((LocalTransform3D {
+            world.spawn_bundle((Transform3D {
                 position: Vec3::new(index as f32, sample_offset, sample_offset),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -84,7 +84,7 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
     world.propagate_transforms_3d();
     for entity in entities.iter().step_by(5) {
         world
-            .get_component_mut::<LocalTransform3D>(*entity)
+            .get_component_mut::<Transform3D>(*entity)
             .expect("root local transform")
             .position
             .y += 1.0;
@@ -102,11 +102,11 @@ fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    let root = world.spawn_bundle((LocalTransform3D::identity(),));
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    let root = world.spawn_bundle((Transform3D::identity(),));
     let bodies: Vec<_> = (0..NODE_COUNT)
         .map(|index| {
-            world.spawn_bundle((LocalTransform3D {
+            world.spawn_bundle((Transform3D {
                 position: Vec3::new(index as f32, sample_offset, sample_offset),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -119,14 +119,14 @@ fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
     world.propagate_transforms_3d();
     for entity in bodies.iter().step_by(5) {
         world
-            .get_component_mut::<LocalTransform3D>(*entity)
+            .get_component_mut::<Transform3D>(*entity)
             .expect("body local transform")
             .position
             .y += 1.0;
     }
     if root_moves {
         world
-            .get_component_mut::<LocalTransform3D>(root)
+            .get_component_mut::<Transform3D>(root)
             .expect("root local transform")
             .position
             .x += 1.0;
@@ -161,7 +161,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 std::hint::black_box(
                     fixture
                         .world
-                        .get_component::<GlobalTransform2D>(fixture.leaf)
+                        .get_component::<WorldTransform2D>(fixture.leaf)
                         .expect("2D leaf global transform")
                         .position,
                 );
@@ -177,7 +177,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 std::hint::black_box(
                     fixture
                         .world
-                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .get_component::<WorldTransform3D>(fixture.leaf)
                         .expect("3D leaf global transform")
                         .position,
                 );
@@ -193,7 +193,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 std::hint::black_box(
                     fixture
                         .world
-                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .get_component::<WorldTransform3D>(fixture.leaf)
                         .expect("3D root global transform")
                         .position,
                 );
@@ -209,7 +209,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 std::hint::black_box(
                     fixture
                         .world
-                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .get_component::<WorldTransform3D>(fixture.leaf)
                         .expect("3D body global transform")
                         .position,
                 );
@@ -225,7 +225,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 std::hint::black_box(
                     fixture
                         .world
-                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .get_component::<WorldTransform3D>(fixture.leaf)
                         .expect("3D body global transform")
                         .position,
                 );

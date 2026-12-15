@@ -1,6 +1,6 @@
 //! Rect and disc map shadows through the shared forward/deferred lighting.
 
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DiscLight, RectLight, ShadowConfig, ShadowFilter};
 use acacia_material::shadow_feature::ShadowDepthPipelineRes;
@@ -44,7 +44,7 @@ fn area_light(app: &mut acacia_app::App, scene: Scene) -> acacia_ecs::Entity {
     }
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-8.0, 0.0, 8.0),
             rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4 + scene.yaw),
             ..Default::default()

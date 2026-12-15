@@ -45,7 +45,7 @@ fn thin_pixels(
     face_view(&mut app, camera, 12.0);
     let mut receivers = 0;
     app.world
-        .query_each_mut::<(&MeshRenderer3D, &mut GlobalTransform3D), Active, ()>(|(_, transform)| {
+        .query_each_mut::<(&MeshRenderer3D, &mut WorldTransform3D), Active, ()>(|(_, transform)| {
             transform.scale.z = 0.02;
             transform.position.z = FACE.z - 0.01;
             receivers += 1;
@@ -187,7 +187,7 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         );
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: FACE + Vec3::new(-8.0, 0.0, 8.0),
                 rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
                 ..Default::default()

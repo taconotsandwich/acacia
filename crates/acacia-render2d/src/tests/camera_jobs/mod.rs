@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
     CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
@@ -21,7 +21,7 @@ const BACKGROUND: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
 fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     acacia_zone::Zones::install(&mut world);
     world.insert_resource(ScreenSize { width: 64, height: 64 });
     world.insert_resource(PixelsPerUnit(1.0));
@@ -33,7 +33,7 @@ fn spawn_camera(world: &mut World, camera: Camera2D, position: Vec2) -> Entity {
     world.add_component(entity, camera);
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             ..Default::default()
         },
@@ -55,7 +55,7 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
     RenderCamera2D {
         entity,
         camera,
-        transform: GlobalTransform2D::default(),
+        transform: WorldTransform2D::default(),
     }
 }
 
@@ -324,7 +324,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let anchor = world.spawn();
     world.add_component(
         anchor,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(25.0, -8.0),
             ..Default::default()
         },
@@ -423,7 +423,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
     for _ in 0..2 {
         let e = world.spawn();
         world.add_component(e, SpriteRenderer::new(sprite_handle.clone()));
-        world.add_component(e, GlobalTransform2D::default());
+        world.add_component(e, WorldTransform2D::default());
     }
 
     let mut table = SpriteGpuTable::new();

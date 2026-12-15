@@ -15,7 +15,7 @@ fn gravity_trace_300_ticks() {
     for tick in 1..=300 {
         app.update();
         if tick % 50 == 0 {
-            let t = app.world.get::<LocalTransform3D>(entity).unwrap();
+            let t = app.world.get::<Transform3D>(entity).unwrap();
             samples.push(t.position.y);
         }
     }
@@ -48,7 +48,7 @@ fn gravity_trace_300_ticks() {
         app2.update();
     }
 
-    let t2 = app2.world.get::<LocalTransform3D>(e2).unwrap();
+    let t2 = app2.world.get::<Transform3D>(e2).unwrap();
     assert!(
         (t2.position.y - final_y).abs() < 1e-3,
         "simulation must be deterministic: run1={final_y}, run2={}",
@@ -186,14 +186,14 @@ fn static_body_acts_as_floor() {
         app.update();
     }
 
-    let floor_t = app.world.get::<LocalTransform3D>(floor).unwrap();
+    let floor_t = app.world.get::<Transform3D>(floor).unwrap();
     assert!(
         (floor_t.position.y - 0.0).abs() < 1e-3,
         "static floor must not move, y={}",
         floor_t.position.y
     );
 
-    let ball_t = app.world.get::<LocalTransform3D>(ball).unwrap();
+    let ball_t = app.world.get::<Transform3D>(ball).unwrap();
     assert!(
         ball_t.position.y >= 0.0,
         "ball should rest above floor, y={}",
@@ -251,7 +251,7 @@ fn multi_body_stability_1000_ticks() {
     }
 
     for e in &dynamic_entities {
-        let t = app.world.get::<LocalTransform3D>(*e).unwrap();
+        let t = app.world.get::<Transform3D>(*e).unwrap();
         assert!(
             t.position.y < 10.0,
             "dynamic body should have moved from y=10, got y={}",
@@ -260,7 +260,7 @@ fn multi_body_stability_1000_ticks() {
     }
 
     for (e, original_pos) in &static_entities {
-        let t = app.world.get::<LocalTransform3D>(*e).unwrap();
+        let t = app.world.get::<Transform3D>(*e).unwrap();
         assert!(
             (t.position.y - original_pos.y).abs() < 1e-3,
             "static body at y={} should not move, got y={}",
@@ -331,7 +331,7 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
     }
 
     fn transform_bits(world: &World, entity: Entity) -> ([u32; 3], [u32; 4], [u32; 3]) {
-        let local = world.get::<LocalTransform3D>(entity).unwrap();
+        let local = world.get::<Transform3D>(entity).unwrap();
         (
             local.position.to_array().map(f32::to_bits),
             local.rotation.to_array().map(f32::to_bits),
@@ -387,7 +387,7 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
     let initial_scale = Vec3::new(1.25, 0.75, 2.0);
     app.world.insert(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: initial_pos,
             rotation: initial_rot,
             scale: initial_scale,
@@ -395,7 +395,7 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
     );
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: initial_pos,
             rotation: initial_rot,
             scale: initial_scale,
@@ -406,7 +406,7 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
         app.update();
     }
 
-    let local = app.world.get::<LocalTransform3D>(entity).unwrap();
+    let local = app.world.get::<Transform3D>(entity).unwrap();
     assert_eq!(
         local.position.to_array().map(f32::to_bits),
         initial_pos.to_array().map(f32::to_bits)

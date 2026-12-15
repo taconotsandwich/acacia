@@ -4,7 +4,7 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::Query;
-use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{Active, Transform2D, WorldTransform2D};
 use hashbrown::HashMap;
 
 use crate::components::{Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
@@ -28,7 +28,7 @@ pub use scheduled::physics_sync_2d;
 pub(crate) type RigidbodySnapshot2D = (
     Entity,
     Rigidbody2D,
-    GlobalTransform2D,
+    WorldTransform2D,
     Option<Collider2D>,
     Option<ColliderProps2D>,
 );
@@ -38,8 +38,8 @@ type ChildColliderSnapshot2D = (
     Collider2D,
     Option<ColliderProps2D>,
     Option<Entity>,
-    LocalTransform2D,
-    GlobalTransform2D,
+    Transform2D,
+    WorldTransform2D,
 );
 
 #[derive(Default)]
@@ -69,7 +69,7 @@ type SyncQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody2D,
-        &'static GlobalTransform2D,
+        &'static WorldTransform2D,
         Option<&'static Collider2D>,
         Option<&'static ColliderProps2D>,
     ),
@@ -86,9 +86,9 @@ type ChildColliderQuery2D<'w> = Query<
         Entity,
         &'static Collider2D,
         Option<&'static ColliderProps2D>,
-        Option<&'static GlobalTransform2D>,
+        Option<&'static WorldTransform2D>,
         Option<&'static Parent>,
-        Option<&'static LocalTransform2D>,
+        Option<&'static Transform2D>,
     ),
     Active,
     Without<Rigidbody2D>,

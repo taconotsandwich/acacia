@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::{Children, GlobalTransform3D, Parent, TransformMotionResets};
+use acacia_ecs::{Children, Parent, TransformMotionResets, WorldTransform3D};
 
 #[test]
 fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
@@ -20,12 +20,12 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         unsafe { runtime.get_function_pointer(&assembly, helper, "ReadTeleportProbe") }.unwrap();
     let handle = create();
     assert_ne!(handle, 0);
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     world.propagate_transforms_3d();
     let tid = managed_script_type_id("ScriptTestAssembly.TeleportProbeScript");
     register_script_type(
@@ -53,14 +53,11 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         "actual C# callback saw refusal and retained cached local x0"
     );
     assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
+        world.get_component::<Transform3D>(entity).unwrap().position.x,
         1.0,
         "ordinary relative write after refusal survives"
     );
-    assert_eq!(
-        world.get_component::<GlobalTransform3D>(entity).unwrap().position.x,
-        0.0
-    );
+    assert_eq!(world.get_component::<WorldTransform3D>(entity).unwrap().position.x, 0.0);
     assert!(world.resource::<TransformMotionResets>().get(entity).is_none());
 
     world.end_transform_motion_frame();
@@ -70,10 +67,7 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         10 | (2u64 << 40),
         "next callback accepted the retry and read its new cached pose"
     );
-    assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
-        11.0
-    );
+    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 11.0);
     world.propagate_transforms_3d();
     world.begin_transform_motion_frame();
     assert_eq!(
@@ -81,7 +75,7 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         10.0
     );
     assert_eq!(
-        world.get_component::<GlobalTransform3D>(entity).unwrap().position.x,
+        world.get_component::<WorldTransform3D>(entity).unwrap().position.x,
         11.0
     );
 }

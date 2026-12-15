@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_tileset_2d;
 use acacia_loader::Handle;
@@ -365,7 +365,7 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
     let map_entity = r.app.world.spawn();
     r.app.world.add_component(
         map_entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::splat(-0.32),
             rotation: 0.0,
             scale: Vec2::ONE,

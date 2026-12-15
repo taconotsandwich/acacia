@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, Time};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_line::{LinePlugin, LineRendererData, TrailRendererData};
 use acacia_render3d::Camera3D;
@@ -38,11 +38,11 @@ impl LineScene {
         app.add_resource(gpu.clone());
         app.add_resource(ShaderVariantCache::new(shaders));
         app.add_plugin(LinePlugin);
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<Camera3D>("Camera3D");
         let camera = app.world.spawn();
         app.world.add_component(camera, Camera3D::default());
-        app.world.add_component(camera, GlobalTransform3D::default());
+        app.world.add_component(camera, WorldTransform3D::default());
         for index in 0..lines {
             let mut line = LineRendererData {
                 start_width: 0.05,
@@ -69,7 +69,7 @@ impl LineScene {
                 app.world.add_component(entity, trail);
                 app.world.add_component(
                     entity,
-                    GlobalTransform3D {
+                    WorldTransform3D {
                         position: start + TRAIL_STEP * (POINTS - 1) as f32,
                         ..Default::default()
                     },
@@ -104,14 +104,14 @@ impl LineScene {
         for &trail in &self.trails {
             self.app
                 .world
-                .get_component_mut::<GlobalTransform3D>(trail)
+                .get_component_mut::<WorldTransform3D>(trail)
                 .unwrap()
                 .position += TRAIL_STEP;
         }
         if camera_moves {
             self.app
                 .world
-                .get_component_mut::<GlobalTransform3D>(self.camera)
+                .get_component_mut::<WorldTransform3D>(self.camera)
                 .unwrap()
                 .position += CAMERA_STEP;
         }

@@ -9,7 +9,7 @@ fn make_lod_world() -> acacia_ecs::World {
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -118,7 +118,7 @@ fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
     );
     world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -144,7 +144,7 @@ fn spawn_visible_lod_entity(
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -303,7 +303,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, -50.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -582,7 +582,7 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
     let mut world = make_lod_world();
     insert_frame_target(&mut world, 1920, 1080);
     let cam = spawn_test_camera(&mut world);
-    world.get_component_mut::<GlobalTransform3D>(cam).unwrap().position = glam::Vec3::new(0.0, 0.0, 10.0);
+    world.get_component_mut::<WorldTransform3D>(cam).unwrap().position = glam::Vec3::new(0.0, 0.0, 10.0);
 
     let mesh = make_unit_mesh_handle_with_thresholds(&[]);
     let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 3);

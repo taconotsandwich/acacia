@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::rendering2d_fixtures::unloaded_sprite_2d;
@@ -72,7 +72,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             rotation: std::f32::consts::FRAC_PI_2,
             scale: Vec2::ONE,

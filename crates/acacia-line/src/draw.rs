@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{
-    Active, GlobalTransform3D, Resource,
+    Active, Resource, WorldTransform3D,
     system::param::{Query, Res, ResMut},
 };
 use acacia_material::SortKey;
@@ -69,9 +69,9 @@ impl LineDrawLists {
 /// Collect the ribbons of lines and trails into frame-local transparent draw
 /// commands, sorted back to front from the main camera.
 pub fn line_renderer_collect_draws(
-    lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), Active>,
+    lines: Query<'_, (Entity, &LineRendererData, Option<&WorldTransform3D>), Active>,
     trails: Query<'_, (Entity, &TrailRendererData), Active>,
-    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {

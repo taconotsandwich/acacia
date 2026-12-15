@@ -1,5 +1,5 @@
 use acacia_core::Aabb2D;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
 use super::ViewportRenderer;
@@ -20,7 +20,7 @@ impl ViewportRenderer {
         &self,
         marks: &mut OverlayMarks,
         view_rect: Aabb2D,
-        transform: &GlobalTransform2D,
+        transform: &WorldTransform2D,
         world_size: [f32; 2],
         color: [u8; 4],
     ) {

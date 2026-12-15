@@ -1,7 +1,7 @@
 use std::any::Any;
 
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
     Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, OverlapHit3D, PhysicsBackend3D,
@@ -43,7 +43,7 @@ impl PhysicsBackend3D for StepGround {
         &mut self,
         _: Entity,
         _: &Rigidbody3D,
-        _: &GlobalTransform3D,
+        _: &WorldTransform3D,
         _: Option<&Collider3D>,
         _: Option<&ColliderProps3D>,
         _: &PhysicsConfig3D,

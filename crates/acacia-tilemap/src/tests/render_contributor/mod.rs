@@ -1,6 +1,6 @@
 use acacia_core::Aabb2D;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform2D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
@@ -16,10 +16,10 @@ fn contributor_has_tilemap_identity() {
     assert_eq!(TILEMAP_DRAW_CONTRIBUTOR.id(), "acacia::tilemap");
 }
 
-fn transform(x: f32) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn transform(x: f32) -> WorldTransform2D {
+    WorldTransform2D {
         position: Vec2::new(x, 0.0),
-        ..GlobalTransform2D::default()
+        ..WorldTransform2D::default()
     }
 }
 
@@ -27,7 +27,7 @@ fn world_with_tilemap() -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize {
         width: 200,
         height: 100,

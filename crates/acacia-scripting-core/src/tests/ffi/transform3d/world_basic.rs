@@ -4,7 +4,7 @@
     #[test]
     fn root_world_position_read_your_writes() {
         let mut world = fresh_world();
-        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        let e = spawn_root(&mut world, Transform3D::identity());
         enter_world(&mut world, |_| {
             enter_deferred();
             begin_script_overlay();
@@ -31,7 +31,7 @@
     #[test]
     fn root_world_rotation_and_forward_read_your_writes() {
         let mut world = fresh_world();
-        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        let e = spawn_root(&mut world, Transform3D::identity());
         enter_world(&mut world, |_| {
             enter_deferred();
             begin_script_overlay();
@@ -86,7 +86,7 @@
         let mut world = fresh_world();
         let e = spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::from_rotation_z(0.5),
                 scale: Vec3::new(2.0, 2.0, 2.0),
@@ -128,7 +128,7 @@
     #[test]
     fn world_read_back_agrees_across_frame_boundary() {
         let mut world = fresh_world();
-        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        let e = spawn_root(&mut world, Transform3D::identity());
         let entity = acacia_core::Entity::from(e);
         let same_frame = enter_world(&mut world, |_| {
             enter_deferred();
@@ -143,11 +143,11 @@
         .expect("no world is bound");
         exit_deferred();
         crate::script_commands::flush_core_commands(&mut world);
-        // Propagation recomputes GlobalTransform3D from the now-live local write.
+        // Propagation recomputes WorldTransform3D from the now-live local write.
         world.propagate_transforms_3d();
 
         let next_frame = world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .unwrap()
             .position;
         assert_vec3_eq(
@@ -168,7 +168,7 @@
         // Parent translated to (10,0,0), rotated +90deg about Y, uniform scale 2.
         let parent_rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let parent = world.spawn();
-        let parent_local = LocalTransform3D {
+        let parent_local = Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: parent_rot,
             scale: Vec3::new(2.0, 2.0, 2.0),
@@ -176,7 +176,7 @@
         world.add_component(parent, parent_local);
         world.add_component(
             parent,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: parent_local.position,
                 rotation: parent_local.rotation,
                 scale: parent_local.scale,
@@ -185,14 +185,14 @@
 
         // Child under that parent, starting at local origin.
         let child = world.spawn();
-        world.add_component(child, LocalTransform3D::identity());
-        world.add_component(child, GlobalTransform3D::identity());
+        world.add_component(child, Transform3D::identity());
+        world.add_component(child, WorldTransform3D::identity());
         world.add_component(child, Parent(parent));
         // Establish the child's start-of-phase global via real propagation.
         world.propagate_transforms_3d();
 
         let child_ffi = FfiEntity::from(child);
-        let parent_global = *world.get_component::<GlobalTransform3D>(parent).unwrap();
+        let parent_global = *world.get_component::<WorldTransform3D>(parent).unwrap();
 
         enter_world(&mut world, |_| {
             enter_deferred();
@@ -228,12 +228,12 @@
     fn world_read_of_child_reflects_same_frame_parent_move() {
         let mut world = fresh_world();
         let parent = world.spawn();
-        world.add_component(parent, LocalTransform3D::identity());
-        world.add_component(parent, GlobalTransform3D::identity());
+        world.add_component(parent, Transform3D::identity());
+        world.add_component(parent, WorldTransform3D::identity());
 
         let child = world.spawn();
-        world.add_component(child, LocalTransform3D::identity());
-        world.add_component(child, GlobalTransform3D::identity());
+        world.add_component(child, Transform3D::identity());
+        world.add_component(child, WorldTransform3D::identity());
         world.set_parent(child, parent);
         world.propagate_transforms_3d();
 
@@ -265,14 +265,14 @@
     }
 
     /// An entity the script did not touch (no overlay entry) reads the live
-    /// GlobalTransform3D unchanged: the read-through must not perturb the
+    /// WorldTransform3D unchanged: the read-through must not perturb the
     /// non-overlaid path.
     #[test]
     fn untouched_entity_reads_live_global_unchanged() {
         let mut world = fresh_world();
         let e = spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

@@ -9,7 +9,7 @@ use acacia_animation3d::{
 };
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
-use acacia_ecs::{FixedTimestep, FrameExecution, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_physics3d::{PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
@@ -42,7 +42,7 @@ fn app(physics_first: bool) -> App {
 fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     app.world.insert(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: transform.translation,
             rotation: transform.rotation,
             scale: transform.scale,
@@ -50,7 +50,7 @@ fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     );
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: transform.translation,
             rotation: transform.rotation,
             scale: transform.scale,

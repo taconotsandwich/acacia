@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_ecs::{Active, WorldTransform2D};
 use acacia_editor_host::viewport_contract::world_space_canvases;
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
@@ -54,7 +54,7 @@ fn place_sprite(
     entity: Entity,
     sprite_renderer: &SpriteRenderer,
 ) -> Option<(SpriteQuad, Arc<TextureAtlas>)> {
-    let transform = *context.world.get_component::<GlobalTransform2D>(entity)?;
+    let transform = *context.world.get_component::<WorldTransform2D>(entity)?;
     let sprite = resolve_pick_sprite(context, entity, sprite_renderer)?;
     let atlas = resolve_world_view_asset(context.world, &sprite.atlas)?;
     // Effective pivot follows the render path: the asset's baked pivot when
@@ -108,7 +108,7 @@ impl WorldViewExtension for SpritePicking {
             }
             let Some(transform) = canvas
                 .placement
-                .and_then(|entity| context.world.get_component::<GlobalTransform2D>(entity))
+                .and_then(|entity| context.world.get_component::<WorldTransform2D>(entity))
             else {
                 continue;
             };

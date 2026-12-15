@@ -11,7 +11,7 @@
 
 use acacia_app::App;
 use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics_core::{ForceMode, PhysicsMaterial};
 use acacia_physics2d::{
@@ -31,21 +31,21 @@ fn new_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(PhysicsPlugin2D);
-    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<Transform2D>("Transform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app
 }
 
-fn local(pos: Vec2) -> LocalTransform2D {
-    LocalTransform2D {
+fn local(pos: Vec2) -> Transform2D {
+    Transform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,
     }
 }
 
-fn global(pos: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn global(pos: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,

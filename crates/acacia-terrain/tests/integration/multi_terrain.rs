@@ -5,7 +5,7 @@
 //! drops without panicking.
 
 use acacia_core::{AssetId, Entity, HeightmapFormat};
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
@@ -23,7 +23,7 @@ fn register_components(world: &mut World) {
     world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }
@@ -177,20 +177,18 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
     assert_eq!(collider_count(a), 4, "A should have 4 colliders");
     assert_eq!(collider_count(b), 4, "B should have 4 colliders");
 
-    // Each tile entity should also have a LocalTransform3D whose
+    // Each tile entity should also have a Transform3D whose
     // position matches `world_origin + (tile_coord * tile_world_size)`.
     // Terrain A is at world (0, 0); tile (1, 0) sits at world
     // (64, 0, 0). Terrain B is at world (1000, 1000); its tile
     // (1, 0) sits at world (1064, 0, 1000).
-    let find_transform_for = |parent: Entity, coord: UVec2| -> Option<LocalTransform3D> {
+    let find_transform_for = |parent: Entity, coord: UVec2| -> Option<Transform3D> {
         world.get_component::<Children>(parent)?.0.iter().find_map(|child| {
             let tile = world.get_component::<TerrainTile>(*child)?;
             if tile.coord != coord {
                 return None;
             }
-            world
-                .get_component::<LocalTransform3D>(*child)
-                .map(|transform| *transform)
+            world.get_component::<Transform3D>(*child).map(|transform| *transform)
         })
     };
     let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");

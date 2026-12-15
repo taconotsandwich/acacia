@@ -1,6 +1,6 @@
 #![cfg(feature = "dimension-3d")]
 use acacia_benchmark_support::ThreadCountingAllocator;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
 use glam::Vec3;
 #[path = "support/performance.rs"]
@@ -12,14 +12,14 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn world() -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 8192).unwrap();
     let entity = entity(&mut world);
     (world, entity)
 }
 fn entity(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     entity
 }
 fn movement(entity: acacia_core::Entity, settings: TweenSettings) -> TweenClip {

@@ -91,7 +91,7 @@ Package: `acacia-cloth`. Zone: runtime.
    self-collision pass allocates nothing until a distance is authored.
 5. The collider rebuild is total each tick: a removed reference or a
    despawned entity drops out on the next tick. An entity without a
-   `GlobalTransform3D` places its shape at identity, and a non-uniform
+   `WorldTransform3D` places its shape at identity, and a non-uniform
    scale grows the radius by the largest axis.
 6. After contact, a particle's velocity along the normal is clamped to
    the collider's own, so a moving collider imparts only its own speed

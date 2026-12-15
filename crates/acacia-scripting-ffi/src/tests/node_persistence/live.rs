@@ -6,7 +6,7 @@ fn save_scripts_from_active_managed_script_store() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
     let script_type_id = ScriptTypeId(0xA11CE);

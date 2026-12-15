@@ -1,5 +1,5 @@
 use acacia_core::{Entity, NodePose3D};
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
+use acacia_ecs::{Transform2D, WorldTransform2D, WorldTransform3D};
 use glam::{Quat, Vec2, Vec3};
 
 use super::ViewportRenderer;
@@ -61,10 +61,10 @@ impl ViewportRenderer {
     pub(super) fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
         self.app
             .world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map(|t| NodePose3D::new(t.position, t.rotation, t.scale))
             .or_else(|| {
-                self.app.world.get_component::<GlobalTransform2D>(entity).map(|t| {
+                self.app.world.get_component::<WorldTransform2D>(entity).map(|t| {
                     NodePose3D::new(
                         Vec3::new(t.position.x, t.position.y, 0.0),
                         Quat::from_rotation_z(t.rotation),
@@ -73,7 +73,7 @@ impl ViewportRenderer {
                 })
             })
             .or_else(|| {
-                self.app.world.get_component::<LocalTransform2D>(entity).map(|t| {
+                self.app.world.get_component::<Transform2D>(entity).map(|t| {
                     NodePose3D::new(
                         Vec3::new(t.position.x, t.position.y, 0.0),
                         Quat::from_rotation_z(t.rotation),
@@ -146,18 +146,18 @@ impl ViewportRenderer {
     /// `extents` in `entity`'s space.
     fn world_box(&self, entity: Entity, center: Vec3, extents: Vec3) -> Option<(Vec3, f32)> {
         let world = &self.app.world;
-        if let Some(transform) = world.get_component::<GlobalTransform3D>(entity) {
+        if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
             return Some((
                 transform.position + transform.rotation * (center * transform.scale),
                 (extents * transform.scale.abs()).length(),
             ));
         }
         let (position, rotation, scale) = world
-            .get_component::<GlobalTransform2D>(entity)
+            .get_component::<WorldTransform2D>(entity)
             .map(|t| (t.position, t.rotation, t.scale))
             .or_else(|| {
                 world
-                    .get_component::<LocalTransform2D>(entity)
+                    .get_component::<Transform2D>(entity)
                     .map(|t| (t.position, t.rotation, t.scale))
             })?;
         let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
@@ -178,7 +178,7 @@ impl ViewportRenderer {
         let transform = self
             .app
             .world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)?;
         let center = transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
         let radius = ((max - min) * 0.5 * transform.scale.abs()).length().max(0.5);

@@ -55,7 +55,7 @@ Package: `acacia-water`. Zone: runtime.
 ## Flow
 
 1. `update_water_surfaces` (`FixedUpdate`, `WATER_SURFACES_SET`) places
-   every active `WaterSurface` at its `GlobalTransform3D` and advances
+   every active `WaterSurface` at its `WorldTransform3D` and advances
    its waves to the start of the step.
 2. With `physics-3d`, `float_bodies` runs after the water moves and the
    3D physics sync, before the physics step, and adds each column's mean

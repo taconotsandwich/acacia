@@ -51,11 +51,11 @@ fn decal_shader_preprocesses_successfully() {
 #[test]
 fn collect_decal_render_items_sorts_by_priority_then_entity() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     let low = world.spawn();
-    world.add_component(low, GlobalTransform3D::identity());
+    world.add_component(low, WorldTransform3D::identity());
     world.add_component(
         low,
         Decal {
@@ -67,7 +67,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     );
 
     let high = world.spawn();
-    world.add_component(high, GlobalTransform3D::identity());
+    world.add_component(high, WorldTransform3D::identity());
     world.add_component(
         high,
         Decal {
@@ -79,7 +79,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     );
 
     let also_high = world.spawn();
-    world.add_component(also_high, GlobalTransform3D::identity());
+    world.add_component(also_high, WorldTransform3D::identity());
     world.add_component(
         also_high,
         Decal {
@@ -105,11 +105,11 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
 #[test]
 fn collect_decal_render_items_skips_empty_channels() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     let entity = world.spawn();
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     world.add_component(
         entity,
         Decal {
@@ -126,11 +126,11 @@ fn collect_decal_render_items_skips_empty_channels() {
 #[test]
 fn collect_decal_render_items_skips_disabled_decals() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     let entity = world.spawn();
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     world.add_component(
         entity,
         Decal {
@@ -149,12 +149,12 @@ fn collect_decal_render_items_skips_disabled_decals() {
 #[test]
 fn collect_decal_render_items_filters_layer_mask() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<Decal>("Decal");
 
     let rejected = world.spawn();
-    world.add_component(rejected, GlobalTransform3D::identity());
+    world.add_component(rejected, WorldTransform3D::identity());
     world.add_component(rejected, RenderLayers(0b0010));
     world.add_component(
         rejected,
@@ -167,7 +167,7 @@ fn collect_decal_render_items_filters_layer_mask() {
     );
 
     let accepted = world.spawn();
-    world.add_component(accepted, GlobalTransform3D::identity());
+    world.add_component(accepted, WorldTransform3D::identity());
     world.add_component(accepted, RenderLayers(0b0100));
     world.add_component(
         accepted,

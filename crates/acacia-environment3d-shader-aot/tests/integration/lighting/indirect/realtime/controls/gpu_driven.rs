@@ -94,7 +94,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
                 casts_shadows: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(-0.75, 0.0, 0.25),
                 scale: Vec3::new(1.0, 3.0, 0.125),
                 ..Default::default()
@@ -115,7 +115,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
                 casts_shadows: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.75, 0.0, 0.5),
                 scale: Vec3::new(0.5, 0.5, 0.125),
                 ..Default::default()

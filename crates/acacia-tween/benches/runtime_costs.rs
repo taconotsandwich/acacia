@@ -1,5 +1,5 @@
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, criterion_parameterized_cases};
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenPlugin, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime,
@@ -11,7 +11,7 @@ use std::hint::black_box;
 
 fn fixture(capacity: u32, live: u32, offset: f32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(
         &mut world,
         acacia_tween::TweenCapacity {
@@ -22,7 +22,7 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
     .unwrap();
     for _ in 0..live {
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         TweenClip::from_to(
             TweenTarget::local_position_3d(entity).unwrap(),
             Vec3::splat(offset),
@@ -86,10 +86,10 @@ fn suite(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "tween.component-write.position", |b| {
         let mut world = fixture(1, 0, offset);
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         b.iter(|| {
             world
-                .get_component_mut::<LocalTransform3D>(black_box(entity))
+                .get_component_mut::<Transform3D>(black_box(entity))
                 .unwrap()
                 .position = black_box(Vec3::splat(offset));
         });

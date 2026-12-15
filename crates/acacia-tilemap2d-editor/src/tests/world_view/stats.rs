@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::{Aabb2D, AssetId, RectInt};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, TextureAtlas};
 use acacia_tilemap::{TileCell, prepare_tilemap};
@@ -27,12 +27,12 @@ fn tilemap(cells: &[IVec2]) -> Tilemap2D {
 fn collect_counts_the_occupied_cells_of_each_prepared_range() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.insert_resource(TileOutputCounters::default());
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
 
     // Two of the four occupied cells lie in the 2x2 range the viewport sees.
     let map = tilemap(&[IVec2::new(0, 0), IVec2::new(1, 1), IVec2::new(2, 0), IVec2::new(3, 3)]);

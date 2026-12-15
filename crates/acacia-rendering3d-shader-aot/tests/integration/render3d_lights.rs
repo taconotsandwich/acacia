@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{
     CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     RenderPassColorAttachment, RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
@@ -88,7 +88,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     );
     app.world.add_component(
         first,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-40.0, 2.0, 10.0),
             ..Default::default()
         },
@@ -111,7 +111,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     );
     app.world.add_component(
         second,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(70.0, 10.0, 20.0),
             ..Default::default()
         },
@@ -155,7 +155,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
             uploaded.split_depths[last]
         );
         let camera = app.world.get_component::<Camera3D>(*entity).unwrap();
-        let transform = app.world.get_component::<GlobalTransform3D>(*entity).unwrap();
+        let transform = app.world.get_component::<WorldTransform3D>(*entity).unwrap();
         let inverse = (camera.projection_matrix() * camera.view_matrix(&transform)).inverse();
         let light = glam::Mat4::from_cols_array_2d(&uploaded.light_vp[last]);
         for x in [-1.0, 1.0] {
@@ -235,7 +235,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
         width: SIZE,
         height: SIZE,
     });
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
 
@@ -243,7 +243,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.world.add_component(camera, Camera3D::default());
     app.world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 2.0, 10.0),
             ..Default::default()
         },
@@ -262,7 +262,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     );
     app.world.add_component(
         sun,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
             ..Default::default()
         },
@@ -282,7 +282,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     );
     app.world.add_component(
         lamp,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 3.0, 0.0),
             ..Default::default()
         },
@@ -411,7 +411,7 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
             ..Default::default()
         },
     );
-    app.world.add_component(spot, GlobalTransform3D::identity());
+    app.world.add_component(spot, WorldTransform3D::identity());
 
     let lights = uploaded_lights(&mut app, &gpu);
     assert_eq!(lights.len(), 3);

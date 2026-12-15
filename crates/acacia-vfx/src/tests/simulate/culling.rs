@@ -48,7 +48,7 @@ fn time_with_delta(delta_secs: f32) -> Time {
 fn world_fixture(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
     world.register_component::<TestCpuSystem>("TestCpuSystem");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_event::<TestDeathEvent>();
     world.register_event::<TestCollisionEvent>();
     world.register_event::<crate::test_support::events::TestFinishedEvent>();
@@ -59,10 +59,10 @@ fn world_fixture(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world
 }
 
-fn fixture_transform(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn fixture_transform(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     }
 }
 

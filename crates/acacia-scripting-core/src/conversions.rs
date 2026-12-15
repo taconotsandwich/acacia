@@ -73,8 +73,8 @@ impl From<FfiQuat> for Quat {
 // --- Transform ---
 
 #[cfg(feature = "dimension-3d")]
-impl From<acacia_ecs::transform3d::LocalTransform3D> for FfiTransform3D {
-    fn from(t: acacia_ecs::transform3d::LocalTransform3D) -> Self {
+impl From<acacia_ecs::transform3d::Transform3D> for FfiTransform3D {
+    fn from(t: acacia_ecs::transform3d::Transform3D) -> Self {
         FfiTransform3D {
             position: t.position.into(),
             rotation: t.rotation.into(),
@@ -84,9 +84,9 @@ impl From<acacia_ecs::transform3d::LocalTransform3D> for FfiTransform3D {
 }
 
 #[cfg(feature = "dimension-3d")]
-impl From<FfiTransform3D> for acacia_ecs::transform3d::LocalTransform3D {
+impl From<FfiTransform3D> for acacia_ecs::transform3d::Transform3D {
     fn from(t: FfiTransform3D) -> Self {
-        acacia_ecs::transform3d::LocalTransform3D {
+        acacia_ecs::transform3d::Transform3D {
             position: t.position.into(),
             rotation: t.rotation.into(),
             scale: t.scale.into(),

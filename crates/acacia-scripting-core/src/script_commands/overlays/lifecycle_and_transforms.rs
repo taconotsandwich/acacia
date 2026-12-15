@@ -87,7 +87,7 @@ pub fn overlay_get(entity: Entity) -> Option<PendingTransform3D> {
 /// transform overlay (translation/rotation/scale) and the parent overlay
 /// (pending reparents change the chain shape). When both are empty the walk
 /// cannot find any dirty ancestor, so the getters can skip it entirely and
-/// return the live `GlobalTransform3D`. This is the cheap guard for the
+/// return the live `WorldTransform3D`. This is the cheap guard for the
 /// hot, no-writes-anywhere frame.
 #[cfg(feature = "dimension-3d")]
 pub fn transform_or_parent_overlay_is_empty() -> bool {
@@ -136,11 +136,11 @@ pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
 /// (pending reparents change the chain shape; 2D hierarchy uses the same
 /// `Parent`/`Children` components as 3D). When both are empty the walk cannot
 /// find any dirty ancestor, so the getters can skip it and return the live
-/// `GlobalTransform2D`. This is the cheap guard for the hot, no-2D-writes frame.
+/// `WorldTransform2D`. This is the cheap guard for the hot, no-2D-writes frame.
 ///
 /// A pending *3D* transform overlay cannot affect a 2D descendant's
-/// `GlobalTransform2D` — 2D propagation only composes `LocalTransform2D` chains
-/// through `GlobalTransform2D` and never reads `GlobalTransform3D`, and an
+/// `WorldTransform2D` — 2D propagation only composes `Transform2D` chains
+/// through `WorldTransform2D` and never reads `WorldTransform3D`, and an
 /// entity's archetype is either 2D or 3D, never both — so this guard
 /// deliberately ignores the 3D transform overlay.
 #[cfg(feature = "dimension-2d")]

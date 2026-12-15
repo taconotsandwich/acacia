@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_light2d::{PointLight2D, ShadowCaster2D};
@@ -30,7 +30,7 @@ fn sprite_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     (app, target)
 }
 
@@ -48,7 +48,7 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
     );
     app.world.add_component(
         light,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(x, 0.0),
             ..Default::default()
         },
@@ -71,7 +71,7 @@ fn spawn_wall(app: &mut App) {
             ],
         },
     );
-    app.world.add_component(wall, GlobalTransform2D::default());
+    app.world.add_component(wall, WorldTransform2D::default());
 }
 
 /// The writes of the still frames of a [`sprite_app`], with a light and a
@@ -125,10 +125,7 @@ fn a_moving_light_lights_and_shadows_where_each_frame_puts_it() {
     // light is on is lit, and the wall shadows the other.
     for frame in 0..FRAMES {
         let (x, lit, shadowed) = if frame % 2 == 0 { (-8.0, 24, 40) } else { (8.0, 40, 24) };
-        app.world
-            .get_component_mut::<GlobalTransform2D>(light)
-            .unwrap()
-            .position = Vec2::new(x, 0.0);
+        app.world.get_component_mut::<WorldTransform2D>(light).unwrap().position = Vec2::new(x, 0.0);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, lit), pixel(&pixels, shadowed));
         assert!(

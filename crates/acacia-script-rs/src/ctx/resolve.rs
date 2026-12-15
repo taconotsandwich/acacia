@@ -17,7 +17,7 @@
 //! The lookup is a single scan of the host's component registry for the entry
 //! whose `name` equals `T::name()`. That covers **engine** components (whose
 //! `#[derive(Component)]` name is the bare type ident, e.g. `"Parent"`,
-//! `"LocalTransform3D"`) and **Rust script structs** identically: a script
+//! `"Transform3D"`) and **Rust script structs** identically: a script
 //! struct also `impl`s [`Component`] (emitted by `#[script]`) with the same
 //! name the host registered its dynamic column under (`<crate>::<Ident>`). The
 //! two name spaces never collide, so one scan serves both.

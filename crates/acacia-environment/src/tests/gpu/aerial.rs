@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::CameraUniforms;
@@ -27,7 +27,7 @@ fn camera(app: &mut App, gpu: &GpuDevice, altitude: f32, ortho: bool) -> (Mat4, 
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             ..Default::default()
         },

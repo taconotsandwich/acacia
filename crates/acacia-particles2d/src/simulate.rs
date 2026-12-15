@@ -1,6 +1,6 @@
 use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, Query, Res, ResMut};
+use acacia_ecs::{Active, IncludeInactive, Query, Res, ResMut, WorldTransform2D};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics-2d")]
 use acacia_physics2d::{PhysicsWorlds2D, WorldId2D};
@@ -25,14 +25,14 @@ type Emitters2d<'w, C> = Query<
     (
         Entity,
         &'static mut C,
-        Option<&'static GlobalTransform2D>,
+        Option<&'static WorldTransform2D>,
         Option<&'static acacia_ecs::RenderLayers>,
     ),
     IncludeInactive,
 >;
 
 type Camera2dInputs<'w> = (
-    Query<'w, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    Query<'w, (Entity, &'static Camera2D, &'static WorldTransform2D), Active>,
     Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
     Option<Res<'w, ScreenSize>>,
     Option<Res<'w, PixelsPerUnit>>,
@@ -47,7 +47,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// `Update`-phase system: simulate every 2D particle system of type `C` (a
 /// GPU one records its frame plan).
 ///
-/// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
+/// The 2D analogue of [`particle_simulate_3d`], reading `&WorldTransform2D`
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
 ///

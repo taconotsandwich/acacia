@@ -1,6 +1,6 @@
 use acacia_app::{App, Time};
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
@@ -54,9 +54,9 @@ pub(crate) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
 pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     let up = if direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };

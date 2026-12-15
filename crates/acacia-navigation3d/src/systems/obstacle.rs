@@ -4,13 +4,13 @@ use crate::obstacle::{ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolum
 use crate::{Avoidance3D, NavigationObstacleObservations};
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_ecs::{Active, WorldTransform3D};
 use acacia_navigation::rvo::RvoSimulation;
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle3D;
 
-pub type ObstacleQuery3D<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static GlobalTransform3D), Active>;
+pub type ObstacleQuery3D<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static WorldTransform3D), Active>;
 
 /// Owned 3D obstacle observation passed to the shared carving coordinator.
 pub struct ObservedObstacle3D {

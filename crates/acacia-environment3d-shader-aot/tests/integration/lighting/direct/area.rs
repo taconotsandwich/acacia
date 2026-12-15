@@ -214,7 +214,7 @@ fn area_superposition_materials() -> [(&'static str, acacia_material::PbrMateria
 
 #[test]
 fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_light3d::PointLight3D;
     use acacia_render::FrameTarget;
     use glam::Vec3;
@@ -233,7 +233,7 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
                 casts_shadows: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.1, 0.4, 1.2),
                 ..Default::default()
             },

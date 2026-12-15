@@ -297,7 +297,7 @@ fn failed_forced_completion_restores_infinite_settings_and_marker_cursor() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::TweenTarget;
     let mut world = World::new();
     TweenPlugin::initialize(
@@ -308,9 +308,9 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
         },
     )
     .unwrap();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     let handle = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
         glam::Vec3::X * 10.,
@@ -337,7 +337,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
         Err(TweenError::CapacityExceeded)
     );
     assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().position,
+        world.get_component::<Transform3D>(entity).unwrap().position,
         glam::Vec3::ZERO
     );
     assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, 0.);
@@ -345,7 +345,7 @@ fn overflow_does_not_write_unrelated_components_or_claim_their_targets() {
     TweenPlugin::drain_callbacks(&mut world);
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
     assert_eq!(
-        world.get_component::<LocalTransform3D>(entity).unwrap().position,
+        world.get_component::<Transform3D>(entity).unwrap().position,
         glam::Vec3::X * 10.
     );
 }

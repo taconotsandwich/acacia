@@ -6,8 +6,8 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{
-    Active, Added, ChangeReader, Component, ComponentTypeId, Deactivated, GlobalTransform3D, IncludeInactive,
-    RenderLayers, Resource, TransformMotionResets, World,
+    Active, Added, ChangeReader, Component, ComponentTypeId, Deactivated, IncludeInactive, RenderLayers, Resource,
+    TransformMotionResets, World, WorldTransform3D,
 };
 use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice};
 use glam::{Mat4, Vec2, Vec3};
@@ -34,7 +34,7 @@ impl Resource for InstanceTableRemovals {}
 /// The components a record is built from.
 fn tracked_components() -> [ComponentTypeId; 8] {
     [
-        ComponentTypeId::of::<GlobalTransform3D>(),
+        ComponentTypeId::of::<WorldTransform3D>(),
         ComponentTypeId::of::<MeshFilter3D>(),
         ComponentTypeId::of::<MeshRenderer3D>(),
         ComponentTypeId::of::<SkinnedMeshRenderer3D>(),
@@ -172,7 +172,7 @@ pub(crate) fn layer_mask(world: &World, entity: Entity) -> u32 {
 fn entity_bounding_sphere(
     world: &World,
     entity: Entity,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     lod_level: u8,
     billboard_size: Option<Vec2>,
 ) -> (Vec3, f32) {
@@ -205,7 +205,7 @@ fn entity_bounding_sphere(
 /// nothing, so it holds no slot.
 fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     let transform = world
-        .query_one::<&GlobalTransform3D, Active, ()>(entity)
+        .query_one::<&WorldTransform3D, Active, ()>(entity)
         .map(|row| *row.get());
     let billboard = world.query_one::<&BillboardRenderer, Active, ()>(entity).map(|row| {
         let renderer = row.get();

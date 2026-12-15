@@ -410,36 +410,36 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     let parent = app.world.spawn();
     app.world.insert(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
-            ..LocalTransform3D::default()
+            ..Transform3D::default()
         },
     );
-    app.world.insert(parent, GlobalTransform3D::identity());
+    app.world.insert(parent, WorldTransform3D::identity());
 
     let child = app.world.spawn();
     app.world.insert(child, Parent(parent));
     app.world.insert(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(4.0, 0.0, 0.0),
-            ..LocalTransform3D::default()
+            ..Transform3D::default()
         },
     );
-    app.world.insert(child, GlobalTransform3D::identity());
+    app.world.insert(child, WorldTransform3D::identity());
 
     let cycle_a = app.world.spawn();
     let cycle_b = app.world.spawn();
     app.world.insert(cycle_a, Parent(cycle_b));
-    app.world.insert(cycle_a, LocalTransform3D::default());
-    app.world.insert(cycle_a, GlobalTransform3D::identity());
+    app.world.insert(cycle_a, Transform3D::default());
+    app.world.insert(cycle_a, WorldTransform3D::identity());
     app.world.insert(cycle_b, Parent(cycle_a));
-    app.world.insert(cycle_b, LocalTransform3D::default());
-    app.world.insert(cycle_b, GlobalTransform3D::identity());
+    app.world.insert(cycle_b, Transform3D::default());
+    app.world.insert(cycle_b, WorldTransform3D::identity());
 
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
 
-    let child_global = app.world.get::<GlobalTransform3D>(child).unwrap();
+    let child_global = app.world.get::<WorldTransform3D>(child).unwrap();
     close(child_global.position.x, 5.0);
     close(child_global.position.y, 2.0);
     close(child_global.position.z, 3.0);

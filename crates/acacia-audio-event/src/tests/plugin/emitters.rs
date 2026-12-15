@@ -1,6 +1,6 @@
 use acacia_audio_device::AudioState;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use glam::Quat;
@@ -31,12 +31,12 @@ fn settings() -> AudioSourceSettings {
 }
 
 fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let settings = settings();
     let entity = spawn(app, AudioSource3D { settings });
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation,
             ..Default::default()
@@ -100,18 +100,18 @@ fn a_component_moves_the_voice_with_its_entity() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
-    use acacia_ecs::GlobalTransform2D;
+    use acacia_ecs::WorldTransform2D;
 
     use acacia_audio_mixer::components::AudioSource2D;
 
     let mut app = offline_app();
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     set_listener(&app, Vec3::new(5.0, 2.0, 0.0));
     let settings = settings();
     let entity = spawn(&mut app, AudioSource2D { settings });
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: glam::Vec2::new(5.0, 0.0),
             rotation: std::f32::consts::FRAC_PI_2,
             ..Default::default()

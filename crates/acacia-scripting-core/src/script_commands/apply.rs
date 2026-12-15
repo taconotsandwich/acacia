@@ -194,12 +194,11 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetTransform { entity, transform } => {
                 if world.is_alive(entity) {
-                    let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();
+                    let lt: acacia_ecs::transform3d::Transform3D = transform.into();
                     // Mutate in place when the component already exists so the
                     // structural epoch remains stable. Mutable access is recorded
                     // in the ECS change journal for transform propagation.
-                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    {
+                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity) {
                         *existing = lt;
                     } else if acacia_script_fields::node_guard::transform_insert_allowed(
                         world,
@@ -247,7 +246,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetPosition { entity, position } => {
                 if world.is_alive(entity)
-                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity)
                 {
                     lt.position = glam::Vec3::new(position[0], position[1], position[2]);
                 }
@@ -255,13 +254,12 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetTransform2D { entity, transform } => {
                 if world.is_alive(entity) {
-                    let lt = acacia_ecs::transform2d::LocalTransform2D {
+                    let lt = acacia_ecs::transform2d::Transform2D {
                         position: Vec2::new(transform.position.x, transform.position.y),
                         rotation: transform.rotation,
                         scale: Vec2::new(transform.scale.x, transform.scale.y),
                     };
-                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
+                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity) {
                         *existing = lt;
                     } else if acacia_script_fields::node_guard::transform_insert_allowed(
                         world,
@@ -278,7 +276,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetPosition2D { entity, position } => {
                 if world.is_alive(entity)
-                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                 {
                     lt.position = Vec2::new(position[0], position[1]);
                 }
@@ -286,7 +284,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetRotation2D { entity, rotation } => {
                 if world.is_alive(entity)
-                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                 {
                     lt.rotation = rotation;
                 }

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D, Parent};
+use acacia_ecs::{Parent, Transform3D, WorldTransform3D};
 use acacia_editor::state::EditorState;
 use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
@@ -77,8 +77,8 @@ impl WorldViewGuidePainter for Recording {
     fn shows(&self, _: acacia_editor_protocol::viewport::GizmoKind) -> bool {
         true
     }
-    fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::GlobalTransform2D, _: Vec2, _: [u8; 4]) {}
-    fn rectangle_3d(&mut self, _: &GlobalTransform3D, _: Vec2, _: glam::Mat4, _: [u8; 4]) {}
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::WorldTransform2D, _: Vec2, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: glam::Mat4, _: [u8; 4]) {}
     fn segment_3d(&mut self, _: Vec3, _: Vec3, _: glam::Mat4, _: [u8; 4]) {}
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
@@ -108,17 +108,17 @@ struct Scene {
     palette: ViewportPalette,
 }
 
-fn node(world: &mut World, local: LocalTransform3D) -> Entity {
+fn node(world: &mut World, local: Transform3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, local);
-    world.add_component(entity, GlobalTransform3D::default());
+    world.add_component(entity, WorldTransform3D::default());
     entity
 }
 
 fn world() -> World {
     let mut app = App::new();
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<Parent>("Parent");
     app.world
 }
@@ -160,8 +160,8 @@ impl Scene {
     /// track `T1` along x to 10 and `b` under `T2` along y to 5.
     fn two_tracks() -> Self {
         let mut world = world();
-        let a = node(&mut world, LocalTransform3D::default());
-        let b = node(&mut world, LocalTransform3D::default());
+        let a = node(&mut world, Transform3D::default());
+        let b = node(&mut world, Transform3D::default());
         let clip = TweenClip::sequence()
             .join(move_to("a", A_END))
             .unwrap()
@@ -455,7 +455,7 @@ fn nothing_draws_without_a_sampled_tween_or_off_the_editor_surface() {
 #[test]
 fn a_clip_that_cannot_play_in_the_world_draws_nothing() {
     let mut world = world();
-    let a = node(&mut world, LocalTransform3D::default());
+    let a = node(&mut world, Transform3D::default());
     let view = view(
         &move_to("a", A_END),
         vec![binding("a", "missing")],
@@ -566,13 +566,13 @@ fn a_local_key_is_placed_and_edited_in_its_parents_frame() {
     let mut world = world();
     let parent = node(
         &mut world,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             scale: Vec3::splat(2.0),
             ..Default::default()
         },
     );
-    let child = node(&mut world, LocalTransform3D::default());
+    let child = node(&mut world, Transform3D::default());
     world.add_component(child, Parent(parent));
     world.propagate_transforms_3d();
     let view = view(

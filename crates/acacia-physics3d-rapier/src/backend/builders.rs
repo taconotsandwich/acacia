@@ -1,5 +1,5 @@
 use acacia_core::BodyType;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
 use acacia_physics3d::{
@@ -72,7 +72,7 @@ pub(super) fn body_matches(body: &RigidBody, rb: &Rigidbody3D, pose: &Pose) -> b
         && body.is_ccd_enabled() == rb.ccd_enabled
 }
 
-pub fn build_rapier_body(rb: &Rigidbody3D, transform: &GlobalTransform3D, config: &PhysicsConfig3D) -> RigidBody {
+pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config: &PhysicsConfig3D) -> RigidBody {
     let builder = match rb.body_type {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),

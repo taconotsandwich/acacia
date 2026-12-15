@@ -1,19 +1,19 @@
 use super::*;
 
 type ProjectedLightQueries<'w> = (
-    Query<'w, (Entity, &'static SpotLight3D, &'static GlobalTransform3D), Active>,
-    Query<'w, (Entity, &'static RectLight, &'static GlobalTransform3D), Active>,
-    Query<'w, (Entity, &'static DiscLight, &'static GlobalTransform3D), Active>,
+    Query<'w, (Entity, &'static SpotLight3D, &'static WorldTransform3D), Active>,
+    Query<'w, (Entity, &'static RectLight, &'static WorldTransform3D), Active>,
+    Query<'w, (Entity, &'static DiscLight, &'static WorldTransform3D), Active>,
 );
 
 /// Allocate frame-owned shadow slots and prepare local-light projections.
 /// Directional cascades are fitted and uploaded by the output preparer.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_shadows(
-    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
-    directional_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
+    directional_lights: Query<'_, (Entity, &DirectionalLight3D, &WorldTransform3D), Active>,
+    point_lights: Query<'_, (Entity, &PointLight3D, &WorldTransform3D), Active>,
     projected_lights: ProjectedLightQueries<'_>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,

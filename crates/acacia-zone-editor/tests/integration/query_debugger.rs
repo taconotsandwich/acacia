@@ -2,7 +2,7 @@
 //! parity, anchor resolution, and `SessionFallback` evaluation from authored `EditorState`.
 
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Name, World};
+use acacia_ecs::{Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
@@ -65,8 +65,8 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     let mut world = World::new();
     world.insert_resource(acacia_loader::AssetServer::new());
     world.register_component::<Name>("Name");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(registry);
     Zones::install(&mut world);
 
@@ -102,7 +102,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     // Global 3D zone (priority 0, layers all).
     let global_ent = world.spawn();
     world.add_component(global_ent, Name("GlobalWeather".to_string()));
-    world.add_component(global_ent, GlobalTransform3D::identity());
+    world.add_component(global_ent, WorldTransform3D::identity());
     world.add_component(
         global_ent,
         Zone3D {
@@ -120,7 +120,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(local_ent, Name("LocalMist".to_string()));
     world.add_component(
         local_ent,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -219,7 +219,7 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     // Verify 2D snapshot works cleanly as well.
     let z2 = world.spawn();
     world.add_component(z2, Name("Area2D".to_string()));
-    world.add_component(z2, GlobalTransform2D::identity());
+    world.add_component(z2, WorldTransform2D::identity());
     world.add_component(
         z2,
         Zone2D {
@@ -378,7 +378,7 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
 
     let mut world = World::new();
     world.register_component::<Name>("Name");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DummyZone2D>("Zone2D");
     world.register_component::<AnchorComp>("CameraAnchor");
     let mut node_registry = NodeComponentRegistry::new();
@@ -394,7 +394,7 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
     world.add_component(cam, Name("MainCam".to_string()));
     world.add_component(
         cam,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

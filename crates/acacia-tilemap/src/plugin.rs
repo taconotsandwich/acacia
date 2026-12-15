@@ -10,7 +10,7 @@ use acacia_ecs::Phase;
 #[cfg(feature = "physics-2d")]
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "physics-2d")]
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-2d")]
@@ -52,8 +52,8 @@ impl Plugin for TilemapPlugin {
                 .register_component::<TilemapColliderChild>("TilemapColliderChild");
             app.world.register_component::<Rigidbody2D>("Rigidbody2D");
             app.world.register_component::<Collider2D>("Collider2D");
-            app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-            app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+            app.world.register_component::<Transform2D>("Transform2D");
+            app.world.register_component::<WorldTransform2D>("WorldTransform2D");
             app.world.register_component::<Parent>("Parent");
             app.world.register_component::<Children>("Children");
         }

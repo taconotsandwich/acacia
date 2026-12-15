@@ -1,7 +1,7 @@
 use std::{hint::black_box, time::Duration};
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec2, Vec3};
 
@@ -220,7 +220,7 @@ pub fn crowded_world() -> World {
         world.add_component(entity, zone);
         world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -252,9 +252,9 @@ pub fn crowded_world_2d() -> World {
         world.add_component(entity, zone);
         world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(offset * 3.0, -offset),
-                ..GlobalTransform2D::identity()
+                ..WorldTransform2D::identity()
             },
         );
     }
@@ -287,7 +287,7 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -324,9 +324,9 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(offset * 3.0, -offset),
-                ..GlobalTransform2D::identity()
+                ..WorldTransform2D::identity()
             },
         );
     }
@@ -394,7 +394,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -441,7 +441,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -503,9 +503,9 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
-                ..GlobalTransform2D::identity()
+                ..WorldTransform2D::identity()
             },
         );
     }
@@ -544,9 +544,9 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
-                ..GlobalTransform2D::identity()
+                ..WorldTransform2D::identity()
             },
         );
     }
@@ -589,7 +589,7 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5, 0.0),
                 rotation: Quat::from_rotation_y(offset * 0.5),
                 scale: Vec3::ONE,
@@ -631,7 +631,7 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5),
                 rotation: offset * 0.25,
                 scale: Vec2::ONE,
@@ -739,7 +739,7 @@ impl DirtyZoneRig3D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        self.world.get_component_mut::<GlobalTransform3D>(e).unwrap().position.x += 0.05 * self.sign;
+        self.world.get_component_mut::<WorldTransform3D>(e).unwrap().position.x += 0.05 * self.sign;
     }
 }
 
@@ -776,7 +776,7 @@ impl DirtyZoneRig2D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        self.world.get_component_mut::<GlobalTransform2D>(e).unwrap().position.x += 0.05 * self.sign;
+        self.world.get_component_mut::<WorldTransform2D>(e).unwrap().position.x += 0.05 * self.sign;
     }
 }
 

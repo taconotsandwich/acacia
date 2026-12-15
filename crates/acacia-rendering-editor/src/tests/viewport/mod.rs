@@ -1,9 +1,9 @@
 use super::*;
 use acacia_core::AssetId;
 #[cfg(feature = "rendering2d-test-support")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "rendering3d-test-support")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_test_support::world_view::{at, node_3d};
 #[cfg(any(test, feature = "rendering2d-test-support"))]
 use acacia_editor_test_support::world_view::{node_2d, test_world};
@@ -104,7 +104,7 @@ fn point_light_range_handle(
     entity: Entity,
 ) -> Option<acacia_editor_host::world_view::light_handles::LightHandle> {
     use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
-    let position = world.get_component::<GlobalTransform3D>(entity)?.position;
+    let position = world.get_component::<WorldTransform3D>(entity)?.position;
     let range = world.get_component::<PointLight3D>(entity)?.range;
     Some(LightHandle {
         component: "PointLight3D",

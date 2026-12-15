@@ -7,7 +7,7 @@
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
 use acacia_core::{Aabb3D, AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
+use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, MeshVertexAttributes};
@@ -54,7 +54,7 @@ fn distance_for_screen_size(target: f32) -> f32 {
 fn make_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -90,7 +90,7 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     );
     world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -105,7 +105,7 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Enti
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -186,7 +186,7 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let hysteresis = LodConfig::default().hysteresis_factor;
     let inside_band_size = LOD0_THRESHOLD * (1.0 + hysteresis * 0.5);
     let inside_band_dist = distance_for_screen_size(inside_band_size);
-    let mut transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let mut transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     transform.position = Vec3::new(0.0, 0.0, inside_band_dist);
     world.add_component(entity, transform);
     run_lod_system(&mut world);
@@ -201,7 +201,7 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     world.add_component(entity, LodIndex(0));
     let below_band_size = LOD0_THRESHOLD * (1.0 - hysteresis * 0.5);
     let below_band_dist = distance_for_screen_size(below_band_size);
-    let mut transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let mut transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
     transform.position = Vec3::new(0.0, 0.0, below_band_dist);
     world.add_component(entity, transform);
     run_lod_system(&mut world);

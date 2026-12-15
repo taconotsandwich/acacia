@@ -7,7 +7,7 @@ use acacia_ecs::Phase;
 #[cfg(feature = "physics-3d")]
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "physics-3d")]
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
@@ -58,8 +58,8 @@ impl Plugin for TilemapPlugin3D {
             world.register_component::<Rigidbody3D>("Rigidbody3D");
             world.register_component::<Collider3D>("Collider3D");
             world.register_component::<ColliderProps3D>("ColliderProps3D");
-            world.register_component::<LocalTransform3D>("LocalTransform3D");
-            world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+            world.register_component::<Transform3D>("Transform3D");
+            world.register_component::<WorldTransform3D>("WorldTransform3D");
             world.register_component::<Parent>("Parent");
             world.register_component::<Children>("Children");
             app.add_exclusive_system_to_set(

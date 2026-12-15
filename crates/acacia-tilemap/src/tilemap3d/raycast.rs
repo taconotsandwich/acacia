@@ -2,7 +2,7 @@
 //! cell bounds, that steps cell by cell only inside chunks holding a tile and
 //! jumps over every other chunk in one step.
 
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Vec3};
 
 use super::cells::{CHUNK_SIZE, TileCell3D, TileData3D, chunk_key, local_index};
@@ -53,7 +53,7 @@ impl Tilemap3D {
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
-        transform: &GlobalTransform3D,
+        transform: &WorldTransform3D,
     ) -> Option<CellHit> {
         let direction = direction.try_normalize()?;
         let world = world_from_local(transform);

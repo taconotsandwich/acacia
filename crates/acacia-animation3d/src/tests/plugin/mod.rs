@@ -1,6 +1,6 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::AssetId;
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_node::NodePlugin;
 use glam::{Quat, Vec3};
 
@@ -52,7 +52,7 @@ fn socket_attachment_requires_global_transform() {
         },
     );
 
-    assert!(app.world.get_component::<GlobalTransform3D>(socket_entity).is_some());
+    assert!(app.world.get_component::<WorldTransform3D>(socket_entity).is_some());
 }
 
 #[test]

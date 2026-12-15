@@ -1,4 +1,4 @@
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 
 use crate::abi::Out;
 use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
@@ -7,18 +7,18 @@ use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 
 use super::Transform3dOps;
 
-fn global_transform_3d(entity: FfiEntity) -> Result<GlobalTransform3D, StatusCode> {
+fn global_transform_3d(entity: FfiEntity) -> Result<WorldTransform3D, StatusCode> {
     read_global::<Transform3dOps>(entity)
 }
 
-/// Copy the entity's `GlobalTransform3D` into `out`.
+/// Copy the entity's `WorldTransform3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
     write_checked_out(out, global_transform_3d(entity).map(Transform3dOps::global_to_ffi))
 }
 
-/// Copy a batch of entities' `GlobalTransform3D` values.
+/// Copy a batch of entities' `WorldTransform3D` values.
 ///
 /// Each item follows [`acacia_entity_get_global_transform_3d`] semantics,
 /// including deferred global read-through. When `statuses` is non-null, it
@@ -48,14 +48,14 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
     }
 }
 
-/// Copy the entity's world-space position (from its `GlobalTransform3D`) into `out`.
+/// Copy the entity's world-space position (from its `WorldTransform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_position_3d(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     write_checked_out(out, global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position)))
 }
 
-/// Copy the entity's world-space rotation (from its `GlobalTransform3D`) into `out`.
+/// Copy the entity's world-space rotation (from its `WorldTransform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_rotation_3d(entity: FfiEntity, out: Out<'_, FfiQuat>) -> StatusCode {

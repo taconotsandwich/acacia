@@ -48,7 +48,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 2. Each frame `particle_simulate_2d` runs for each component type in
    `PARTICLE_SIMULATE_SET`. It builds one view per active `Camera2D`
    admitted by `ExclusiveCamera2D`, sized to the screen or to the
-   camera's render texture, reads the emitter's `GlobalTransform2D` and
+   camera's render texture, reads the emitter's `WorldTransform2D` and
    `RenderLayers`, and calls `simulate_particle_system`.
 3. `ParticleRenderPlugin2D` registers the view and `VfxRenderPlugin`.
    During a 2D camera job the view reads that job's camera

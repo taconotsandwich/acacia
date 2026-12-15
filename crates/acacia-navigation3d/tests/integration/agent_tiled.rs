@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh};
@@ -109,12 +109,12 @@ fn make_test_app() -> App {
 
 fn spawn_agent_at(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

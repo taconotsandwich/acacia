@@ -1,12 +1,12 @@
 //! Where the World View's 2D picking finds sprites and world-space canvases.
 
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use glam::Vec2;
 
 /// Test whether `world_pt` lands inside a world-space UI canvas using the same
 /// affine shape as the 2D guide path: local XY rectangle of `world_size`,
 /// scaled and rotated by the node transform, centered at the node origin.
-pub(super) fn canvas2d_world_hit(world_pt: Vec2, transform: &GlobalTransform2D, world_size: [f32; 2]) -> bool {
+pub(super) fn canvas2d_world_hit(world_pt: Vec2, transform: &WorldTransform2D, world_size: [f32; 2]) -> bool {
     let half = Vec2::new(world_size[0], world_size[1]) * 0.5;
     if half.x <= f32::EPSILON || half.y <= f32::EPSILON {
         return false;
@@ -61,7 +61,7 @@ pub(super) fn sprite_world_hit(
 /// at the transform's position.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SpriteQuad {
-    pub(super) transform: GlobalTransform2D,
+    pub(super) transform: WorldTransform2D,
     pub(super) size: Vec2,
     pub(super) pivot: Vec2,
 }

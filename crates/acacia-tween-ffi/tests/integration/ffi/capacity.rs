@@ -44,9 +44,9 @@ fn raw_capacity_and_statistics_validate_pointers_and_configuration() {
 #[test]
 fn managed_handler_reservation_reuses_full_slot_and_stops_after_dispatch() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_tween_init_capacity(Some(&capacity())), StatusCode::Ok);
         let lease = Lease::play(&position(entity), 1).unwrap();

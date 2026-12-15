@@ -1,8 +1,8 @@
 use super::*;
-use acacia_ecs::{Children, LocalTransform3D, Parent};
+use acacia_ecs::{Children, Parent, Transform3D};
 
-fn local(pose: GlobalTransform3D) -> LocalTransform3D {
-    LocalTransform3D {
+fn local(pose: WorldTransform3D) -> Transform3D {
+    Transform3D {
         position: pose.position,
         rotation: pose.rotation,
         scale: pose.scale,
@@ -10,8 +10,8 @@ fn local(pose: GlobalTransform3D) -> LocalTransform3D {
 }
 
 fn check_surface(app: &App, image: &[u8], entity: Entity, camera: Entity, scale: f32, expected: Vec2, owned: bool) {
-    let surface = app.world.get_component::<GlobalTransform3D>(entity).unwrap();
-    let camera = app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+    let surface = app.world.get_component::<WorldTransform3D>(entity).unwrap();
+    let camera = app.world.get_component::<WorldTransform3D>(camera).unwrap();
     let x = ((surface.position.x - camera.position.x + 32.0) * scale) as u32;
     let y = ((32.0 - surface.position.y) * scale) as u32;
     let offset = ((y * SIZE + x) * 4) as usize;
@@ -50,13 +50,13 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = scale;
-        app.world.register_component::<LocalTransform3D>("LocalTransform3D");
+        app.world.register_component::<Transform3D>("Transform3D");
         app.world.register_component::<Parent>("Parent");
         app.world.register_component::<Children>("Children");
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
-        let other_pose = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+        let other_pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_pose);
         install_probe(&mut app, &gpu);
@@ -72,7 +72,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
         app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         let parent = app.world.spawn();
-        app.world.add_component(parent, LocalTransform3D::default());
+        app.world.add_component(parent, Transform3D::default());
         let children = [
             spawn_cube(&mut app, unlit_blue(), Vec2::new(4.0, 8.0)),
             spawn_cube(&mut app, glowing_blue(), Vec2::new(4.0, 40.0)),
@@ -82,7 +82,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             spawn_cube(&mut app, glowing_blue(), Vec2::new(48.0, 40.0)),
         ];
         for entity in children.into_iter().chain(controls) {
-            let pose = *app.world.get_component::<GlobalTransform3D>(entity).unwrap();
+            let pose = *app.world.get_component::<WorldTransform3D>(entity).unwrap();
             app.world.add_component(entity, local(pose));
         }
         for child in children {
@@ -96,37 +96,29 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             "opaque unlit draws must enter OpaqueBatches"
         );
 
-        app.world
-            .get_component_mut::<LocalTransform3D>(parent)
-            .unwrap()
-            .position
-            .x += 2.0;
+        app.world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 2.0;
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         for child in children {
             check_surface(&app, &moved, child, camera, scale, Vec2::new(2.0, 0.0), true);
         }
 
-        let mut destination = *app.world.get_component::<LocalTransform3D>(parent).unwrap();
+        let mut destination = *app.world.get_component::<Transform3D>(parent).unwrap();
         destination.position.x += 12.0;
         app.world.teleport_transform_3d(parent, destination).unwrap();
         app.world
-            .get_component_mut::<GlobalTransform3D>(other)
+            .get_component_mut::<WorldTransform3D>(other)
             .unwrap()
             .position
             .x += 4.0;
         for entity in controls {
-            app.world
-                .get_component_mut::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x -= 1.0;
+            app.world.get_component_mut::<Transform3D>(entity).unwrap().position.x -= 1.0;
         }
         let (color, jumped) = render_probed(&mut app, &target, &gpu);
         let second = second_motion(&app, &gpu, other_probe);
         for child in children {
             check_surface(&app, &jumped, child, camera, scale, Vec2::ZERO, false);
             check_surface(&app, &second, child, other, scale, Vec2::new(-4.0, 0.0), false);
-            let pose = app.world.get_component::<GlobalTransform3D>(child).unwrap();
+            let pose = app.world.get_component::<WorldTransform3D>(child).unwrap();
             let x = (pose.position.x + 32.0 - 4.0) as u32;
             let y = (32.0 - pose.position.y) as u32;
             let offset = ((y * SIZE + x) * 4) as usize;
@@ -142,11 +134,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
 
         destination.position.x += 12.0;
         app.world.teleport_transform_3d(parent, destination).unwrap();
-        app.world
-            .get_component_mut::<LocalTransform3D>(parent)
-            .unwrap()
-            .position
-            .x += 1.0;
+        app.world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 1.0;
         let (_, after_jump) = render_probed(&mut app, &target, &gpu);
         let second = second_motion(&app, &gpu, other_probe);
         for child in children {
@@ -154,12 +142,8 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             check_surface(&app, &second, child, other, scale, Vec2::new(1.0, 0.0), true);
         }
 
-        app.world
-            .get_component_mut::<LocalTransform3D>(parent)
-            .unwrap()
-            .position
-            .x += 2.0;
-        let equal_pose = *app.world.get_component::<LocalTransform3D>(parent).unwrap();
+        app.world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 2.0;
+        let equal_pose = *app.world.get_component::<Transform3D>(parent).unwrap();
         app.world.teleport_transform_3d(parent, equal_pose).unwrap();
         let (_, equal) = render_probed(&mut app, &target, &gpu);
         for child in children {
@@ -167,9 +151,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             app.world.set_active(child, false);
         }
         render_probed(&mut app, &target, &gpu);
-        app.world
-            .teleport_transform_3d(parent, LocalTransform3D::default())
-            .unwrap();
+        app.world.teleport_transform_3d(parent, Transform3D::default()).unwrap();
         render_probed(&mut app, &target, &gpu);
         for child in children {
             app.world.set_active(child, true);
@@ -178,11 +160,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
         for child in children {
             check_surface(&app, &returned, child, camera, scale, Vec2::ZERO, false);
         }
-        app.world
-            .get_component_mut::<LocalTransform3D>(parent)
-            .unwrap()
-            .position
-            .x += 2.0;
+        app.world.get_component_mut::<Transform3D>(parent).unwrap().position.x += 2.0;
         let (_, resumed) = render_probed(&mut app, &target, &gpu);
         for child in children {
             check_surface(&app, &resumed, child, camera, scale, Vec2::new(2.0, 0.0), true);

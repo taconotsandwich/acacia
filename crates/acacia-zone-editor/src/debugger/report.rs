@@ -3,7 +3,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D, Name, World};
+use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_node::NodeComponentRegistry;
 use acacia_zone::{
     ZoneFieldBlock, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode,
@@ -564,15 +564,15 @@ fn entity_position(
 ) -> (ZoneDebugDimension, [f32; 3]) {
     let is_2d = matches!(desc_dim, acacia_api_desc::ComponentDimension::Requires2D);
     if is_2d {
-        if let Some(tx) = world.get_component::<GlobalTransform2D>(entity) {
+        if let Some(tx) = world.get_component::<WorldTransform2D>(entity) {
             return (ZoneDebugDimension::TwoD, [tx.position.x, tx.position.y, 0.0]);
         }
         return (ZoneDebugDimension::TwoD, [0.0, 0.0, 0.0]);
     }
-    if let Some(tx) = world.get_component::<GlobalTransform3D>(entity) {
+    if let Some(tx) = world.get_component::<WorldTransform3D>(entity) {
         return (ZoneDebugDimension::ThreeD, tx.position.to_array());
     }
-    if let Some(tx) = world.get_component::<GlobalTransform2D>(entity) {
+    if let Some(tx) = world.get_component::<WorldTransform2D>(entity) {
         return (ZoneDebugDimension::TwoD, [tx.position.x, tx.position.y, 0.0]);
     }
     (ZoneDebugDimension::ThreeD, [0.0, 0.0, 0.0])

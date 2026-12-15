@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::BodyType;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 use glam::{Quat, Vec3};
 
@@ -13,16 +13,16 @@ fn make_app() -> App {
     app
 }
 
-fn local_transform(position: Vec3) -> LocalTransform3D {
-    LocalTransform3D {
+fn local_transform(position: Vec3) -> Transform3D {
+    Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     }
 }
 
-fn global_transform(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn global_transform(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -194,7 +194,7 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let moved_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
     app.world.insert(
         collider,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(3.0, 0.0, 0.0),
             rotation: moved_rotation,
             scale: Vec3::ONE,

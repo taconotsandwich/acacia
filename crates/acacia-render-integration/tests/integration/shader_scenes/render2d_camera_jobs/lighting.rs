@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_core::Aabb2D;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
@@ -60,7 +60,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     (app, output)
 }
 
@@ -182,7 +182,7 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         );
         app.world.add_component(
             light,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(-8.0, 0.0),
                 ..Default::default()
             },
@@ -232,7 +232,7 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
                 ..Default::default()
             },
         );
-        app.world.add_component(directional, GlobalTransform2D::default());
+        app.world.add_component(directional, WorldTransform2D::default());
 
         let pixels = render(&mut app, &gpu, output);
 
@@ -265,7 +265,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 ),
                 Vec2::new(x, 0.0),
             );
-            let transform = GlobalTransform2D {
+            let transform = WorldTransform2D {
                 position: Vec2::new(x, 0.0),
                 ..Default::default()
             };
@@ -410,7 +410,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             app.world.add_component(entity, SpriteRenderer::new(sprite));
             app.world.add_component(
                 entity,
-                GlobalTransform2D {
+                WorldTransform2D {
                     position: Vec2::new(-32.0, 0.0),
                     ..Default::default()
                 },

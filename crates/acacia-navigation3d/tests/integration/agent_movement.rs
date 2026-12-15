@@ -4,7 +4,7 @@
 //! correctly skips RVO when avoidance is disabled.
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{Avoidance3D, NavBvh, NavigationWorld3D};
@@ -103,12 +103,12 @@ fn install_flat_navmesh(app: &mut App, width: usize, depth: usize) {
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -130,8 +130,8 @@ fn tick(app: &mut App, ticks: usize) {
             fs.delta_secs = FIXED_DT;
         }
         app.update();
-        // Manually propagate the (mutated) LocalTransform3D into
-        // GlobalTransform3D so the next agent tick sees the updated
+        // Manually propagate the (mutated) Transform3D into
+        // WorldTransform3D so the next agent tick sees the updated
         // position.
         app.world.propagate_transforms_3d();
     }
@@ -155,7 +155,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
     // Distance from (1,1) to (15,15) is ~19.8 m, so 10 s is plenty.
     tick(&mut app, 600);
 
-    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
     let goal_xz_dist = ((pos.x - 15.0).powi(2) + (pos.z - 15.0).powi(2)).sqrt();
     assert!(
         goal_xz_dist < 1.5,
@@ -201,7 +201,7 @@ fn agent_without_destination_does_not_move() {
 
     tick(&mut app, 30);
 
-    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
     let drift = (pos - Vec3::new(2.5, 0.0, 2.5)).length();
     assert!(
         drift < 1e-3,
@@ -230,7 +230,7 @@ fn agent_stops_within_stopping_distance() {
 
     tick(&mut app, 300);
 
-    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     let goal_dist = ((pos.x - 8.0).powi(2) + (pos.z - 5.0).powi(2)).sqrt();
     assert!(agent.has_reached_destination(), "agent should have reported reached");
@@ -258,7 +258,7 @@ fn agent_with_unreachable_destination_stops_safely() {
 
     tick(&mut app, 60);
 
-    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
     let drift = (pos - Vec3::new(5.0, 0.0, 5.0)).length();
     assert!(
         drift < 1e-3,

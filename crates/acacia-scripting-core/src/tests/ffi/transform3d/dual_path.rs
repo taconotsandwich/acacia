@@ -20,7 +20,7 @@ mod dual_path_tests {
         end_script_overlay();
 
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<Transform3D>("Transform3D");
         world
     }
 
@@ -28,7 +28,7 @@ mod dual_path_tests {
         let e = world.spawn();
         world.add_component(
             e,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -173,7 +173,7 @@ mod dual_path_tests {
         .expect("no world is bound");
 
         let live = world
-            .get_component::<LocalTransform3D>(e)
+            .get_component::<Transform3D>(e)
             .expect("set_transform must add the component");
         assert_eq!(live.position, Vec3::new(1.0, 2.0, 3.0));
     }
@@ -221,7 +221,7 @@ mod dual_path_tests {
         .expect("no world is bound");
         assert!(
             world
-                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .is_none(),
             "general node must not receive a transform"
         );
@@ -241,7 +241,7 @@ mod dual_path_tests {
         .expect("no world is bound");
         assert!(
             world
-                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .is_none()
         );
     }
@@ -259,7 +259,7 @@ mod dual_path_tests {
         .expect("no world is bound");
         assert!(
             world
-                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .is_some()
         );
     }
@@ -347,7 +347,7 @@ mod dual_path_tests {
                 );
                 assert!(
                     world
-                        .get_component::<LocalTransform3D>(entity.into())
+                        .get_component::<Transform3D>(entity.into())
                         .is_none()
                 );
             }

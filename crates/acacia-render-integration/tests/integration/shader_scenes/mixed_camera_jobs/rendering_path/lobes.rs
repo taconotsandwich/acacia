@@ -7,7 +7,7 @@ use std::f32::consts::PI;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
@@ -55,7 +55,7 @@ fn lamp_at(app: &mut App, offset: Vec3, lumens: f32) {
     );
     app.world.add_component(
         lamp,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + offset,
             ..Default::default()
         },
@@ -217,7 +217,7 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     );
     app.world.add_component(
         sheet,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 20.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(200.0, 200.0, 1.0),
@@ -238,7 +238,7 @@ fn overhead_sun(app: &mut App) {
     );
     app.world.add_component(
         sun,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_y(PI),
             ..Default::default()
         },

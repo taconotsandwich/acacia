@@ -5,7 +5,7 @@ use crate::lighting::direct::probe::Frame;
 use crate::lighting::direct::scene::{Config, LitScene, shader_library};
 use crate::lighting::indirect::reflection_assets::{ProbeAsset, packed_probes, solid};
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
@@ -180,7 +180,7 @@ impl HitScene {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(1.15, 0.0, -0.44),
                 rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
                 scale: Vec3::new(0.12, 3.0, 1.4),
@@ -324,7 +324,7 @@ fn check_previous_color(gpu: &GpuDevice) {
             let source = fixture
                 .scene
                 .world_mut()
-                .get_component_mut::<GlobalTransform3D>(entity)
+                .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap();
             source.position = Vec3::new(1.05, 0.0, -0.44);
             source.rotation = Quat::IDENTITY;

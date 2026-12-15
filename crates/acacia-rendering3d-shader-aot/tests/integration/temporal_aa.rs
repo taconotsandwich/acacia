@@ -7,7 +7,7 @@
 
 use acacia_app::App;
 use acacia_core::{AssetId, Color};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
@@ -194,14 +194,14 @@ impl TemporalView {
     }
 
     fn move_quad(&mut self, quad: Entity, left: f32, z: f32) {
-        *self.app.world.get_component_mut::<GlobalTransform3D>(quad).unwrap() = covering(left, z);
+        *self.app.world.get_component_mut::<WorldTransform3D>(quad).unwrap() = covering(left, z);
     }
 
     /// Move the camera so the image moves `pixels` right.
     fn pan(&mut self, pixels: f32) {
         self.app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.camera3d)
+            .get_component_mut::<WorldTransform3D>(self.camera3d)
             .unwrap()
             .position
             .x -= pixels;
@@ -458,10 +458,10 @@ fn pixel_rect(left: f32, right: f32) -> [[f32; 3]; 4] {
 /// and tall, so it covers the view right of its edge wherever that is:
 /// world x is pixel x - 32 and world y is 32 - pixel y, and the unit cube
 /// is centred on its position.
-fn covering(left: f32, z: f32) -> GlobalTransform3D {
+fn covering(left: f32, z: f32) -> WorldTransform3D {
     let half = SIZE as f32 / 2.0;
     let side = 4.0 * SIZE as f32;
-    GlobalTransform3D {
+    WorldTransform3D {
         position: Vec3::new(left + side / 2.0 - half, 0.0, z),
         rotation: Quat::IDENTITY,
         scale: Vec3::new(side, side, 1.0),

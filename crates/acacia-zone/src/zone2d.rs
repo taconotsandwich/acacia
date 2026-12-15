@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_ecs::{Component, GlobalTransform2D, World};
+use acacia_ecs::{Component, World, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
@@ -17,7 +17,7 @@ use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, registe
 /// a [`ZoneProfile`] into anything evaluated at a 2D point.
 ///
 /// Only 2D evaluation reads it; a 3D query never sees a `Zone2D`. Finite
-/// shapes are placed by the entity's [`GlobalTransform2D`]; a shaped zone
+/// shapes are placed by the entity's [`WorldTransform2D`]; a shaped zone
 /// without one or with invalid geometry does not apply anywhere.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -73,7 +73,7 @@ impl Zone for Zone2D {
 }
 
 pub(crate) fn install(world: &mut World) {
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Zone2D>("Zone2D");
     if let Some(registry) = world.get_resource_mut::<NodeComponentRegistry>() {
         register(registry);

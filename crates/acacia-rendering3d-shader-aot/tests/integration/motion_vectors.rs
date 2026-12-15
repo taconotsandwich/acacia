@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Entity, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
@@ -191,7 +191,7 @@ fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclus
     check_rows(&motion, |_| None, "the first frame");
 
     for (cube, min) in moving {
-        *app.world.get_component_mut::<GlobalTransform3D>(cube).unwrap() = covering(min);
+        *app.world.get_component_mut::<WorldTransform3D>(cube).unwrap() = covering(min);
     }
     let (frame, motion) = render_probed(&mut app, &target, gpu);
     for row in ROWS {
@@ -397,10 +397,10 @@ pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> E
 /// pixels from the game view's, lies in the world `look_orthographically`
 /// sees: world x is pixel x - 32 and world y is 32 - pixel y, and the unit
 /// cube is centred on its position.
-pub(super) fn covering(min: Vec2) -> GlobalTransform3D {
+pub(super) fn covering(min: Vec2) -> WorldTransform3D {
     let half = SIZE as f32 / 2.0;
     let centre = min + Vec2::splat(8.0);
-    GlobalTransform3D {
+    WorldTransform3D {
         position: Vec3::new(centre.x - half, half - centre.y, 10.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::new(16.0, 16.0, 1.0),
@@ -438,9 +438,9 @@ fn spawn_front_directional_light(app: &mut App) {
     app.world.add_component(light, DirectionalLight3D::default());
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_y(std::f32::consts::PI),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 }
@@ -486,7 +486,7 @@ fn moving_lit_and_unlit_meshes_write_object_motion() {
     );
 
     for (cube, min) in moving {
-        *app.world.get_component_mut::<GlobalTransform3D>(cube).unwrap() = covering(min);
+        *app.world.get_component_mut::<WorldTransform3D>(cube).unwrap() = covering(min);
     }
     let (frame, motion) = render_probed(&mut app, &target, &gpu);
     for row in ROWS {
@@ -530,7 +530,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let second = app.world.spawn();
         let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         second_camera.priority += 1;
-        let mut second_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+        let mut second_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         second_transform.position.x += 64.0;
         app.world.add_component(second, second_camera);
         app.world.add_component(second, second_transform);
@@ -567,12 +567,12 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             "opaque unlit draws must enter OpaqueBatches"
         );
         app.world
-            .get_component_mut::<GlobalTransform3D>(moving)
+            .get_component_mut::<WorldTransform3D>(moving)
             .unwrap()
             .position
             .x += 4.0;
         app.world
-            .get_component_mut::<GlobalTransform3D>(other_moving)
+            .get_component_mut::<WorldTransform3D>(other_moving)
             .unwrap()
             .position
             .x -= 4.0;

@@ -5,8 +5,8 @@ use rapier3d::prelude::*;
 use crate::backend::RapierBackend3D;
 use acacia_physics_rapier::dim3::isometry_from_rapier;
 
-fn make_transform(pos: Vec3) -> acacia_ecs::LocalTransform3D {
-    acacia_ecs::LocalTransform3D {
+fn make_transform(pos: Vec3) -> acacia_ecs::Transform3D {
+    acacia_ecs::Transform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

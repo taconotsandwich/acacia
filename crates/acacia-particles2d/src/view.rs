@@ -23,7 +23,7 @@ pub(crate) fn register(world: &mut World) {
             },
             emitter_position: |world, entity| {
                 world
-                    .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                    .get_component::<acacia_ecs::WorldTransform2D>(entity)
                     .map_or(Vec3::ZERO, |transform| transform.position.extend(0.0))
             },
             prepare_draw_order: |world| {

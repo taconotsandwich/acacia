@@ -1,7 +1,7 @@
 use acacia_app::{App, FrameExecution, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_loader::AssetServer;
@@ -72,8 +72,8 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
     entity
 }
 
-fn at(x: f32) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at(x: f32) -> WorldTransform3D {
+    WorldTransform3D {
         position: Vec3::new(x, 0.0, 10.0),
         ..Default::default()
     }
@@ -128,7 +128,7 @@ fn moving_particles_draw_where_each_frame_puts_them() {
     // about 16 pixels right of the middle and x = 3 as far left.
     for frame in 0..FRAMES {
         let (x, drawn, clear) = if frame % 2 == 0 { (-3.0, 49, 15) } else { (3.0, 15, 49) };
-        *app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = at(x);
+        *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = at(x);
         app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, drawn), pixel(&pixels, clear));

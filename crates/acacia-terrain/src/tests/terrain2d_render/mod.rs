@@ -64,9 +64,9 @@ fn spawn_terrain(
     world.add_component(entity, terrain);
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
-            ..GlobalTransform2D::default()
+            ..WorldTransform2D::default()
         },
     );
     entity
@@ -108,7 +108,7 @@ fn one_draw_item_per_terrain2d() {
             culling_mask: RenderLayers::DEFAULT.0,
             ..Camera2D::default()
         },
-        transform: GlobalTransform2D::default(),
+        transform: WorldTransform2D::default(),
     };
     app.world.add_component(camera.entity, camera.camera);
     app.world.add_component(camera.entity, camera.transform);

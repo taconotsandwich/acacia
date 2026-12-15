@@ -1,4 +1,4 @@
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 
 use crate::abi::Out;
 use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
@@ -7,7 +7,7 @@ use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 
 use super::{Transform2dOps, ffi_vec2};
 
-fn global_transform_2d(entity: FfiEntity) -> Result<GlobalTransform2D, StatusCode> {
+fn global_transform_2d(entity: FfiEntity) -> Result<WorldTransform2D, StatusCode> {
     read_global::<Transform2dOps>(entity)
 }
 
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_entity_get_global_transform_2d(entity: FfiEntity, out: 
     write_checked_out(out, global_transform_2d(entity).map(Transform2dOps::global_to_ffi))
 }
 
-/// Copy a batch of entities' `GlobalTransform2D` values.
+/// Copy a batch of entities' `WorldTransform2D` values.
 ///
 /// Each item follows [`acacia_entity_get_global_transform_2d`] semantics,
 /// including deferred global read-through. When `statuses` is non-null, it

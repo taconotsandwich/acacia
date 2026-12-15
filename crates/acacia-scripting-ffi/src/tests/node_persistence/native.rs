@@ -33,7 +33,7 @@ fn native_registry(world: &mut World) -> (NativeScriptRegistry, acacia_ecs::Comp
 fn save_mixed_script_stores_and_reload_native_fields() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     let id = world.assign_id(entity);
     let managed_id = ScriptTypeId::from_name("Game.Managed");
     let metadata = canonical_field_blob(FieldBlobEntry {
@@ -116,7 +116,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     assert!(!acacia_node::component_table_enabled(native));
 
     let mut loaded = setup_world();
-    loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    loaded.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     acacia_node::load::components::load_node(&mut loaded, &registry, &to_toml_string(&saved).unwrap()).unwrap();
     let entity = loaded.lookup_by_id(id).unwrap();
     let (native_registry, component) = native_registry(&mut loaded);
@@ -143,7 +143,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
 fn save_rejects_native_capture_errors_and_duplicate_fields() {
     for duplicate in [false, true] {
         let mut world = setup_world();
-        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        let entity = spawn_3d(&mut world, Transform3D::default());
         world.assign_id(entity);
         let (_, component) = native_registry(&mut world);
         world
@@ -187,7 +187,7 @@ struct RenamedNative {
 #[test]
 fn save_keeps_only_the_current_key_of_a_renamed_native_field() {
     let mut world = setup_world();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     let (native, _) = native_registry(&mut world);
     let component = native

@@ -1,7 +1,7 @@
 use std::f32::consts::PI;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
@@ -101,7 +101,7 @@ pub(crate) fn composed_mixed_app(
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
@@ -116,7 +116,7 @@ pub(crate) fn composed_mixed_app(
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, WorldTransform3D::default());
     (app, target, camera)
 }
 
@@ -130,7 +130,7 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,

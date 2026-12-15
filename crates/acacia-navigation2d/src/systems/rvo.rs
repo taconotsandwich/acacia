@@ -1,7 +1,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, FixedTimestep, LocalTransform2D};
+use acacia_ecs::{Active, FixedTimestep, Transform2D};
 use acacia_navigation::agent::{navigation_delta_secs, step_angle_toward};
 use acacia_navigation::rvo::RvoSimulation;
 use glam::Vec2;
@@ -9,7 +9,7 @@ use glam::Vec2;
 use crate::NavMeshAgent2D;
 use crate::world::Avoidance2D;
 
-pub type RvoAgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static mut LocalTransform2D), Active>;
+pub type RvoAgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static mut Transform2D), Active>;
 
 /// Advance the 2D RVO simulation once after the 2D agent steering update.
 pub fn rvo_step_system_2d(

@@ -43,7 +43,7 @@ fn qualify(gpu: &GpuDevice) {
                     casts_shadows: false,
                     ..Default::default()
                 },
-                GlobalTransform3D {
+                WorldTransform3D {
                     rotation: Quat::from_rotation_arc(Vec3::Z, -towards_sun),
                     ..Default::default()
                 },
@@ -57,7 +57,7 @@ fn qualify(gpu: &GpuDevice) {
                     cast_shadows: false,
                     ..Default::default()
                 },
-                GlobalTransform3D::default(),
+                WorldTransform3D::default(),
             );
             let _ = center(&mut scene);
             let uncaptured = center(&mut scene);

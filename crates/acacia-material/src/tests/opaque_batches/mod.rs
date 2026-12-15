@@ -552,7 +552,7 @@ fn secondary_camera_and_capture_views_clear_opaque_batches() {
     world.insert_resource(acacia_render3d::CaptureCamera3D {
         entity: acacia_core::Entity::new(1, 1),
         camera: acacia_render3d::Camera3D::default(),
-        transform: acacia_ecs::GlobalTransform3D::identity(),
+        transform: acacia_ecs::WorldTransform3D::identity(),
     });
     finalize_camera_draws(&mut world);
     assert!(
@@ -702,7 +702,7 @@ fn gpu_culled_batch_plan_packs_frustum_planes_and_layers() {
     use crate::opaque_batches::builder::{build_gpu_culled_batch_plan, frustum_planes_from_frustum};
     use crate::opaque_batches::compact::{compact_buffer_sizes, compact_params, ensure_gpu_cull_pass};
 
-    let frustum = acacia_render3d::Camera3D::default().frustum(&acacia_ecs::GlobalTransform3D::identity());
+    let frustum = acacia_render3d::Camera3D::default().frustum(&acacia_ecs::WorldTransform3D::identity());
     let planes = frustum_planes_from_frustum(&frustum);
     for (gpu_plane, cpu_plane) in planes.iter().zip(frustum.planes.iter()) {
         assert_eq!(

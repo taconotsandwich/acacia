@@ -20,7 +20,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     let second = app.world.spawn();
     let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
     second_camera.priority += 1;
-    let mut pose = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+    let mut pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
     pose.position.x += SIZE as f32;
     app.world.add_component(second, second_camera);
     app.world.add_component(second, pose);
@@ -54,7 +54,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     render_probed(&mut app, &target, gpu);
     for &entity in &moving {
         app.world
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position
             .x += 4.0;
@@ -81,7 +81,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     }
     for &entity in &moving {
         app.world
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position
             .x += 4.0;

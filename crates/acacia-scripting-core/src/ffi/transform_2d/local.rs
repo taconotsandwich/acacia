@@ -1,4 +1,4 @@
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 
 use crate::abi::{In, Out, required};
 use crate::error_buffer::report;
@@ -11,7 +11,7 @@ use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 
 use super::{Transform2dOps, ffi_vec2, vec2_from_ffi};
 
-fn local_transform_2d(entity: FfiEntity) -> Result<LocalTransform2D, StatusCode> {
+fn local_transform_2d(entity: FfiEntity) -> Result<Transform2D, StatusCode> {
     read_local::<Transform2dOps>(entity)
 }
 
@@ -23,7 +23,7 @@ fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
     local_transform_2d(entity).map(|lt| lt.rotation)
 }
 
-/// Copy the entity's `LocalTransform2D` into `out`.
+/// Copy the entity's `Transform2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_transform_2d(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
@@ -31,7 +31,7 @@ pub extern "C" fn acacia_entity_get_transform_2d(entity: FfiEntity, out: Out<'_,
     write_checked_out(out, local_transform_2d(entity).map(Transform2dOps::local_to_ffi))
 }
 
-/// Overwrite the entity's `LocalTransform2D`. Adds the component if absent.
+/// Overwrite the entity's `Transform2D`. Adds the component if absent.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_transform_2d(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
@@ -46,7 +46,7 @@ fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
     write_transform::<Transform2dOps>(entity, ffi_t)
 }
 
-/// Overwrite a batch of entities' `LocalTransform2D` components.
+/// Overwrite a batch of entities' `Transform2D` components.
 ///
 /// Each item follows [`acacia_entity_set_transform_2d`] semantics, including
 /// deferred read-through overlay recording and node-dimension guards. When
@@ -72,15 +72,15 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
     unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_2d) }
 }
 
-/// Read the position component of the entity's `LocalTransform2D`.
+/// Read the position component of the entity's `Transform2D`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_position_2d(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     write_checked_out(out, local_position_2d(entity))
 }
 
-/// Write the position component of the entity's `LocalTransform2D`. The entity
-/// must already have a `LocalTransform2D` component.
+/// Write the position component of the entity's `Transform2D`. The entity
+/// must already have a `Transform2D` component.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_position_2d(entity: FfiEntity, position: In<'_, FfiVec2>) -> StatusCode {

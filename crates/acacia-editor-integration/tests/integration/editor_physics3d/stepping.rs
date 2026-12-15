@@ -54,7 +54,7 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
         for _ in 0..30 {
             app.update();
         }
-        let y = app.world.get_component::<LocalTransform3D>(entity).unwrap().position.y;
+        let y = app.world.get_component::<Transform3D>(entity).unwrap().position.y;
         app.shutdown().unwrap();
         y
     };

@@ -2,7 +2,7 @@ use super::*;
 pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
-pub(super) use acacia_ecs::transform3d::LocalTransform3D;
+pub(super) use acacia_ecs::transform3d::Transform3D;
 pub(super) use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_REFERENCE_RID,
     FieldBlobEntry, FieldEntry, dynamic_value_to_binary,
@@ -16,7 +16,7 @@ pub(super) use {
 pub(super) fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "dimension-3d")]
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
@@ -54,10 +54,10 @@ pub(super) fn insert_managed_script(
 }
 
 /// Spawn a 3D node: stamps the authoritative `NodeDimension::D3` marker and
-/// the matching `LocalTransform3D`, mirroring `create_node` for tests that
+/// the matching `Transform3D`, mirroring `create_node` for tests that
 /// need a specific transform.
 #[cfg(feature = "dimension-3d")]
-pub(super) fn spawn_3d(world: &mut World, transform: LocalTransform3D) -> Entity {
+pub(super) fn spawn_3d(world: &mut World, transform: Transform3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, NodeDimension::D3);
     world.add_component(entity, transform);
@@ -124,7 +124,7 @@ pub(super) fn save_active_dynamic_script(
     authored: acacia_binary::Table,
 ) -> acacia_binary::Table {
     let mut world = setup_world();
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
     let script_type_id = ScriptTypeId(0xD1A0_0001);

@@ -155,7 +155,7 @@ struct LodScene {
 fn lod_world() -> Option<LodScene> {
     let gpu = acacia_gpu_test_support::linked_gpu()?;
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
@@ -188,9 +188,9 @@ fn lod_world() -> Option<LodScene> {
     materials.insert(lit, LitMaterial::default());
     materials.insert(unlit, UnlitMaterial::default());
 
-    let at = GlobalTransform3D {
+    let at = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 5.0),
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     };
     let mut spawn = |material: MaterialId, level: u8, crossfade: f32, lod_meshes: Vec<acacia_loader::Handle<_>>| {
         let entity = world.spawn();
@@ -225,7 +225,7 @@ fn lod_world() -> Option<LodScene> {
 
     let camera = world.spawn();
     world.add_component(camera, make_camera());
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
     let static_owner = world.spawn();
     world.add_component(static_owner, at);
     let mut batches = StaticInstanceBatches::new();
@@ -342,7 +342,7 @@ fn camera_collection_draws_both_levels_of_a_crossfading_mesh() {
         entity: camera_entity,
         settings: camera_settings(&scene.world, camera_entity, &camera),
         camera,
-        transform: GlobalTransform3D::identity(),
+        transform: WorldTransform3D::identity(),
         zone_query: None,
         zone_anchor: None,
         is_main: true,

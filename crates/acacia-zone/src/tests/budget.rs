@@ -1,7 +1,7 @@
 use std::hint::black_box;
 
 use acacia_benchmark_support::allocations_during;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate as zone_api;
@@ -26,7 +26,7 @@ use workload::{
 fn every_zone_in_the_budget_world_reaches_the_query_point() {
     let world = crowded_world();
     let mut reached = 0;
-    world.query_each::<(&Zone3D, Option<&GlobalTransform3D>), acacia_ecs::Active, ()>(|(zone, transform)| {
+    world.query_each::<(&Zone3D, Option<&WorldTransform3D>), acacia_ecs::Active, ()>(|(zone, transform)| {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry3D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let distance = geometry.project(Vec3::new(1.75, 0.5, 0.0)).distance;
@@ -41,7 +41,7 @@ fn every_zone_in_the_budget_world_reaches_the_query_point() {
 fn every_zone_in_the_2d_budget_world_reaches_the_query_point() {
     let world = crowded_world_2d();
     let mut reached = 0;
-    world.query_each::<(&Zone2D, Option<&GlobalTransform2D>), acacia_ecs::Active, ()>(|(zone, transform)| {
+    world.query_each::<(&Zone2D, Option<&WorldTransform2D>), acacia_ecs::Active, ()>(|(zone, transform)| {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry2D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let distance = geometry.project(Vec2::new(1.75, 0.5)).distance;
@@ -60,7 +60,7 @@ fn sparse_4096_3d_matches_equivalence_layer_masks_and_low_overlap() {
     world.query_each::<&Zone3D, acacia_ecs::Active, ()>(|_| active_zones += 1);
     assert_eq!(active_zones, SPARSE_ZONES);
 
-    world.query_each::<(&Zone3D, Option<&GlobalTransform3D>), acacia_ecs::Active, ()>(|(zone, transform)| {
+    world.query_each::<(&Zone3D, Option<&WorldTransform3D>), acacia_ecs::Active, ()>(|(zone, transform)| {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry3D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let pad = zone.blend_distance.max(0.0);
@@ -119,7 +119,7 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
     world.query_each::<&Zone2D, acacia_ecs::Active, ()>(|_| active_zones += 1);
     assert_eq!(active_zones, SPARSE_ZONES);
 
-    world.query_each::<(&Zone2D, Option<&GlobalTransform2D>), acacia_ecs::Active, ()>(|(zone, transform)| {
+    world.query_each::<(&Zone2D, Option<&WorldTransform2D>), acacia_ecs::Active, ()>(|(zone, transform)| {
         let t = transform.copied().unwrap_or_default();
         let geometry = ZoneGeometry2D::prepare(&zone.shape, t.position, t.rotation, t.scale).unwrap();
         let pad = zone.blend_distance.max(0.0);

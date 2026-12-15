@@ -1,7 +1,7 @@
 //! Integration tests exercising `acacia-zone-editor/runtime` (`InspectionProvider`).
 
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, Name, World};
+use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
 use acacia_zone::{
     Zone3D, ZoneBlend, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry,
@@ -45,7 +45,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     let mut world = World::new();
     world.insert_resource(acacia_loader::AssetServer::new());
     world.register_component::<Name>("Name");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(registry);
     Zones::install(&mut world);
 
@@ -62,7 +62,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     world.add_component(ent, Name("RuntimeZone".to_string()));
     world.add_component(
         ent,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

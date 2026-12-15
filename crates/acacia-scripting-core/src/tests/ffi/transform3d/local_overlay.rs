@@ -22,7 +22,7 @@ fn deferred_read_your_writes_position() {
         // The live world is still untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
             let live = world
-                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(live.position, Vec3::ZERO, "live world must not be mutated");
         });
@@ -162,7 +162,7 @@ fn deferred_write_becomes_live_after_flush() {
             "overlay must be cleared after the script scope"
         );
         scope.with_mut(|world| {
-            let before = world.get_component::<LocalTransform3D>(e).unwrap();
+            let before = world.get_component::<Transform3D>(e).unwrap();
             assert_eq!(
                 before.position,
                 Vec3::ZERO,
@@ -179,7 +179,7 @@ fn deferred_write_becomes_live_after_flush() {
     // Phase-boundary flush applies the buffered write to the live world.
     crate::script_commands::flush_core_commands(&mut world);
 
-    let after = world.get_component::<LocalTransform3D>(e).unwrap();
+    let after = world.get_component::<Transform3D>(e).unwrap();
     assert_eq!(
         after.position,
         Vec3::new(5.0, 6.0, 7.0),
@@ -208,11 +208,11 @@ fn deferred_two_scripts_order_independent() {
         end_script_overlay();
 
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<Transform3D>("Transform3D");
         let a = world.spawn();
         world.add_component(
             a,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -221,7 +221,7 @@ fn deferred_two_scripts_order_independent() {
         let b = world.spawn();
         world.add_component(
             b,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(2.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -252,7 +252,7 @@ fn deferred_two_scripts_order_independent() {
 
     fn live_x(world: &World, entity: FfiEntity) -> f32 {
         world
-            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+            .get_component::<Transform3D>(acacia_core::Entity::from(entity))
             .unwrap()
             .position
             .x
@@ -346,7 +346,7 @@ fn non_deferred_writes_are_immediate() {
         // Live world reflects the write immediately.
         scope.with_mut(|world| {
             let live = world
-                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform3D>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(live.position, Vec3::new(3.0, 4.0, 5.0));
         });

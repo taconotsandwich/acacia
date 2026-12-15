@@ -4,7 +4,7 @@
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn general_root_holds_2d_and_3d_children_through_load_save_and_propagation() {
-    use acacia_ecs::transform2d::GlobalTransform2D;
+    use acacia_ecs::transform2d::WorldTransform2D;
     use glam::{Vec2, Vec3};
 
     let toml = &*format!(r#"
@@ -56,7 +56,7 @@ scale = [1.0, 1.0, 1.0]
         let parent = |id: u128| world.get_component::<Parent>(node(id)).map(|p| p.0);
         let position_2d = |id: u128| {
             world
-                .get_component::<GlobalTransform2D>(node(id))
+                .get_component::<WorldTransform2D>(node(id))
                 .map(|global| global.position)
         };
         let dimension = |id: u128| crate::plugin::node_dimension(world, node(id));
@@ -72,7 +72,7 @@ scale = [1.0, 1.0, 1.0]
         assert_eq!(position_2d(0xc003), Some(Vec2::new(5.0, 5.0)));
         assert_eq!(
             world
-                .get_component::<GlobalTransform3D>(node(0xc004))
+                .get_component::<WorldTransform3D>(node(0xc004))
                 .map(|global| global.position),
             Some(Vec3::new(1.0, 2.0, 3.0))
         );

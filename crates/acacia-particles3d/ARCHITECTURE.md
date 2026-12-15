@@ -51,7 +51,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 2. Each frame `particle_simulate_3d` runs for each component type in
    `PARTICLE_SIMULATE_SET`. It picks the highest-priority `Camera3D`
    admitted by `ExclusiveCamera3D`, reads the emitter's
-   `GlobalTransform3D`, resolves mesh-surface samples through
+   `WorldTransform3D`, resolves mesh-surface samples through
    `MeshSampleDataCache`, and calls `simulate_particle_system`.
 3. `ParticleRenderPlugin3D` registers the view and `VfxRenderPlugin`;
    the draw pass asks the view for the camera through `main_camera3d`.

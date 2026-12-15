@@ -8,7 +8,7 @@ use acacia_audio_spatial::{
     PreparedAudioReverbZonesInternal, ZoneLayerMask,
     schema::{AudioPortal, AudioRoom},
 };
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_zone::{Zone2D, Zone3D, ZoneGeometry3D, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue};
 use glam::{Quat, Vec2, Vec3};
@@ -57,8 +57,8 @@ fn offline_app() -> App {
 fn register_zone_components(world: &mut acacia_ecs::World) {
     world.register_component::<Zone2D>("Zone2D");
     world.register_component::<Zone3D>("Zone3D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 }
 
 fn room(name: &str) -> AudioRoom {
@@ -96,7 +96,7 @@ fn spawn_room_at(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
             ..Default::default()
         },
@@ -129,7 +129,7 @@ fn spawn_room_2d(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: center,
             ..Default::default()
         },
@@ -151,7 +151,7 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
             ..Default::default()
         },
@@ -475,7 +475,7 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
     let moved = Vec3::new(3.0, 0.0, 0.0);
     let updated_profile = reverb_profile(&app.world, "Verb", 0.25, 0xFF, 0.0);
     app.world
-        .get_component_mut::<GlobalTransform3D>(entity)
+        .get_component_mut::<WorldTransform3D>(entity)
         .unwrap()
         .position = moved;
     app.world.get_component_mut::<Zone3D>(entity).unwrap().profile = updated_profile;
@@ -862,7 +862,7 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
         Some(room_profile),
     );
     let soft = app.world.spawn();
-    app.world.add_component(soft, GlobalTransform3D::default());
+    app.world.add_component(soft, WorldTransform3D::default());
     app.world.add_component(
         soft,
         Zone3D {
@@ -918,7 +918,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     let listener = app.world.spawn();
     app.world.add_component(
         listener,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -956,7 +956,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     }
 
     app.world
-        .get_component_mut::<GlobalTransform2D>(listener)
+        .get_component_mut::<WorldTransform2D>(listener)
         .unwrap()
         .position = Vec2::new(10.0, 0.0);
     app.run_once();

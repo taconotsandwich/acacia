@@ -12,8 +12,7 @@ use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_core::BodyType;
 use acacia_ecs::{
-    Active, Component, Entity, GlobalTransform3D, LocalTransform3D, Phase, Query, World, enable_profiling,
-    take_frame_timings,
+    Active, Component, Entity, Phase, Query, Transform3D, World, WorldTransform3D, enable_profiling, take_frame_timings,
 };
 use acacia_node::NodePlugin;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
@@ -174,7 +173,7 @@ kinds!(
     Kind15 = 15,
 );
 
-fn game_lane<L: Lane>(mut rows: Query<(&GlobalTransform3D, &mut L), Active>) {
+fn game_lane<L: Lane>(mut rows: Query<(&WorldTransform3D, &mut L), Active>) {
     for (transform, lane) in rows.iter_mut() {
         let value = lane.value();
         *value = *value * 0.99 + transform.position.y * 0.01;
@@ -226,7 +225,7 @@ fn build(tier: &Tier) -> App {
         app.world.insert(entity, Collider3D::sphere(0.5));
         app.world.insert(
             entity,
-            LocalTransform3D {
+            Transform3D {
                 position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -234,7 +233,7 @@ fn build(tier: &Tier) -> App {
         );
         app.world.insert(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

@@ -22,7 +22,7 @@ fn fresh_marked_world(dim: u8) -> (World, FfiEntity) {
         }
         world.get_component::<TestDim>(entity).map(|d| d.0)
     }));
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<TestDim>("TestDim2D");
     let e = world.spawn();
     world.add_component(e, TestDim(dim));
@@ -49,7 +49,7 @@ fn immediate_set_transform_2d_on_general_node_is_rejected() {
     .expect("no world is bound");
     assert!(
         world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+            .get_component::<Transform2D>(acacia_core::Entity::from(entity))
             .is_none()
     );
 }
@@ -66,7 +66,7 @@ fn immediate_set_transform_2d_on_3d_node_is_rejected() {
     .expect("no world is bound");
     assert!(
         world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+            .get_component::<Transform2D>(acacia_core::Entity::from(entity))
             .is_none()
     );
 }
@@ -83,7 +83,7 @@ fn immediate_set_transform_2d_on_2d_node_is_allowed() {
     .expect("no world is bound");
     assert!(
         world
-            .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+            .get_component::<Transform2D>(acacia_core::Entity::from(entity))
             .is_some()
     );
 }

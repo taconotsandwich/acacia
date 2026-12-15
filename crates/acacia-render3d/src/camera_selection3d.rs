@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Resource, World, WorldTransform3D};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView};
 
 use crate::camera3d::Camera3D;
@@ -62,13 +62,13 @@ pub fn select_main_camera3d<T>(
     selector.selected
 }
 
-/// Select the main `Camera3D` with a `GlobalTransform3D` that is active in
+/// Select the main `Camera3D` with a `WorldTransform3D` that is active in
 /// the hierarchy, by the [`select_main_camera3d`] rule, among the cameras an
 /// [`ExclusiveCamera3D`] admits.
-pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
+pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut selector = MainCameraSelector3D { selected: None };
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
         {
@@ -84,7 +84,7 @@ pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform
 pub struct CaptureCamera3D {
     pub entity: Entity,
     pub camera: Camera3D,
-    pub transform: GlobalTransform3D,
+    pub transform: WorldTransform3D,
 }
 
 impl Resource for CaptureCamera3D {}
@@ -93,7 +93,7 @@ impl Resource for CaptureCamera3D {}
 /// [`main_camera3d`] when no camera is being drawn or the recorded one is no
 /// longer an enabled `Camera3D` active in the hierarchy that an
 /// [`ExclusiveCamera3D`] admits.
-pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
+pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
     let capture = world
         .get_resource::<CurrentRenderCameraOutput>()
         .is_some_and(|output| output.capture);
@@ -131,7 +131,7 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
                 && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
         })
         .and_then(|entity| {
-            let row = world.query_one::<(&Camera3D, &GlobalTransform3D), Active, ()>(entity)?;
+            let row = world.query_one::<(&Camera3D, &WorldTransform3D), Active, ()>(entity)?;
             let (camera, transform) = row.get();
             Some((entity, camera.clone(), *transform))
         });

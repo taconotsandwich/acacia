@@ -6,18 +6,18 @@ use glam::Vec2;
 fn sync_scratch_collectors_reuse_capacity() {
     let mut world = World::new();
     world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Collider2D>("Collider2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<acacia_ecs::hierarchy::Children>("Children");
     let body = world.spawn();
     world.add_component(body, Rigidbody2D::default());
-    world.add_component(body, GlobalTransform2D::identity());
+    world.add_component(body, WorldTransform2D::identity());
 
     let child = world.spawn();
     world.add_component(child, Collider2D::circle(0.5));
-    world.add_component(child, LocalTransform2D::identity());
+    world.add_component(child, Transform2D::identity());
     world.set_parent(child, body);
 
     let mut scratch = PhysicsSyncScratch2D::default();
@@ -51,7 +51,7 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.body_world_map.capacity(), capacities.3);
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
 
-    world.get_component_mut::<GlobalTransform2D>(body).unwrap().position = Vec2::new(2.0, 3.0);
+    world.get_component_mut::<WorldTransform2D>(body).unwrap().position = Vec2::new(2.0, 3.0);
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
     collect_parent_map_into(&world, &mut scratch.parent_map);
@@ -70,22 +70,22 @@ fn exclusive_sync_observes_component_enable_changes() {
     let mut world = World::new();
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
     world.add_component(entity, Rigidbody2D::default());
     world.add_component(entity, Collider2D::circle(0.5));
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ONE,
-            ..GlobalTransform2D::identity()
+            ..WorldTransform2D::identity()
         },
     );
     let mut scratch = PhysicsSyncScratch2D::default();
     world.set_component_enabled::<Collider2D>(entity, false);
     assert!(!world.set_instance_enabled_by_id(
         entity,
-        acacia_core::ComponentTypeId::of::<GlobalTransform2D>(),
+        acacia_core::ComponentTypeId::of::<WorldTransform2D>(),
         0,
         false
     ));

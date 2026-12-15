@@ -156,14 +156,14 @@ pub(crate) fn validate_world_placement(
     }
     #[cfg(feature = "dimension-2d")]
     if world
-        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(world_placement)
+        .get_component::<acacia_ecs::transform2d::Transform2D>(world_placement)
         .is_some()
     {
         return Ok(Some(world_placement));
     }
     #[cfg(feature = "dimension-3d")]
     if world
-        .get_component::<acacia_ecs::LocalTransform3D>(world_placement)
+        .get_component::<acacia_ecs::Transform3D>(world_placement)
         .is_some()
     {
         return Ok(Some(world_placement));

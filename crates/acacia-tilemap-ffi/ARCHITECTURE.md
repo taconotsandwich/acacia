@@ -40,7 +40,7 @@ Package: `acacia-tilemap`. Zone: runtime.
    (`overlay_record_tilemap_tile`) and queued with `push_world_command`;
    reads check the overlay first, so a script sees its own pending writes.
    A queued bounds edit that fails at the flush is dropped.
-4. World conversion uses the tilemap's `GlobalTransform2D`, the tileset's
+4. World conversion uses the tilemap's `WorldTransform2D`, the tileset's
    tile size and the world's `PixelsPerUnit`, as the renderer and collider
    generator do.
 

@@ -1,6 +1,6 @@
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{LocalTransform2D, LocalTransform3D, Name, World};
+use acacia_ecs::{Name, Transform2D, Transform3D, World};
 use acacia_editor_play::{LiveNodeEdit, PlayError};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, SerializeFn};
@@ -130,7 +130,7 @@ fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
     if let Some(transform) = &node.transform_3d {
         world.add_component(
             entity,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::from_array(transform.position),
                 rotation: Quat::from_array(transform.rotation).normalize(),
                 scale: Vec3::from_array(transform.scale),
@@ -140,7 +140,7 @@ fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
     if let Some(transform) = &node.transform_2d {
         world.add_component(
             entity,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::from_array(transform.position),
                 rotation: transform.rotation,
                 scale: Vec2::from_array(transform.scale),

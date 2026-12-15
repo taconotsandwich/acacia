@@ -179,7 +179,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     );
     app.world.insert(entity, PoseOutput::new(target.bone_count));
     app.world.insert(entity, SkinningData { matrices: vec![] });
-    app.world.insert(entity, LocalTransform3D::default());
+    app.world.insert(entity, Transform3D::default());
     (app, entity)
 }
 

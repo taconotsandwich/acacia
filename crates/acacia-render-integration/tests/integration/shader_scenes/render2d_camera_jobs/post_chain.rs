@@ -3,7 +3,7 @@
 
 use acacia_app::App;
 use acacia_core::Aabb2D;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline};
@@ -108,7 +108,7 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
     spawn_camera(
         &mut app,

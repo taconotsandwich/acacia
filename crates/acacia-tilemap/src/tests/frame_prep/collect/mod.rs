@@ -33,9 +33,9 @@ fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset>, x: f32) -> Entity
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(x, 0.0),
-            ..GlobalTransform2D::default()
+            ..WorldTransform2D::default()
         },
     );
     entity
@@ -46,7 +46,7 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize {
         width: 200,
         height: 100,
@@ -54,7 +54,7 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     world.insert_resource(PixelsPerUnit(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
     let tileset = loaded_tileset();
     spawn_tilemap(&mut world, &tileset, 0.0);
     let disabled = spawn_tilemap(&mut world, &tileset, 1.0);
@@ -74,7 +74,7 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize {
         width: 200,
         height: 100,
@@ -82,7 +82,7 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     world.insert_resource(PixelsPerUnit(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
     let tilemap = world.spawn();
     world.add_component(
         tilemap,
@@ -96,14 +96,14 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
         )
         .unwrap(),
     );
-    world.add_component(tilemap, GlobalTransform2D::default());
+    world.add_component(tilemap, WorldTransform2D::default());
     let prepared = |world: &mut World| {
         prepare_tilemap_frame_system(world);
         world.resource::<TilemapPreparedFrame>().tilemaps[0].clone()
     };
 
     let first = prepared(&mut world);
-    world.get_component_mut::<GlobalTransform2D>(camera).unwrap().position = Vec2::new(30.0, 20.0);
+    world.get_component_mut::<WorldTransform2D>(camera).unwrap().position = Vec2::new(30.0, 20.0);
     let panned = prepared(&mut world);
     world.resource_mut::<TilemapFramePrepCache>().clear();
     let fresh = prepared(&mut world);
@@ -149,7 +149,7 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(ScreenSize {
         width: 200,
         height: 100,
@@ -158,7 +158,7 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     world.insert_resource(server);
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
     spawn_tilemap(&mut world, &tileset, 0.0);
 
     prepare_tilemap_frame_system(&mut world);

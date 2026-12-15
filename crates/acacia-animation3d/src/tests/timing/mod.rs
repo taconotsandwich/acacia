@@ -7,7 +7,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::FixedTimestep;
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use acacia_loader::{AssetEvent, AssetServer};
 #[cfg(feature = "runtime-render")]
@@ -257,7 +257,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, MorphWeights::new());
     app.world.insert(entity, SkinningData { matrices: Vec::new() });
-    app.world.insert(entity, LocalTransform3D::default());
+    app.world.insert(entity, Transform3D::default());
     (app, entity)
 }
 
@@ -300,7 +300,7 @@ fn headless_update_advances_pose_tags_and_root_motion() {
             .x,
         0.25,
     );
-    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
     assert!(app.world.get::<Animator3D>(entity).unwrap().is_tag_active("active"));
     app.world.swap_events();
     assert_eq!(app.world.read_events::<AnimationTagEvent>().unwrap().len(), 1);
@@ -322,7 +322,7 @@ fn repeated_redraws_do_not_advance_or_reapply_simulation() {
         app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
     assert_eq!(app.world.get::<Animator3D>(entity).unwrap().graph_instance.state, state);
-    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
     app.world.swap_events();
     assert!(app.world.read_events::<AnimationTagEvent>().unwrap().is_empty());
 }
@@ -332,7 +332,7 @@ fn fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.2);
-    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.2);
+    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.2);
     let mut collect = collect_animation_controller_outputs.into_system();
     collect.initialize(&mut app.world);
     collect.run(&mut app.world);
@@ -433,7 +433,7 @@ fn repeated_runtime_plugin_registration_does_not_duplicate_ticks() {
     app.add_plugin(AnimationRuntimePlugin);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.25);
-    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
 }
 
 #[test]
@@ -537,7 +537,7 @@ fn frame_animators_respect_game_real_and_custom_clocks() {
         app.world.insert(e, PoseOutput::new(1));
         app.world.insert(e, MorphWeights::new());
         app.world.insert(e, SkinningData { matrices: Vec::new() });
-        app.world.insert(e, LocalTransform3D::default());
+        app.world.insert(e, Transform3D::default());
         e
     };
 

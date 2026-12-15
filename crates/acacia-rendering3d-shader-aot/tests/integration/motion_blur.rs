@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_post::{MotionBlurConfig, MotionBlurFeature};
 use acacia_render::config::insert_feature_in_canonical_order;
@@ -50,11 +50,7 @@ impl BlurView {
     }
 
     fn move_cube(&mut self, x: f32) {
-        *self
-            .app
-            .world
-            .get_component_mut::<GlobalTransform3D>(self.cube)
-            .unwrap() = covering(Vec2::new(x, 24.0));
+        *self.app.world.get_component_mut::<WorldTransform3D>(self.cube).unwrap() = covering(Vec2::new(x, 24.0));
     }
 }
 
@@ -119,7 +115,7 @@ fn camera_movement_blurs_static_objects() {
     view.frame(&gpu);
     view.app
         .world
-        .get_component_mut::<GlobalTransform3D>(view.camera)
+        .get_component_mut::<WorldTransform3D>(view.camera)
         .unwrap()
         .position
         .x += 8.0;
@@ -196,7 +192,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
                 ..Default::default()
             },
         );
-        view.app.world.add_component(zone, GlobalTransform3D::default());
+        view.app.world.add_component(zone, WorldTransform3D::default());
         view.frame(&gpu);
         view.move_cube(16.0);
         let edge = pixel(&view.frame(&gpu), 15);

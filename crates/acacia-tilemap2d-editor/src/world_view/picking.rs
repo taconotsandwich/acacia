@@ -2,7 +2,7 @@
 //! they draw on.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, World};
+use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
     resolve_world_view_asset,
@@ -27,7 +27,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         if !context.entity_to_node.contains_key(&entity) {
             return;
         }
-        let Some(transform) = context.world.get_component::<GlobalTransform2D>(entity) else {
+        let Some(transform) = context.world.get_component::<WorldTransform2D>(entity) else {
             return;
         };
         let Some(tile_size) =

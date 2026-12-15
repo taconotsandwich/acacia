@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
+use acacia_ecs::{IncludeInactive, World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
@@ -100,7 +100,7 @@ impl WorldView3d for Editor3dView {
         if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
             camera.projection = projection;
         }
-        if let Some(global) = world.get_component_mut::<GlobalTransform3D>(self.camera) {
+        if let Some(global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
         }
     }

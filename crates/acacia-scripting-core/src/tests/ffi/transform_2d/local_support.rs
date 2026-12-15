@@ -7,18 +7,18 @@ use crate::script_commands::{
 use acacia_ecs::world::World;
 
 /// Reset all thread-local dispatch state and build a world with a single
-/// entity owning a `LocalTransform2D` with distinct, non-default fields.
+/// entity owning a `Transform2D` with distinct, non-default fields.
 fn setup() -> (World, FfiEntity) {
     exit_deferred();
     let _ = take_commands();
     end_script_overlay();
 
     let mut world = World::new();
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(0.0, 0.0),
             rotation: 1.0,
             scale: Vec2::new(2.0, 3.0),

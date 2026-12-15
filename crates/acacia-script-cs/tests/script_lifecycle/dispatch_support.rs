@@ -329,8 +329,8 @@ fn create_start_counter_handle(assembly_dll: &Path) -> u64 {
 
 #[cfg(feature = "dimension-3d")]
 fn add_transform_3d(world: &mut World, entity: acacia_core::Entity) {
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.add_component(entity, LocalTransform3D::identity());
+    world.register_component::<Transform3D>("Transform3D");
+    world.add_component(entity, Transform3D::identity());
 }
 
 fn is_script_started(

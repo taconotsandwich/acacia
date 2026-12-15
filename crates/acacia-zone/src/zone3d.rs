@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_ecs::{Component, GlobalTransform3D, World};
+use acacia_ecs::{Component, World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
@@ -15,7 +15,7 @@ use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, registe
 
 /// A region that overrides engine settings near a 3D point.
 ///
-/// Finite shapes are placed by the entity's [`GlobalTransform3D`]; a shaped
+/// Finite shapes are placed by the entity's [`WorldTransform3D`]; a shaped
 /// zone without one or with invalid geometry does not apply anywhere.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -71,7 +71,7 @@ impl Zone for Zone3D {
 }
 
 pub(crate) fn install(world: &mut World) {
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Zone3D>("Zone3D");
     if let Some(registry) = world.get_resource_mut::<NodeComponentRegistry>() {
         register(registry);

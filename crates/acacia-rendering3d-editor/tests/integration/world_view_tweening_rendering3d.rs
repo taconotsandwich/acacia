@@ -46,7 +46,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     renderer.reload_runtime_world(&scene).unwrap();
     let world = &mut renderer.app_mut().world;
     let mut nodes = Vec::new();
-    world.for_each_component::<acacia_ecs::LocalTransform3D>(acacia_ecs::IncludeInactive, |entity, _| {
+    world.for_each_component::<acacia_ecs::Transform3D>(acacia_ecs::IncludeInactive, |entity, _| {
         if world.get_component::<NodeMarker>(entity).is_some() {
             nodes.push(entity);
         }

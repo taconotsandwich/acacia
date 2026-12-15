@@ -22,7 +22,7 @@ pub(super) struct CollectionResources<'a> {
 pub(super) struct MeshCollectInput<'a> {
     pub kind_label: &'static str,
     pub entity: Entity,
-    pub transform: &'a GlobalTransform3D,
+    pub transform: &'a WorldTransform3D,
     pub mesh_filter: &'a MeshFilter3D,
     pub renderer: &'a MeshRenderer3D,
     pub crossfade: bool,
@@ -203,7 +203,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
 fn incoming_lod(
     res: &mut CollectionResources<'_>,
     mesh_filter: &MeshFilter3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     lod: MeshLod,
 ) -> Option<IncomingLod> {
     if lod.crossfade == 0.0 {
@@ -407,7 +407,7 @@ pub(super) fn collect_billboard_entity(
     table: &InstanceTable,
     billboard_quad: &mut BillboardQuadGpuMesh,
     entity: Entity,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     renderer: &BillboardRenderer,
 ) {
     let Some(slot) = table.slot_of(entity) else {

@@ -53,29 +53,29 @@ fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
         vec![weight(0, 1.0)],
     );
     assert!(renderer.local_bounds(&base).is_none());
-    let (_, radius) = crate::render_bounding_sphere(&base, &acacia_ecs::GlobalTransform3D::identity(), Some(&renderer));
+    let (_, radius) = crate::render_bounding_sphere(&base, &acacia_ecs::WorldTransform3D::identity(), Some(&renderer));
     assert_eq!(radius, f32::INFINITY);
 }
 
 #[test]
 fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     use crate::{Camera3D, MeshFilter3D, VisibilityBitset3D};
-    use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
+    use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(VisibilityBitset3D::new());
     let camera = world.spawn();
     world.insert(camera, Camera3D::default());
-    world.insert(camera, GlobalTransform3D::identity());
+    world.insert(camera, WorldTransform3D::identity());
     let entity = world.spawn();
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(100.0, 0.0, 5.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());

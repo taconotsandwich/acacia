@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::Time;
 use acacia_core::{Entity, Frustum};
-use acacia_ecs::{Active, Component, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
@@ -242,13 +242,13 @@ impl Camera3D {
         }
     }
 
-    pub fn view_matrix(&self, transform: &GlobalTransform3D) -> Mat4 {
+    pub fn view_matrix(&self, transform: &WorldTransform3D) -> Mat4 {
         let forward = transform.rotation * Vec3::Z;
         let up = transform.rotation * Vec3::Y;
         look_at_mat4(transform.position, transform.position + forward, up)
     }
 
-    pub fn frustum(&self, transform: &GlobalTransform3D) -> Frustum {
+    pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
         Frustum::from_view_proj(self.projection_matrix() * self.view_matrix(transform))
     }
 
@@ -316,7 +316,7 @@ pub fn shutter_frame_interval(time: Option<&Time>) -> Option<f32> {
 pub fn current_render_view_from_camera3d(
     entity: Entity,
     camera: &Camera3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
 ) -> CurrentRenderView {
     CurrentRenderView::new(
         Some(entity),

@@ -10,7 +10,7 @@ fn spatial_update_sends_component_runtime_properties() {
     let mut app = App::new();
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     app.world
-        .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let (state, rx) = test_audio_state();
     app.add_resource(state);
     app.add_resource(AudioSourceVelocityCache::default());
@@ -38,7 +38,7 @@ fn spatial_update_sends_component_runtime_properties() {
     );
     app.world.add_component(
         entity,
-        acacia_ecs::GlobalTransform3D {
+        acacia_ecs::WorldTransform3D {
             position: glam::Vec3::new(5.0, 6.0, 7.0),
             ..Default::default()
         },
@@ -75,7 +75,7 @@ fn spatial_update_sends_component_runtime_properties() {
     assert!(rx.try_recv().is_err(), "an unchanged source must not emit an update");
 
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .expect("source transform")
         .position = glam::Vec3::new(6.0, 6.0, 7.0);
     app.update();

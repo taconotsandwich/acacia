@@ -15,7 +15,7 @@ fn deferred_read_your_writes_position_2d() {
         // The live world is still untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
             let live = world
-                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(live.position, Vec2::ZERO, "live world must not be mutated");
         });
@@ -41,7 +41,7 @@ fn deferred_read_your_writes_rotation_2d() {
         // Live world unchanged (still the start-of-phase 1.0).
         scope.with_mut(|world| {
             let live = world
-                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(live.rotation, 1.0, "live rotation must not be mutated");
         });
@@ -161,7 +161,7 @@ fn deferred_write_becomes_live_after_flush_2d() {
             "overlay must be cleared after the script scope"
         );
         scope.with_mut(|world| {
-            let before = world.get_component::<LocalTransform2D>(e).unwrap();
+            let before = world.get_component::<Transform2D>(e).unwrap();
             assert_eq!(
                 before.position,
                 Vec2::ZERO,
@@ -178,7 +178,7 @@ fn deferred_write_becomes_live_after_flush_2d() {
     // Phase-boundary flush applies the buffered write to the live world.
     crate::script_commands::flush_core_commands(&mut world);
 
-    let after = world.get_component::<LocalTransform2D>(e).unwrap();
+    let after = world.get_component::<Transform2D>(e).unwrap();
     assert_eq!(
         after.position,
         Vec2::new(5.0, 6.0),
@@ -221,7 +221,7 @@ fn deferred_set_transform_replaces_after_flush_2d() {
     exit_deferred();
     crate::script_commands::flush_core_commands(&mut world);
 
-    let after = world.get_component::<LocalTransform2D>(e).unwrap();
+    let after = world.get_component::<Transform2D>(e).unwrap();
     assert_eq!(after.position, Vec2::new(7.0, 8.0));
     assert_eq!(after.rotation, 0.5);
     assert_eq!(after.scale, Vec2::new(4.0, 5.0));
@@ -244,7 +244,7 @@ fn non_deferred_writes_are_immediate_2d() {
         // Live world reflects the writes immediately.
         scope.with_mut(|world| {
             let live = world
-                .get_component::<LocalTransform2D>(acacia_core::Entity::from(entity))
+                .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(live.position, Vec2::new(3.0, 4.0));
             assert_eq!(live.rotation, 0.75);

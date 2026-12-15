@@ -95,7 +95,7 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
         );
         scene
             .world_mut()
-            .get_component_mut::<GlobalTransform3D>(baked[0].entity)
+            .get_component_mut::<WorldTransform3D>(baked[0].entity)
             .unwrap()
             .position = Vec3::X * 100.0;
         assert!(

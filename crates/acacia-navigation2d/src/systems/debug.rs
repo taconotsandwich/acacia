@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_ecs::{Active, WorldTransform2D};
 use acacia_navigation::debug::{
     COLOR_EDGE, COLOR_OBSTACLE_CARVE, DEFAULT_OBSTACLE_AGENT_RADIUS, DebugLine, NavDebugConfig, NavDebugDrawBuffer,
     NavDebugFlags, NavDebugPlane, OBSTACLE_RING_SEGMENTS, fan_triangulate, polygon_fill_color, push_agent_debug,
@@ -13,8 +13,8 @@ use glam::{Vec2, Vec3};
 use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshPolygon2D, ObstacleShape2D};
 
-type AgentDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshAgent2D, &'static GlobalTransform2D), Active>;
-type ObstacleDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshObstacle2D, &'static GlobalTransform2D), Active>;
+type AgentDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshAgent2D, &'static WorldTransform2D), Active>;
+type ObstacleDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshObstacle2D, &'static WorldTransform2D), Active>;
 
 /// Draw every loaded 2D navmesh: polygon fills, edges and wireframe.
 pub fn nav_debug_draw_navmesh_2d(

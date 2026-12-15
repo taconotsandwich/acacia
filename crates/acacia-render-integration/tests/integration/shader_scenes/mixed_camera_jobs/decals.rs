@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
@@ -98,7 +98,7 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
         // puts the face several units off.
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(-16.0, 0.0, 10.5),
                 rotation: Quat::from_rotation_x(FRAC_PI_2),
                 scale: Vec3::new(24.0, 100.0, 24.0),

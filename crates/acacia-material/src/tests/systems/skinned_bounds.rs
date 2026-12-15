@@ -25,7 +25,7 @@ impl acacia_render3d::MorphTargetSource for ShiftTarget {
 #[test]
 fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
@@ -37,14 +37,14 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let camera_entity = world.spawn();
     let camera = make_camera();
     world.insert(camera_entity, camera);
-    world.insert(camera_entity, GlobalTransform3D::identity());
+    world.insert(camera_entity, WorldTransform3D::identity());
 
     let entity = world.spawn();
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(100.0, 0.0, 5.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     world.insert(

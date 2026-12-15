@@ -1,6 +1,6 @@
 //! Camera3D viewports that leave part of the target to other cameras.
 
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render::{CameraClearMode, CameraViewport};
 use acacia_render3d::Camera3D;
 
@@ -32,7 +32,7 @@ fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {
             ..Default::default()
         },
     );
-    app.world.add_component(first, GlobalTransform3D::default());
+    app.world.add_component(first, WorldTransform3D::default());
 
     let pixels = render(&mut app, &target, &gpu);
 

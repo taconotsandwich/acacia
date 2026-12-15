@@ -2,7 +2,7 @@ use crate::{
     handle::{PlaybackLease, tests::settled},
     *,
 };
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use glam::Vec3;
 use std::{
     future::Future,
@@ -31,9 +31,9 @@ impl Wake for InterruptOnWake {
 fn a_local_transform_start_rejects_a_value_of_the_wrong_kind() {
     use crate::target::TransformProperty;
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     assert_eq!(
         runtime::play_local_transform(
             &mut world,
@@ -65,9 +65,9 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
         runtime.schedules[domain].covers(runtime.schedule_epoch, FRAME)
     }
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     let clip = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
         Vec3::X,
@@ -98,9 +98,9 @@ fn a_domain_schedule_lasts_only_until_a_root_changes() {
 fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
     for terminal in [false, true] {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::identity());
+        world.add_component(entity, Transform3D::identity());
         let target = TweenTarget::local_position_3d(entity).unwrap();
         let clip = TweenClip::to(
             target.clone(),
@@ -160,9 +160,9 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
     for terminal in [false, true] {
         for policy in [TweenConflictPolicy::Replace, TweenConflictPolicy::Reject] {
             let mut world = World::new();
-            world.register_component::<LocalTransform3D>("Transform");
+            world.register_component::<Transform3D>("Transform");
             let entity = world.spawn();
-            world.add_component(entity, LocalTransform3D::identity());
+            world.add_component(entity, Transform3D::identity());
             let target = TweenTarget::local_position_3d(entity).unwrap();
             let owner = TweenClip::to(target.clone(), Vec3::X * 10., 10., Default::default())
                 .unwrap()
@@ -212,10 +212,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert_eq!(settled(&mut incoming_wait).outcome, outcome);
             assert!(owner.is_active(&world));
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
-            assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
-                Vec3::X
-            );
+            assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position, Vec3::X);
             world.swap_events();
             let events = world.read_events::<TweenTerminated>().unwrap();
             assert_eq!(events.len(), 2);
@@ -232,7 +229,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().position,
                 Vec3::X * 2.
             );
         }

@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Active;
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use glam::Mat4;
 
 #[cfg(feature = "runtime-render")]
@@ -36,7 +36,7 @@ use super::evaluation::{
 ///
 /// Scheduled in `Phase::PreRender` after root motion. The source pass snapshots
 /// skeleton poses and current transforms, then the update pass writes socket
-/// `GlobalTransform3D`s before culling and draw-list collection.
+/// `WorldTransform3D`s before culling and draw-list collection.
 #[cfg(feature = "runtime-render")]
 pub(crate) fn collect_socket_attachment_sources(
     transforms: Query<SocketTransformItem<'_>, Active>,
@@ -119,9 +119,9 @@ fn entity_global_transform_for_socket_sources(
     entity: Entity,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
     sources: &HashMap<Entity, SocketSourceSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    computed: &mut HashMap<Entity, WorldTransform3D>,
     visiting: &mut HashSet<Entity>,
-) -> Option<GlobalTransform3D> {
+) -> Option<WorldTransform3D> {
     if let Some(global) = computed.get(&entity) {
         return Some(*global);
     }
@@ -161,9 +161,9 @@ fn compute_socket_global_from_snapshots(
     socket: &SocketAttachment,
     snapshots: &HashMap<Entity, SocketSourceTransformSnapshot>,
     sources: &HashMap<Entity, SocketSourceSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    computed: &mut HashMap<Entity, WorldTransform3D>,
     visiting: &mut HashSet<Entity>,
-) -> Option<GlobalTransform3D> {
+) -> Option<WorldTransform3D> {
     let source = sources.get(&socket.skeleton_entity)?;
     if socket.bone_index as usize >= source.skeleton.bone_count as usize {
         return None;
@@ -182,7 +182,7 @@ fn compute_socket_global_from_snapshots(
 fn compute_socket_global_transform(
     source: &SocketAttachmentSource,
     socket: &SocketAttachment,
-) -> Option<GlobalTransform3D> {
+) -> Option<WorldTransform3D> {
     if socket.bone_index as usize >= source.skeleton.bone_count as usize {
         return None;
     }
@@ -197,9 +197,9 @@ fn compute_socket_global_transform(
 pub(super) fn entity_global_transform_from_snapshots(
     entity: Entity,
     snapshots: &HashMap<Entity, TransformSnapshot>,
-    computed: &mut HashMap<Entity, GlobalTransform3D>,
+    computed: &mut HashMap<Entity, WorldTransform3D>,
     depth: usize,
-) -> Option<GlobalTransform3D> {
+) -> Option<WorldTransform3D> {
     if let Some(global) = computed.get(&entity) {
         return Some(*global);
     }
@@ -230,17 +230,17 @@ pub(super) fn entity_global_transform_from_snapshots(
     result
 }
 
-pub(super) fn local_transform_to_mat4(transform: LocalTransform3D) -> Mat4 {
+pub(super) fn local_transform_to_mat4(transform: Transform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
-pub(super) fn global_transform_to_mat4(transform: GlobalTransform3D) -> Mat4 {
+pub(super) fn global_transform_to_mat4(transform: WorldTransform3D) -> Mat4 {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
-fn global_transform_from_mat4(matrix: Mat4) -> GlobalTransform3D {
+fn global_transform_from_mat4(matrix: Mat4) -> WorldTransform3D {
     let (scale, rotation, position) = matrix.to_scale_rotation_translation();
-    GlobalTransform3D {
+    WorldTransform3D {
         position,
         rotation,
         scale,

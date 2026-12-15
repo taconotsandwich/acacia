@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_ecs::{Active, WorldTransform3D};
 use acacia_navigation::debug::{
     COLOR_OBSTACLE_CARVE, DEFAULT_OBSTACLE_AGENT_RADIUS, DebugLine, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
     NavDebugPlane, OBSTACLE_RING_SEGMENTS, push_agent_debug, push_box_outline_in_plane, push_circle_in_plane,
@@ -13,8 +13,8 @@ use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
 use crate::obstacle::ObstacleShape3D;
 use crate::resources::Avoidance3D;
 
-type AgentDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshAgent3D, &'static GlobalTransform3D), Active>;
-type ObstacleDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static GlobalTransform3D), Active>;
+type AgentDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshAgent3D, &'static WorldTransform3D), Active>;
+type ObstacleDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static WorldTransform3D), Active>;
 
 /// Append 3D agent and obstacle primitives after the shared world overlay.
 pub fn nav_debug_draw_3d(

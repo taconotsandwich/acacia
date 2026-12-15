@@ -50,7 +50,7 @@ pub(super) fn root_placement(
             #[cfg(feature = "dimension-2d")]
             {
                 Some(NodeRootPlacement::D2(
-                    acacia_node::load::local_transform_2d_from_data(
+                    acacia_node::load::transform_2d_from_data(
                         root.id,
                         &acacia_node::TransformData2D {
                             position: pose.position.to_array(),
@@ -71,7 +71,7 @@ pub(super) fn root_placement(
             #[cfg(feature = "dimension-3d")]
             {
                 Some(NodeRootPlacement::D3(
-                    acacia_node::load::local_transform_from_data(
+                    acacia_node::load::transform_from_data(
                         root.id,
                         &acacia_node::TransformData3D {
                             position: pose.position.to_array(),
@@ -105,17 +105,14 @@ pub(super) fn root_placement(
         acacia_node::NodeDimension::General => Ok(None),
         #[cfg(feature = "dimension-2d")]
         acacia_node::NodeDimension::D2 => {
-            use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D, decompose_affine_2d};
+            use acacia_ecs::transform2d::{Transform2D, WorldTransform2D, decompose_affine_2d};
             let pose = match placement {
                 Some(NodeRootPlacement::D2(pose)) => pose,
-                _ => acacia_node::load::local_transform_2d_from_data(
-                    root.id,
-                    &root.transform_2d.clone().unwrap_or_default(),
-                )
-                .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
+                _ => acacia_node::load::transform_2d_from_data(root.id, &root.transform_2d.clone().unwrap_or_default())
+                    .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
             };
             let parent_pose = world
-                .get_component::<GlobalTransform2D>(parent)
+                .get_component::<WorldTransform2D>(parent)
                 .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 2D world pose"))?;
             let affine = parent_pose.affine();
             if !affine.is_finite() || affine.matrix2.determinant() == 0.0 {
@@ -133,7 +130,7 @@ pub(super) fn root_placement(
             );
             let local = acacia_node::load::validate_root_transform_2d_override(
                 root.id,
-                LocalTransform2D {
+                Transform2D {
                     position,
                     rotation,
                     scale,
@@ -144,17 +141,14 @@ pub(super) fn root_placement(
         }
         #[cfg(feature = "dimension-3d")]
         acacia_node::NodeDimension::D3 => {
-            use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+            use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
             let pose = match placement {
                 Some(NodeRootPlacement::D3(pose)) => pose,
-                _ => acacia_node::load::local_transform_from_data(
-                    root.id,
-                    &root.transform_3d.clone().unwrap_or_default(),
-                )
-                .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
+                _ => acacia_node::load::transform_from_data(root.id, &root.transform_3d.clone().unwrap_or_default())
+                    .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
             };
             let parent_pose = world
-                .get_component::<GlobalTransform3D>(parent)
+                .get_component::<WorldTransform3D>(parent)
                 .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 3D world pose"))?;
             let affine = glam::Affine3A::from_scale_rotation_translation(
                 parent_pose.scale,
@@ -171,7 +165,7 @@ pub(super) fn root_placement(
             let (scale, rotation, position) = (affine.inverse() * desired).to_scale_rotation_translation();
             let local = acacia_node::load::validate_root_transform_override(
                 root.id,
-                LocalTransform3D {
+                Transform3D {
                     position,
                     rotation,
                     scale,

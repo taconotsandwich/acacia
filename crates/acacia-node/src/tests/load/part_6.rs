@@ -23,7 +23,7 @@ scale = [1.0, 1.0, 1.0]
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str).unwrap();
     let entity = result.all_entities[0];
-    let transform = world.get_component::<LocalTransform3D>(entity).unwrap();
+    let transform = world.get_component::<Transform3D>(entity).unwrap();
 
     assert!((transform.rotation.length() - 1.0).abs() < 1e-6);
     assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
@@ -56,7 +56,7 @@ scale = [1.0, 1.0, 1.0]
         &mut world,
         &registry,
         toml_str,
-        Some(NodeRootPlacement::D3(LocalTransform3D {
+        Some(NodeRootPlacement::D3(Transform3D {
             position: Vec3::new(f32::INFINITY, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -66,7 +66,7 @@ scale = [1.0, 1.0, 1.0]
     assert!(matches!(
         result,
         Err(NodeError::ComponentDeserialize { component, message })
-            if component == "LocalTransform3D" && message.contains("root_transform.position[0]")
+            if component == "Transform3D" && message.contains("root_transform.position[0]")
     ));
     assert_eq!(world.alive_count(), 0);
 }
@@ -279,8 +279,8 @@ fn short_component_alias_is_rejected() {
     );
 
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Speed>("Speed");
 
     let toml_str = &*format!(r#"

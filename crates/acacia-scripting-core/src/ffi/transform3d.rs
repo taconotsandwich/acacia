@@ -2,7 +2,7 @@ pub mod global;
 pub mod local;
 
 use acacia_core::Entity;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
 use crate::error_buffer::set_last_error;
@@ -14,13 +14,13 @@ use crate::types::{FfiQuat, FfiTransform3D, FfiVec3};
 struct Transform3dOps;
 
 impl TransformOverlayOps for Transform3dOps {
-    type Local = LocalTransform3D;
-    type Global = GlobalTransform3D;
+    type Local = Transform3D;
+    type Global = WorldTransform3D;
     type Pending = PendingTransform3D;
     type FfiTransform = FfiTransform3D;
 
-    const MISSING_LOCAL: &'static str = "entity has no LocalTransform3D";
-    const MISSING_GLOBAL: &'static str = "entity has no GlobalTransform3D";
+    const MISSING_LOCAL: &'static str = "entity has no Transform3D";
+    const MISSING_GLOBAL: &'static str = "entity has no WorldTransform3D";
     const DIMENSION: u8 = DIMENSION_3D;
 
     fn overlay_or_parent_empty() -> bool {
@@ -31,7 +31,7 @@ impl TransformOverlayOps for Transform3dOps {
         script_commands::overlay_get(entity)
     }
 
-    fn apply_pending(local: &mut LocalTransform3D, pending: &PendingTransform3D) {
+    fn apply_pending(local: &mut Transform3D, pending: &PendingTransform3D) {
         if let Some(p) = pending.position {
             local.position = p;
         }
@@ -43,23 +43,23 @@ impl TransformOverlayOps for Transform3dOps {
         }
     }
 
-    fn global_identity() -> GlobalTransform3D {
-        GlobalTransform3D::identity()
+    fn global_identity() -> WorldTransform3D {
+        WorldTransform3D::identity()
     }
 
-    fn combine_global_local(parent: &GlobalTransform3D, local: &LocalTransform3D) -> GlobalTransform3D {
+    fn combine_global_local(parent: &WorldTransform3D, local: &Transform3D) -> WorldTransform3D {
         parent.combined_with_local(local)
     }
 
-    fn local_identity() -> LocalTransform3D {
-        LocalTransform3D::identity()
+    fn local_identity() -> Transform3D {
+        Transform3D::identity()
     }
 
-    fn local_to_ffi(local: LocalTransform3D) -> FfiTransform3D {
+    fn local_to_ffi(local: Transform3D) -> FfiTransform3D {
         FfiTransform3D::from(local)
     }
 
-    fn global_to_ffi(global: GlobalTransform3D) -> FfiTransform3D {
+    fn global_to_ffi(global: WorldTransform3D) -> FfiTransform3D {
         FfiTransform3D {
             position: FfiVec3::from(global.position),
             rotation: FfiQuat::from(global.rotation),
@@ -67,8 +67,8 @@ impl TransformOverlayOps for Transform3dOps {
         }
     }
 
-    fn local_from_ffi(ffi: FfiTransform3D) -> LocalTransform3D {
-        LocalTransform3D::from(ffi)
+    fn local_from_ffi(ffi: FfiTransform3D) -> Transform3D {
+        Transform3D::from(ffi)
     }
 
     fn overlay_record_transform(entity: Entity, ffi: FfiTransform3D) {

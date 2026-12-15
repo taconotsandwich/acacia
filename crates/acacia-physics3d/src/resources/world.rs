@@ -1,7 +1,7 @@
 use std::any::Any;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_physics_core::PhysicsMaterial;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
@@ -44,7 +44,7 @@ impl PhysicsWorld3D {
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
-        global: &GlobalTransform3D,
+        global: &WorldTransform3D,
         collider: Option<&Collider3D>,
         props: Option<&ColliderProps3D>,
 

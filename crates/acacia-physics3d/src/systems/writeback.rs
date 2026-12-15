@@ -1,7 +1,7 @@
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, Mut};
+use acacia_ecs::{Active, Mut, Transform3D, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::{Affine3A, Quat, Vec3};
 
@@ -13,8 +13,8 @@ type WritebackQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody3D,
-        Mut<LocalTransform3D>,
-        Mut<GlobalTransform3D>,
+        Mut<Transform3D>,
+        Mut<WorldTransform3D>,
         Option<&'static Parent>,
     ),
     Active,
@@ -83,7 +83,7 @@ pub fn physics_writeback(
             continue;
         }
 
-        // Update GlobalTransform3D with the world-space position from
+        // Update WorldTransform3D with the world-space position from
         // Rapier so that physics_sync sees the current position.
         global_transform.position = world_pos;
         global_transform.rotation = world_rot;
@@ -93,7 +93,7 @@ pub fn physics_writeback(
 }
 
 pub fn cache_parent_transforms(
-    globals: Query<(Entity, &'static GlobalTransform3D), Active>,
+    globals: Query<(Entity, &'static WorldTransform3D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache3D>,
 ) {
     cache.clear();
@@ -102,7 +102,7 @@ pub fn cache_parent_transforms(
     }
 }
 
-fn local_from_parent_global(parent: &GlobalTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
+fn local_from_parent_global(parent: &WorldTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
     let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
     (
         parent_affine.inverse().transform_point3(world_pos),

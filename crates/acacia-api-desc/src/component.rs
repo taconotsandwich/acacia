@@ -42,9 +42,9 @@ pub enum ComponentDimension {
     /// Functions on any node; the only dimension a general node accepts.
     #[default]
     Any,
-    /// Requires a 2D node (carries `LocalTransform2D`).
+    /// Requires a 2D node (carries `Transform2D`).
     Requires2D,
-    /// Requires a 3D node (carries `LocalTransform3D`).
+    /// Requires a 3D node (carries `Transform3D`).
     Requires3D,
 }
 
@@ -315,11 +315,10 @@ pub fn is_absolute_http_url(url: &str) -> bool {
 /// Single source of truth shared by the runtime node registry and C# binding
 /// generation (`dotnet/Acacia/Shared/ComponentDescriptorKeys.g.cs`).
 pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
-    ("LocalTransform3D", "acacia.core.Transform3D"),
     ("Transform3D", "acacia.core.Transform3D"),
-    ("LocalTransform2D", "acacia.core.Transform2D"),
     ("Transform2D", "acacia.core.Transform2D"),
-    ("GlobalTransform3D", "acacia.core.GlobalTransform3D"),
+    ("WorldTransform3D", "acacia.core.WorldTransform3D"),
+    ("WorldTransform2D", "acacia.core.WorldTransform2D"),
     ("RenderLayers", "acacia.core.RenderLayers"),
     ("Parent", "acacia.core.Parent"),
     ("Children", "acacia.core.Children"),

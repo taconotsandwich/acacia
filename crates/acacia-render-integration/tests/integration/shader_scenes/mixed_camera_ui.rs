@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_core::Color;
-use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
+use acacia_ecs::transform2d::WorldTransform2D;
+use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
 use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget};
@@ -137,7 +137,7 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
     // A 32x32 canvas on a 2D node at the origin covers world [-16, 16], which
     // the Camera3D shows at x [24, 40].
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [32.0; 2], [0.0; 2], [32.0; 2]);
     check(
         &mut app,
@@ -159,7 +159,7 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     check(
         &mut app,
         "a world canvas on a 2D node under a SolidColor Camera2D",
@@ -228,7 +228,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
     // The canvas of the first test, at x [24, 40] under the Camera3D and
     // [16, 48] under a full Camera2D, on layer 3 alone.
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [32.0; 2], [0.0; 2], [32.0; 2]);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
@@ -251,7 +251,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     check(&mut app, "a Camera2D seeing the default layer alone", TEAL_PIXEL);
     app.world.get_component_mut::<Camera2D>(camera2d).unwrap().culling_mask = 1 << 3;
     check(&mut app, "a Camera2D seeing layer 3", Pixel::Greenish);
@@ -268,7 +268,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
     let (mut app, target, camera3d) = ui_app(&gpu, true);
     // A 16x16 canvas at the origin, on layer 3, which only the Camera2D sees.
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [16.0; 2], [0.0; 2], [16.0; 2]);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
@@ -286,7 +286,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
 
     // The Camera2D shows world [-16, 16] across its 32 pixels, so the canvas
     // covers x [40, 56], the middle of the right half.
@@ -313,7 +313,7 @@ fn a_world_canvas_draws_in_each_half_of_a_split_screen() {
         ..CameraViewport::FULL
     };
     let camera = app.world.get_component::<Camera3D>(left).unwrap().clone();
-    let transform = *app.world.get_component::<GlobalTransform3D>(left).unwrap();
+    let transform = *app.world.get_component::<WorldTransform3D>(left).unwrap();
     app.world.get_component_mut::<Camera3D>(left).unwrap().viewport = half(0.0);
     let right = app.world.spawn();
     app.world.add_component(
@@ -327,7 +327,7 @@ fn a_world_canvas_draws_in_each_half_of_a_split_screen() {
     app.world.add_component(right, transform);
     // The 32x32 canvas of the first test, 16 pixels wide in each half.
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [32.0; 2], [0.0; 2], [32.0; 2]);
 
     let pixels = render(&mut app, &target, &gpu);
@@ -396,7 +396,7 @@ fn the_screen_overlay_covers_each_half_of_a_split_screen() {
             ..camera
         },
     );
-    app.world.add_component(right, GlobalTransform3D::default());
+    app.world.add_component(right, WorldTransform3D::default());
     show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
 
     let pixels = render(&mut app, &target, &gpu);
@@ -415,7 +415,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     };
     let (mut app, target, camera3d) = ui_app(&gpu, true);
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [16.0; 2], [0.0; 2], [16.0; 2]);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
@@ -440,7 +440,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     let pixels = render(&mut app, &target, &gpu);
     for x in [44, 52] {
         let got = pixel(&pixels, x);
@@ -477,9 +477,9 @@ fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
             ..Default::default()
         },
     );
-    app.world.add_component(camera2d, GlobalTransform2D::default());
+    app.world.add_component(camera2d, WorldTransform2D::default());
     let node = app.world.spawn();
-    app.world.add_component(node, GlobalTransform2D::default());
+    app.world.add_component(node, WorldTransform2D::default());
     show(&mut app, Canvas::World(node), [16.0; 2], [0.0; 2], [16.0; 2]);
     let pixels = render(&mut app, &target, &gpu);
     let got = pixel(&pixels, 32);

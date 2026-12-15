@@ -4,7 +4,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};
@@ -102,12 +102,12 @@ fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -240,11 +240,11 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     );
 
     // While on the link, the agent should not move horizontally.
-    let pos_before = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos_before = app.world.get_component::<Transform3D>(entity).unwrap().position;
     for _ in 0..10 {
         tick(&mut app);
     }
-    let pos_after = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos_after = app.world.get_component::<Transform3D>(entity).unwrap().position;
     let drift_xz = ((pos_before.x - pos_after.x).powi(2) + (pos_before.z - pos_after.z).powi(2)).sqrt();
     assert!(
         drift_xz < 0.05,
@@ -254,7 +254,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     // Teleport the agent to the link end and complete the traversal --
     // mirrors what gameplay code would do.
     {
-        let local = app.world.get_component_mut::<LocalTransform3D>(entity).unwrap();
+        let local = app.world.get_component_mut::<Transform3D>(entity).unwrap();
         local.position = Vec3::new(12.0, 0.0, 10.0);
     }
     {
@@ -268,7 +268,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     for _ in 0..120 {
         tick(&mut app);
     }
-    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
     assert!(
         pos.x > 13.0,
         "after completing the off-mesh link the agent should resume motion toward x=15; pos = {pos:?}"

@@ -42,10 +42,10 @@ pub fn validate_node_initialization(
     #[cfg(feature = "dimension-2d")]
     if dimension != NodeDimension::D2
         && (world
-            .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+            .get_component::<acacia_ecs::transform2d::Transform2D>(entity)
             .is_some()
             || world
-                .get_component::<acacia_ecs::transform2d::GlobalTransform2D>(entity)
+                .get_component::<acacia_ecs::transform2d::WorldTransform2D>(entity)
                 .is_some())
     {
         return Err(NodeInitializationError::DimensionConflict(dimension));
@@ -53,10 +53,10 @@ pub fn validate_node_initialization(
     #[cfg(feature = "dimension-3d")]
     if dimension != NodeDimension::D3
         && (world
-            .get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+            .get_component::<acacia_ecs::transform3d::Transform3D>(entity)
             .is_some()
             || world
-                .get_component::<acacia_ecs::transform3d::GlobalTransform3D>(entity)
+                .get_component::<acacia_ecs::transform3d::WorldTransform3D>(entity)
                 .is_some())
     {
         return Err(NodeInitializationError::DimensionConflict(dimension));
@@ -79,24 +79,24 @@ pub fn initialize_node(
         NodeDimension::D2 => {
             #[cfg(feature = "dimension-2d")]
             {
-                use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-                if world.get_component::<LocalTransform2D>(entity).is_none() {
-                    world.add_component(entity, LocalTransform2D::identity());
+                use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
+                if world.get_component::<Transform2D>(entity).is_none() {
+                    world.add_component(entity, Transform2D::identity());
                 }
-                if world.get_component::<GlobalTransform2D>(entity).is_none() {
-                    world.add_component(entity, GlobalTransform2D::identity());
+                if world.get_component::<WorldTransform2D>(entity).is_none() {
+                    world.add_component(entity, WorldTransform2D::identity());
                 }
             }
         }
         NodeDimension::D3 => {
             #[cfg(feature = "dimension-3d")]
             {
-                use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-                if world.get_component::<LocalTransform3D>(entity).is_none() {
-                    world.add_component(entity, LocalTransform3D::identity());
+                use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
+                if world.get_component::<Transform3D>(entity).is_none() {
+                    world.add_component(entity, Transform3D::identity());
                 }
-                if world.get_component::<GlobalTransform3D>(entity).is_none() {
-                    world.add_component(entity, GlobalTransform3D::identity());
+                if world.get_component::<WorldTransform3D>(entity).is_none() {
+                    world.add_component(entity, WorldTransform3D::identity());
                 }
             }
         }

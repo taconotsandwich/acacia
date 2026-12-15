@@ -5,7 +5,7 @@ use acacia_core::BodyType;
 use acacia_core::Entity;
 use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{Mat4, Vec3};
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
@@ -50,7 +50,7 @@ type PhysicsControllerQuery<'w> = Query<
         &'static SkeletonRef,
         &'static PoseOutput,
         &'static RagdollMapping,
-        &'static GlobalTransform3D,
+        &'static WorldTransform3D,
         &'static Animator3D,
         Option<&'static crate::ragdoll::RagdollControl>,
     ),
@@ -169,7 +169,7 @@ pub(crate) fn animation_blend_physics(
             &SkeletonRef,
             &mut PoseOutput,
             &mut SkinningData,
-            &GlobalTransform3D,
+            &WorldTransform3D,
             &mut Animator3D,
         ),
         Active,

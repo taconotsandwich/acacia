@@ -6,7 +6,7 @@ use acacia_tween_ffi::{acacia_tween_advance, acacia_tween_kill_all_for_entity};
 fn repeated_kill_delivers_one_terminal_record_and_releases_all_roots() {
     let mut world = make_world(1);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         for observer in 1..=1025 {
             let lease = Lease::play(&position(entity), observer).unwrap();
@@ -32,7 +32,7 @@ fn missing_targets_and_components_retire_active_paused_delayed_and_forced_playba
             for forced in [false, true] {
                 let mut world = make_world(1);
                 let entity = world.spawn();
-                world.add_component(entity, LocalTransform3D::identity());
+                world.add_component(entity, Transform3D::identity());
                 enter_world(&mut world, |scope| {
                     let mut wire = position(entity);
                     if state == 2 {
@@ -44,7 +44,7 @@ fn missing_targets_and_components_retire_active_paused_delayed_and_forced_playba
                     }
                     if remove_component {
                         scope.with_mut(|world| {
-                            world.remove_component::<LocalTransform3D>(entity);
+                            world.remove_component::<Transform3D>(entity);
                         });
                     } else {
                         scope.with_mut(|world| {
@@ -82,8 +82,8 @@ fn kill_all_covers_all_matching_properties_without_touching_other_entities() {
     let mut world = make_world(4);
     let a = world.spawn();
     let b = world.spawn();
-    world.add_component(a, LocalTransform3D::identity());
-    world.add_component(b, LocalTransform3D::identity());
+    world.add_component(a, Transform3D::identity());
+    world.add_component(b, Transform3D::identity());
     enter_world(&mut world, |_scope| {
         let first = Lease::play(&position(a), 1).unwrap();
         let mut scale = position(a);

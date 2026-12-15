@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::BoundsInt;
 use acacia_ecs::World;
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -158,12 +158,12 @@ pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap3D, cell: I
     tilemap.get_tile(cell)
 }
 
-pub(super) fn global_transform(world: &World, e: acacia_core::Entity) -> Result<GlobalTransform3D, StatusCode> {
+pub(super) fn global_transform(world: &World, e: acacia_core::Entity) -> Result<WorldTransform3D, StatusCode> {
     world
-        .get_component::<GlobalTransform3D>(e)
+        .get_component::<WorldTransform3D>(e)
         .map(|transform| *transform)
         .ok_or_else(|| {
-            set_last_error("entity has no GlobalTransform3D");
+            set_last_error("entity has no WorldTransform3D");
             StatusCode::MissingRequiredComponent
         })
 }

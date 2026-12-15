@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{AssetId, Color};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{Buffer, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
@@ -331,7 +331,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
@@ -403,7 +403,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         clear_color: [0.0, 0.0, 0.0, 1.0],
         ..Default::default()
     };
-    let cam_transform = GlobalTransform3D {
+    let cam_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 6.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -432,7 +432,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         );
         world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: pos,
                 rotation: Quat::IDENTITY,
                 scale,
@@ -503,7 +503,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     // Frame 1: move Blocker R out of the way; both back objects fail phase-1 HiZ against
     // frame 0's pyramid, then phase 2 recovers only Disoccluded R against the rebuilt HiZ.
     {
-        let tr = app.world.get_mut::<GlobalTransform3D>(blocker_r).unwrap();
+        let tr = app.world.get_mut::<WorldTransform3D>(blocker_r).unwrap();
         tr.position = blocker_r_frame1_pos;
         tr.scale = blocker_r_frame1_scale;
     }

@@ -5,7 +5,7 @@
 //! write paths that live in this crate -- the deferred command flush and the
 //! immediate FFI transform/parent setters -- must consult that marker before
 //! inserting a transform component or wiring a parent edge, or they would
-//! silently violate the kind contract (e.g. add a `LocalTransform3D` to a
+//! silently violate the kind contract (e.g. add a `Transform3D` to a
 //! general node that, by construction, must carry no transform forever).
 //!
 //! `acacia-scripting-core` sits *below* `acacia-node` in the dependency graph

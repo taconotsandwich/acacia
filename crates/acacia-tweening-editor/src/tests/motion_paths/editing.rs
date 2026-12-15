@@ -23,7 +23,7 @@ struct Viewport {
 impl Viewport {
     fn new(fixture: &Fixture) -> Self {
         let mut world = world();
-        let hero = node(&mut world, LocalTransform3D::default());
+        let hero = node(&mut world, Transform3D::default());
         let provider = acacia_editor_protocol::editor_registry()
             .entries::<WorldViewExtensionProvider>()
             .iter()
@@ -159,7 +159,7 @@ fn evaluated(fixture: &Fixture, viewport: &mut Viewport) -> Vec<Vec3> {
                 .unwrap();
             let world = preview.world_mut();
             world.propagate_transforms_3d();
-            world.get_component::<GlobalTransform3D>(hero).unwrap().position
+            world.get_component::<WorldTransform3D>(hero).unwrap().position
         })
         .collect();
     preview.restore().unwrap();

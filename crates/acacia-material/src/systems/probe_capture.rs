@@ -89,7 +89,7 @@ pub(crate) fn plan_probe_face(
     face: u32,
 ) -> ProbeFace {
     let (direction, up) = face_axes(face);
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position,
         rotation: Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction)),
         scale: Vec3::ONE,

@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
@@ -19,7 +19,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
             ..Default::default()
         },
     );
-    renderer.app.world.add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, WorldTransform3D::default());
     renderer.render_runtime();
     assert!(renderer.has_pending_readback());
     renderer
@@ -77,7 +77,7 @@ fn editor_frame_renders_only_the_editor_camera() {
             ..Default::default()
         },
     );
-    renderer.app.world.add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, WorldTransform3D::default());
 
     let pixels = renderer
         .capture_frame(
@@ -140,7 +140,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
     let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu);
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(camera, Camera3D::default());
-    renderer.app.world.add_component(camera, GlobalTransform3D::default());
+    renderer.app.world.add_component(camera, WorldTransform3D::default());
     let id = AssetId::new();
     if renderer
         .app

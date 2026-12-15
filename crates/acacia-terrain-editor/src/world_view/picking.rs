@@ -2,7 +2,7 @@
 //! they draw on.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, World};
+use acacia_ecs::{Active, IncludeInactive, World, WorldTransform2D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder, keep_world_view_hit,
 };
@@ -32,7 +32,7 @@ fn pick_terrain(renderer: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
             // origin, so picking places it there too.
             let transform = renderer
                 .world
-                .get_component::<GlobalTransform2D>(entity)
+                .get_component::<WorldTransform2D>(entity)
                 .map(|transform| *transform)
                 .unwrap_or_default();
             if terrain2d_world_hit(world_pt, &transform, &cache.mesh) {

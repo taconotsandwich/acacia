@@ -1,7 +1,7 @@
 //! The exposure a zone overrides for the 3D cameras it reaches.
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_zone::{ZoneValue, Zones};
 
 use super::ExposureSettings;
@@ -66,7 +66,7 @@ impl Default for ExposureOverride {
 }
 
 /// Resolves a camera's 3D zone query from its [`Camera3D::zone_anchor`] when
-/// active with a finite `GlobalTransform3D`, falling back with a diagnostic to
+/// active with a finite `WorldTransform3D`, falling back with a diagnostic to
 /// the camera's own transform position.
 pub fn camera3d_zone_query(
     world: &World,
@@ -76,7 +76,7 @@ pub fn camera3d_zone_query(
 ) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
     let layers = acacia_zone::ZoneLayerMask::new(camera.zone_layers);
     if let Some(anchor) = camera.zone_anchor {
-        if let Some(anchor_tx) = world.query_one::<&GlobalTransform3D, acacia_ecs::Active, ()>(anchor) {
+        if let Some(anchor_tx) = world.query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(anchor) {
             let pos = anchor_tx.get().position;
             match Zones::query_3d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query3D(query)), Some(anchor)),
@@ -95,14 +95,14 @@ pub fn camera3d_zone_query(
                 target: "acacia_render3d",
                 camera = ?entity,
                 anchor = ?anchor,
-                "camera3d zone anchor missing/inactive or without GlobalTransform3D; \
+                "camera3d zone anchor missing/inactive or without WorldTransform3D; \
                  falling back to camera transform"
             );
         }
     }
     let camera_pos = camera_position.or_else(|| {
         world
-            .query_one::<&GlobalTransform3D, acacia_ecs::Active, ()>(entity)
+            .query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(entity)
             .map(|tx| tx.get().position)
     });
     let Some(pos) = camera_pos else {

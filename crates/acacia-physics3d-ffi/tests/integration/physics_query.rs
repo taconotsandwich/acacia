@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiRaycastHitFfi as FfiRaycastHit};
@@ -211,7 +211,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
-                &GlobalTransform3D {
+                &WorldTransform3D {
                     position: Vec3::new(0.0, -5.0, 0.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -223,7 +223,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(center_target),
                 &static_rb,
-                &GlobalTransform3D {
+                &WorldTransform3D {
                     position: Vec3::new(2.0, 1.0, 2.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
@@ -235,7 +235,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(horiz_target),
                 &static_rb,
-                &GlobalTransform3D {
+                &WorldTransform3D {
                     position: Vec3::new(1.0, 20.0, 2.0),
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,

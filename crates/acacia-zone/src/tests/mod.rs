@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D, World};
+use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
@@ -85,8 +85,8 @@ fn global(density: f32) -> Zone3D {
     zone(ZoneShape3D::Global, profile(fog(density)))
 }
 
-fn transform(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn transform(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -94,7 +94,7 @@ fn transform(position: Vec3) -> GlobalTransform3D {
 }
 
 /// Spawn `zone` placed by `transform`, or unplaced when `None`.
-fn spawn(world: &mut World, zone: Zone3D, transform: Option<GlobalTransform3D>) -> Entity {
+fn spawn(world: &mut World, zone: Zone3D, transform: Option<WorldTransform3D>) -> Entity {
     let entity = world.spawn();
     set_zone(world, entity, zone);
     if let Some(transform) = transform {

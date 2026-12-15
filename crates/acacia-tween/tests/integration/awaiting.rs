@@ -98,7 +98,7 @@ fn an_already_canceled_token_retires_an_unstarted_playback() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn every_outcome_readies_waiters_before_user_callback_dispatch() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{TweenConflictPolicy, TweenPlugin, TweenSettings, TweenTarget};
 
     for outcome in [
@@ -112,9 +112,9 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         TweenOutcome::ConflictRejected,
     ] {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::identity());
+        world.add_component(entity, Transform3D::identity());
         let settings = TweenSettings {
             clock: TweenClock::Manual,
             ..Default::default()
@@ -179,7 +179,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
             }
             TweenOutcome::BindingInvalidated => {
                 handle.pause(active).unwrap();
-                active.remove_component::<LocalTransform3D>(entity);
+                active.remove_component::<Transform3D>(entity);
                 TweenPlugin::advance_manual(active, 0.).unwrap();
             }
             TweenOutcome::SessionReset => drop(world.take()),

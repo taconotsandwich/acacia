@@ -68,7 +68,7 @@ fn contact_front_and_back_share_one_write_only_image_and_uniform() {
 // the continuation is independently compared in device depth and world metres.
 #[test]
 fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_render3d::{Camera3D, Projection};
     use glam::{DMat4, DVec3};
 
@@ -93,7 +93,7 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
             },
             ..Default::default()
         };
-        let matrix = camera.projection_matrix() * camera.view_matrix(&GlobalTransform3D::default());
+        let matrix = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
         let vp = DMat4::from_cols_array(&matrix.to_cols_array().map(f64::from));
         let inverse = vp.inverse();
         let origin = DVec3::new(0.0, 0.0, 3.0);

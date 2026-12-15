@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_6, PI};
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
-use acacia_ecs::{GlobalTransform3D, Phase, Resource, World};
+use acacia_ecs::{Phase, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
@@ -283,7 +283,7 @@ fn fog_app(
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_plugin(RenderCorePlugin);
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let settings = RenderTargetSettings {
         sample_count,
         ..RenderTargetSettings::default()
@@ -297,7 +297,7 @@ fn fog_app(
     let mut buffers = app.world.remove_resource::<acacia_gpu::BufferStore>().unwrap();
     let mut groups = app.world.remove_resource::<acacia_gpu::BindGroupStore>().unwrap();
     let mut camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
-    let view = camera().view_matrix(&GlobalTransform3D::identity());
+    let view = camera().view_matrix(&WorldTransform3D::identity());
     let proj = camera().projection_matrix();
     let view_proj = proj * view;
     let uniforms = acacia_material::CameraUniforms {
@@ -353,7 +353,7 @@ fn fog_app(
     app.world.insert_resource(target);
     let entity = app.world.spawn();
     app.world.add_component(entity, camera());
-    app.world.add_component(entity, GlobalTransform3D::identity());
+    app.world.add_component(entity, WorldTransform3D::identity());
     app.add_resource(FogView(RenderOutputDescriptor {
         camera_entity: Some(entity),
         kind: Some(CameraSourceKind::Camera3D),

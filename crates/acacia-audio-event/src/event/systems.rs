@@ -35,12 +35,12 @@ pub(crate) fn audio_event_update(
     time: Option<Res<'_, acacia_app::Time>>,
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
         '_,
-        (acacia_core::Entity, &'static acacia_ecs::GlobalTransform3D),
+        (acacia_core::Entity, &'static acacia_ecs::WorldTransform3D),
         Active,
     >,
     #[cfg(feature = "dimension-2d")] positions_2d: acacia_ecs::Query<
         '_,
-        (acacia_core::Entity, &'static acacia_ecs::GlobalTransform2D),
+        (acacia_core::Entity, &'static acacia_ecs::WorldTransform2D),
         Active,
     >,
 ) {

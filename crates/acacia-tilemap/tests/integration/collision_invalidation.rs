@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
@@ -20,7 +20,7 @@ fn setup_world() -> World {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_component::<TilemapColliderState>("TilemapColliderState");
@@ -109,7 +109,7 @@ fn assert_all_replaced(before: &BTreeSet<Entity>, after: &BTreeSet<Entity>) {
 fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[bool], ppu: f32) {
     let mut boxes = Vec::new();
     for child in all_children(world, tilemap) {
-        let position = world.get_component::<LocalTransform2D>(child).unwrap().position;
+        let position = world.get_component::<Transform2D>(child).unwrap().position;
         let half_extents = match &*world.get_component::<Collider2D>(child).unwrap() {
             Collider2D::Box { half_extents } => *half_extents,
             collider => panic!("expected box collider, got {collider:?}"),

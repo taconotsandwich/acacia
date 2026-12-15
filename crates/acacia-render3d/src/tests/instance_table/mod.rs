@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{Borrow, GlobalTransform3D, RenderLayers, World};
+use acacia_ecs::{Borrow, RenderLayers, World, WorldTransform3D};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 
@@ -11,7 +11,7 @@ use crate::static_instances::InstanceRange;
 
 fn world() -> World {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<RenderLayers>("RenderLayers");
@@ -21,18 +21,18 @@ fn world() -> World {
     world
 }
 
-fn at(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     }
 }
 
-fn model(transform: &GlobalTransform3D) -> [[f32; 4]; 4] {
+fn model(transform: &WorldTransform3D) -> [[f32; 4]; 4] {
     Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position).to_cols_array_2d()
 }
 
-fn spawn_mesh(world: &mut World, transform: GlobalTransform3D) -> Entity {
+fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, transform);
     world.insert(entity, MeshRenderer3D::default());
@@ -40,7 +40,7 @@ fn spawn_mesh(world: &mut World, transform: GlobalTransform3D) -> Entity {
 }
 
 fn move_to(world: &mut World, entity: Entity, position: Vec3) {
-    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position = position;
+    world.get_component_mut::<WorldTransform3D>(entity).unwrap().position = position;
 }
 
 /// Sync, then forget the queued writes as the GPU upload would.
@@ -59,7 +59,7 @@ fn table(world: &World) -> Borrow<'_, InstanceTable> {
 #[test]
 fn sync_writes_one_record_per_renderable_entity() {
     let mut world = world();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(1.0, 2.0, 3.0),
         rotation: Quat::from_rotation_y(0.5),
         scale: Vec3::new(2.0, 1.0, 0.5),
@@ -241,7 +241,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     let entity = world.spawn();
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::from_rotation_y(0.7),
             scale: Vec3::new(2.0, 3.0, 4.0),
@@ -279,7 +279,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     // Moving the billboard updates model_matrix, retains previous_model_matrix, and settles next frame.
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(4.0, 5.0, 6.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(2.0, 3.0, 4.0),
@@ -309,7 +309,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     );
     assert_eq!(frame(&mut world), 1);
 
-    let teleport_pose = GlobalTransform3D {
+    let teleport_pose = WorldTransform3D {
         position: Vec3::new(10.0, 20.0, 30.0),
         rotation: Quat::from_rotation_z(0.5),
         scale: Vec3::new(3.0, 2.0, 1.0),
@@ -319,7 +319,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     // Teleport followed by a post-teleport move in the same frame preserves motion from destination.
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(12.0, 20.0, 30.0),
             ..teleport_pose
         },
@@ -633,7 +633,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let mesh_entity = world.spawn();
     world.insert(
         mesh_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(2.0),
@@ -668,7 +668,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let billboard = world.spawn();
     world.insert(
         billboard,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-3.0, 2.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(2.0, 0.0, 0.0),

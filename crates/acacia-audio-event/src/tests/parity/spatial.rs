@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_zone::{Zone3D, ZoneShape3D};
 use glam::Vec3;
@@ -42,12 +42,12 @@ fn house() -> App {
 
 fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, center: Vec3, radius: f32) -> Entity {
     app.world.register_component::<Zone3D>("Zone3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
     app.world.add_component(entity, component);
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
             ..Default::default()
         },

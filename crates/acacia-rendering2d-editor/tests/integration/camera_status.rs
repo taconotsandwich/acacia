@@ -1,4 +1,4 @@
-use acacia_ecs::{LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World};
 use acacia_editor_runtime::camera_status::CameraDescriber;
 use acacia_render2d::Camera2D;
 
@@ -23,14 +23,14 @@ fn a_world_without_a_camera2d_has_none_to_describe() {
 fn the_highest_priority_camera2d_is_described_where_it_stands() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     let placed = world.spawn();
     world.add_component(placed, Camera2D::default());
     world.add_component(
         placed,
-        LocalTransform2D {
+        Transform2D {
             position: [1.5, -2.0].into(),
-            ..LocalTransform2D::identity()
+            ..Transform2D::identity()
         },
     );
     assert_eq!(

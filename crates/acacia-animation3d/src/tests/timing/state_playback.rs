@@ -109,7 +109,7 @@ fn channel_scene() -> (App, Entity) {
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, MorphWeights::new());
     app.world.insert(entity, SkinningData { matrices: Vec::new() });
-    app.world.insert(entity, LocalTransform3D::default());
+    app.world.insert(entity, Transform3D::default());
     (app, entity)
 }
 

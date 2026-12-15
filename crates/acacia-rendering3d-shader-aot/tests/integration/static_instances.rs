@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{Aabb3D, AssetId, Entity, ShaderBackend};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::Mesh;
@@ -261,7 +261,7 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
     );
     scene.app.world.add_component(
         scene.owner.entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::X,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -391,8 +391,8 @@ fn static_batch_casts_a_shadow() {
     *scene
         .app
         .world
-        .get_component_mut::<GlobalTransform3D>(scene.camera)
-        .unwrap() = GlobalTransform3D {
+        .get_component_mut::<WorldTransform3D>(scene.camera)
+        .unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 6.0, 0.0),
         rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_z(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -423,7 +423,7 @@ fn static_batch_casts_a_shadow() {
     );
     scene.app.world.add_component(
         floor,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, -1.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(6.0, 0.1, 6.0),
@@ -440,7 +440,7 @@ fn static_batch_casts_a_shadow() {
         .add_component(light, acacia_light3d::DirectionalLight3D::default());
     scene.app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(1.0, -1.0, 0.4).normalize()),
             scale: Vec3::ONE,
@@ -505,7 +505,7 @@ fn static_batch_casts_a_shadow() {
     );
     scene.app.world.add_component(
         ordinary,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-2.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

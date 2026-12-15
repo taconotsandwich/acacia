@@ -1,6 +1,6 @@
     fn posed_camera_world() -> World {
         let mut world = setup_world();
-        world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
         world
     }
 
@@ -15,7 +15,7 @@
         world.add_component(e, camera_from_ffi(cam).unwrap());
         world.add_component(
             e,
-            acacia_ecs::GlobalTransform3D {
+            acacia_ecs::WorldTransform3D {
                 position,
                 rotation,
                 scale: glam::Vec3::ONE,

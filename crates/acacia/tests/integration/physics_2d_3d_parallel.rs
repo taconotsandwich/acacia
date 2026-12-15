@@ -2,7 +2,7 @@
 //! coexist in the same `App` with disjoint archetypes.
 
 use acacia::app::App;
-use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
+use acacia::ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia::mathematics::{Quat, Vec2, Vec3};
 use acacia::physics2d::{Collider2D, PhysicsPlugin2D, Rigidbody2D};
 use acacia::physics3d::{Collider3D, PhysicsPlugin3D, Rigidbody3D};
@@ -12,8 +12,8 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     let mut app = App::new();
     app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(PhysicsPlugin2D);
-    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<Transform2D>("Transform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
 
     // 3D ball at world (0, 10, 0).
     let e3d = app.world.spawn();
@@ -21,7 +21,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e3d, Collider3D::sphere(0.5));
     app.world.insert(
         e3d,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 10.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -29,7 +29,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     );
     app.world.insert(
         e3d,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 10.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -42,7 +42,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e2d, Collider2D::circle(0.5));
     app.world.insert(
         e2d,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(0.0, 10.0),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -50,7 +50,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     );
     app.world.insert(
         e2d,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(0.0, 10.0),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -61,8 +61,8 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
         app.update();
     }
 
-    let y_3d = app.world.get_component::<GlobalTransform3D>(e3d).unwrap().position.y;
-    let y_2d = app.world.get_component::<GlobalTransform2D>(e2d).unwrap().position.y;
+    let y_3d = app.world.get_component::<WorldTransform3D>(e3d).unwrap().position.y;
+    let y_2d = app.world.get_component::<WorldTransform2D>(e2d).unwrap().position.y;
 
     assert!(y_3d < 10.0, "3D body should have fallen, y was {}", y_3d);
     assert!(y_2d < 10.0, "2D body should have fallen, y was {}", y_2d);

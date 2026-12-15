@@ -12,7 +12,7 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
         app.add_plugin(ParticlePlugin2D);
     },
     register_transform: |world| {
-        world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     },
     set_cpu_effect: |world, entity, effect| {
         world

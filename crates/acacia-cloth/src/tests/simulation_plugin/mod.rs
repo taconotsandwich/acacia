@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use glam::Vec3;
 
 use super::*;
@@ -18,9 +18,9 @@ fn ticking_app() -> App {
 fn at(app: &mut App, entity: acacia_core::Entity, height: f32) {
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, height, 0.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 }

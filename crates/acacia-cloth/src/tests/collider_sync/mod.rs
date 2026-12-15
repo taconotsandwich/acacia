@@ -5,14 +5,14 @@ use std::f32::consts::FRAC_PI_2;
 fn cloth_world() -> World {
     let mut world = World::new();
     world.register_component::<ClothData>("Cloth");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
-fn at(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     }
 }
 
@@ -157,7 +157,7 @@ fn a_local_shape_composes_with_the_entity_transform() {
     let body = world.spawn();
     world.add_component(
         body,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             rotation: Quat::from_rotation_y(FRAC_PI_2),
             scale: Vec3::ONE,
@@ -188,7 +188,7 @@ fn a_uniform_scale_carries_the_radius() {
     let body = world.spawn();
     world.add_component(
         body,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(2.0),

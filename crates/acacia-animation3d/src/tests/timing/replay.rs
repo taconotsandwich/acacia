@@ -285,7 +285,7 @@ fn a_fixed_replay_drawn_at_another_view_level_simulates_the_same() {
     // countdown, and the applied root motion.
     let simulated = |app: &App, entity| {
         let animator = app.world.get::<Animator3D>(entity).unwrap();
-        let root = *app.world.get::<LocalTransform3D>(entity).unwrap();
+        let root = *app.world.get::<Transform3D>(entity).unwrap();
         (animator.graph_instance.state.clone(), root)
     };
     let frames = assert_replays(

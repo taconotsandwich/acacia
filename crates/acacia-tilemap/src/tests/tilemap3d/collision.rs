@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::App;
 use acacia_core::{AssetId, BodyType, Entity};
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
@@ -238,7 +238,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
     let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(-2.0, 1.0, 1.0),

@@ -264,7 +264,7 @@ pub(super) fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand
 /// `frame_index` of the view's history.
 pub(super) fn camera_uniforms(
     camera: &Camera3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     pre_exposure: f32,
     view: &CurrentRenderView,
     frame_index: u64,

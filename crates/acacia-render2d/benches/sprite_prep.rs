@@ -8,7 +8,7 @@ use std::time::Duration;
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
 use acacia_core::{Aabb2D, Asset, AssetId, Color};
 use acacia_ecs::World;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{RenderTargetSettings, ScreenSize};
@@ -98,7 +98,7 @@ impl Fixture {
         let travel = PAN * self.frame as f32;
         let position = Vec2::new((travel.x % span) - span * 0.5, (travel.y % span) - span * 0.5);
         self.world
-            .get_component_mut::<GlobalTransform2D>(self.camera)
+            .get_component_mut::<WorldTransform2D>(self.camera)
             .expect("fixture retains its camera")
             .position = position;
     }
@@ -108,7 +108,7 @@ impl Fixture {
         for &entity in &self.moving {
             let tx = self
                 .world
-                .get_component_mut::<GlobalTransform2D>(entity)
+                .get_component_mut::<WorldTransform2D>(entity)
                 .expect("fixture retains moving sprite");
             tx.position += delta;
         }
@@ -123,7 +123,7 @@ impl Fixture {
 fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
 
@@ -201,7 +201,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         world.add_component(entity, renderer);
         world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
                 ..Default::default()
             },
@@ -216,7 +216,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
 
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
-    world.add_component(camera, GlobalTransform2D::default());
+    world.add_component(camera, WorldTransform2D::default());
 
     let mut fixture = Fixture {
         world,

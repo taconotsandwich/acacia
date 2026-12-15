@@ -38,9 +38,9 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
     for dimension in [2, 3] {
         let (mut app, rx) = setup(8);
         app.world
-            .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+            .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
         app.world
-            .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+            .register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(
@@ -65,7 +65,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             app.world.add_component(entity, AudioSource3D { settings });
             app.world.add_component(
                 entity,
-                acacia_ecs::GlobalTransform3D {
+                acacia_ecs::WorldTransform3D {
                     position,
                     rotation,
                     ..Default::default()
@@ -75,7 +75,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             app.world.add_component(entity, AudioSource2D { settings });
             app.world.add_component(
                 entity,
-                acacia_ecs::GlobalTransform2D {
+                acacia_ecs::WorldTransform2D {
                     position: position.truncate(),
                     rotation: 0.5,
                     ..Default::default()

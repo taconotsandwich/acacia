@@ -134,7 +134,7 @@ mod authored_material_gpu_tests {
     use acacia_app::App;
     use acacia_asset::{ImportTarget, ProjectImportStore};
     use acacia_core::AssetId;
-    use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+    use acacia_ecs::{Transform3D, WorldTransform3D};
     use acacia_editor::session::EditorSession;
     use acacia_editor::viewport::ViewportSurfaceKind;
     use acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
@@ -404,8 +404,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
     }
 
     fn spawn_camera_and_cube(app: &mut App, material_id: AssetId) -> acacia_core::Entity {
-        app.world.register_component::<LocalTransform3D>("LocalTransform3D");
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<Transform3D>("Transform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<Camera3D>("Camera3D");
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
         app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
@@ -422,7 +422,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let camera_rotation = Quat::from_rotation_y(std::f32::consts::PI);
         app.world.add_component(
             camera,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(0.0, 0.0, 2.5),
                 rotation: camera_rotation,
                 scale: Vec3::ONE,
@@ -430,7 +430,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         );
         app.world.add_component(
             camera,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, 2.5),
                 rotation: camera_rotation,
                 scale: Vec3::ONE,
@@ -457,7 +457,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         );
         app.world.add_component(
             cube,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(2.0),
@@ -465,7 +465,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         );
         app.world.add_component(
             cube,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(2.0),

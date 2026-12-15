@@ -105,7 +105,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     let atlas_red = atlas_with_alpha(&mut app, &gpu, [255, 0, 0, 255], SpriteAlphaEncoding::Premultiplied);
     let atlas_green = atlas_with_alpha(&mut app, &gpu, [0, 255, 0, 255], SpriteAlphaEncoding::Straight);
@@ -172,7 +172,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
         app.world.add_component(entity, renderer);
         app.world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: item.pos,
                 ..Default::default()
             },
@@ -241,7 +241,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     // White 64x64 tilemap covering the whole screen at sort_layer = 1, order = 0.
     let tile_atlas = white_atlas(&mut app, &gpu);
@@ -263,7 +263,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     app.world.add_component(tile_entity, tilemap);
     app.world.add_component(
         tile_entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::splat(-32.0),
             ..Default::default()
         },
@@ -279,7 +279,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(behind, SpriteRenderer::new(red).with_sort_layer(0).with_order(0));
     app.world.add_component(
         behind,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(-20.0, 0.0),
             ..Default::default()
         },
@@ -291,7 +291,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(tied, SpriteRenderer::new(green).with_sort_layer(1).with_order(0));
     app.world.add_component(
         tied,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(0.0, 0.0),
             ..Default::default()
         },
@@ -302,7 +302,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(front, SpriteRenderer::new(blue).with_sort_layer(2).with_order(0));
     app.world.add_component(
         front,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(20.0, 0.0),
             ..Default::default()
         },
@@ -335,20 +335,20 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     let red = sprite_of(atlas(&mut app, &gpu, [255, 0, 0, 255]), 16.0);
     let blue = sprite_of(atlas(&mut app, &gpu, [0, 0, 255, 255]), 16.0);
 
     let stationary = app.world.spawn();
     app.world.add_component(stationary, SpriteRenderer::new(red));
-    app.world.add_component(stationary, GlobalTransform2D::default());
+    app.world.add_component(stationary, WorldTransform2D::default());
 
     let distant = app.world.spawn();
     app.world.add_component(distant, SpriteRenderer::new(blue));
     app.world.add_component(
         distant,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(200.0, 0.0),
             ..Default::default()
         },
@@ -368,7 +368,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
 
     // Frame 2: pan camera to (200, 0) without touching any sprite.
     app.world
-        .get_component_mut::<GlobalTransform2D>(camera)
+        .get_component_mut::<WorldTransform2D>(camera)
         .unwrap()
         .position = Vec2::new(200.0, 0.0);
     let (pixels2, instances2) = render_and_readback(&mut app, &gpu, output);
@@ -377,7 +377,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
 
     // Frame 3: move stationary sprite into the panned view at (200, 0) with higher order.
     app.world
-        .get_component_mut::<GlobalTransform2D>(stationary)
+        .get_component_mut::<WorldTransform2D>(stationary)
         .unwrap()
         .position = Vec2::new(200.0, 0.0);
     app.world

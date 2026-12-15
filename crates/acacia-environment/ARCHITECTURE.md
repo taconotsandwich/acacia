@@ -93,7 +93,7 @@ With `runtime-render`, in `PreRender`:
 5. The tables rebuild only when the medium changes, by a generation
    counter. Every GPU cache resets when the device changes.
 6. Clouds draw only for an output whose `EnvironmentEffects` include
-   `CLOUDS` and whose camera has a `GlobalTransform3D`. Cloud shadows
+   `CLOUDS` and whose camera has a `WorldTransform3D`. Cloud shadows
    come from one bounded world-space volume per frame, shared by every
    view; base coverage does not gate them, since a view's zone can
    resolve it differently.

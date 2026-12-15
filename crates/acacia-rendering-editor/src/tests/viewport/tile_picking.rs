@@ -16,7 +16,7 @@ pub fn spawn_tilemap_node(
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: origin,
             rotation: 0.0,
             scale: Vec2::ONE,

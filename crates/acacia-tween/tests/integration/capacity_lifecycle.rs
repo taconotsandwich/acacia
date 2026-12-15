@@ -1,5 +1,5 @@
 use super::outcomes::reported_outcome;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat, TweenSettings,
     TweenStatistics, TweenTarget, TweenUpdatePhase,
@@ -25,7 +25,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             },
         )
         .unwrap();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let settings = TweenSettings {
             clock: TweenClock::Manual,
             ..Default::default()
@@ -51,7 +51,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             TweenOutcome::BindingInvalidated,
         ] {
             let entity = world.spawn();
-            world.add_component(entity, LocalTransform3D::identity());
+            world.add_component(entity, Transform3D::identity());
             let handle = TweenClip::to(
                 TweenTarget::local_position_3d(entity).unwrap(),
                 glam::Vec3::X,
@@ -89,7 +89,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                     world.despawn(entity);
                 }
                 TweenOutcome::BindingInvalidated => {
-                    world.remove_component::<LocalTransform3D>(entity);
+                    world.remove_component::<Transform3D>(entity);
                 }
                 _ => unreachable!(),
             }

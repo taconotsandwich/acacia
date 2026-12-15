@@ -197,7 +197,7 @@ pub fn ui_canvas_world_transform(
 
 #[cfg(feature = "dimension-3d")]
 fn placement_3d(world: &World, placement: Entity) -> Option<(Vec3, Quat, Vec3)> {
-    let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
+    let transform = world.get_component::<acacia_ecs::WorldTransform3D>(placement)?;
     Some((transform.scale, transform.rotation, transform.position))
 }
 
@@ -208,7 +208,7 @@ fn placement_3d(_world: &World, _placement: Entity) -> Option<(Vec3, Quat, Vec3)
 
 #[cfg(feature = "dimension-2d")]
 fn placement_2d(world: &World, placement: Entity) -> Option<(Vec3, Quat, Vec3)> {
-    let transform = world.get_component::<acacia_ecs::GlobalTransform2D>(placement)?;
+    let transform = world.get_component::<acacia_ecs::WorldTransform2D>(placement)?;
     Some((
         Vec3::new(transform.scale.x, transform.scale.y, 1.0),
         Quat::from_rotation_z(transform.rotation),

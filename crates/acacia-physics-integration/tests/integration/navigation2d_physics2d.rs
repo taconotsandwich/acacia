@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::{Aabb2D, AssetId, BodyType, RectInt};
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
@@ -49,13 +49,13 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
     .unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, map);
-    let transform = LocalTransform2D {
+    let transform = Transform2D {
         position: Vec2::new(4.0, 3.0),
         rotation: std::f32::consts::FRAC_PI_2,
         scale: Vec2::new(2.0, 1.0),
     };
     app.world.add_component(entity, transform);
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {

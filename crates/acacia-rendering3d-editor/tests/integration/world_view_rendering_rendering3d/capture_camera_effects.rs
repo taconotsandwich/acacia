@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_post::CameraEffectAvailability;
 use acacia_render3d::Camera3D;
 use acacia_render3d::CameraEffects;
@@ -25,7 +25,7 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
     let pose = *renderer
         .app
         .world
-        .get_component::<GlobalTransform3D>(renderer.camera)
+        .get_component::<WorldTransform3D>(renderer.camera)
         .unwrap();
     assert_eq!(before.effects, CameraEffects::NONE);
     renderer.set_follow_game_camera_effects(true);
@@ -41,7 +41,7 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
     let after_pose = renderer
         .app
         .world
-        .get_component::<GlobalTransform3D>(renderer.camera)
+        .get_component::<WorldTransform3D>(renderer.camera)
         .unwrap();
     assert_eq!(
         (after_pose.position, after_pose.rotation, after_pose.scale),

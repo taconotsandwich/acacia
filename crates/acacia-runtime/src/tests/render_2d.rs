@@ -147,7 +147,7 @@ fn runtime_2d_only_tail_targets_graph_output() {
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 #[test]
 fn runtime_2d_render_pipeline_draws_every_camera2d() {
-    use acacia_ecs::{GlobalTransform2D, Resource};
+    use acacia_ecs::{Resource, WorldTransform2D};
     use acacia_gpu::{GpuPlugin, TextureStore};
     use acacia_render::{
         CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderGraph, RenderOutputPreparers,
@@ -187,7 +187,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
                 ..Default::default()
             },
         );
-        app.world.add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, WorldTransform2D::default());
         entity
     });
 

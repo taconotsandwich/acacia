@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_core::AssetId;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform3DProvider;
 use acacia_editor::session::EditorSession;
@@ -36,12 +36,12 @@ const WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
 };
 
 fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
-    let mut locals = chain.iter().map(|local| LocalTransform3D {
+    let mut locals = chain.iter().map(|local| Transform3D {
         position: local.position.into(),
         rotation: Quat::from_array(local.rotation),
         scale: local.scale.into(),
     });
-    let mut global = locals.next().expect("the chain holds the target").to_global();
+    let mut global = locals.next().expect("the chain holds the target").to_world();
     for local in locals {
         global = global.combined_with_local(&local);
     }

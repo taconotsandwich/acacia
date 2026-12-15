@@ -7,7 +7,7 @@ pub mod global;
 pub mod local;
 
 use acacia_core::Entity;
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_script_fields::node_guard::DIMENSION_2D;
 use glam::Vec2;
 
@@ -26,13 +26,13 @@ fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
 struct Transform2dOps;
 
 impl TransformOverlayOps for Transform2dOps {
-    type Local = LocalTransform2D;
-    type Global = GlobalTransform2D;
+    type Local = Transform2D;
+    type Global = WorldTransform2D;
     type Pending = PendingTransform2D;
     type FfiTransform = FfiTransform2D;
 
-    const MISSING_LOCAL: &'static str = "entity has no LocalTransform2D";
-    const MISSING_GLOBAL: &'static str = "entity has no GlobalTransform2D";
+    const MISSING_LOCAL: &'static str = "entity has no Transform2D";
+    const MISSING_GLOBAL: &'static str = "entity has no WorldTransform2D";
     const DIMENSION: u8 = DIMENSION_2D;
 
     fn overlay_or_parent_empty() -> bool {
@@ -43,7 +43,7 @@ impl TransformOverlayOps for Transform2dOps {
         script_commands::overlay_get_2d(entity)
     }
 
-    fn apply_pending(local: &mut LocalTransform2D, pending: &PendingTransform2D) {
+    fn apply_pending(local: &mut Transform2D, pending: &PendingTransform2D) {
         if let Some(p) = pending.position {
             local.position = p;
         }
@@ -55,19 +55,19 @@ impl TransformOverlayOps for Transform2dOps {
         }
     }
 
-    fn global_identity() -> GlobalTransform2D {
-        GlobalTransform2D::identity()
+    fn global_identity() -> WorldTransform2D {
+        WorldTransform2D::identity()
     }
 
-    fn combine_global_local(parent: &GlobalTransform2D, local: &LocalTransform2D) -> GlobalTransform2D {
+    fn combine_global_local(parent: &WorldTransform2D, local: &Transform2D) -> WorldTransform2D {
         parent.combined_with_local(local)
     }
 
-    fn local_identity() -> LocalTransform2D {
-        LocalTransform2D::identity()
+    fn local_identity() -> Transform2D {
+        Transform2D::identity()
     }
 
-    fn local_to_ffi(local: LocalTransform2D) -> FfiTransform2D {
+    fn local_to_ffi(local: Transform2D) -> FfiTransform2D {
         FfiTransform2D {
             position: ffi_vec2(local.position),
             rotation: local.rotation,
@@ -75,7 +75,7 @@ impl TransformOverlayOps for Transform2dOps {
         }
     }
 
-    fn global_to_ffi(global: GlobalTransform2D) -> FfiTransform2D {
+    fn global_to_ffi(global: WorldTransform2D) -> FfiTransform2D {
         FfiTransform2D {
             position: ffi_vec2(global.position),
             rotation: global.rotation,
@@ -83,8 +83,8 @@ impl TransformOverlayOps for Transform2dOps {
         }
     }
 
-    fn local_from_ffi(ffi: FfiTransform2D) -> LocalTransform2D {
-        LocalTransform2D {
+    fn local_from_ffi(ffi: FfiTransform2D) -> Transform2D {
+        Transform2D {
             position: vec2_from_ffi(ffi.position),
             rotation: ffi.rotation,
             scale: vec2_from_ffi(ffi.scale),

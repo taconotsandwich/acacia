@@ -119,7 +119,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             }
             app.world.add_component(
                 emitter,
-                GlobalTransform2D {
+                WorldTransform2D {
                     position: Vec2::new(x, 0.0),
                     ..Default::default()
                 },
@@ -229,7 +229,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                GlobalTransform2D {
+                WorldTransform2D {
                     position: Vec2::new(64.0, 0.0),
                     ..Default::default()
                 },
@@ -246,7 +246,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                acacia_ecs::GlobalTransform3D {
+                acacia_ecs::WorldTransform3D {
                     position: glam::Vec3::new(-32.0, 0.0, 0.0),
                     ..Default::default()
                 },
@@ -342,7 +342,7 @@ fn assert_particle_order(on_gpu: bool) {
     } else {
         app.world.add_component(emitter, cpu);
     }
-    app.world.add_component(emitter, GlobalTransform2D::default());
+    app.world.add_component(emitter, WorldTransform2D::default());
     const DT: f32 = 1.0 / 60.0;
     app.world
         .resource_mut::<acacia_app::Time>()
@@ -473,7 +473,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                 system.emit(1);
                 app.world.add_component(emitter, system);
             }
-            app.world.add_component(emitter, GlobalTransform2D::default());
+            app.world.add_component(emitter, WorldTransform2D::default());
             app.world
                 .resource_mut::<acacia_app::Time>()
                 .advance_seconds_before_schedule(1.0 / 60.0);

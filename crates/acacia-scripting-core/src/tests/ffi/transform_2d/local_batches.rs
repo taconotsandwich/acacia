@@ -24,7 +24,7 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_transform(entity), transforms[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform2D>(e).unwrap().position,
+                world.get_component::<Transform2D>(e).unwrap().position,
                 Vec2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -35,7 +35,7 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
         scope.with_mut(crate::script_commands::flush_core_commands);
 
         scope.with_mut(|world| {
-            let live = world.get_component::<LocalTransform2D>(e).unwrap();
+            let live = world.get_component::<Transform2D>(e).unwrap();
             assert_eq!(live.position, Vec2::new(8.0, 9.0));
             assert_eq!(live.rotation, 1.5);
             assert_eq!(live.scale, Vec2::new(3.0, 4.0));
@@ -47,12 +47,12 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
 #[test]
 fn get_global_transform_2d_batch_reports_partial_statuses() {
     let (mut world, entity) = setup();
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     let e = acacia_core::Entity::from(entity);
     let missing_global = world.spawn();
     world.add_component(
         e,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(11.0, 12.0),
             rotation: 2.0,
             scale: Vec2::new(5.0, 6.0),
@@ -127,14 +127,14 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
         assert_eq!(get_rotation(entity), 2.25);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform2D>(e).unwrap().position,
+                world.get_component::<Transform2D>(e).unwrap().position,
                 Vec2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform2D>(e).unwrap().rotation,
+                world.get_component::<Transform2D>(e).unwrap().rotation,
                 1.0,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -146,7 +146,7 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
     exit_deferred();
     crate::script_commands::flush_core_commands(&mut world);
 
-    let live = world.get_component::<LocalTransform2D>(e).unwrap();
+    let live = world.get_component::<Transform2D>(e).unwrap();
     assert_eq!(live.position, Vec2::new(14.0, 15.0));
     assert_eq!(live.rotation, 2.25);
     assert_eq!(
@@ -214,12 +214,12 @@ fn get_position_and_rotation_2d_batches_report_partial_statuses() {
 #[test]
 fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
     let (mut world, entity) = setup();
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     let e = acacia_core::Entity::from(entity);
     let missing_global = world.spawn();
     world.add_component(
         e,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(21.0, 22.0),
             rotation: 2.5,
             scale: Vec2::ONE,

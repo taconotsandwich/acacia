@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::ui_fixtures::PREVIEW_PICK_FIXTURE;
 use acacia_editor_test_support::ui_fixtures::approx4;
 use acacia_editor_test_support::ui_fixtures::drive_preview_ui_systems;
@@ -19,7 +19,7 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
         .app
         .world
         .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer.app.world.add_component(camera, GlobalTransform2D::identity());
+    renderer.app.world.add_component(camera, WorldTransform2D::identity());
 
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
@@ -56,7 +56,7 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
         .app
         .world
         .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer.app.world.add_component(camera, GlobalTransform2D::identity());
+    renderer.app.world.add_component(camera, WorldTransform2D::identity());
 
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(

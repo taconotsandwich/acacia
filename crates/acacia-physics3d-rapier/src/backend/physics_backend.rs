@@ -1,7 +1,7 @@
 use std::any::Any;
 
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::dim3::{
     body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
 };
@@ -25,7 +25,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
-        global: &GlobalTransform3D,
+        global: &WorldTransform3D,
         collider: Option<&EcsCollider>,
         props: Option<&ColliderProps3D>,
         config: &PhysicsConfig3D,

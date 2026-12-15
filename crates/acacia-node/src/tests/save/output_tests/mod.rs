@@ -2,7 +2,7 @@
 use std::fs;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 
 #[cfg(feature = "dimension-3d")]
 use crate::NODE_FILE_FORMAT as NODE_FORMAT;
@@ -76,10 +76,10 @@ fn save_excludes_entities_without_authored_identity() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let authored = spawn_3d(&mut world, LocalTransform3D::default());
+    let authored = spawn_3d(&mut world, Transform3D::default());
     let authored_id = world.assign_id(authored);
-    let runtime = spawn_3d(&mut world, LocalTransform3D::default());
-    let despawned = spawn_3d(&mut world, LocalTransform3D::default());
+    let runtime = spawn_3d(&mut world, Transform3D::default());
+    let despawned = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(despawned);
     world.despawn(despawned);
 
@@ -106,7 +106,7 @@ fn atomic_write_no_partial_file() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
     let node_file_id = Uuid::new_v4();
@@ -145,7 +145,7 @@ fn binary_header_snapshot() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_specific_id(entity, Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap());
 
     let fixed_tree_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000000").unwrap();
@@ -174,7 +174,7 @@ fn save_rejects_entity_without_dimension_marker() {
     // Spawn a transform-bearing entity WITHOUT a NodeDimension marker.
     let entity = world.spawn();
     let id = world.assign_id(entity);
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
 
     let result = save_node(&world, &registry, Uuid::new_v4(), "Unmarked", &[entity]);
     assert!(
@@ -193,7 +193,7 @@ fn save_rejects_general_marker_with_transform() {
     let entity = world.spawn();
     let id = world.assign_id(entity);
     world.add_component(entity, NodeDimension::General);
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
 
     let result = save_node(&world, &registry, Uuid::new_v4(), "BadGeneral", &[entity]);
     assert!(
@@ -202,7 +202,7 @@ fn save_rejects_general_marker_with_transform() {
     );
 }
 
-/// A 3D-marked entity missing its `LocalTransform3D` component is refused.
+/// A 3D-marked entity missing its `Transform3D` component is refused.
 #[test]
 fn save_rejects_3d_marker_without_transform() {
     let mut world = setup_world();
@@ -249,8 +249,8 @@ fn save_general_node_round_trip() {
         crate::plugin::node_dimension(&reload, reloaded),
         Some(NodeDimension::General)
     );
-    assert!(reload.get_component::<LocalTransform3D>(reloaded).is_none());
-    assert!(reload.get_component::<LocalTransform2D>(reloaded).is_none());
+    assert!(reload.get_component::<Transform3D>(reloaded).is_none());
+    assert!(reload.get_component::<Transform2D>(reloaded).is_none());
 }
 
 /// A 3D node saves with `dimension = "3d"` and only a `[node.transform_3d]`
@@ -281,8 +281,8 @@ fn save_dimensional_nodes_round_trip() {
     crate::load::components::load_node(&mut reload_3d, &registry, &toml3).unwrap();
     let r3 = reload_3d.lookup_by_id(id3).unwrap();
     assert_eq!(crate::plugin::node_dimension(&reload_3d, r3), Some(NodeDimension::D3));
-    assert!(reload_3d.get_component::<LocalTransform3D>(r3).is_some());
-    assert!(reload_3d.get_component::<LocalTransform2D>(r3).is_none());
+    assert!(reload_3d.get_component::<Transform3D>(r3).is_some());
+    assert!(reload_3d.get_component::<Transform2D>(r3).is_none());
 
     // --- 2D node ---
     let mut world_2d = World::new();
@@ -302,8 +302,8 @@ fn save_dimensional_nodes_round_trip() {
     crate::load::components::load_node(&mut reload_2d, &registry, &toml2).unwrap();
     let r2 = reload_2d.lookup_by_id(id2).unwrap();
     assert_eq!(crate::plugin::node_dimension(&reload_2d, r2), Some(NodeDimension::D2));
-    assert!(reload_2d.get_component::<LocalTransform2D>(r2).is_some());
-    assert!(reload_2d.get_component::<LocalTransform3D>(r2).is_none());
+    assert!(reload_2d.get_component::<Transform2D>(r2).is_some());
+    assert!(reload_2d.get_component::<Transform3D>(r2).is_none());
 }
 
 /// A strict file with an explicit `dimension` key loads and re-saves with

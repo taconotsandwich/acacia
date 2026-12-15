@@ -11,8 +11,8 @@
 //!   entity types require no new validator code; only new component types
 //!   do.
 //! - Default validators ship for
-//!   [`LocalTransform2D`](acacia_ecs::LocalTransform2D) and
-//!   [`LocalTransform3D`](acacia_ecs::LocalTransform3D) (speed-hack
+//!   [`Transform2D`](acacia_ecs::Transform2D) and
+//!   [`Transform3D`](acacia_ecs::Transform3D) (speed-hack
 //!   detection), plus [`Velocity`] and [`Health`] (range clamp).
 //! - The validation pipeline runs as the `net_validate` system set inside
 //!   `LateUpdate`, scheduled before `net_sync`. It iterates `NetworkOwner`-

@@ -5,13 +5,13 @@
 //! where tiles sit, not where cells are: [`Tilemap3D::tile_to_local`] is the
 //! cell centre whatever the anchor, like `Tilemap2D` and Godot.
 
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{Affine3A, IVec3, Vec3};
 
 use super::orientation::CellOrientation;
 use super::tilemap::Tilemap3D;
 
-pub(super) fn world_from_local(transform: &GlobalTransform3D) -> Affine3A {
+pub(super) fn world_from_local(transform: &WorldTransform3D) -> Affine3A {
     Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
 }
 
@@ -28,13 +28,13 @@ impl Tilemap3D {
     }
 
     /// The world centre of `cell` under the tilemap's world transform.
-    pub fn tile_to_world(&self, cell: IVec3, transform: &GlobalTransform3D) -> Vec3 {
+    pub fn tile_to_world(&self, cell: IVec3, transform: &WorldTransform3D) -> Vec3 {
         world_from_local(transform).transform_point3(self.tile_to_local(cell))
     }
 
     /// The cell that holds the world point `world`, or `None` when the
     /// transform has no inverse (a zero scale) or the point is not finite.
-    pub fn world_to_tile(&self, world: Vec3, transform: &GlobalTransform3D) -> Option<IVec3> {
+    pub fn world_to_tile(&self, world: Vec3, transform: &WorldTransform3D) -> Option<IVec3> {
         let affine = world_from_local(transform);
         if affine.matrix3.determinant() == 0.0 {
             return None;

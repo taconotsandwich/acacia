@@ -7,7 +7,7 @@ use uuid::Uuid;
 /// Regression coverage for dogfood E1 (gizmo staleness after an inspector
 /// transform edit): `reload_world` -- the call `reflect_world_to_viewport`
 /// makes after every inspector edit -- must leave the reloaded entity's
-/// `GlobalTransform3D` resolvable immediately, with no engine tick in
+/// `WorldTransform3D` resolvable immediately, with no engine tick in
 /// between, so `update_gizmo` (which always runs pre-tick; see
 /// `rendering.rs`) can draw the gizmo on the very next call.
 #[test]

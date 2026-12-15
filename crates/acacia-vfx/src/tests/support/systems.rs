@@ -1,7 +1,7 @@
 use crate::test_support::events::TestEvents;
 use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, Query, Res, ResMut};
+use acacia_ecs::{IncludeInactive, Query, Res, ResMut, WorldTransform3D};
 use acacia_loader::AssetServer;
 use glam::Vec3;
 
@@ -12,7 +12,7 @@ use crate::unstable::component_kit::{
 };
 
 pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vec3, Events = TestEvents>>(
-    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static GlobalTransform3D>), IncludeInactive>,
+    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static WorldTransform3D>), IncludeInactive>,
     (time, server): (Option<Res<'_, Time>>, Option<Res<'_, AssetServer>>),
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut effects: ResMut<'_, CompiledEffectCache>,
