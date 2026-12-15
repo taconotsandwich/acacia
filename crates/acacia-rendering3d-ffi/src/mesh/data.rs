@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{ArgError, IdIn, required, slice};
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, encode_mesh, generate_tangents};
-use acacia_scripting_core::abi::{ArgError, IdIn, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let asset_id = match required(asset_id_ptr) {
             Ok(bytes) => asset_id(bytes),
             Err(err) => return report("asset_id_ptr", err),
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let asset_id = match required(asset_id_ptr) {
             Ok(bytes) => asset_id(bytes),
             Err(err) => return report("asset_id_ptr", err),
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_release(asset_id_ptr: IdIn<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let asset_id = match required(asset_id_ptr) {
             Ok(bytes) => asset_id(bytes),
             Err(err) => return report("asset_id_ptr", err),

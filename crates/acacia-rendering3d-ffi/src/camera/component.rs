@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component, read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -110,7 +110,7 @@ fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCame
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -151,7 +151,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let ffi_cam = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -192,7 +192,7 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -222,7 +222,7 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -261,7 +261,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let e = acacia_core::Entity::from(entity);
         read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask).unwrap_or(u32::MAX)
     })
@@ -271,7 +271,7 @@ pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return match with_world(|world| {
                 let e = acacia_core::Entity::from(entity);

@@ -1,7 +1,7 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_core::{AssetRef, Color, Entity};
-use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
+use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
 use acacia_scripting_core::{

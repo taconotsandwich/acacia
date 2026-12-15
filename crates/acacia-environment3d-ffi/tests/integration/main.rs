@@ -16,7 +16,7 @@ use acacia_environment3d_ffi::{
     DOMAIN_FFI_EXPORTS, FfiAtmosphere, FfiSkyCubemap, acacia_environment_atmosphere_get,
     acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set,
 };
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

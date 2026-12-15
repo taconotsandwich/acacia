@@ -1,7 +1,7 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -17,7 +17,7 @@ pub extern "C" fn acacia_render_texture_create(
     format: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_render_texture_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
             let world = &mut *gpu_resources.world;
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }

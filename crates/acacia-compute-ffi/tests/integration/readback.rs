@@ -6,12 +6,12 @@ use acacia_compute_ffi::{
     acacia_readback_release, acacia_readback_request_buffer,
 };
 use acacia_ecs::World;
+use acacia_ffi_abi::{Out, out_value};
 use acacia_gpu::compute_buffer::ComputeBufferRegistry;
 use acacia_gpu::compute_shader::ComputeShaderRegistry;
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());

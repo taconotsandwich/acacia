@@ -8,7 +8,7 @@ use acacia_environment3d_ffi::{
     acacia_environment_medium_transmittance, acacia_environment_medium_transmittance_to_top,
     acacia_environment_mie_phase, acacia_environment_rayleigh_phase,
 };
-use acacia_scripting_core::abi::{In, Out};
+use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;

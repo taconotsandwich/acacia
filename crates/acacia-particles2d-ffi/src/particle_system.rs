@@ -14,6 +14,7 @@
 //! [`GpuParticleSystem2D`]: acacia_particles2d::GpuParticleSystem2D
 //! [`FfiParticleSystem`]: acacia_scripting_core::FfiParticleSystem
 
+use acacia_ffi_abi::{In, Out};
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use acacia_rendering_ffi::particle_system::{
     ParticleSystemMeta, particle_system_clear, particle_system_clear_parameters, particle_system_emit,
@@ -22,7 +23,6 @@ use acacia_rendering_ffi::particle_system::{
     particle_system_reset_parameter, particle_system_restart, particle_system_set, particle_system_set_parameter,
     particle_system_set_particles, particle_system_simulate, particle_system_stop,
 };
-use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, StatusCode,
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_particle_system2d_get(
     backend: u8,
     out: Out<'_, FfiParticleSystem>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_get::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, out)
     })
 }
@@ -57,7 +57,7 @@ pub extern "C" fn acacia_particle_system2d_set(
     backend: u8,
     data: In<'_, FfiParticleSystem>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_set::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, data)
     })
 }
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_particle_system2d_get_status(
     backend: u8,
     out: Out<'_, FfiParticleSystemStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_get_status::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, out)
     })
 }
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_set_parameter(
     len: i32,
     value: In<'_, FfiParticleParameterValue>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `name` / `len` contract.
         unsafe {
             particle_system_set_parameter::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_get_parameter(
     len: i32,
     out: Out<'_, FfiParticleParameterValue>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `name` / `len` contract.
         unsafe {
             particle_system_get_parameter::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_has_parameter(
     len: i32,
     out_has: Out<'_, FfiBool>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `name` / `len` contract.
         unsafe {
             particle_system_has_parameter::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_reset_parameter(
     len: i32,
     out_removed: Out<'_, FfiBool>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `name` / `len` contract.
         unsafe {
             particle_system_reset_parameter::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_reset_parameter(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_clear_parameters(entity: FfiEntity, backend: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_clear_parameters::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
     })
 }
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_get_particles(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `out_particles` / `capacity` contract.
         unsafe {
             particle_system_get_particles::<CpuParticleSystem2D>(
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_particle_system2d_set_particles(
     count: i32,
     out_written: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller upholds `particles` / `count` contract.
         unsafe {
             particle_system_set_particles::<CpuParticleSystem2D>(&META, entity, backend, particles, count, out_written)
@@ -251,18 +251,14 @@ pub unsafe extern "C" fn acacia_particle_system2d_set_particles(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_play(entity: FfiEntity, backend: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        particle_system_play::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
-    })
+    acacia_ffi_abi::guard(|| particle_system_play::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend))
 }
 
 /// Freeze the system, keeping its particles.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_pause(entity: FfiEntity, backend: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        particle_system_pause::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
-    })
+    acacia_ffi_abi::guard(|| particle_system_pause::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend))
 }
 
 /// Stop emitting: `behavior` 0 lets the live particles finish, 1 clears
@@ -270,7 +266,7 @@ pub extern "C" fn acacia_particle_system2d_pause(entity: FfiEntity, backend: u8)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_stop(entity: FfiEntity, backend: u8, behavior: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_stop::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, behavior)
     })
 }
@@ -280,7 +276,7 @@ pub extern "C" fn acacia_particle_system2d_stop(entity: FfiEntity, backend: u8, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_restart(entity: FfiEntity, backend: u8, keep_seed: FfiBool) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_restart::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, keep_seed)
     })
 }
@@ -289,9 +285,7 @@ pub extern "C" fn acacia_particle_system2d_restart(entity: FfiEntity, backend: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_clear(entity: FfiEntity, backend: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        particle_system_clear::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
-    })
+    acacia_ffi_abi::guard(|| particle_system_clear::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend))
 }
 
 /// Advance the system by `seconds` now (from the start when `restart` is
@@ -304,7 +298,7 @@ pub extern "C" fn acacia_particle_system2d_simulate(
     seconds: f32,
     restart: FfiBool,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_simulate::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, seconds, restart)
     })
 }
@@ -313,7 +307,7 @@ pub extern "C" fn acacia_particle_system2d_simulate(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_emit(entity: FfiEntity, backend: u8, count: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_emit::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, count)
     })
 }
@@ -328,7 +322,7 @@ pub extern "C" fn acacia_particle_system2d_emit_with(
     count: u32,
     params: In<'_, FfiParticleEmitParams>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         particle_system_emit_with::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend, count, params)
     })
 }

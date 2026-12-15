@@ -8,7 +8,7 @@ pub extern "C" fn acacia_material_get_tiling(
     out_x: Out<'_, f32>,
     out_y: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_x.is_null() {
             return report("out_x", ArgError::Null { len: None });
         }
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_material_get_tiling(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_tiling(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mat_id = material_id_from_halves(id_lo, id_hi);
         match write_resource_optional::<MaterialStore, _>(|store| {
             if !set_material_tiling(store, mat_id, [x, y]) {
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_material_get_offset(
     out_x: Out<'_, f32>,
     out_y: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_x.is_null() {
             return report("out_x", ArgError::Null { len: None });
         }
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_material_get_offset(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_offset(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mat_id = material_id_from_halves(id_lo, id_hi);
         match write_resource_optional::<MaterialStore, _>(|store| {
             if !set_material_offset(store, mat_id, [x, y]) {
@@ -133,7 +133,7 @@ pub extern "C" fn acacia_material_get_base_runtime_texture(
     id_hi: u64,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_material_get_base_runtime_texture(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_base_runtime_texture(id_lo: u64, id_hi: u64, handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let texture = (handle != 0).then_some(handle);
         let mat_id = material_id_from_halves(id_lo, id_hi);
         match write_resource_optional::<MaterialStore, _>(|store| {

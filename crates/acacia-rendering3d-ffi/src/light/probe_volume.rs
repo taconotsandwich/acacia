@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
+use acacia_ffi_abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
-use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
 use acacia_scripting_core::script_commands;
@@ -41,7 +41,7 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiProbeVolume>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_overlaid_or_component::<ProbeVolume, _, FfiProbeVolume>(
             entity,
             KEY,
@@ -56,7 +56,7 @@ pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiPro
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiProbeVolume>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let value = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_probe_volume_data_values(
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,

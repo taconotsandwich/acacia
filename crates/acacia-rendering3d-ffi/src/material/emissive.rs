@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{out_slice, slice};
+use acacia_ffi_abi::{out_slice, slice};
 
 use super::pbr::{read_slot, slot_word_count, write_slot};
 use super::*;
@@ -29,7 +29,7 @@ pub unsafe extern "C" fn acacia_material_get_pbr_slot(
     words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `words` as `word_count` writable u32 slots.
         let out = match unsafe { out_slice(words, word_count) } {
             Ok(out) => out,
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `words` as `word_count` readable u32 values.
         let words = match unsafe { slice(words, word_count) } {
             Ok(words) => words,

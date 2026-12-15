@@ -1,8 +1,8 @@
 use acacia_core::AssetRef;
+use acacia_ffi_abi::{ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_image::Texture;
 use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore};
 use acacia_render::material::MaterialPropertyKind;
-use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -23,7 +23,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(kind) = MaterialPropertyKind::from_u8(kind) else {
             set_last_error("invalid authored material property kind");
             return StatusCode::InvalidArgument;
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
     out_words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(kind) = MaterialPropertyKind::from_u8(kind) else {
             set_last_error("invalid authored material property kind");
             return StatusCode::InvalidArgument;
@@ -157,7 +157,7 @@ pub extern "C" fn acacia_project_material_set_texture(
     property_key: u64,
     asset_id: IdIn<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let texture = match required(asset_id).map(optional_asset_id) {
             Ok(Some(id)) => AssetRef::<Texture>::new(id),
             Ok(None) => AssetRef::nil(),
@@ -202,7 +202,7 @@ pub extern "C" fn acacia_project_material_get_texture(
     property_key: u64,
     out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id.is_null() {
             return report("out_asset_id", ArgError::Null { len: None });
         }
@@ -259,7 +259,7 @@ pub extern "C" fn acacia_project_material_clear_overrides(
     id_hi: u64,
     binding_signature: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let material = material_id_from_halves(id_lo, id_hi);
         write_world(|world| {
             let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {

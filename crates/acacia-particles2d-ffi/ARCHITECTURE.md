@@ -39,9 +39,9 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-particles2d`, `acacia-rendering-ffi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-particles2d`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

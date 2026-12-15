@@ -1,6 +1,6 @@
+use acacia_ffi_abi::slice;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{PipelineConfig, RenderPipeline};
-use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -16,7 +16,7 @@ use super::hooks::prepare_pipeline_applies;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const u8, config_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `config_ptr` as `config_len` readable bytes.
         let config_bytes = match unsafe { slice(config_ptr, config_len) } {
             Ok(bytes) => bytes,

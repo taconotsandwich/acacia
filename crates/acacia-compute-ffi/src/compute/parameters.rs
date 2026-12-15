@@ -1,6 +1,6 @@
+use acacia_ffi_abi::utf8;
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rhi::Handle;
-use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -18,7 +18,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
     name_len: i32,
     value: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
     name_len: i32,
     value: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
     z: f32,
     w: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
     name_len: i32,
     buffer_handle: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_texture(
     name_len: i32,
     texture_handle: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,

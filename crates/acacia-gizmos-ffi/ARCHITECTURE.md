@@ -44,8 +44,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-gizmos`, `acacia-scripting-core`, `acacia-ecs`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-gizmos`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-ecs`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

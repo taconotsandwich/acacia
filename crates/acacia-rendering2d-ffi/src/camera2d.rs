@@ -2,9 +2,9 @@ use crate::overlays::{overlay_get_camera_2d, overlay_record_camera_2d};
 use crate::types::FfiCamera2D;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{World, WorldAccess};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::with_alive_entity;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -65,7 +65,7 @@ fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_set(entity: FfiEntity, data: In<'_, FfiCamera2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match required(data) {
+    acacia_ffi_abi::guard(|| match required(data) {
         Ok(&camera) => set_camera_2d(entity, camera),
         Err(err) => report("data", err),
     })

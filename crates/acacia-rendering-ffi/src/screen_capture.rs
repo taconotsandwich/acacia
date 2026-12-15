@@ -1,7 +1,7 @@
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_gpu::{GpuDevice, ReadbackHandle, ReadbackRegistry};
 use acacia_render::ScreenCaptureRequests;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -11,7 +11,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_request(out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_screen_capture_request(out_handle: Out<'_, u64>) -> Sta
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_status.is_null() {
             return report("out_status", ArgError::Null { len: None });
         }
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_screen_capture_size(
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_screen_capture_size(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
         let out = match unsafe { out_slice(out_ptr, buf_len) } {
             Ok(out) => out,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *m
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         world_status(with_world_mut(|world| {
             let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
                 return missing_render_core();

@@ -41,9 +41,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Dependencies
 
 - `acacia-render3d`, `acacia-light3d`, `acacia-material`, `acacia-mesh`,
-  `acacia-line`, `acacia-render`, `acacia-rendering-ffi`,
+  `acacia-line`, `acacia-render`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi` and the GPU, loader and
-  ECS crates; `acacia-ffi-abi` on Windows MSVC.
+  ECS crates.
 - Dependent: `acacia-script-cs`.
 
 ## Testing

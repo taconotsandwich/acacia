@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{IdIn, required};
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, capsule_mesh, cube_mesh, encode_mesh, plane_mesh, sphere_mesh};
-use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_mesh_create_primitive(
     param1: u32,
     asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let asset_id = match required(asset_id_ptr) {
             Ok(bytes) => asset_id(bytes),
             Err(err) => return report("asset_id_ptr", err),

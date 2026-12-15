@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 

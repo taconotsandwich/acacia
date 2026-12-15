@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiLight;
 use crate::ffi_types::FfiLightType;
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{observed_overlay_value, with_alive_entity, with_alive_entity_mut};
 use acacia_scripting_core::ffi::validation::{require_non_negative, require_positive, require_unit};
@@ -279,7 +279,7 @@ pub(crate) fn write_light(world: &mut acacia_ecs::World, entity: acacia_core::En
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light3d_get(entity: FfiEntity, out: Out<'_, FfiLight>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -310,7 +310,7 @@ pub extern "C" fn acacia_light3d_get(entity: FfiEntity, out: Out<'_, FfiLight>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light3d_set(entity: FfiEntity, data: In<'_, FfiLight>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mut ffi_light = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),

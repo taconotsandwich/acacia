@@ -41,9 +41,9 @@ Package: `acacia-environment3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-environment` (`runtime`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`, `uuid`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-environment` (`runtime`), `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`, `glam`, `uuid`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

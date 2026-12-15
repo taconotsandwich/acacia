@@ -50,8 +50,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-light2d`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-ecs`, `acacia-core`; `acacia-ffi-abi` on Windows MSVC.
+- `acacia-light2d`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`.
 - Dependent: `acacia-script-cs`.
 
 ## Testing

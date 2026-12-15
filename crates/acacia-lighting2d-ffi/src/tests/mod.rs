@@ -1,8 +1,8 @@
 use crate::types::FfiLight2D;
 use crate::types::FfiLightType2D;
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};

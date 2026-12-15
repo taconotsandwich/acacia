@@ -1,6 +1,6 @@
 use crate::overlays::{overlay_record_sprite_renderer_color, overlay_record_sprite_renderer_fill};
 use acacia_core::Color;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -43,7 +43,7 @@ fn write_rgba(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_color(entity: FfiEntity, color: In<'_, Color>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let rgba = match rgba(color, "color") {
             Ok(rgba) => rgba,
             Err(status) => return status,
@@ -60,14 +60,14 @@ pub extern "C" fn acacia_sprite_renderer_set_color(entity: FfiEntity, color: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_get_color(entity: FfiEntity, out_color: Out<'_, Color>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| write_rgba(entity, out_color, "out_color", |renderer| renderer.color))
+    acacia_ffi_abi::guard(|| write_rgba(entity, out_color, "out_color", |renderer| renderer.color))
 }
 
 /// Set a sprite's sRGB fill colour; alpha is the fill amount.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_set_fill(entity: FfiEntity, fill: In<'_, Color>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let rgba = match rgba(fill, "fill") {
             Ok(rgba) => rgba,
             Err(status) => return status,
@@ -84,5 +84,5 @@ pub extern "C" fn acacia_sprite_renderer_set_fill(entity: FfiEntity, fill: In<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_renderer_get_fill(entity: FfiEntity, out_fill: Out<'_, Color>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| write_rgba(entity, out_fill, "out_fill", |renderer| renderer.fill))
+    acacia_ffi_abi::guard(|| write_rgba(entity, out_fill, "out_fill", |renderer| renderer.fill))
 }

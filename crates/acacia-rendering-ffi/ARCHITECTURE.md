@@ -63,8 +63,8 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Dependencies
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-image`,
-  `acacia-vfx`, `acacia-zone`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`; `acacia-ffi-abi` on Windows MSVC.
+  `acacia-vfx`, `acacia-zone`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`.
 - Dependents: `acacia-script-cs`, the rendering 2D and 3D, particles 2D
   and 3D and compute `-ffi` crates and `acacia-ui`.
 

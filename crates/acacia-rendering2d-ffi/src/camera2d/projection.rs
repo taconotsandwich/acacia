@@ -1,9 +1,9 @@
 use crate::overlays::overlay_get_camera_2d;
 use acacia_core::Entity;
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_camera2d_screen_to_world(
     screen_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world)
     })
 }
@@ -113,9 +113,7 @@ pub extern "C" fn acacia_camera2d_world_to_screen(
     world_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen)
-    })
+    acacia_ffi_abi::guard(|| project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -125,7 +123,5 @@ pub extern "C" fn acacia_camera2d_fit_zoom(
     world_size: In<'_, FfiVec2>,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom)
-    })
+    acacia_ffi_abi::guard(|| project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom))
 }

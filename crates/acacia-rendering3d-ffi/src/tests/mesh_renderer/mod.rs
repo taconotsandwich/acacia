@@ -7,7 +7,7 @@ mod cases {
 
     use super::*;
     use crate::ffi_types::FfiSkinInfluence;
-    use acacia_scripting_core::abi::{Out, out_value};
+    use acacia_ffi_abi::{Out, out_value};
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::enter_world;

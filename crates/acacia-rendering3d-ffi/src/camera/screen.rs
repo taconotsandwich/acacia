@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -57,7 +57,7 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let world_point = match required(world_point) {
             Ok(point) => *point,
             Err(err) => return report("world_point", err),
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let screen_point = match required(screen_point) {
             Ok(point) => *point,
             Err(err) => return report("screen_point", err),
@@ -208,7 +208,7 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     out_origin: Out<'_, FfiVec3>,
     out_direction: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_origin.is_null() {
             return report("out_origin", ArgError::Null { len: None });
         }

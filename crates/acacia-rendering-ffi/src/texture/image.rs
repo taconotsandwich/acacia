@@ -5,12 +5,12 @@
 
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -34,7 +34,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
     srgb: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }

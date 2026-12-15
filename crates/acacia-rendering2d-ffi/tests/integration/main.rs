@@ -12,6 +12,7 @@ use std::path::Path;
 use acacia_core::AssetId;
 use acacia_core::Color;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_render2d::SpriteRenderer;
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_rendering2d_ffi::DOMAIN_FFI_EXPORTS;
@@ -21,7 +22,6 @@ use acacia_rendering2d_ffi::sprite_renderer::{
     acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_sorting_order,
     acacia_sprite_renderer_set_sprite, acacia_sprite_renderer_set_visible,
 };
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
