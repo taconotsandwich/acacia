@@ -432,6 +432,7 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
             std::thread::yield_now();
         }
         assert_eq!(acacia_nav3d_bake_handle_try_take(bake_handle), StatusCode::Ok);
+        assert_eq!(recorder.released.load(std::sync::atomic::Ordering::SeqCst), 1);
         // Handle was consumed and removed.
         assert_eq!(acacia_nav3d_bake_handle_is_complete(bake_handle), FFI_ERROR);
         acacia_nav3d_bake_handle_destroy(bake_handle);
@@ -448,12 +449,6 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
     assert_eq!(events.len(), 6);
     assert_eq!(events.first().map(|e| e.0), Some(0));
     assert_eq!(events.last().map(|e| e.0), Some(5));
-    // Wait briefly for the worker thread to drop its cloned builder Arc.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while recorder.released.load(std::sync::atomic::Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
-        std::thread::yield_now();
-    }
-    assert_eq!(recorder.released.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 fn default_settings() -> FfiNavMeshBakeSettings3D {

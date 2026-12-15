@@ -596,6 +596,10 @@ impl NavMeshBuilder3D {
         let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError3D>>(1);
         std::thread::spawn(move || {
             let result = builder.bake(&agent, &settings);
+            // Drop the cloned builder (and its progress callback Arc) before
+            // publishing the result so observers that see completion observe
+            // the callback released too.
+            drop(builder);
             let _ = tx.send(result);
         });
         BakeHandle::from_receiver(rx)
