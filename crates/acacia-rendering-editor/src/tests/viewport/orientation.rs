@@ -217,3 +217,21 @@ fn the_front_disc_draws_in_its_axis_color_and_lightens_under_the_pointer() {
     let lighter = rgba_u8(toward_white(palette.axis_y, HOVER_MIX));
     assert_eq!(pixel(&renderer), [lighter[0], lighter[1], lighter[2]]);
 }
+
+#[test]
+fn positive_y_letter_draws_its_bottom_stem_below_disc_centre() {
+    let renderer = view();
+    let palette = ViewportPalette::from_theme();
+    let (x, y) = disc_centre(&renderer, ViewAxis::PosY);
+    let mut frame = vec![0; 512 * 384 * 4];
+    renderer.authoring_overlay_marks().paint(&mut frame, None);
+    let px = x.floor() as usize;
+    let py = (y + 2.0).floor() as usize;
+    let at = (py * 512 + px) * 4;
+    let letter_color = rgba_u8(palette.bg_canvas);
+    assert_eq!(
+        &frame[at..at + 3],
+        &letter_color[..3],
+        "expected Y bottom stem at ({px}, {py}) below disc centre ({x}, {y})"
+    );
+}

@@ -362,3 +362,64 @@ fn the_guides_see_every_selected_light_and_only_the_active_light_shows_handles()
         "a light selected but not active has no handle to grab"
     );
 }
+
+#[test]
+fn light_icon_arc_sweeps_over_the_left_bulb_and_leaves_bottom_neck_open() {
+    let mut renderer = view();
+    renderer.resize_display(WIDTH, HEIGHT, 4.0);
+    lamp(&mut renderer, "lamp", Vec3::ZERO, 2.0);
+    let centre = screen(&renderer, Vec3::ZERO);
+    let mut marks = OverlayMarks::new(WIDTH, HEIGHT);
+    renderer.draw_gizmo_icons(&mut marks);
+    let mut frame = vec![0_u8; (WIDTH * HEIGHT * 4) as usize];
+    marks.paint(&mut frame, None);
+    let pixel = |x: i32, y: i32| {
+        let idx = ((y as usize) * WIDTH as usize + (x as usize)) * 4;
+        [frame[idx], frame[idx + 1], frame[idx + 2], frame[idx + 3]]
+    };
+
+    let half = renderer.icon_half_px();
+    let cx = centre.x.round() as i32;
+    let gap_y = (centre.y + 0.2 * half).round() as i32;
+    assert_eq!(pixel(cx, gap_y), [0, 0, 0, 0], "bulb neck opening stays unpainted");
+
+    let left_x = (centre.x - 0.433 * half).round() as i32;
+    let left_y = (centre.y - 0.05 * half).round() as i32;
+    let has_left_arc =
+        ((left_y - 1)..=(left_y + 1)).any(|y| ((left_x - 1)..=(left_x + 1)).any(|x| pixel(x, y) != [0, 0, 0, 0]));
+    assert!(has_left_arc, "expected bulb arc near ({left_x}, {left_y})");
+}
+
+#[test]
+fn light_handle_square_stays_centered_within_handle_bounds() {
+    let palette = ViewportPalette::from_theme();
+    let accent = rgba_u8(palette.accent);
+    let mut renderer = view();
+    lamp(&mut renderer, "lamp", Vec3::ZERO, 2.0);
+    renderer.set_selection(&["lamp".to_owned()]);
+    let centre = screen(&renderer, Vec3::X * 2.0);
+    let half = LIGHT_HANDLE_PX * 0.5;
+
+    let mut marks = OverlayMarks::new(WIDTH, HEIGHT);
+    renderer.draw_light_handles(&mut marks);
+    let mut frame = vec![0_u8; (WIDTH * HEIGHT * 4) as usize];
+    marks.paint(&mut frame, None);
+    let min_x = (centre.x - half).floor() as i32 - 1;
+    let max_x = (centre.x + half).ceil() as i32 + 1;
+    let min_y = (centre.y - half).floor() as i32 - 1;
+    let max_y = (centre.y + half).ceil() as i32 + 1;
+
+    for (index, pixel) in frame.as_chunks::<4>().0.iter().enumerate() {
+        if *pixel == [0; 4] {
+            continue;
+        }
+        let x = (index % WIDTH as usize) as i32;
+        let y = (index / WIDTH as usize) as i32;
+        assert!(
+            (min_x..=max_x).contains(&x) && (min_y..=max_y).contains(&y),
+            "handle pixel ({x}, {y}) escaped bounds around {centre:?}"
+        );
+    }
+    let bottom_left = ((centre.y as usize + 2) * WIDTH as usize + (centre.x as usize - 2)) * 4;
+    assert_eq!(&frame[bottom_left..bottom_left + 4], &accent);
+}

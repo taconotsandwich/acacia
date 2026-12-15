@@ -41,3 +41,11 @@ fn png_comparison_retains_review_evidence_and_updates_only_explicitly() {
         .capture_image("camera", &expected, tolerance)
         .unwrap();
 }
+
+#[test]
+fn difference_divides_changed_count_by_total_pixel_area() {
+    let before = RgbaImage::from_pixel(2, 2, image::Rgba([10, 20, 30, 255]));
+    let mut after = before.clone();
+    after.get_pixel_mut(0, 0)[0] += 3;
+    assert_eq!(difference(&before, &after, 2).unwrap().0, 0.25);
+}

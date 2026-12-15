@@ -151,3 +151,22 @@ fn runtime_snapshot_updates_2d_rotation_and_scale_individually() {
     let scaled = renderer.app.world.get_component::<LocalTransform2D>(entity).unwrap();
     assert_eq!(scaled.scale, Vec2::new(2.0, 3.0));
 }
+
+#[test]
+fn runtime_snapshot_updates_3d_position_without_changing_rotation_or_scale() {
+    let id = Uuid::new_v4();
+    let authored = test_world(vec![node_3d(id, [0.0, 0.0, 0.0])]);
+    let live = test_world(vec![node_3d(id, [4.0, 5.0, 6.0])]);
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.set_world(&authored).unwrap();
+
+    renderer.apply_runtime_snapshot(&live.nodes, &[]).unwrap();
+
+    let entity = renderer.app.world.lookup_by_id(id).unwrap();
+    let transform = renderer
+        .app
+        .world
+        .get_component::<acacia_ecs::LocalTransform3D>(entity)
+        .unwrap();
+    assert_eq!(transform.position, Vec3::new(4.0, 5.0, 6.0));
+}

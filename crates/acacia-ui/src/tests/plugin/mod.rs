@@ -39,6 +39,25 @@ fn plugin_installs_the_image_seam_paint_owns() {
     );
 }
 
+#[test]
+fn plugin_with_overlay_target_targets_the_named_slot() {
+    let mut app = App::new();
+    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_plugin(UiPlugin::with_overlay_target("custom_overlay"));
+
+    assert!(app.world.get_resource::<UiFrameContext>().is_some());
+    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let overlay = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|info| info.id == "acacia::ui_overlay")
+        .expect("overlay plugin installs the UI overlay feature");
+    assert_eq!(
+        overlay.produces,
+        vec![acacia_render::PipelineSlot::Color("custom_overlay".into())]
+    );
+}
+
 // -----------------------------------------------------------------------
 // Frame ordering: interactions are published in the frame that produced them.
 // -----------------------------------------------------------------------

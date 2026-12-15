@@ -258,3 +258,48 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
     assert_eq!(padding_left.value, "8px");
     assert!(padding_left.non_initial);
 }
+
+#[test]
+fn pressed_node_records_only_the_captured_canvas_on_a_window() {
+    let mut app = inspection_test_app();
+    ui_inspection_provider().prepare(&mut app);
+
+    let markup = r#"
+        <html><head><style>
+            html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+            #btn { width: 140px; height: 40px; }
+        </style></head><body>
+            <button id="btn">Press</button>
+        </body></html>"#;
+    let (_, back_uuid) = spawn_canvas_with_id(&mut app, markup, 0, PRIMARY_WINDOW_ID, "assets/ui/back.html");
+    let (_, front_uuid) = spawn_canvas_with_id(&mut app, markup, 1, PRIMARY_WINDOW_ID, "assets/ui/front.html");
+
+    {
+        let frames = app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, [20.0, 12.0], &["LeftButton"]);
+    }
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let records = ui_inspection_provider().capture(&app.world, &[]).unwrap();
+    assert_eq!(records.len(), 2);
+    let canvases: Vec<_> = records
+        .iter()
+        .map(|record| decode_ui_canvas(&record.payload).unwrap())
+        .collect();
+    let front = canvases
+        .iter()
+        .find(|canvas| canvas.canvas_entity == front_uuid)
+        .expect("front canvas inspected");
+    let back = canvases
+        .iter()
+        .find(|canvas| canvas.canvas_entity == back_uuid)
+        .expect("back canvas inspected");
+    let front_btn = front
+        .elements
+        .iter()
+        .find(|el| el.id_attr.as_deref() == Some("btn"))
+        .expect("front button inspected");
+    assert_eq!(front.pressed_node, Some(front_btn.node_index));
+    assert_eq!(back.pressed_node, None);
+}

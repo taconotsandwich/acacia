@@ -103,6 +103,7 @@ fn capture_readiness_device_loss_and_pending_frame_report_cpu_state() {
     use acacia_editor_host::world_view::WorldView;
     let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
     assert_eq!(renderer.capture_assets_ready(), Ok(true));
+    assert!(!<ViewportRenderer as WorldView>::has_pending_readback(&renderer));
     assert_eq!(<ViewportRenderer as WorldView>::poll_pending_frame(&mut renderer), None);
     assert!(renderer.apply_device_loss(true));
     assert_eq!(renderer.gpu_state(), ViewportGpuState::Lost);

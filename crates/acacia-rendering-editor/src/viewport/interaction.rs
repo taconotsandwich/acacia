@@ -89,7 +89,7 @@ impl ViewportRenderer {
 
     /// The topmost sprite where the ray crosses the z = 0 plane, with the
     /// distance along the ray.
-    fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
+    pub(super) fn pick_sprite_on_plane(&self, origin: Vec3, dir: Vec3) -> Option<(f32, Entity)> {
         let t = -origin.z / dir.z;
         if !t.is_finite() || t < 0.0 {
             return None;

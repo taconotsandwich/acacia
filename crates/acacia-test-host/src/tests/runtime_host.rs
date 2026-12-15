@@ -219,3 +219,79 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
             .is_requested()
     );
 }
+
+#[test]
+fn world_exposes_live_application_until_shutdown() {
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    let world = host.world().expect("active host exposes its application world");
+    assert!(world.get_resource::<Time>().is_some());
+    host.shutdown().unwrap();
+    assert!(host.world().is_none());
+}
+
+#[test]
+fn capture_logs_drains_world_console_logs_through_host_trait() {
+    use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
+
+    let directory = tempfile::tempdir().unwrap();
+    let mut evidence =
+        crate::evidence::Evidence::new(directory.path().join("run"), directory.path(), "host-logs", false).unwrap();
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    evidence.install(&mut app);
+    let (tx, rx) = LogCollector::channel();
+    app.world
+        .insert_resource(acacia_app::console_plugin::LogReceiverResource(rx));
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+
+    tx.send(LogEntry {
+        id: 0,
+        timestamp_ms: 0.0,
+        frame_number: 0,
+        level: LogLevel::Log,
+        category: "Test".into(),
+        message: "captured via host trait".into(),
+        source: LogSource::Engine,
+        stack_trace: None,
+        context_entity: None,
+    });
+    Host::capture_logs(&mut host);
+    evidence.collect();
+
+    let logs = evidence.drain_logs();
+    assert!(
+        logs.iter().any(|entry| entry.message == "captured via host trait"),
+        "expected host.capture_logs to drain console logs, got {logs:?}"
+    );
+}
+
+#[cfg(feature = "window")]
+#[test]
+fn window_commands_update_window_state_fields_during_host_lifecycle() {
+    use acacia_window::*;
+
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    let mut commands = WindowCommands::default();
+    commands.set_title("Renamed Window");
+    commands.set_cursor_visible_for(PRIMARY_WINDOW_ID, false);
+    app.add_resource(commands);
+
+    let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
+    {
+        let primary = host.world().unwrap().resource::<WindowState>();
+        assert_eq!(primary.title, "Renamed Window");
+        assert!(!primary.cursor_visible);
+    }
+
+    host.app
+        .as_mut()
+        .unwrap()
+        .world
+        .resource_mut::<WindowCommands>()
+        .set_title("Stepped Title");
+    host.step().unwrap();
+    assert_eq!(host.world().unwrap().resource::<WindowState>().title, "Stepped Title");
+}

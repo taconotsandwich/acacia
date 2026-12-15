@@ -68,6 +68,27 @@ fn disconnected_or_oversized_requests_still_release_the_host() {
     }
 }
 
+#[test]
+fn exact_max_request_bytes_is_accepted_and_dispatched() {
+    let mut input = serde_json::to_vec(&WorkerRequestEnvelope {
+        id: 11,
+        request: WorkerRequest::Shutdown,
+    })
+    .unwrap();
+    let padding = MAX_REQUEST_BYTES as usize - input.len() - 1;
+    input.resize(input.len() + padding, b' ');
+    input.push(b'\n');
+    assert_eq!(input.len(), MAX_REQUEST_BYTES as usize);
+
+    let mut worker = Worker::default();
+    let mut output = Vec::new();
+    serve(Cursor::new(input), &mut output, &mut worker).unwrap();
+    let response: WorkerResponseEnvelope = serde_json::from_slice(&output).unwrap();
+    assert_eq!(response.id, Some(11));
+    assert!(matches!(response.response, WorkerResponse::Stopped(Ok(()))));
+    assert_eq!(worker.shutdowns, 1);
+}
+
 struct BrokenOutput;
 
 impl Write for BrokenOutput {

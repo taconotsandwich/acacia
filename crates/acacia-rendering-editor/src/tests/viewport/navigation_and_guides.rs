@@ -55,6 +55,27 @@ fn canvas2d_rect_paints_all_four_corners_with_non_zero_view_min() {
 }
 
 #[test]
+fn canvas2d_rect_rotates_corners_using_cosine_on_y() {
+    let renderer = ViewportRenderer::new_without_gpu(64, 64);
+    let mut marks = OverlayMarks::new(64, 64);
+    let view_rect = acacia_core::Aabb2D::new(Vec2::splat(-8.0), Vec2::splat(8.0));
+    let transform = acacia_ecs::GlobalTransform2D {
+        position: Vec2::ZERO,
+        rotation: std::f32::consts::FRAC_PI_3,
+        scale: Vec2::ONE,
+    };
+    renderer.draw_canvas2d_rect(&mut marks, view_rect, &transform, [4.0, 4.0], [255, 0, 0, 255]);
+    let mut pixels = vec![0_u8; 64 * 64 * 4];
+    marks.paint(&mut pixels, None);
+    let red_at = |x: usize, y: usize| pixels[(y * 64 + x) * 4] == 255;
+    assert!(red_at(29, 21), "rotated top-right corner should map near (29, 21)");
+    assert!(
+        !(0..64).any(|x| red_at(x, 9)),
+        "rotated rectangle should not stretch into row 9"
+    );
+}
+
+#[test]
 fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
     use acacia_editor_host::viewport_contract::ViewportViewMode;
     use acacia_editor_host::world_view::view_2d::WorldView2d;
@@ -63,6 +84,7 @@ fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
 
     struct MockView2d {
         camera: Entity,
+        configured: Rc<Cell<bool>>,
         disabled: Rc<Cell<bool>>,
     }
 
@@ -73,7 +95,9 @@ fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
         fn active(&self, _world: &acacia_ecs::World) -> bool {
             !self.disabled.get()
         }
-        fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
+        fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {
+            self.configured.set(true);
+        }
         fn disable(&mut self, _world: &mut acacia_ecs::World) {
             self.disabled.set(true);
         }
@@ -134,15 +158,27 @@ fn set_view_mode_keeps_2d_camera_active_until_switching_to_3d() {
 
     let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
     let cam = renderer.app.world.spawn();
+    let configured = Rc::new(Cell::new(false));
     let disabled = Rc::new(Cell::new(false));
     renderer.view_2d = Some(Box::new(MockView2d {
         camera: cam,
+        configured: Rc::clone(&configured),
         disabled: Rc::clone(&disabled),
     }));
     renderer.set_view_mode(ViewportViewMode::D2);
     assert!(!disabled.get());
+    let target = renderer.target.clone();
+    let _ = renderer.render_to_target(
+        acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+        target.clone(),
+    );
+    assert!(configured.get(), "2D render prepares the 2D editor camera");
+
     renderer.set_view_mode(ViewportViewMode::D3);
     assert!(disabled.get());
+    disabled.set(false);
+    let _ = renderer.render_to_target(acacia_editor::viewport::ViewportSurfaceKind::EditorWorld, target);
+    assert!(disabled.get(), "3D render disables the 2D editor camera");
 }
 
 #[test]
