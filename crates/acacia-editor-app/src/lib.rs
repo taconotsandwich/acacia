@@ -40,8 +40,8 @@ pub mod tearoff_workload;
 /// background result waits before the editor draws it.
 const SESSION_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 
-#[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
-#[linkme(crate = acacia_runtime::application::linkme)]
+#[acacia_runtime::__private::linkme::distributed_slice(APPLICATION_PLUGINS)]
+#[linkme(crate = acacia_runtime::__private::linkme)]
 static EDITOR: ApplicationPlugin = ApplicationPlugin {
     name: "acacia-editor",
     install,

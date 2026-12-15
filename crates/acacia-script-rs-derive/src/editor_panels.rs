@@ -21,8 +21,10 @@ fn registration(attr: TokenStream, item: &TokenStream, overlay: bool) -> syn::Re
         quote!(create_settings_page::<#ty>)
     };
     let factory = quote! {
-        #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_PANEL_FACTORIES)]
-        #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+        #[::acacia_script_rs::__private::linkme::distributed_slice(
+            ::acacia_editor_rs::__private::EDITOR_PANEL_FACTORIES
+        )]
+        #[linkme(crate = ::acacia_script_rs::__private::linkme)]
         static FACTORY: ::acacia_editor_rs::__private::PanelFactory = ::acacia_editor_rs::__private::PanelFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
             create: ::acacia_editor_rs::__private::#create,

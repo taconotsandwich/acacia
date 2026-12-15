@@ -181,7 +181,7 @@ pub fn data(input: &DataInput) -> TokenStream {
 
         impl ::acacia_script_rs::__private::Asset for #ident {
             const TYPE_NAME: &'static ::core::primitive::str =
-                <Self as ::acacia_script_rs::acacia_tree::TreeObject>::SIMPLE_NAME;
+                <Self as ::acacia_script_rs::__private::acacia_tree::TreeObject>::SIMPLE_NAME;
         }
 
         #codec
@@ -192,7 +192,7 @@ pub fn data(input: &DataInput) -> TokenStream {
             #bound_assertions
 
             const __ACACIA_DATA_NAME: &::core::primitive::str =
-                <#ident as ::acacia_script_rs::acacia_tree::TreeObject>::NAME;
+                <#ident as ::acacia_script_rs::__private::acacia_tree::TreeObject>::NAME;
 
             #fields_static
 

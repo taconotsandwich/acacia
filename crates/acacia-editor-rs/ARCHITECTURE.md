@@ -86,8 +86,8 @@ Package: none. Zone: tooling.
 - `acacia-editor-protocol`, `acacia-ffi-abi`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
-  `schemars`; optional `acacia-script-rs`, `acacia-dylib` and
-  `acacia-graph`.
+  `schemars`; optional `acacia-script-rs`, `acacia-tree`, `acacia-dylib`
+  and `acacia-graph`.
 - Dependents: `acacia-editor-host` (feature `host`), `acacia-editor-app`,
   `acacia-editor-ui`, the package editor crates and
   `acacia-package-editor-fixture`.

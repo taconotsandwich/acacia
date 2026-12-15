@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetRef, Resource};
-use acacia_script_rs::acacia_tree::Shared;
 use acacia_script_rs::{options, serializable};
+use acacia_tree::Shared;
 use uuid::Uuid;
 
 /// The texture marker the save's portrait reference names.

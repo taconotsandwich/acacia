@@ -100,10 +100,11 @@ Package: `acacia-ui`. Zone: tooling.
   `acacia-binary`, `acacia-core`; `linkme`, `quick-xml`, `serde_json`,
   `thiserror`, `uuid`.
 - Optional, by feature: `acacia-editor`, `acacia-editor-host`,
-  `acacia-editor-ui`, `acacia-editor-rs`, `acacia-editor-play`,
-  `acacia-editor-runtime`, `acacia-import`, `acacia-inspection`,
-  `acacia-project`, `acacia-ui`, `acacia-ui-mount`, `acacia-ui-core`,
-  `acacia-ui-paint`, `acacia-ui-script`, `acacia-render` and others.
+  `acacia-editor-theme`, `acacia-editor-ui`, `acacia-editor-rs`,
+  `acacia-editor-play`, `acacia-editor-runtime`, `acacia-import`,
+  `acacia-inspection`, `acacia-project`, `acacia-ui`, `acacia-ui-mount`,
+  `acacia-ui-core`, `acacia-ui-paint`, `acacia-ui-script`, `acacia-render`
+  and others.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli` and
   `acacia-play-child`, all optional.
 

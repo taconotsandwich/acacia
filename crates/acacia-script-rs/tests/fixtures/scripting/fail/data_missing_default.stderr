@@ -4,7 +4,7 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 5 | struct Invalid;
   |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
-note: required by a bound in `TreeObject`
+note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeObject`
  --> $WORKSPACE/crates/acacia-tree/src/codec.rs
   |
   | pub trait TreeObject: TreeCodec + Default {
@@ -21,7 +21,7 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 3 | #[data]
   | ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
-note: required by a bound in `SIMPLE_NAME`
+note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeObject::SIMPLE_NAME`
  --> $WORKSPACE/crates/acacia-tree/src/codec.rs
   |
   | pub trait TreeObject: TreeCodec + Default {
@@ -42,7 +42,7 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 3 | #[data]
   | ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
-note: required by a bound in `VERSION`
+note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeObject::VERSION`
  --> $WORKSPACE/crates/acacia-tree/src/codec.rs
   |
   | pub trait TreeObject: TreeCodec + Default {
@@ -81,7 +81,7 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 5 | struct Invalid;
   |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
-note: required by a bound in `acacia_script_rs::acacia_tree::TreeObject::NAME`
+note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeObject::NAME`
  --> $WORKSPACE/crates/acacia-tree/src/codec.rs
   |
   | pub trait TreeObject: TreeCodec + Default {

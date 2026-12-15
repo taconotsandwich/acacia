@@ -25,8 +25,8 @@ pub struct Registration {
 #[doc(hidden)]
 pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, AgenticError>>>>;
 
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[acacia_script_rs::__private::linkme::distributed_slice]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 #[doc(hidden)]
 pub static TOOLS: [Registration] = [..];
 

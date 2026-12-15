@@ -22,8 +22,8 @@ use acacia_window::{
 
 mod native_dialogs;
 
-#[acacia_runtime::application::linkme::distributed_slice(APPLICATION_PLUGINS)]
-#[linkme(crate = acacia_runtime::application::linkme)]
+#[acacia_runtime::__private::linkme::distributed_slice(APPLICATION_PLUGINS)]
+#[linkme(crate = acacia_runtime::__private::linkme)]
 static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
     name: "acacia-launcher",
     install,

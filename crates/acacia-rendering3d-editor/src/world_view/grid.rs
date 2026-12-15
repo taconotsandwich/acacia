@@ -2,10 +2,10 @@
 
 use acacia_core::{Aabb3D, Color};
 use acacia_ecs::WorldTransform3D;
-use acacia_editor::theme::viewport::{
+use acacia_editor_theme::viewport::{
     AXIS_X, AXIS_Z, CANVAS_BG, GRID_3D_FADE_OUTER_FRACTION, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8,
 };
-use acacia_editor::theme::{Rgba8, TEXT};
+use acacia_editor_theme::{Rgba8, TEXT};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshVertexAttributes, cube_mesh};

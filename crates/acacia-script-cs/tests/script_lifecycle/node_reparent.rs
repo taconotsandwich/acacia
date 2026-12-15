@@ -9,7 +9,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_node::NodeDimension;
     use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
-    use acacia_scripting_core::glam::Vec2;
+    use glam::Vec2;
 
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();

@@ -108,7 +108,8 @@ Package: `acacia-tweening`. Zone: tooling.
 - `acacia-tween` (`ui`), `acacia-editor`, `acacia-editor-protocol`,
   `acacia-import`, `acacia-asset` (`authoring`), `acacia-curve`,
   `acacia-ecs`, `acacia-core`, `acacia-ui-mount`,
-  `acacia-value`; `host` adds `acacia-editor-host` and `acacia-app`.
+  `acacia-value`; `host` adds `acacia-editor-host`, `acacia-editor-theme`
+  and `acacia-app`.
 - Dependents: `acacia-editor-app` (with `host`), `acacia-editor-cli`,
   `acacia-timeline-editor` (with `host`), `acacia-rendering2d-editor`,
   `acacia-rendering3d-editor` and `acacia-audio-session-editor`.

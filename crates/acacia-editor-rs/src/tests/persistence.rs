@@ -5,8 +5,8 @@ use acacia_core::{
     OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig,
     SaveDocument, SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
-use acacia_script_rs::acacia_tree::TreeObject;
 use acacia_script_rs::{PersistenceSeam, PersistenceSeamFunctions, RawOptionsChangedHandler, serializable};
+use acacia_tree::TreeObject;
 
 use crate::{OptionsProjectSettings, OptionsSection, SaveBrowser, SaveBrowserEntry};
 

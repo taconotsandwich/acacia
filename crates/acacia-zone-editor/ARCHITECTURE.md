@@ -107,10 +107,11 @@ the same report from authored nodes and on-disk profiles in a scratch
 ## Dependencies
 
 - Always `acacia-editor-protocol`. With `host`: `acacia-editor`,
-  `acacia-project`, `acacia-import`, `acacia-scripting-core`,
-  `acacia-zone`, `acacia-node`, `toml_edit` and others; with `shell`,
-  `acacia-editor-rs`, `acacia-script-rs` and `acacia-editor-build`;
-  with `runtime`, the zone, node and inspection crates.
+  `acacia-editor-theme`, `acacia-project`, `acacia-import`,
+  `acacia-scripting-core`, `acacia-zone`, `acacia-node`, `toml_edit` and
+  others; with `shell`, `acacia-editor-rs`, `acacia-script-rs` and
+  `acacia-editor-build`; with `runtime`, the zone, node and inspection
+  crates.
 - `dependency_contract` (`zone_editor_excludes_render_gizmos_and_audio`)
   refuses any declared dependency whose name starts with `acacia-audio`,
   `acacia-environment`, `acacia-gizmos`, `acacia-material`,

@@ -248,8 +248,8 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
         let ident = &function.sig.ident;
         let callback = quote! {
             const _: () = {
-                #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_GIZMO_CALLBACKS)]
-                #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+                #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_GIZMO_CALLBACKS)]
+                #[linkme(crate = ::acacia_script_rs::__private::linkme)]
                 static CALLBACK: ::acacia_script_rs::editor::EditorGizmoCallback = ::acacia_script_rs::editor::EditorGizmoCallback {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
                     type_name: ::core::module_path!(),
@@ -364,10 +364,10 @@ pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
 pub(crate) fn declaration_with(kind: TokenStream, factory: TokenStream) -> TokenStream {
     quote! {
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
                 ::acacia_script_rs::editor::EDITOR_DECLARATIONS
             )]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static __ACACIA_EDITOR_DECLARATION: ::acacia_script_rs::editor::EditorDeclaration =
                 ::acacia_script_rs::editor::EditorDeclaration {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
@@ -387,10 +387,10 @@ pub(crate) fn callback(
 ) -> TokenStream {
     quote! {
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
                 ::acacia_script_rs::editor::EDITOR_CALLBACKS
             )]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static __ACACIA_EDITOR_CALLBACK: ::acacia_script_rs::editor::EditorCallback =
                 ::acacia_script_rs::editor::EditorCallback {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),

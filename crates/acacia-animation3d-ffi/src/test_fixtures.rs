@@ -27,9 +27,9 @@ use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
-use acacia_scripting_core::glam::{Mat4, Quat, Vec3};
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 use acacia_scripting_core::{FfiEntity, report};
+use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
 
 use acacia_scripting_ffi::domain_commands::flush_domain_commands;

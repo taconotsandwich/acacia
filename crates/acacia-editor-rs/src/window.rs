@@ -253,8 +253,8 @@ pub struct WindowFactory {
     pub type_id: fn() -> std::any::TypeId,
     pub create: fn(WindowHandle, Rc<GuiState>) -> Box<dyn WindowInstance>,
 }
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[acacia_script_rs::__private::linkme::distributed_slice]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 #[doc(hidden)]
 pub static EDITOR_WINDOW_FACTORIES: [WindowFactory] = [..];
 

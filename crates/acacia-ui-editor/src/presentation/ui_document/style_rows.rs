@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::ui_style_properties::{UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_editor::theme::Rgba8;
+use acacia_editor_theme::Rgba8;
 
 use acacia_editor::presentation::inspector::InspectorRow;
 

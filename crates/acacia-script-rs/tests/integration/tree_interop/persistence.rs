@@ -4,7 +4,7 @@
 
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
 use crate::support::fixture;
-use acacia_script_rs::acacia_tree::{self, LoadMode, TreeObject};
+use acacia_tree::{LoadMode, TreeObject};
 use glam::Quat;
 
 #[test]

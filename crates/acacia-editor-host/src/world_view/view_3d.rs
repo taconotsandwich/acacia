@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
-use acacia_editor::theme::viewport::ViewportPalette;
+use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec3};
 
 use super::extensions::{WorldViewGuidePainter, WorldViewImportStore};

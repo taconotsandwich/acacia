@@ -8,14 +8,14 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor::theme::viewport::{
-    TWEEN_KEY_RING_SIZE_PX, TWEEN_KEY_RING_WIDTH_PX, TWEEN_KEY_SIZE_PX, TWEEN_PATH_WIDTH_PX, TWEEN_PLAYHEAD_SIZE_PX,
-    rgba_u8,
-};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGesture, WorldViewGizmoAnchor,
     WorldViewGizmoPhase, WorldViewGuidePainter, WorldViewPointer, WorldViewPointerOutcome, WorldViewPointerPhase,
     WorldViewSurface,
+};
+use acacia_editor_theme::viewport::{
+    TWEEN_KEY_RING_SIZE_PX, TWEEN_KEY_RING_WIDTH_PX, TWEEN_KEY_SIZE_PX, TWEEN_PATH_WIDTH_PX, TWEEN_PLAYHEAD_SIZE_PX,
+    rgba_u8,
 };
 use acacia_tween::TweenBindings;
 use acacia_tween::target::TransformProperty;

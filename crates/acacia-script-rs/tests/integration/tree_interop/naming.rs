@@ -1,8 +1,8 @@
 //! How a `#[serializable]` type names what it stores: keys from field names, `rename_all`
 //! and `#[key]`, skipped fields, former field and member names, and the canonical names.
 
-use acacia_script_rs::acacia_tree::{self, LoadMode, Table, TreeEnum, TreeObject, Value};
 use acacia_script_rs::serializable;
+use acacia_tree::{LoadMode, Table, TreeEnum, TreeObject, Value};
 
 #[serializable(name = "Tests.Element")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

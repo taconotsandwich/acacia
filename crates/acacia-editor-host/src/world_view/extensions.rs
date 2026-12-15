@@ -4,8 +4,8 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
-use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_protocol::viewport::GizmoKind;
+use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};

@@ -98,7 +98,7 @@ fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
     // The palette's selection accent, straight sRGB-normalized as the paint
     // path stores colours.
     let accent =
-        acacia_editor::theme::viewport::rgba_f32(acacia_editor::theme::viewport::ViewportPalette::from_theme().accent);
+        acacia_editor_theme::viewport::rgba_f32(acacia_editor_theme::viewport::ViewportPalette::from_theme().accent);
     let outline: Vec<acacia_ui_paint::UiRectInstance> = renderer
         .app
         .world
@@ -112,7 +112,7 @@ fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
     assert_eq!(outline.len(), 4, "four accent edge rects expected");
 
     let [x, y, w, h] = rect;
-    let t = acacia_editor::theme::viewport::UI_SELECTION_OUTLINE_WIDTH_PX;
+    let t = acacia_editor_theme::viewport::UI_SELECTION_OUTLINE_WIDTH_PX;
     let expected = [
         ([x, y], [w, t]),
         ([x, y + h - t], [w, t]),

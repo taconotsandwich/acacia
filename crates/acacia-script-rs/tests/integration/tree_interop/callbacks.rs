@@ -1,6 +1,6 @@
 use crate::support::tree_fixture;
-use acacia_script_rs::acacia_tree::{self, LoadMode, SerializationCallbacks, Table, Value};
 use acacia_script_rs::serializable;
+use acacia_tree::{LoadMode, SerializationCallbacks, Table, Value};
 
 /// The managed `TreeTally` struct, whose callbacks change the value it writes and reads.
 /// The derive finds the hooks through the `SerializationCallbacks` impl alone.

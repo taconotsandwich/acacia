@@ -2,7 +2,7 @@
 
 use std::f32::consts::TAU;
 
-use acacia_editor::theme::viewport::{ViewportPalette, ZONE_FALLOFF_ALPHA, rgba_u8};
+use acacia_editor_theme::viewport::{ViewportPalette, ZONE_FALLOFF_ALPHA, rgba_u8};
 use acacia_zone::{PlacedZone2D, PlacedZone3D, ZoneError, ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use glam::{Mat2, Quat, Vec2, Vec3};
 
@@ -14,7 +14,7 @@ pub type GizmoColor = [f32; 4];
 const PALETTE: ViewportPalette = ViewportPalette::from_theme();
 
 /// An opaque viewport color token in normalized channels.
-const fn token(color: acacia_editor::theme::Rgba8) -> GizmoColor {
+const fn token(color: acacia_editor_theme::Rgba8) -> GizmoColor {
     let [red, green, blue, _] = rgba_u8(color);
     [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, 1.0]
 }

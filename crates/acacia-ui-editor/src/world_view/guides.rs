@@ -1,6 +1,6 @@
 use acacia_ecs::Active;
-use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGuidePainter};
+use acacia_editor_theme::viewport::rgba_u8;
 
 pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let palette = context.info.palette;

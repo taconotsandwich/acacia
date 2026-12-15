@@ -1,7 +1,7 @@
 use super::types::{TreeAction, TreeDamage, TreeStats};
 use crate::support::tree_fixture;
-use acacia_script_rs::acacia_tree::{self, LoadMode};
 use acacia_script_rs::serializable;
+use acacia_tree::LoadMode;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The managed `TreeCollections`, field for field: hash and ordered collections both, which

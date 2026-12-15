@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
-use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
+use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
 use acacia_render3d::Camera3D;
 use glam::{Mat4, Quat, Vec2, Vec3};

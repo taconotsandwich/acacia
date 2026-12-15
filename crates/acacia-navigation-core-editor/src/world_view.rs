@@ -4,8 +4,8 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Color;
 use acacia_ecs::{Phase, Res, ResMut};
-use acacia_editor::theme::viewport::{ViewportPalette, rgba_f32};
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
+use acacia_editor_theme::viewport::{ViewportPalette, rgba_f32};
 use acacia_gizmos::{COLLECT_GIZMOS_SET, GizmoDepthMode, GizmoGroup, Gizmos3D};
 use acacia_navigation::debug::{
     COLOR_AGENT_PATH, COLOR_AGENT_VELOCITY, COLOR_EDGE, COLOR_OBSTACLE_CARVE, DebugArc, DebugPoint, NavDebugDrawBuffer,

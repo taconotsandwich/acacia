@@ -45,7 +45,7 @@ use core::any::Any;
 
 use acacia_binary::Value;
 use acacia_core::{Asset, AssetRef};
-use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 // Re-exported (not merely imported) so the derive can name these through

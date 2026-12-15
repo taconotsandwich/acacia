@@ -245,8 +245,8 @@ pub struct InspectorFactory {
     pub create: InspectorFactoryKind,
     pub supports_multi_edit: fn() -> bool,
 }
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[acacia_script_rs::__private::linkme::distributed_slice]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 #[doc(hidden)]
 pub static EDITOR_INSPECTOR_FACTORIES: [InspectorFactory] = [..];
 

@@ -1,7 +1,8 @@
 use crate::{EditorContext, EditorEventKind, EditorPluginSession, json};
+use acacia_script_rs::__private::linkme;
 use acacia_script_rs::editor::{
     EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorBuildProcessor, EditorCallback, EditorDeclaration,
-    EditorDeclarationKind, linkme,
+    EditorDeclarationKind,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -22,7 +23,7 @@ fn typed_processors_preserve_the_platform_default_aot_choice() {
 }
 
 #[linkme::distributed_slice(EDITOR_DECLARATIONS)]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 static PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: env!("CARGO_CRATE_NAME"),
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
@@ -38,7 +39,7 @@ fn record(phase: &str) {
 }
 
 #[linkme::distributed_slice(EDITOR_CALLBACKS)]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 static PREPROCESS: EditorCallback = EditorCallback {
     plugin: env!("CARGO_CRATE_NAME"),
     order: 0,
@@ -54,7 +55,7 @@ static PREPROCESS: EditorCallback = EditorCallback {
 };
 
 #[linkme::distributed_slice(EDITOR_CALLBACKS)]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 static POSTPROCESS: EditorCallback = EditorCallback {
     plugin: env!("CARGO_CRATE_NAME"),
     order: 0,
@@ -68,7 +69,7 @@ static POSTPROCESS: EditorCallback = EditorCallback {
 };
 
 #[linkme::distributed_slice(EDITOR_CALLBACKS)]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 static ASSETS: EditorCallback = EditorCallback {
     plugin: env!("CARGO_CRATE_NAME"),
     order: 0,

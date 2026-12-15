@@ -10,8 +10,8 @@ pub struct PackageAsset {
     pub bytes: &'static [u8],
 }
 
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[acacia_script_rs::__private::linkme::distributed_slice]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 #[doc(hidden)]
 pub static EDITOR_PACKAGE_ASSETS: [PackageAsset] = [..];
 
@@ -23,10 +23,10 @@ pub static EDITOR_PACKAGE_ASSETS: [PackageAsset] = [..];
 macro_rules! package_asset {
     ($path:literal) => {
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
                 ::acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS
             )]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static ASSET: ::acacia_editor_rs::__private::PackageAsset = ::acacia_editor_rs::__private::PackageAsset {
                 plugin: ::core::env!("CARGO_CRATE_NAME"),
                 package: ::core::env!(

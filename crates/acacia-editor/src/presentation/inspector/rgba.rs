@@ -1,5 +1,5 @@
 use crate::state::InspectorField;
-use crate::theme::Rgba8;
+use acacia_editor_theme::Rgba8;
 
 use super::InspectorRow;
 

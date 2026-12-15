@@ -99,8 +99,8 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         #data
         impl ::acacia_editor_rs::DeclaredEditorTool for #ty { const ID: &'static str = #id; }
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::ToolFactory = ::acacia_editor_rs::__private::ToolFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
@@ -136,8 +136,8 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
     Ok(quote! {
         #data
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::GraphSchemaFactory = ::acacia_editor_rs::__private::GraphSchemaFactory {
                 domain: #domain, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
@@ -229,8 +229,8 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
     Ok(quote! {
         #data
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::AssetPreviewFactory = ::acacia_editor_rs::__private::AssetPreviewFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),

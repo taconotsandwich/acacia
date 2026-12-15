@@ -16,8 +16,8 @@ use acacia_script_rs::editor::*;
 /// make that comparison impossible rather than merely different.
 pub const FIXTURE_PLUGIN: &str = "acacia_editor_host_fixture";
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_FIELD_DRAWER: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::FieldDrawer(EditorFieldDrawer {
@@ -26,8 +26,8 @@ static FIXTURE_FIELD_DRAWER: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Window(EditorWindowDescriptor {
@@ -40,8 +40,8 @@ static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_COMMAND: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Command(EditorCommand {
@@ -52,8 +52,8 @@ static FIXTURE_COMMAND: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_MENU_ITEM: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::MenuItem(EditorMenuItem {
@@ -63,8 +63,8 @@ static FIXTURE_MENU_ITEM: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_SHORTCUT: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Shortcut(EditorShortcut {
@@ -74,8 +74,8 @@ static FIXTURE_SHORTCUT: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_NODE_CREATION: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::NodeCreation(EditorNodeCreation {
@@ -94,8 +94,8 @@ static FIXTURE_NODE_CREATION: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Tool(EditorToolDescriptor {
@@ -108,8 +108,8 @@ static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_ASSET_ACTION: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::AssetAction(EditorAssetAction {
@@ -123,8 +123,8 @@ static FIXTURE_ASSET_ACTION: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::AssetPreviewProvider(EditorAssetPreviewProvider {
@@ -136,8 +136,8 @@ static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Overlay(EditorOverlayDescriptor {
@@ -147,8 +147,8 @@ static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_COMPONENT_EDITOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::ComponentEditor(EditorComponentEditor {
@@ -157,8 +157,8 @@ static FIXTURE_COMPONENT_EDITOR: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_BUILD_PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
@@ -166,8 +166,8 @@ static FIXTURE_BUILD_PROCESSOR: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_ASSET_POSTPROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor {
@@ -175,8 +175,8 @@ static FIXTURE_ASSET_POSTPROCESSOR: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_HOOK: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::Hook(EditorHook {
@@ -187,8 +187,8 @@ static FIXTURE_HOOK: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_GIZMO: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::GizmoDrawer(EditorGizmoDrawer {
@@ -200,8 +200,8 @@ static FIXTURE_GIZMO: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_SETTINGS_PAGE: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::SettingsPage(EditorSettingsPage {
@@ -213,8 +213,8 @@ static FIXTURE_SETTINGS_PAGE: EditorDeclaration = EditorDeclaration {
 
 /// The one kind only a Rust plugin declares: the managed editor has no graph
 /// schemas, so the differential compares the documents without it.
-#[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+#[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+#[linkme(crate = ::acacia_script_rs::__private::linkme)]
 static FIXTURE_GRAPH_SCHEMA: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::GraphSchema(EditorGraphSchema {

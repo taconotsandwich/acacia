@@ -1,10 +1,10 @@
 use acacia_ecs::World;
-use acacia_editor::theme::viewport::{UI_SELECTION_OUTLINE_WIDTH_PX, rgba_f32};
 use acacia_editor_host::viewport_contract::game_ui_hooks;
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewInfo,
     WorldViewScreenPreview,
 };
+use acacia_editor_theme::viewport::{UI_SELECTION_OUTLINE_WIDTH_PX, rgba_f32};
 
 #[derive(Default)]
 pub(super) struct UiSelectionHighlight {
