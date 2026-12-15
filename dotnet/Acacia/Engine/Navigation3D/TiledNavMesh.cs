@@ -31,6 +31,175 @@ public sealed class TiledNavMesh : IDisposable
         _handle = handle;
     }
 
+    /// <summary>Uniform tile size in world units.</summary>
+    public float TileSize
+    {
+        get
+        {
+            ThrowIfDisposed();
+            unsafe
+            {
+                float size = 0f;
+                byte ok = NativeMethods.acacia_nav3d_tiled_get_tile_size(_handle, (IntPtr)(&size));
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(TileSize)))
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("acacia_nav3d_tiled_get_tile_size failed"));
+                return size;
+            }
+        }
+    }
+
+    /// <summary>Agent type identifier shared by all tiles in this container.</summary>
+    public uint AgentTypeId
+    {
+        get
+        {
+            ThrowIfDisposed();
+            unsafe
+            {
+                uint id = 0;
+                byte ok = NativeMethods.acacia_nav3d_tiled_get_agent_type_id(_handle, (IntPtr)(&id));
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(AgentTypeId)))
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("acacia_nav3d_tiled_get_agent_type_id failed"));
+                return id;
+            }
+        }
+    }
+
+    /// <summary>Monotonic mutation generation counter, bumped on tile loads and unloads.</summary>
+    public ulong Generation
+    {
+        get
+        {
+            ThrowIfDisposed();
+            unsafe
+            {
+                ulong generation = 0;
+                byte ok = NativeMethods.acacia_nav3d_tiled_get_generation(_handle, (IntPtr)(&generation));
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(Generation)))
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("acacia_nav3d_tiled_get_generation failed"));
+                return generation;
+            }
+        }
+    }
+
+    /// <summary>Number of currently loaded tiles.</summary>
+    public uint LoadedTileCount
+    {
+        get
+        {
+            ThrowIfDisposed();
+            unsafe
+            {
+                uint count = 0;
+                byte ok = NativeMethods.acacia_nav3d_tiled_loaded_tile_count(_handle, (IntPtr)(&count));
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(LoadedTileCount)))
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("acacia_nav3d_tiled_loaded_tile_count failed"));
+                return count;
+            }
+        }
+    }
+
+    /// <summary>Snapshot of currently loaded tile coordinates in deterministic order.</summary>
+    public TileCoord[] LoadedTiles
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return ReadTileCoords(
+                (ptr, cap, req) => NativeMethods.acacia_nav3d_tiled_loaded_tiles(_handle, ptr, cap, req),
+                "acacia_nav3d_tiled_loaded_tiles failed");
+        }
+    }
+
+    /// <summary>Whether the tile at <paramref name="coord"/> is currently loaded.</summary>
+    public bool IsLoaded(TileCoord coord)
+    {
+        ThrowIfDisposed();
+        return NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav3d_tiled_is_loaded(_handle, coord.X, coord.Z),
+            nameof(IsLoaded));
+    }
+
+    /// <summary>
+    /// Fetch a handle to the loaded tile at <paramref name="coord"/>, or
+    /// <c>null</c> when that coordinate is not loaded. Dispose the returned
+    /// <see cref="NavMeshTile"/> when done.
+    /// </summary>
+    public NavMeshTile? Tile(TileCoord coord)
+    {
+        ThrowIfDisposed();
+        unsafe
+        {
+            ulong tileHandle = 0;
+            uint polygonCount = 0;
+            NavigationGuards.ThrowIfFailed(
+                NativeMethods.acacia_nav3d_tiled_get_tile(
+                    _handle,
+                    coord.X,
+                    coord.Z,
+                    (IntPtr)(&tileHandle),
+                    (IntPtr)(&polygonCount)),
+                "acacia_nav3d_tiled_get_tile failed");
+            return tileHandle == 0 ? null : new NavMeshTile(tileHandle, coord, polygonCount);
+        }
+    }
+
+    /// <summary>
+    /// All currently loaded tiles whose world AABB overlaps
+    /// <c>[min, max]</c>, in deterministic order.
+    /// </summary>
+    public TileCoord[] QueryTilesInAabb(Vector3 min, Vector3 max)
+    {
+        ThrowIfDisposed();
+        NavigationGuards.RequireFinite(min, nameof(min));
+        NavigationGuards.RequireFinite(max, nameof(max));
+        var ffiMin = new Vec3 { X = min.X, Y = min.Y, Z = min.Z };
+        var ffiMax = new Vec3 { X = max.X, Y = max.Y, Z = max.Z };
+        return ReadTileCoords(
+            (ptr, cap, req) => NativeMethods.acacia_nav3d_tiled_query_tiles_in_aabb(
+                _handle,
+                ffiMin,
+                ffiMax,
+                ptr,
+                cap,
+                req),
+            "acacia_nav3d_tiled_query_tiles_in_aabb failed");
+    }
+
+    private static TileCoord[] ReadTileCoords(
+        Func<IntPtr, uint, IntPtr, StatusCode> reader,
+        string errorMessage)
+    {
+        unsafe
+        {
+            uint capacity = 16;
+            while (true)
+            {
+                var buffer = new FfiTileCoord[capacity];
+                uint required = 0;
+                fixed (FfiTileCoord* ptr = buffer)
+                {
+                    NavigationGuards.ThrowIfFailed(
+                        reader((IntPtr)ptr, capacity, (IntPtr)(&required)),
+                        errorMessage);
+                }
+                if (required > capacity)
+                {
+                    capacity = required;
+                    continue;
+                }
+                var result = new TileCoord[required];
+                for (int i = 0; i < result.Length; i++)
+                    result[i] = new TileCoord(buffer[i].X, buffer[i].Z);
+                return result;
+            }
+        }
+    }
+
     /// <summary>
     /// Load a decoded <see cref="NavMeshTile"/> at its embedded coordinate.
     /// </summary>

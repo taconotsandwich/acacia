@@ -42,6 +42,14 @@ public class TiledNavMeshTests
     {
         var t = typeof(TiledNavMesh);
         Assert.NotNull(t.GetConstructor(new[] { typeof(float), typeof(uint) }));
+        Assert.NotNull(t.GetProperty("TileSize"));
+        Assert.NotNull(t.GetProperty("AgentTypeId"));
+        Assert.NotNull(t.GetProperty("Generation"));
+        Assert.NotNull(t.GetProperty("LoadedTiles"));
+        Assert.NotNull(t.GetProperty("LoadedTileCount"));
+        Assert.NotNull(t.GetMethod("IsLoaded", new[] { typeof(TileCoord) }));
+        Assert.NotNull(t.GetMethod("Tile", new[] { typeof(TileCoord) }));
+        Assert.NotNull(t.GetMethod("QueryTilesInAabb", new[] { typeof(Vector3), typeof(Vector3) }));
         Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(NavMeshTile) }));
         Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(TileCoord), typeof(NavMeshTile) }));
         Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(TileCoord) }));
@@ -57,10 +65,14 @@ public class TiledNavMeshTests
         var q = typeof(TiledNavMeshQuery);
         Assert.NotNull(q.GetConstructor(new[] { typeof(TiledNavMesh) }));
         Assert.NotNull(q.GetProperty("Tiled"));
+        Assert.NotNull(q.GetMethod("SetAreaCost", new[] { typeof(byte), typeof(float) }));
+        Assert.NotNull(q.GetMethod("AreaCost", new[] { typeof(byte) }));
+        Assert.NotNull(q.GetMethod("FindNearestPoly", new[] { typeof(Vector3), typeof(Vector3) }));
         Assert.NotNull(q.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3) }));
         Assert.NotNull(q.GetMethod(
             "TryFindPath",
             new[] { typeof(Vector3), typeof(Vector3), typeof(NavPath3D).MakeByRefType() }));
+        Assert.Contains(typeof(IDisposable), q.GetInterfaces());
 
         var tile = typeof(NavMeshTile);
         Assert.NotNull(tile.GetMethod("FromBytes", new[] { typeof(ReadOnlySpan<byte>) }));
@@ -158,13 +170,40 @@ public class TiledNavMeshTests
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
-        using var mesh = new TiledNavMesh(10f, 0u);
+        using var mesh = new TiledNavMesh(10f, 3u);
+        Assert.Equal(10f, mesh.TileSize);
+        Assert.Equal(3u, mesh.AgentTypeId);
+        ulong genBefore = mesh.Generation;
+        Assert.Equal(0u, mesh.LoadedTileCount);
+        Assert.Empty(mesh.LoadedTiles);
+        Assert.False(mesh.IsLoaded(new TileCoord(0, 0)));
+        Assert.Null(mesh.Tile(new TileCoord(0, 0)));
+
         using var tile = NavMeshTile.FromBytes(TiledNavMeshFfiAvailability.BakeGridTile(0, 0));
         Assert.Equal(new TileCoord(0, 0), tile.Coord);
         Assert.True(tile.PolygonCount > 0u);
         mesh.LoadTile(tile);
 
-        var query = new TiledNavMeshQuery(mesh);
+        Assert.True(mesh.Generation > genBefore);
+        Assert.Equal(1u, mesh.LoadedTileCount);
+        Assert.Equal(new[] { new TileCoord(0, 0) }, mesh.LoadedTiles);
+        Assert.True(mesh.IsLoaded(new TileCoord(0, 0)));
+        using var fetched = mesh.Tile(new TileCoord(0, 0));
+        Assert.NotNull(fetched);
+        Assert.Equal(tile.PolygonCount, fetched!.PolygonCount);
+        Assert.Equal(
+            new[] { new TileCoord(0, 0) },
+            mesh.QueryTilesInAabb(new Vector3(1f, -1f, 1f), new Vector3(9f, 1f, 9f)));
+
+        using var query = new TiledNavMeshQuery(mesh);
+        using var otherQuery = new TiledNavMeshQuery(mesh);
+        query.SetAreaCost(3, 4.5f);
+        Assert.Equal(4.5f, query.AreaCost(3));
+        Assert.Equal(1.0f, otherQuery.AreaCost(3));
+        var nearest = query.FindNearestPoly(new Vector3(5f, 0.5f, 5f), new Vector3(2f, 4f, 2f));
+        Assert.NotNull(nearest);
+        Assert.Equal(new TileCoord(0, 0), nearest!.Value.Poly.Tile);
+
         bool ok = query.TryFindPath(
             new Vector3(1.5f, 0f, 1.5f),
             new Vector3(8.5f, 0f, 8.5f),
@@ -422,9 +461,22 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_nav3d_tile_destroy",
         "acacia_nav3d_tiled_create",
         "acacia_nav3d_tiled_destroy",
+        "acacia_nav3d_tiled_get_tile_size",
+        "acacia_nav3d_tiled_get_agent_type_id",
+        "acacia_nav3d_tiled_get_generation",
+        "acacia_nav3d_tiled_loaded_tile_count",
+        "acacia_nav3d_tiled_loaded_tiles",
+        "acacia_nav3d_tiled_is_loaded",
+        "acacia_nav3d_tiled_get_tile",
+        "acacia_nav3d_tiled_query_tiles_in_aabb",
         "acacia_nav3d_tiled_load_tile",
         "acacia_nav3d_tiled_unload_tile",
-        "acacia_nav3d_tiled_find_path",
+        "acacia_nav3d_tiled_query_create",
+        "acacia_nav3d_tiled_query_destroy",
+        "acacia_nav3d_tiled_query_set_area_cost",
+        "acacia_nav3d_tiled_query_get_area_cost",
+        "acacia_nav3d_tiled_query_find_nearest_poly",
+        "acacia_nav3d_tiled_query_find_path",
         "acacia_nav3d_world_register_tiled",
         "acacia_nav3d_world_unregister_tiled",
         "acacia_nav3d_tiled_set_streaming_policy",
@@ -457,7 +509,9 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_nav3d_tiled_create",
         "acacia_nav3d_tiled_load_tile",
         "acacia_nav3d_tiled_destroy",
-        "acacia_nav3d_tiled_find_path",
+        "acacia_nav3d_tiled_query_create",
+        "acacia_nav3d_tiled_query_destroy",
+        "acacia_nav3d_tiled_query_find_path",
         "acacia_error_get_last",
         "acacia_error_clear");
 

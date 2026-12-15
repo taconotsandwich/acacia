@@ -5,9 +5,9 @@ use acacia_navigation_ffi::status::FFI_TRUE;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_bake_test_grid_tile,
-    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_find_path,
-    acacia_nav3d_tiled_free_test_bytes, acacia_nav3d_tiled_load_tile, acacia_test_world_install,
-    acacia_test_world_uninstall,
+    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_free_test_bytes,
+    acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy,
+    acacia_nav3d_tiled_query_find_path, acacia_test_world_install, acacia_test_world_uninstall,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -68,13 +68,15 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
         acacia_nav3d_tile_destroy(t1);
     }
 
+    let q = acacia_nav3d_tiled_query_create(h);
+    assert_ne!(q, 0);
     let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 64];
     let mut complete = 0_u8;
     let mut length = 0.0_f32;
     // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
     let rc = unsafe {
-        acacia_nav3d_tiled_find_path(
-            h,
+        acacia_nav3d_tiled_query_find_path(
+            q,
             FfiVec3 { x: 1.5, y: 0.0, z: 5.0 },
             FfiVec3 {
                 x: 18.5,
@@ -92,6 +94,7 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     assert_eq!(complete, 1);
     assert!(length > 10.0);
 
+    acacia_nav3d_tiled_query_destroy(q);
     acacia_nav3d_tiled_destroy(h);
     acacia_nav3d_tiled_free_test_bytes(p0, len0);
     acacia_nav3d_tiled_free_test_bytes(p1, len1);

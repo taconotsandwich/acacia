@@ -245,6 +245,7 @@ public class NavMeshTests
             (typeof(NavPath3D), "Acacia.Engine.Navigation3D"),
             (typeof(TiledNavMesh), "Acacia.Engine.Navigation3D"),
             (typeof(TiledNavMeshQuery), "Acacia.Engine.Navigation3D"),
+            (typeof(TiledPoly), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshTile), "Acacia.Engine.Navigation3D"),
             (typeof(TileCoord), "Acacia.Engine.Navigation3D"),
             (typeof(TileSource), "Acacia.Engine.Navigation3D"),

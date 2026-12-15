@@ -59,7 +59,7 @@ public sealed class NavMeshTile : IDisposable
     /// <summary>Number of polygons in this tile's mesh.</summary>
     public uint PolygonCount { get; }
 
-    private NavMeshTile(ulong handle, TileCoord coord, uint polygonCount)
+    internal NavMeshTile(ulong handle, TileCoord coord, uint polygonCount)
     {
         _handle = handle;
         Coord = coord;

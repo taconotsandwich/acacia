@@ -38,8 +38,13 @@ pub use navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_get_stats, acacia_nav
 mod handle;
 mod registry;
 pub use handle::{
-    acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy,
-    acacia_nav3d_tiled_find_path, acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_unload_tile,
+    FfiTileCoord, acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_create,
+    acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_get_agent_type_id, acacia_nav3d_tiled_get_generation,
+    acacia_nav3d_tiled_get_tile, acacia_nav3d_tiled_get_tile_size, acacia_nav3d_tiled_is_loaded,
+    acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_loaded_tile_count, acacia_nav3d_tiled_loaded_tiles,
+    acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy, acacia_nav3d_tiled_query_find_nearest_poly,
+    acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost,
+    acacia_nav3d_tiled_query_set_area_cost, acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
 };
 
 mod streaming;
@@ -125,7 +130,20 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_tile_destroy,
         acacia_nav3d_tiled_create,
         acacia_nav3d_tiled_destroy,
-        acacia_nav3d_tiled_find_path,
+        acacia_nav3d_tiled_get_tile_size,
+        acacia_nav3d_tiled_get_agent_type_id,
+        acacia_nav3d_tiled_get_generation,
+        acacia_nav3d_tiled_loaded_tile_count,
+        acacia_nav3d_tiled_loaded_tiles,
+        acacia_nav3d_tiled_is_loaded,
+        acacia_nav3d_tiled_get_tile,
+        acacia_nav3d_tiled_query_tiles_in_aabb,
+        acacia_nav3d_tiled_query_create,
+        acacia_nav3d_tiled_query_destroy,
+        acacia_nav3d_tiled_query_set_area_cost,
+        acacia_nav3d_tiled_query_get_area_cost,
+        acacia_nav3d_tiled_query_find_nearest_poly,
+        acacia_nav3d_tiled_query_find_path,
         #[cfg(feature = "test-fixtures")]
         acacia_nav3d_tiled_free_test_bytes,
         acacia_nav3d_tiled_load_tile,

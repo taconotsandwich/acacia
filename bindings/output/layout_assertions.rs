@@ -1108,6 +1108,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, distance) == 16);
     assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, polygon_index) == 20);
     assert!(std::mem::offset_of!(FfiNavMeshHit2DFfi, area) == 24);
+    assert!(std::mem::size_of::<FfiTileCoordFfi>() == 8);
+    assert!(std::mem::offset_of!(FfiTileCoordFfi, x) == 0);
+    assert!(std::mem::offset_of!(FfiTileCoordFfi, z) == 4);
     assert!(std::mem::size_of::<FfiNavMeshBakeSettingsFfi>() == 40);
     assert!(std::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_size) == 0);
     assert!(std::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_height) == 4);

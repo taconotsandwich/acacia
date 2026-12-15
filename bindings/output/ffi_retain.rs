@@ -2412,9 +2412,35 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_destroy();
         #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav3d_tiled_find_path();
+        fn acacia_nav3d_tiled_get_agent_type_id();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_get_generation();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_get_tile();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_get_tile_size();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_is_loaded();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_load_tile();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_loaded_tile_count();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_loaded_tiles();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_create();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_destroy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_find_nearest_poly();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_find_path();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_get_area_cost();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_set_area_cost();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_query_tiles_in_aabb();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_set_filesystem_source();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6196,9 +6222,35 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_destroy as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav3d_tiled_find_path as *const () as usize);
+    black_box(acacia_nav3d_tiled_get_agent_type_id as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_get_generation as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_get_tile as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_get_tile_size as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_is_loaded as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_load_tile as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_loaded_tile_count as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_loaded_tiles as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_create as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_find_nearest_poly as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_find_path as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_get_area_cost as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_set_area_cost as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_query_tiles_in_aabb as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_set_filesystem_source as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

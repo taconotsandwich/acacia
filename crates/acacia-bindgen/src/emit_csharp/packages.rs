@@ -214,7 +214,9 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiRigidbody2D" => Some("acacia-physics2d"),
         "BodyType" => Some("internal-physics"),
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => Some("acacia-input"),
-        "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" => Some("acacia-navigation3d"),
+        "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" | "FfiTileCoord" => {
+            Some("acacia-navigation3d")
+        }
         "FfiNavMeshHit2D" | "FfiNavMeshBakeSettings2D" | "FfiNavMeshStats2D" => Some("acacia-navigation2d"),
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleSystem"

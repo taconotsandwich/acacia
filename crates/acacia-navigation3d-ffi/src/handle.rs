@@ -1,12 +1,31 @@
+use std::sync::Arc;
+
 use crate::agent::{vec3_from_ffi, vec3_to_ffi};
 use crate::registry;
+use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation_ffi::query::write_path_into_buffer;
-use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_TRUE, ffi_bool};
+use acacia_navigation_ffi::status::{
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool,
+};
 use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::tiled::format::read_tile;
-use acacia_scripting_core::abi::{Out, out_slice, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiVec3, report};
+use acacia_scripting_core::{FfiVec3, StatusCode, report};
+
+/// FFI-safe mirror of [`acacia_navigation3d::TileCoord`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTileCoord {
+    pub x: i32,
+    pub z: i32,
+}
+
+impl From<TileCoord> for FfiTileCoord {
+    fn from(coord: TileCoord) -> Self {
+        Self { x: coord.x, z: coord.z }
+    }
+}
 
 /// Decode an ATIL-encoded tile blob into a handle-owned [`NavMeshTile`].
 /// Writes the decoded tile coordinate and polygon count into the non-null out
@@ -46,7 +65,7 @@ pub unsafe extern "C" fn acacia_nav3d_tile_from_bytes(
         };
         let coord = tile.coord();
         let polygon_count = tile.polygon_count() as u32;
-        let handle = registry::insert_tile(tile);
+        let handle = registry::insert_tile(Arc::new(tile));
         if handle == 0 {
             set_last_error("failed to register decoded navmesh tile");
             return 0;
@@ -94,6 +113,225 @@ pub extern "C" fn acacia_nav3d_tiled_destroy(handle: u64) {
             return;
         }
         registry::remove_tiled(handle);
+    })
+}
+
+/// Read the uniform tile size of `handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_get_tile_size(handle: u64, out_size: Out<'_, f32>) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_size.is_null() {
+            report("out_size", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        out_size.write(tiled.tile_size());
+        FFI_TRUE
+    })
+}
+
+/// Read the agent type id of `handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_get_agent_type_id(handle: u64, out_id: Out<'_, u32>) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            report("out_id", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        out_id.write(tiled.agent_type_id());
+        FFI_TRUE
+    })
+}
+
+/// Read the monotonic mutation generation of `handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_get_generation(handle: u64, out_generation: Out<'_, u64>) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_generation.is_null() {
+            report("out_generation", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        out_generation.write(tiled.generation());
+        FFI_TRUE
+    })
+}
+
+/// Read the number of currently loaded tiles in `handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_loaded_tile_count(handle: u64, out_count: Out<'_, u32>) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_count.is_null() {
+            report("out_count", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        let Ok(count) = u32::try_from(tiled.loaded_tile_count()) else {
+            set_last_error("loaded tile count exceeds u32");
+            return FFI_ERROR;
+        };
+        out_count.write(count);
+        FFI_TRUE
+    })
+}
+
+/// Copy all loaded tile coordinates into `out_coords` and write the total count
+/// into `out_required`. A null `out_coords` queries only the count.
+///
+/// # Safety
+///
+/// `out_coords` points to `out_capacity` writable `FfiTileCoord` slots, or is
+/// null to ask only for the count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_tiled_loaded_tiles(
+    handle: u64,
+    out_coords: *mut FfiTileCoord,
+    out_capacity: u32,
+    out_required: Out<'_, u32>,
+) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        if out_required.is_null() {
+            return report("out_required", ArgError::Null { len: None });
+        }
+        // SAFETY: C# passes `out_coords` as `out_capacity` writable slots, or null.
+        let out_coords = match unsafe { query_out_slice(out_coords, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_coords", err),
+        };
+        let mut out_required = out_required;
+        out_required.reborrow().write(0);
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return StatusCode::InvalidHandle;
+        };
+        let coords: Vec<FfiTileCoord> = tiled.loaded_tiles().into_iter().map(FfiTileCoord::from).collect();
+        let Ok(total) = u32::try_from(copy_truncating(out_coords, &coords).required) else {
+            set_last_error("loaded tile count exceeds u32");
+            return StatusCode::InternalError;
+        };
+        out_required.write(total);
+        StatusCode::Ok
+    })
+}
+
+/// Whether `(x, z)` is currently loaded in `handle`.
+/// Returns `1` if loaded, `0` if not loaded, `255` on invalid handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_is_loaded(handle: u64, x: i32, z: i32) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        ffi_bool(tiled.is_loaded(TileCoord::new(x, z)))
+    })
+}
+
+/// Fetch a handle to the loaded tile at `(x, z)`. Writes `0` to
+/// `out_tile_handle` when no tile is loaded at that coordinate, or a non-zero
+/// `NavMeshTile` handle and its polygon count when present.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_get_tile(
+    handle: u64,
+    x: i32,
+    z: i32,
+    out_tile_handle: Out<'_, u64>,
+    out_polygon_count: Out<'_, u32>,
+) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        if out_tile_handle.is_null() {
+            return report("out_tile_handle", ArgError::Null { len: None });
+        }
+        let mut out_tile_handle = out_tile_handle;
+        out_tile_handle.reborrow().write(0);
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return StatusCode::InvalidHandle;
+        };
+        let Some(tile) = tiled.tile(TileCoord::new(x, z)) else {
+            return StatusCode::Ok;
+        };
+        let polygon_count = tile.polygon_count() as u32;
+        let tile_handle = registry::insert_tile(tile);
+        if tile_handle == 0 {
+            set_last_error("failed to register navmesh tile handle");
+            return StatusCode::InternalError;
+        }
+        out_tile_handle.write(tile_handle);
+        out_polygon_count.write(polygon_count);
+        StatusCode::Ok
+    })
+}
+
+/// Copy coordinates of all loaded tiles overlapping `[min, max]` into
+/// `out_coords` and write the total count to `out_required`.
+///
+/// # Safety
+///
+/// `out_coords` points to `out_capacity` writable `FfiTileCoord` slots, or is
+/// null to ask only for the count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_tiled_query_tiles_in_aabb(
+    handle: u64,
+    min: FfiVec3,
+    max: FfiVec3,
+    out_coords: *mut FfiTileCoord,
+    out_capacity: u32,
+    out_required: Out<'_, u32>,
+) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        if out_required.is_null() {
+            return report("out_required", ArgError::Null { len: None });
+        }
+        // SAFETY: C# passes `out_coords` as `out_capacity` writable slots, or null.
+        let out_coords = match unsafe { query_out_slice(out_coords, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_coords", err),
+        };
+        let mut out_required = out_required;
+        out_required.reborrow().write(0);
+        let min = vec3_from_ffi(min);
+        let max = vec3_from_ffi(max);
+        if !(min.is_finite() && max.is_finite()) {
+            set_last_error("query_tiles_in_aabb bounds must be finite");
+            return StatusCode::InvalidArgument;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return StatusCode::InvalidHandle;
+        };
+        let coords: Vec<FfiTileCoord> = tiled
+            .query_tiles_in_aabb(min, max)
+            .into_iter()
+            .map(FfiTileCoord::from)
+            .collect();
+        let Ok(total) = u32::try_from(copy_truncating(out_coords, &coords).required) else {
+            set_last_error("queried tile count exceeds u32");
+            return StatusCode::InternalError;
+        };
+        out_required.write(total);
+        StatusCode::Ok
     })
 }
 
@@ -151,10 +389,121 @@ pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) ->
     })
 }
 
-/// Compute a cross-tile path. Mirrors the contract of the single-mesh
-/// `acacia_nav3d_find_path`: returns the number of waypoints written,
-/// [`TRUNCATED`] when the buffer is too small (`out_count` is still set to the
-/// full waypoint count), or a negative status code on error.
+/// Allocate a new [`TiledNavMeshQuery`] over `tiled_handle`. Returns `0` when
+/// `tiled_handle` is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_query_create(tiled_handle: u64) -> u64 {
+    acacia_scripting_core::abi::guard(|| {
+        if tiled_handle == 0 {
+            set_last_error("tiled navmesh handle must not be zero");
+            return 0;
+        }
+        let handle = registry::insert_new_query(tiled_handle);
+        if handle == 0 {
+            set_last_error("tiled navmesh handle not found");
+        }
+        handle
+    })
+}
+
+/// Release a [`TiledNavMeshQuery`] handle. No-op when the handle is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_query_destroy(query_handle: u64) {
+    acacia_scripting_core::abi::guard(|| {
+        if query_handle == 0 {
+            return;
+        }
+        registry::remove_query(query_handle);
+    });
+}
+
+/// Set the per-query traversal cost for `area`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area: u8, cost: f32) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if usize::from(area) >= MAX_AREAS {
+            set_last_error("area index must be below 64");
+            return FFI_ERROR;
+        }
+        if !cost.is_finite() || cost < 0.0 {
+            set_last_error("area cost must be finite and non-negative");
+            return FFI_ERROR;
+        }
+        let Some(()) = registry::with_query_mut(query_handle, |query| query.set_area_cost(area, cost)) else {
+            set_last_error("tiled navmesh query handle not found");
+            return FFI_ERROR;
+        };
+        FFI_TRUE
+    })
+}
+
+/// Read the per-query traversal cost for `area`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(
+    query_handle: u64,
+    area: u8,
+    out_cost: Out<'_, f32>,
+) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_cost.is_null() {
+            report("out_cost", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        if usize::from(area) >= MAX_AREAS {
+            set_last_error("area index must be below 64");
+            return FFI_ERROR;
+        }
+        let Some(cost) = registry::with_query_mut(query_handle, |query| query.area_cost(area)) else {
+            set_last_error("tiled navmesh query handle not found");
+            return FFI_ERROR;
+        };
+        out_cost.write(cost);
+        FFI_TRUE
+    })
+}
+
+/// Find the nearest polygon across loaded tiles to `pos` within `extents`.
+/// Returns `1` when found, `0` when none is within range, `255` on invalid
+/// handle or arguments.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_query_find_nearest_poly(
+    query_handle: u64,
+    pos: FfiVec3,
+    extents: FfiVec3,
+    out_tile: Out<'_, FfiTileCoord>,
+    out_poly: Out<'_, u32>,
+    out_projected: Out<'_, FfiVec3>,
+) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        let pos = vec3_from_ffi(pos);
+        let extents = vec3_from_ffi(extents);
+        if !(pos.is_finite() && extents.is_finite()) {
+            set_last_error("find_nearest_poly requires finite pos and extents");
+            return FFI_ERROR;
+        }
+        let Some(found) = registry::with_query_mut(query_handle, |query| query.find_nearest_poly(pos, extents)) else {
+            set_last_error("tiled navmesh query handle not found");
+            return FFI_ERROR;
+        };
+        let Some((tiled_poly, projected)) = found else {
+            return FFI_FALSE;
+        };
+        out_tile.write(FfiTileCoord::from(tiled_poly.tile));
+        out_poly.write(tiled_poly.poly);
+        out_projected.write(vec3_to_ffi(projected));
+        FFI_TRUE
+    })
+}
+
+/// Compute a cross-tile path on `query_handle`. Mirrors the contract of the
+/// single-mesh `acacia_nav3d_find_path`: returns the number of waypoints
+/// written, [`TRUNCATED`] when the buffer is too small (`out_count` is still
+/// set to the full waypoint count), or a negative status code on error.
 ///
 /// # Safety
 ///
@@ -163,8 +512,8 @@ pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) ->
 /// be null (skipped).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav3d_tiled_find_path(
-    handle: u64,
+pub unsafe extern "C" fn acacia_nav3d_tiled_query_find_path(
+    query_handle: u64,
     start: FfiVec3,
     goal: FfiVec3,
     out_waypoints: *mut FfiVec3,
@@ -174,12 +523,9 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_find_path(
     out_total_length: Out<'_, f32>,
 ) -> i32 {
     acacia_scripting_core::abi::guard(|| {
-        if handle == 0 {
+        if query_handle == 0 {
             return ERROR_INVALID_HANDLE;
         }
-        let Some(query) = registry::query(handle) else {
-            return ERROR_INVALID_HANDLE;
-        };
         // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints.
         let out = match unsafe { out_slice(out_waypoints, out_capacity) } {
             Ok(out) => out,
@@ -188,7 +534,11 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_find_path(
                 return ERROR_INVALID_ARG;
             }
         };
-        let path = query.find_path(vec3_from_ffi(start), vec3_from_ffi(goal));
+        let Some(path) = registry::with_query_mut(query_handle, |query| {
+            query.find_path(vec3_from_ffi(start), vec3_from_ffi(goal))
+        }) else {
+            return ERROR_INVALID_HANDLE;
+        };
         write_path_into_buffer(
             &path,
             out,

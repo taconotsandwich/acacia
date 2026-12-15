@@ -99,6 +99,13 @@ pub struct FfiNavMeshHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTileCoordFfi {
+    pub x: i32,
+    pub z: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettingsFfi {
     pub cell_size: f32,
     pub cell_height: f32,

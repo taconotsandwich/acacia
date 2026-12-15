@@ -146,7 +146,7 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
         ("acacia_nav3d_path_handle_try_take", "out_count"),
         ("acacia_nav_agent3d_get_path", "out_total_length"),
         ("acacia_nav_agent2d_get_path", "out_total_length"),
-        ("acacia_nav3d_tiled_find_path", "out_total_length"),
+        ("acacia_nav3d_tiled_query_find_path", "out_total_length"),
         ("acacia_entity_add_instance", "out_index"),
         ("acacia_compute_buffer_create", "out_handle"),
         ("acacia_particle_system3d_get_particles", "out_count"),

@@ -5,19 +5,13 @@ use acacia_navigation3d::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{TileCoord, TileSource, TileStreamingPolicy};
 use acacia_scripting_core::abi::SyncHandleTable;
 
-#[derive(Clone)]
-struct TiledEntry {
-    tiled: Arc<TiledNavMesh>,
-    query: Arc<TiledNavMeshQuery>,
-}
-
-static TILED_REGISTRY: SyncHandleTable<TiledEntry> = SyncHandleTable::new();
-static TILE_REGISTRY: SyncHandleTable<NavMeshTile> = SyncHandleTable::new();
+static TILED_REGISTRY: SyncHandleTable<Arc<TiledNavMesh>> = SyncHandleTable::new();
+static TILED_QUERY_REGISTRY: SyncHandleTable<TiledNavMeshQuery> = SyncHandleTable::new();
+static TILE_REGISTRY: SyncHandleTable<Arc<NavMeshTile>> = SyncHandleTable::new();
 
 pub(super) fn insert_new_tiled(tile_size: f32, agent_type_id: u32) -> u64 {
     let tiled = Arc::new(TiledNavMesh::new(tile_size, agent_type_id));
-    let query = Arc::new(TiledNavMeshQuery::new(tiled.clone()));
-    TILED_REGISTRY.insert(TiledEntry { tiled, query }).unwrap_or(0)
+    TILED_REGISTRY.insert(tiled).unwrap_or(0)
 }
 
 pub(super) fn remove_tiled(handle: u64) {
@@ -25,14 +19,27 @@ pub(super) fn remove_tiled(handle: u64) {
 }
 
 pub(super) fn tiled(handle: u64) -> Option<Arc<TiledNavMesh>> {
-    TILED_REGISTRY.with_mut(handle, |entry| entry.tiled.clone())
+    TILED_REGISTRY.with_mut(handle, |entry| entry.clone())
 }
 
-pub(super) fn query(handle: u64) -> Option<Arc<TiledNavMeshQuery>> {
-    TILED_REGISTRY.with_mut(handle, |entry| entry.query.clone())
+pub(super) fn insert_new_query(tiled_handle: u64) -> u64 {
+    let Some(tiled) = tiled(tiled_handle) else {
+        return 0;
+    };
+    TILED_QUERY_REGISTRY
+        .insert(TiledNavMeshQuery::new(tiled))
+        .unwrap_or(0)
 }
 
-pub(super) fn insert_tile(tile: NavMeshTile) -> u64 {
+pub(super) fn remove_query(handle: u64) {
+    let _ = TILED_QUERY_REGISTRY.remove(handle);
+}
+
+pub(super) fn with_query_mut<R>(handle: u64, f: impl FnOnce(&mut TiledNavMeshQuery) -> R) -> Option<R> {
+    TILED_QUERY_REGISTRY.with_mut(handle, f)
+}
+
+pub(super) fn insert_tile(tile: Arc<NavMeshTile>) -> u64 {
     TILE_REGISTRY.insert(tile).unwrap_or(0)
 }
 
@@ -41,7 +48,7 @@ pub(super) fn remove_tile(handle: u64) {
 }
 
 pub(super) fn clone_tile(handle: u64) -> Option<NavMeshTile> {
-    TILE_REGISTRY.with_mut(handle, |tile| tile.clone())
+    TILE_REGISTRY.with_mut(handle, |tile| (**tile).clone())
 }
 
 pub(super) fn load_tile(tiled_handle: u64, tile_handle: u64, coord_override: Option<TileCoord>) -> Option<TileCoord> {

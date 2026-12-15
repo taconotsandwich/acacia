@@ -190,6 +190,7 @@ typedef struct acacia_nav_mesh_bake_settings2_d_ffi acacia_nav_mesh_bake_setting
 typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
 typedef struct acacia_nav_mesh_hit2_d_ffi acacia_nav_mesh_hit2_d_ffi;
+typedef struct acacia_tile_coord_ffi acacia_tile_coord_ffi;
 typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
 typedef struct acacia_nav_mesh_stats3_d_ffi acacia_nav_mesh_stats3_d_ffi;
 typedef struct acacia_nav_mesh_stats2_d_ffi acacia_nav_mesh_stats2_d_ffi;
@@ -2182,6 +2183,11 @@ struct acacia_decal {
     int32_t priority;
     uint32_t layer_mask;
     uint8_t channels;
+};
+
+struct acacia_tile_coord_ffi {
+    int32_t x;
+    int32_t z;
 };
 
 struct acacia_ffi_byte_slice {
@@ -4294,7 +4300,20 @@ uint64_t acacia_nav3d_tile_from_bytes(const uint8_t* bytes, uint32_t len, int32_
 void acacia_nav3d_tile_destroy(uint64_t handle);
 uint8_t acacia_nav3d_tiled_load_tile(uint64_t handle, uint64_t tile_handle, uint8_t use_coord_override, int32_t override_x, int32_t override_z);
 uint8_t acacia_nav3d_tiled_unload_tile(uint64_t handle, int32_t x, int32_t z);
-int32_t acacia_nav3d_tiled_find_path(uint64_t handle, acacia_vec3 start, acacia_vec3 goal, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
+uint8_t acacia_nav3d_tiled_get_tile_size(uint64_t handle, float* out_size);
+uint8_t acacia_nav3d_tiled_get_agent_type_id(uint64_t handle, uint32_t* out_id);
+uint8_t acacia_nav3d_tiled_get_generation(uint64_t handle, uint64_t* out_generation);
+uint8_t acacia_nav3d_tiled_loaded_tile_count(uint64_t handle, uint32_t* out_count);
+acacia_status_code acacia_nav3d_tiled_loaded_tiles(uint64_t handle, acacia_tile_coord_ffi* out_coords, uint32_t out_capacity, uint32_t* out_required);
+uint8_t acacia_nav3d_tiled_is_loaded(uint64_t handle, int32_t x, int32_t z);
+acacia_status_code acacia_nav3d_tiled_get_tile(uint64_t handle, int32_t x, int32_t z, uint64_t* out_tile_handle, uint32_t* out_polygon_count);
+acacia_status_code acacia_nav3d_tiled_query_tiles_in_aabb(uint64_t handle, acacia_vec3 min, acacia_vec3 max, acacia_tile_coord_ffi* out_coords, uint32_t out_capacity, uint32_t* out_required);
+uint64_t acacia_nav3d_tiled_query_create(uint64_t tiled_handle);
+void acacia_nav3d_tiled_query_destroy(uint64_t query_handle);
+uint8_t acacia_nav3d_tiled_query_set_area_cost(uint64_t query_handle, uint8_t area, float cost);
+uint8_t acacia_nav3d_tiled_query_get_area_cost(uint64_t query_handle, uint8_t area, float* out_cost);
+uint8_t acacia_nav3d_tiled_query_find_nearest_poly(uint64_t query_handle, acacia_vec3 pos, acacia_vec3 extents, acacia_tile_coord_ffi* out_tile, uint32_t* out_poly, acacia_vec3* out_projected);
+int32_t acacia_nav3d_tiled_query_find_path(uint64_t query_handle, acacia_vec3 start, acacia_vec3 goal, acacia_vec3* out_waypoints, uint32_t out_capacity, uint32_t* out_count, uint8_t* out_is_complete, float* out_total_length);
 uint8_t acacia_nav3d_world_register_tiled(uint32_t agent_type_id, uint64_t tiled_handle);
 uint8_t acacia_nav3d_world_unregister_tiled(uint32_t agent_type_id);
 int32_t acacia_nav3d_bake_tiled_count(uint64_t handle);

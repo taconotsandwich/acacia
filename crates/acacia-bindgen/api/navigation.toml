@@ -668,11 +668,152 @@ params = [
 ]
 doc = "Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle."
 
+[[types]]
+name = "TileCoordFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTileCoord"
+fields = [
+    { name = "x", type = "i32" },
+    { name = "z", type = "i32" },
+]
+
 [[functions]]
-name = "acacia_nav3d_tiled_find_path"
-returns = "i32"
+name = "acacia_nav3d_tiled_get_tile_size"
+returns = "u8"
 params = [
     { name = "handle", type = "u64" },
+    { name = "out_size", type = "*mut f32" },
+]
+doc = "Read the uniform tile size of the tiled navmesh. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_get_agent_type_id"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_id", type = "*mut u32" },
+]
+doc = "Read the agent type id of the tiled navmesh. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_get_generation"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_generation", type = "*mut u64" },
+]
+doc = "Read the monotonic mutation generation of the tiled navmesh. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_loaded_tile_count"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the number of currently loaded tiles in the tiled navmesh. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_loaded_tiles"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_coords", type = "*mut TileCoordFfi" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy all loaded tile coordinates into `out_coords` and write the total count to `out_required`."
+
+[[functions]]
+name = "acacia_nav3d_tiled_is_loaded"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "z", type = "i32" },
+]
+doc = "Whether the tile at (x, z) is loaded. Returns 1 if loaded, 0 if not, 255 on invalid handle."
+
+[[functions]]
+name = "acacia_nav3d_tiled_get_tile"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "x", type = "i32" },
+    { name = "z", type = "i32" },
+    { name = "out_tile_handle", type = "*mut u64" },
+    { name = "out_polygon_count", type = "*mut u32" },
+]
+doc = "Fetch a handle to the loaded tile at (x, z), writing 0 into `out_tile_handle` when absent."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_tiles_in_aabb"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "min", type = "Vec3" },
+    { name = "max", type = "Vec3" },
+    { name = "out_coords", type = "*mut TileCoordFfi" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy coordinates of all loaded tiles overlapping [min, max] into `out_coords` and write the total count to `out_required`."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_create"
+returns = "u64"
+params = [
+    { name = "tiled_handle", type = "u64" },
+]
+doc = "Allocate an independent TiledNavMeshQuery handle over `tiled_handle`. Returns 0 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_destroy"
+returns = "void"
+params = [
+    { name = "query_handle", type = "u64" },
+]
+doc = "Release a TiledNavMeshQuery handle. No-op on invalid handles."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_set_area_cost"
+returns = "u8"
+params = [
+    { name = "query_handle", type = "u64" },
+    { name = "area", type = "u8" },
+    { name = "cost", type = "f32" },
+]
+doc = "Set the per-query traversal cost for `area`. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_get_area_cost"
+returns = "u8"
+params = [
+    { name = "query_handle", type = "u64" },
+    { name = "area", type = "u8" },
+    { name = "out_cost", type = "*mut f32" },
+]
+doc = "Read the per-query traversal cost for `area`. Returns 1 on success, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_find_nearest_poly"
+returns = "u8"
+params = [
+    { name = "query_handle", type = "u64" },
+    { name = "pos", type = "Vec3" },
+    { name = "extents", type = "Vec3" },
+    { name = "out_tile", type = "*mut TileCoordFfi" },
+    { name = "out_poly", type = "*mut u32" },
+    { name = "out_projected", type = "*mut Vec3" },
+]
+doc = "Find the nearest polygon across loaded tiles within `extents` of `pos`. Returns 1 when found, 0 when none, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_query_find_path"
+returns = "i32"
+params = [
+    { name = "query_handle", type = "u64" },
     { name = "start", type = "Vec3" },
     { name = "goal", type = "Vec3" },
     { name = "out_waypoints", type = "*mut Vec3" },
@@ -681,7 +822,7 @@ params = [
     { name = "out_is_complete", type = "*mut u8" },
     { name = "out_total_length", type = "*mut f32" },
 ]
-doc = "Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav3d_find_path."
+doc = "Synchronously compute a path on a TiledNavMeshQuery handle. Follows the same return-code conventions as acacia_nav3d_find_path."
 
 [[functions]]
 name = "acacia_nav3d_world_register_tiled"
