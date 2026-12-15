@@ -121,7 +121,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
             let voice = audio
                 .play(
                     &AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0),
-                    &acacia_audio_mixer::state::options::PlayOptions::default(),
+                    &acacia_audio_mixer::state::options::AudioPlayOptions::default(),
                 )
                 .unwrap();
             let effect = if bus {
@@ -174,7 +174,7 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
     let voice = audio
         .play(
             &AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0),
-            &acacia_audio_mixer::state::options::PlayOptions::default(),
+            &acacia_audio_mixer::state::options::AudioPlayOptions::default(),
         )
         .unwrap();
     let missing = DspEffectConfig::ConvolutionReverb {

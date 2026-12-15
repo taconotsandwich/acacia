@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::config::AudioConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -54,7 +54,7 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
     let old = constant(0.25, 3, "old");
     let new = constant(0.75, 0, "new");
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     audio.replace_graph(voice, &new, 3, Fade::linear(0.00009)).unwrap();
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
@@ -102,7 +102,7 @@ fn rejected_preparation_and_full_command_queue_preserve_the_current_graph() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
         audio.replace_graph(voice, &new, 0, Fade::NONE),
         Err(AudioError::CommandQueueFull)
@@ -124,7 +124,7 @@ fn paused_graph_holds_replacement_until_resume_and_rejection_restores_old_contro
     let old = constant(0.25, 0, "old");
     let new = constant(0.75, 0, "new");
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     audio.pause(voice).unwrap();
     audio.replace_graph(voice, &new, 2, Fade::NONE).unwrap();
     apply(&mut mixer, &rx);
@@ -161,7 +161,9 @@ fn replacement_output_is_independent_of_callback_partition() {
     let mut expected = Vec::new();
     for size in [16, 1, 3, 7] {
         let (mut audio, mut mixer, rx) = engine();
-        let voice = audio.play(&constant(0.25, 3, "old"), &PlayOptions::default()).unwrap();
+        let voice = audio
+            .play(&constant(0.25, 3, "old"), &AudioPlayOptions::default())
+            .unwrap();
         audio
             .replace_graph(voice, &constant(0.75, 0, "new"), 3, Fade::s_curve(0.00009))
             .unwrap();
@@ -185,7 +187,9 @@ fn replacement_output_is_independent_of_callback_partition() {
 #[test]
 fn replacement_rejects_different_channel_and_clock_formats_before_changing_controls() {
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&constant(0.25, 0, "old"), &PlayOptions::default()).unwrap();
+    let voice = audio
+        .play(&constant(0.25, 0, "old"), &AudioPlayOptions::default())
+        .unwrap();
     for (rate, channels) in [(44_100, 1), (48_000, 2)] {
         let mut definition = SourceGraphDefinition::default();
         definition
@@ -224,7 +228,9 @@ fn replacement_rejects_different_channel_and_clock_formats_before_changing_contr
 #[test]
 fn replacement_preserves_an_already_released_voice() {
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&constant(0.25, 0, "old"), &PlayOptions::default()).unwrap();
+    let voice = audio
+        .play(&constant(0.25, 0, "old"), &AudioPlayOptions::default())
+        .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     audio.key_off(voice).unwrap();
     audio
@@ -242,7 +248,7 @@ fn graph_budget_refusal_preserves_playback_and_releases_replacement_after_reclam
     let old = constant(0.25, 3, "old");
     let new = constant(0.75, 0, "new");
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     let memory = audio.memory();
     memory.admit(new.0.clips()).unwrap();

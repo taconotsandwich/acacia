@@ -10,15 +10,23 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferred};
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
-/// The voice `acacia_audio_play_at` starts for `asset` at `position`.
+/// The voice `acacia_audio_play` starts for `asset` at `position`.
 fn play_at(asset: u64, position: FfiVec3, options: &FfiAudioPlayOptions) -> Result<u32, StatusCode> {
+    let mut options = *options;
+    options.flags |= 1 << 18;
+    options.placement = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+        x: position.x,
+        y: position.y,
+        z: position.z,
+        kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+        ..Default::default()
+    };
     written(|out| {
         // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
-            acacia_audio_play_at(
+            acacia_audio_play(
                 asset,
-                position,
-                Some(options),
+                Some(&options),
                 std::ptr::null(),
                 0,
                 None,
@@ -221,7 +229,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 min_distance: 1.0,
                 max_distance: 10.0,
                 falloff_model: 2,
-                loop_enabled: 0,
+                looping: 0,
                 is_playing: 0,
                 cone_enabled: 1,
                 cone_inner_angle: 30.0,
@@ -324,7 +332,6 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
 fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_failure() {
     use acacia_audio::{AttenuationModel, AudioState};
     use acacia_audio_ffi::ffi_types::FfiAudioAttenuationPoint;
-    use acacia_scripting_core::FfiVec2;
     for is_3d in [false, true] {
         let (mut world, rx) = audio_world_with_queue_capacity(1);
         rx.try_iter().for_each(drop);
@@ -342,10 +349,23 @@ fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_
                 },
             ];
             let options = FfiAudioPlayOptions {
-                flags: 1 << 8,
+                flags: (1 << 8) | (1 << 18),
                 attenuation_mode: 4,
                 attenuation_min_distance: 1.0,
                 attenuation_max_distance: 20.0,
+                placement: if is_3d {
+                    acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                        z: 6.0,
+                        kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+                        ..Default::default()
+                    }
+                } else {
+                    acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                        y: 6.0,
+                        kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_2D,
+                        ..Default::default()
+                    }
+                },
                 ..Default::default()
             };
             let play = |points: &[FfiAudioAttenuationPoint]| {
@@ -353,41 +373,21 @@ fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_
                     // SAFETY: the spatializer name and the markers are null
                     // with zero lengths, and `points` is live for its length.
                     unsafe {
-                        if is_3d {
-                            acacia_audio_play_at(
-                                asset,
-                                FfiVec3 { x: 0.0, y: 0.0, z: 6.0 },
-                                Some(&options),
-                                std::ptr::null(),
-                                0,
-                                None,
-                                std::ptr::null(),
-                                0,
-                                None,
-                                None,
-                                None,
-                                points.as_ptr(),
-                                points.len() as u32,
-                                out,
-                            )
-                        } else {
-                            acacia_audio_play_at_2d(
-                                asset,
-                                FfiVec2 { x: 0.0, y: 6.0 },
-                                Some(&options),
-                                std::ptr::null(),
-                                0,
-                                None,
-                                std::ptr::null(),
-                                0,
-                                None,
-                                None,
-                                None,
-                                points.as_ptr(),
-                                points.len() as u32,
-                                out,
-                            )
-                        }
+                        acacia_audio_play(
+                            asset,
+                            Some(&options),
+                            std::ptr::null(),
+                            0,
+                            None,
+                            std::ptr::null(),
+                            0,
+                            None,
+                            None,
+                            None,
+                            points.as_ptr(),
+                            points.len() as u32,
+                            out,
+                        )
                     }
                 })
             };

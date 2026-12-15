@@ -9,7 +9,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
@@ -149,7 +149,7 @@ impl Game {
             frames as u64,
             frames as f64 / RATE as f64,
         );
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             looping: true,
             ..Default::default()
         };

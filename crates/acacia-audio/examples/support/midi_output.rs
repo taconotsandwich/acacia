@@ -1,8 +1,8 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioPlugin, AudioState, MidiArticulation, MidiBankOptions, MidiEnvelope,
-    MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions, MidiSamplerOptions,
-    PlayOptions,
+    AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, MidiArticulation, MidiBankOptions,
+    MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
+    MidiSamplerOptions,
 };
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
@@ -111,7 +111,7 @@ pub fn run(timed: bool) -> Measurement {
             &bank,
             None,
             options,
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.1 / f32::from(notes),
                 start_at: Some(start.into()),
                 ..Default::default()

@@ -45,7 +45,7 @@ impl<H: ControlHost> AudioMixer<H> {
             modulator.validate_custom_target(|slot| {
                 self.buses[index].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom)
+                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::AudioEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
             if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus: target, .. } =

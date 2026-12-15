@@ -3,17 +3,17 @@ use super::*;
 #[test]
 fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
     for kind in [
-        DspEffectKind::Eq,
-        DspEffectKind::MultibandDynamics,
-        DspEffectKind::Chorus,
-        DspEffectKind::Flanger,
-        DspEffectKind::Phaser,
+        AudioEffectKind::Eq,
+        AudioEffectKind::MultibandDynamics,
+        AudioEffectKind::Chorus,
+        AudioEffectKind::Flanger,
+        AudioEffectKind::Phaser,
     ] {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut original = config
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
             .unwrap();
-        if kind == DspEffectKind::Eq {
+        if kind == AudioEffectKind::Eq {
             original.set_param(Eq::LOW_GAIN_DB, 9.0.into());
             original.set_param(Eq::HIGH_GAIN_DB, (-7.0).into());
         }
@@ -41,7 +41,7 @@ fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
 
 #[test]
 fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() {
-    for (kind, following_floats) in [(DspEffectKind::Eq, 0), (DspEffectKind::MultibandDynamics, 9)] {
+    for (kind, following_floats) in [(AudioEffectKind::Eq, 0), (AudioEffectKind::MultibandDynamics, 9)] {
         let mut effect = DspEffectConfig::for_kind(kind)
             .unwrap()
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
@@ -61,7 +61,7 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
 
 #[test]
 fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
-    for kind in [DspEffectKind::Chorus, DspEffectKind::Flanger] {
+    for kind in [AudioEffectKind::Chorus, AudioEffectKind::Flanger] {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut effect = config
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())

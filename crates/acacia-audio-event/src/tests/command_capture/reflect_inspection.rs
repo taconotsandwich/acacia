@@ -4,7 +4,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::{Placement, PlayOptions};
+use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
@@ -159,9 +159,9 @@ impl Scene {
             .audio
             .play(
                 clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
-                    placement: Some(Placement::At3D(position)),
+                    placement: Some(AudioPlacement::At3D(position)),
                     attenuation: Some(ATTENUATION),
                     ..Default::default()
                 },

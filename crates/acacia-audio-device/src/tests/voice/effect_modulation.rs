@@ -2,10 +2,10 @@ use crate::AudioState;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
     voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
@@ -32,7 +32,7 @@ fn constant(value: f32) -> ModulatorSource {
 }
 
 fn gain(amount: f32, source: ModulatorSource) -> Modulator {
-    Modulator::effect_parameter(0, DspEffectKind::Gain, 0, amount, source)
+    Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, amount, source)
 }
 
 fn saw() -> ModulatorSource {
@@ -66,7 +66,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
                     preset: Some(AudioPreset {
                         effects: effects.into_iter().map(Into::into).collect(),
@@ -156,7 +156,7 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
             }],
             vec![Modulator::effect_parameter(
                 0,
-                DspEffectKind::Gate,
+                AudioEffectKind::Gate,
                 acacia_audio_effects::dsp::Gate::HOLD_MS,
                 20.0,
                 constant(1.0),
@@ -248,7 +248,7 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
             let modulation = |amount| {
                 Modulator::effect_parameter(
                     0,
-                    DspEffectKind::Delay,
+                    AudioEffectKind::Delay,
                     acacia_audio_effects::dsp::Delay::TIME_MS,
                     amount,
                     constant(1.0),
@@ -295,19 +295,19 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
     );
     assert!((h.sample() - 0.1 * db(acacia_audio_effects::dsp::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5);
     for (slot, kind, index, amount) in [
-        (8, DspEffectKind::Gain, 0, 1.0),
-        (0, DspEffectKind::Gain, 1, 1.0),
-        (0, DspEffectKind::Gain, 0, f32::NAN),
-        (0, DspEffectKind::Custom, 64, 1.0),
+        (8, AudioEffectKind::Gain, 0, 1.0),
+        (0, AudioEffectKind::Gain, 1, 1.0),
+        (0, AudioEffectKind::Gain, 0, f32::NAN),
+        (0, AudioEffectKind::Custom, 64, 1.0),
         (
             0,
-            DspEffectKind::Limiter,
+            AudioEffectKind::Limiter,
             acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
             1.0,
         ),
         (
             0,
-            DspEffectKind::MultibandDynamics,
+            AudioEffectKind::MultibandDynamics,
             acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             1.0,
         ),

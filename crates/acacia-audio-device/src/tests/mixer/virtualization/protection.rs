@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -13,7 +13,7 @@ fn protected_tone(h: &mut Harness) -> VoiceId {
     h.audio
         .play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 0,
                 concurrency: ConcurrencyOptions {
                     protected: true,
@@ -53,7 +53,7 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
         .audio
         .play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },
@@ -96,7 +96,7 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
     assert!(matches!(
         h.audio.play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },

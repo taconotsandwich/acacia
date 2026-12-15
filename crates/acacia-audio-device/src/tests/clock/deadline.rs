@@ -7,7 +7,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -48,7 +48,7 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     start_at: Some(at),
                     looping: true,
                     volume,
@@ -409,4 +409,81 @@ fn rejected_tempo_budget_preserves_map_and_deadlines_until_retry() {
     assert!(memory.usage(None).reserved_bytes > baseline);
     drop(update);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}
+
+#[test]
+fn play_options_quantize_follows_live_beat_clock_and_validates_conflicts() {
+    let mut h = Harness::new(16);
+    let clip = AudioClip::buffered(Arc::from([1.0; 64]), 1_000, 1, 64, 0.064);
+
+    assert!(matches!(
+        h.audio.play(
+            &clip,
+            &AudioPlayOptions {
+                start_at: Some(ScheduledTime::DspSample(10)),
+                quantize: Some(Quantization::NextBeat),
+                ..Default::default()
+            },
+        ),
+        Err(AudioError::InvalidParameter { name: "quantize", .. })
+    ));
+    assert!(matches!(
+        h.audio.play(
+            &clip,
+            &AudioPlayOptions {
+                quantize: Some(Quantization::NextBeatMultiple(0)),
+                ..Default::default()
+            },
+        ),
+        Err(AudioError::InvalidParameter { name: "quantize", .. })
+    ));
+    assert!(matches!(
+        h.audio.play(
+            &clip,
+            &AudioPlayOptions {
+                quantize: Some(Quantization::NextNoteDivision(0)),
+                ..Default::default()
+            },
+        ),
+        Err(AudioError::InvalidParameter { name: "quantize", .. })
+    ));
+
+    h.clock.set_ticks_per_quarter_note(10).unwrap();
+    h.render::<5>();
+    let voice = h
+        .audio
+        .play(
+            &clip,
+            &AudioPlayOptions {
+                quantize: Some(Quantization::NextTick),
+                looping: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    h.clock.set_bpm(60.0).unwrap();
+    let output = h.render::<100>();
+    assert_eq!(&output[..90], &[0.0; 90]);
+    assert_eq!(&output[90..], &[1.0; 10]);
+    assert_eq!(
+        h.audio.voice_monitor(voice).unwrap().read().state,
+        AudioRenderState::Playing
+    );
+
+    let immediate = h
+        .audio
+        .play(
+            &clip,
+            &AudioPlayOptions {
+                quantize: Some(Quantization::Immediate),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let output = h.render::<4>();
+    assert_eq!(output, [2.0; 4]);
+    assert_eq!(
+        h.audio.voice_monitor(immediate).unwrap().read().state,
+        AudioRenderState::Playing
+    );
 }

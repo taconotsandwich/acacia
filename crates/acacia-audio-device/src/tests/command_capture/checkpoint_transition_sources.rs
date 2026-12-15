@@ -5,7 +5,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use super::*;
@@ -37,7 +37,7 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(start.offset_frames(400)),
                 looping: true,
                 volume: 0.1,

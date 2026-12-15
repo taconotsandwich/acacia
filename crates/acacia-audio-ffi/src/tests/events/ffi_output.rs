@@ -28,7 +28,7 @@ use acacia_audio_event::plugin::output::audio_output_switch;
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 fn offline_app() -> App {
@@ -293,7 +293,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
         state
             .play(
                 &source,
-                &PlayOptions {
+                &AudioPlayOptions {
                     mix_matrix: Some(ChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap()),
                     ..Default::default()
                 },

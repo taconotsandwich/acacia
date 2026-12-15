@@ -10,13 +10,13 @@ use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 use acacia_audio_mixer::event::ducking::DuckingMode;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 
-fn options() -> PlayOptions {
-    PlayOptions {
+fn options() -> AudioPlayOptions {
+    AudioPlayOptions {
         concurrency: ConcurrencyOptions {
             groups: vec!["shared".into()],
             ..Default::default()
@@ -25,7 +25,7 @@ fn options() -> PlayOptions {
     }
 }
 
-fn play(h: &mut Harness, options: PlayOptions) -> Result<VoiceId, AudioError> {
+fn play(h: &mut Harness, options: AudioPlayOptions) -> Result<VoiceId, AudioError> {
     let clip = h.clips["tone"].get().unwrap();
     h.audio.play(&*clip, &options)
 }
@@ -270,11 +270,11 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
             .configure_concurrency("shared", settings(ConcurrencyRule::StopFarthestThenPreventNew))
             .unwrap();
         let mut raw = options();
-        raw.placement = Some(Placement::At3D(glam::Vec3::X * 12.0));
+        raw.placement = Some(AudioPlacement::At3D(glam::Vec3::X * 12.0));
         let voice = play(&mut h, raw).unwrap();
         let event = create(&mut h, "incoming", &["shared"]);
         h.events
-            .set_placement(event, Placement::At3D(glam::Vec3::X * 11.0))
+            .set_placement(event, AudioPlacement::At3D(glam::Vec3::X * 11.0))
             .unwrap();
         let listener = acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 13.0,
@@ -322,7 +322,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
             AudioRenderState::Stopped
         );
         let mut far = options();
-        far.placement = Some(Placement::At3D(glam::Vec3::X * 17.0));
+        far.placement = Some(AudioPlacement::At3D(glam::Vec3::X * 17.0));
         assert!(play(&mut h, far.clone()).is_err());
         h.audio
             .try_send(AudioCommand::SetListener {

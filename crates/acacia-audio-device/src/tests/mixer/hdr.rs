@@ -8,7 +8,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
-    state::options::PlayOptions,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
@@ -55,7 +55,7 @@ impl Mix {
                     frequency,
                     ..Default::default()
                 },
-                &PlayOptions {
+                &AudioPlayOptions {
                     volume,
                     bus,
                     ..Default::default()

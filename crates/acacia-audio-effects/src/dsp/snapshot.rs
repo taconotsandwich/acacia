@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
-use super::{DspEffectKind, DspParam};
+use super::{AudioEffectKind, DspParam};
 
 mod reader;
 pub use reader::{Reader, Sequence};
@@ -17,12 +17,12 @@ pub enum DspSnapshotError {
     InvalidState,
 }
 
-pub(super) fn size(kind: DspEffectKind, state: impl Serialize) -> Result<usize, DspSnapshotError> {
+pub(super) fn size(kind: AudioEffectKind, state: impl Serialize) -> Result<usize, DspSnapshotError> {
     postcard::experimental::serialized_size(&(kind as u8, state)).map_err(|_| DspSnapshotError::InvalidState)
 }
 
 pub(super) fn write(
-    kind: DspEffectKind,
+    kind: AudioEffectKind,
     state: impl Serialize,
     output: &mut dyn Write,
 ) -> Result<usize, DspSnapshotError> {
@@ -49,7 +49,7 @@ pub fn write_value(value: impl Serialize, output: &mut dyn Write) -> Result<usiz
         .map_err(|_| DspSnapshotError::WriteFailed)
 }
 
-pub(super) fn read<'a, T: Deserialize<'a>>(kind: DspEffectKind, input: &'a [u8]) -> Result<T, DspSnapshotError> {
+pub(super) fn read<'a, T: Deserialize<'a>>(kind: AudioEffectKind, input: &'a [u8]) -> Result<T, DspSnapshotError> {
     let ((saved_kind, state), remaining): ((u8, T), _) =
         postcard::take_from_bytes(input).map_err(|_| DspSnapshotError::InvalidState)?;
     if saved_kind != kind as u8 || !remaining.is_empty() {

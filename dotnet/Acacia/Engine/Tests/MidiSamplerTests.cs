@@ -38,10 +38,10 @@ public class MidiSamplerTests
             options with { Queue = new() { Capacity = 65_536 }, MaxMessageBytes = 1_048_576 },
         }) Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayMidi(bank, sampler: invalid));
         Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, sampler: options));
-        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { Loop = true }));
+        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { Looping = true }));
         Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { StartTime = 1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayMidiAt2D(bank, new(float.NaN, 0)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayMidiAt3D(bank, new(0, float.PositiveInfinity, 0)));
+        Assert.Throws<ArgumentException>(
+            () => Audio.PlayMidi(bank, options: new() { Placement = default(AudioPlacement) }));
     }
 
     [Fact]
@@ -49,10 +49,14 @@ public class MidiSamplerTests
     {
         using var bank = Bank();
         Assert.Throws<InvalidOperationException>(() => Audio.PlayMidi(bank));
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayMidiAt2D(bank, Vector2.One));
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayMidiAt3D(bank, Vector3.One));
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayMidiAttached2D(bank, default));
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayMidiAttached3D(bank, default));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At2D(Vector2.One) }));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At3D(Vector3.One) }));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached2D(default) }));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached3D(default) }));
         var voice = new AudioVoice(42);
         var message = new MidiMessage([0x90, 60, 127]);
         Assert.Throws<InvalidOperationException>(() => voice.MidiSampler);

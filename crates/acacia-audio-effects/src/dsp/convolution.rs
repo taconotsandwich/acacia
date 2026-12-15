@@ -9,7 +9,7 @@ use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 
@@ -342,11 +342,11 @@ impl DspEffect for ConvolutionReverb {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::ConvolutionReverb.name()
+        AudioEffectKind::ConvolutionReverb.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::ConvolutionReverb
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::ConvolutionReverb
     }
 }
 

@@ -30,7 +30,7 @@ fn custom(bus: bool) -> Harness {
 fn definition(index: usize) -> Modulator {
     Modulator::effect_parameter(
         0,
-        DspEffectKind::Custom,
+        AudioEffectKind::Custom,
         index,
         0.5,
         ModulatorSource::Lfo {

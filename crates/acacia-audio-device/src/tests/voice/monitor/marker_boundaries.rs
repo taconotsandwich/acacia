@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn render_markers(
     source_rate: u32,
@@ -33,7 +33,7 @@ fn render_markers(
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 playback_rate,
                 loop_region: Some(7..19),
                 marker_positions: if imported {

@@ -7,15 +7,15 @@ use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
     graph::BusGraph,
     snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp},
 };
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::ModulationCombination;
 use acacia_audio_voice::voice::modulation::ModulationTarget;
@@ -113,7 +113,7 @@ fn graph() -> Box<BusGraph> {
     graph.buses[1].modulators[2] = Some(ModulatorState::new(Modulator {
         target: ModulationTarget::EffectParameter {
             slot: 0,
-            kind: DspEffectKind::Gain,
+            kind: AudioEffectKind::Gain,
             index: 0,
             amount: -3.0,
         },
@@ -282,7 +282,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: BusId(41),
                 looping: true,
                 ..Default::default()

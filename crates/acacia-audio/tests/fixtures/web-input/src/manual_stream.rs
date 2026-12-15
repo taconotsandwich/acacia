@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::{AudioClip, AudioCodec, AudioConfig, AudioState, PlayOptions};
+use acacia_audio::{AudioClip, AudioCodec, AudioConfig, AudioState, AudioPlayOptions};
 
 #[wasm_bindgen]
 pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
@@ -52,7 +52,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     playback_rate: 1.3,
                     ..Default::default()
                 },

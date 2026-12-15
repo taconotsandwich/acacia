@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSection};
 
-use acacia_audio_effects::DspEffectKind;
+use acacia_audio_effects::AudioEffectKind;
 
 fn field(key: &str, label: &str, field_type: SettingsFieldType) -> SettingsFieldDef {
     SettingsFieldDef {
@@ -99,8 +99,8 @@ pub fn effects() -> SettingsFieldDef {
         "mix",
         "gain_db",
     ]);
-    for kind in DspEffectKind::ALL {
-        if kind != DspEffectKind::MultibandDynamics {
+    for kind in AudioEffectKind::ALL {
+        if kind != AudioEffectKind::MultibandDynamics {
             keys.extend(kind.params().iter().map(|param| param.name.as_ref()));
         }
     }

@@ -5,11 +5,11 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
-    state::options::PlayOptions,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS, voice::modulation::ModulationCombination,
@@ -92,7 +92,7 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus,
                     looping: true,
                     ..Default::default()
@@ -307,7 +307,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
         .unwrap();
     let handle = h.install(
         0,
-        Modulator::effect_parameter(gain.slot, DspEffectKind::Gain, 0, 4.0, saw()),
+        Modulator::effect_parameter(gain.slot, AudioEffectKind::Gain, 0, 4.0, saw()),
     );
     for frame in 0..7 {
         if frame == 2 {

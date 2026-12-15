@@ -6,7 +6,9 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::f32::consts::TAU;
 
 use acacia_app::App;
-use acacia_audio::{AudioClip, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, SnapshotData, SpeakerLayout};
+use acacia_audio::{
+    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, Fade, SnapshotData, SpeakerLayout,
+};
 use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::document::{document_table, merge_document};
@@ -195,7 +197,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, String> {
             .find_bus(bus)
             .ok_or_else(|| format!("The mixer declares no bus '{bus}'."))?
     };
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         bus: id,
         volume: 1.0,
         looping: true,

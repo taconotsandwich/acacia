@@ -14,7 +14,7 @@ use acacia_audio_event_model::{
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -280,7 +280,7 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
     h.audio
         .play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },

@@ -1,11 +1,11 @@
 use super::modulation::{MAX_MODULATORS, ModulationTarget, ModulatorState};
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 pub type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
 pub fn retire_effect<T>(
     modulators: &mut [Option<T>],
     slot: usize,
-    kind: DspEffectKind,
+    kind: AudioEffectKind,
     target: impl Fn(&T) -> ModulationTarget,
 ) {
     for modulator in modulators {
@@ -20,7 +20,7 @@ pub fn retire_effect<T>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Target {
     pub(super) slot: usize,
-    pub(super) kind: DspEffectKind,
+    pub(super) kind: AudioEffectKind,
     pub(super) index: usize,
 }
 
@@ -36,7 +36,7 @@ pub(super) fn target(value: ModulationTarget) -> Option<(Target, f32)> {
     }
 }
 
-pub fn has_target(modulators: &Modulators, slot: usize, kind: DspEffectKind, index: usize) -> bool {
+pub fn has_target(modulators: &Modulators, slot: usize, kind: AudioEffectKind, index: usize) -> bool {
     let expected = Target { slot, kind, index };
     modulators
         .iter()
@@ -45,7 +45,13 @@ pub fn has_target(modulators: &Modulators, slot: usize, kind: DspEffectKind, ind
         .any(|(candidate, _)| candidate == expected)
 }
 
-pub fn bounds(modulators: &Modulators, slot: usize, kind: DspEffectKind, index: usize, base: (f32, f32)) -> (f64, f64) {
+pub fn bounds(
+    modulators: &Modulators,
+    slot: usize,
+    kind: AudioEffectKind,
+    index: usize,
+    base: (f32, f32),
+) -> (f64, f64) {
     let expected = Target { slot, kind, index };
     let mut range = (f64::from(base.0), f64::from(base.1));
     for modulator in modulators.iter().flatten() {

@@ -3,7 +3,7 @@ use super::runtime::AudioEvents;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{event::automation::Automation, event::automation::AutomationTarget};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
@@ -73,7 +73,7 @@ impl AudioEvents {
         automation.evaluate(value)
     }
 
-    pub fn update_spatial(&mut self, seconds: f32, mut position: impl FnMut(Placement) -> Option<glam::Vec3>) {
+    pub fn update_spatial(&mut self, seconds: f32, mut position: impl FnMut(AudioPlacement) -> Option<glam::Vec3>) {
         let listeners = self.concurrency.lock().listeners;
         for instance in self.instances.values_mut() {
             let Some(location) = instance.placement.and_then(&mut position) else {

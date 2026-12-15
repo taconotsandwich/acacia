@@ -1,8 +1,12 @@
 use acacia_ecs::Resource;
 use std::sync::{
-    Arc,
+    Arc, Mutex, Weak,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
+
+use super::beat_clock::{BeatClock, SharedMusicalSchedule, TempoMap};
+use super::deadline::BeatClockSchedulingInternal;
+use super::{Quantization, ScheduledTime};
 
 pub struct DspClock {
     samples: AtomicU64,
@@ -16,6 +20,8 @@ pub struct DspClock {
     session_epoch: Arc<AtomicU64>,
     /// Frames between a render and the speaker, as the output stream sees it.
     output_latency: AtomicU64,
+    /// Control-thread weak link to the active `BeatClock` sharing this clock.
+    musical_schedule: Mutex<Option<Weak<Mutex<SharedMusicalSchedule>>>>,
 }
 
 impl std::fmt::Debug for DspClock {
@@ -39,7 +45,15 @@ impl DspClock {
             session: Arc::default(),
             session_epoch: Arc::default(),
             output_latency: AtomicU64::new(0),
+            musical_schedule: Mutex::new(None),
         }
+    }
+
+    pub(super) fn set_musical_schedule(&self, schedule: Weak<Mutex<SharedMusicalSchedule>>) {
+        *self
+            .musical_schedule
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(schedule);
     }
 
     pub fn current_samples(&self) -> u64 {
@@ -132,6 +146,14 @@ pub trait DspClockInternal: Sized {
     fn set_manual_output(&self, manual: bool);
 
     fn set_output_latency_frames(&self, frames: u64);
+
+    fn schedule_quantized(
+        &self,
+        clock: Arc<DspClock>,
+        sink: Arc<dyn crate::ports::DeadlineSink>,
+        generation: u64,
+        quantization: Quantization,
+    ) -> Result<ScheduledTime, acacia_audio_core::AudioError>;
 }
 
 impl DspClockInternal for DspClock {
@@ -163,6 +185,7 @@ impl DspClockInternal for DspClock {
             session: Arc::clone(&self.session),
             session_epoch: Arc::clone(&self.session_epoch),
             output_latency: AtomicU64::new(0),
+            musical_schedule: Mutex::new(None),
         }
     }
 
@@ -178,6 +201,40 @@ impl DspClockInternal for DspClock {
 
     fn set_output_latency_frames(&self, frames: u64) {
         self.output_latency.store(frames, Ordering::Relaxed);
+    }
+
+    fn schedule_quantized(
+        &self,
+        clock: Arc<DspClock>,
+        sink: Arc<dyn crate::ports::DeadlineSink>,
+        generation: u64,
+        quantization: Quantization,
+    ) -> Result<ScheduledTime, acacia_audio_core::AudioError> {
+        let linked = self
+            .musical_schedule
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .and_then(Weak::upgrade);
+        if let Some(shared) = linked {
+            let mut schedule = shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let snapshot = schedule.snapshot_clock(Arc::clone(&clock));
+            let beat = snapshot.quantized_beat(quantization)?;
+            let sample = snapshot.sample_for_beat(beat);
+            return schedule.retain_beat(clock, sink, generation, beat, sample);
+        }
+        let fallback = BeatClock::unregistered(
+            Arc::clone(&clock),
+            TempoMap::default(),
+            4,
+            4,
+            480,
+            0,
+            clock.sample_rate(),
+            Vec::new(),
+        );
+        let beat = fallback.quantized_beat(quantization)?;
+        Ok(ScheduledTime::DspSample(fallback.sample_for_beat(beat)))
     }
 }
 

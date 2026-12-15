@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_benchmark_support::audio_processor_fixture as fixture;
 use std::sync::atomic::Ordering;
 
@@ -87,7 +87,7 @@ fn native_creation_errors_do_not_install_bus_or_voice_slots() {
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

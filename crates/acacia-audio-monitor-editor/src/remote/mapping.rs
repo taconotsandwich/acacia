@@ -4,7 +4,7 @@
 
 use acacia_audio::HdrConfig;
 use acacia_audio::{
-    AudioEventId, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspEffectKind, DspValue, EffectHandle,
+    AudioEffectKind, AudioEventId, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspValue, EffectHandle,
     EffectTarget, ParameterKind, SendTap,
 };
 use serde_json::Value;
@@ -40,7 +40,7 @@ pub enum RemoteTarget {
     /// spells out: a position means nothing in a chain of another shape.
     EffectParameter {
         bus: String,
-        chain: Vec<DspEffectKind>,
+        chain: Vec<AudioEffectKind>,
         position: usize,
         name: String,
     },
@@ -247,7 +247,7 @@ fn map_effect(mix: &AudioInspection, handle: &EffectHandle, index: usize, value:
         return transient("This effect has no such parameter.");
     };
     let name = parameter.descriptor.name.to_string();
-    if effect.kind == DspEffectKind::Custom || param_place(effect.kind, &name) == ParamPlace::NotStored {
+    if effect.kind == AudioEffectKind::Custom || param_place(effect.kind, &name) == ParamPlace::NotStored {
         return transient("The file has no key for this control, so it stays on the game.");
     }
     let number = match value {

@@ -13,8 +13,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState, Fade, GraphReplacementState, PlayOptions,
-    SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioPlayOptions, AudioState, Fade,
+    GraphReplacementState, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
+    switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -126,7 +127,7 @@ impl AuditionEngine {
             }
             None => {
                 let voice = state
-                    .play(&graph, &PlayOptions::default())
+                    .play(&graph, &AudioPlayOptions::default())
                     .map_err(|error| error.to_string())?;
                 self.voice = Some(voice);
                 self.version += 1;

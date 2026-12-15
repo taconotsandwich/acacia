@@ -12,8 +12,8 @@ Package: `acacia-audio`. Zone: runtime.
   pan, delays and modulated delays, dynamics, `MultibandDynamics`,
   `Reverb`, `ConvolutionReverb`, `PitchShift`, `Harmonizer`, `Normalize`,
   distortion, bitcrusher, phaser and tremolo.
-- Owns `DspEffectKind`, the numbering the config tag and the managed
-  `AudioEffectType` share, and each effect's `DspParam` table.
+- Owns `AudioEffectKind`, the numbering the config tag and the managed
+  `AudioEffectKind` share, and each effect's `DspParam` table.
 - Owns `DspEffectConfig`, the serializable description an effect is built
   from on the control thread, and `DspValue` and `PreparedDspValue`, the
   values a parameter takes.
@@ -25,7 +25,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `dsp` | `DspEffect`, `DspEffectKind`, `MAX_CHANNELS` and shared helpers (`clamp_param`, `flush_non_finite`, `smoothing_coefficient`) |
+| `dsp` | `DspEffect`, `AudioEffectKind`, `MAX_CHANNELS` and shared helpers (`clamp_param`, `flush_non_finite`, `smoothing_coefficient`) |
 | `dsp::biquad`, `dsp::eq`, `dsp::gain_pan` | `Filter<M>` over one transposed direct form II core with `LowPass`, `HighPass`, `BandPass`, `Notch`, `LowShelf`, `HighShelf`, `Peaking`; `Eq`; `Gain`, `Pan` |
 | `dsp::delay`, `dsp::modulated_delay`, `dsp::phaser`, `dsp::tremolo` | `Delay`; `Chorus` and `Flanger`; `Phaser`; `Tremolo` |
 | `dsp::dynamics`, `dsp::multiband`, `dsp::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/dsp/multiband/top.rs`); `Normalize` |
@@ -48,7 +48,7 @@ Package: `acacia-audio`. Zone: runtime.
   fields take the table default. `build` returns a `Box<dyn DspEffect>`
   with every parameter applied.
 - `DspParam`: a named float, integer, boolean or data parameter with
-  bounds and a default. `DspEffectKind::params` returns the built-in
+  bounds and a default. `AudioEffectKind::params` returns the built-in
   table; `MAX_DSP_PARAMETERS` and `MAX_DSP_DATA_BYTES` bound custom ones.
 - `PreparedDspValue`: a parameter update admitted against `AudioMemory`
   on the control thread; data values share one reserved buffer.
@@ -74,8 +74,8 @@ mixer how long to keep a bus alive and how much to compensate.
    effect state is poisoned; a NaN parameter falls back to its default
    and numbers clamp to their bounds (`clamp_param`).
 3. Channels past `MAX_CHANNELS` pass through untouched.
-4. `DspEffectKind` discriminants tag snapshots and are mirrored by the
-   managed `AudioEffectType`, so each kind keeps its number.
+4. `AudioEffectKind` discriminants tag snapshots and are mirrored by the
+   managed `AudioEffectKind`, so each kind keeps its number.
    `ConvolutionReverb` keeps its number with `convolution` off and
    reports an empty table.
 5. A snapshot is a `postcard` encoding tagged with the kind. Writing must
@@ -130,5 +130,5 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Entry points
 
-- `DspEffectConfig::build`, `DspEffectKind::params`, `validate_effect`
+- `DspEffectConfig::build`, `AudioEffectKind::params`, `validate_effect`
   and `validate_processor_name` for the mixer and the C ABI.

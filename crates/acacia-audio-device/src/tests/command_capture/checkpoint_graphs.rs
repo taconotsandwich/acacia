@@ -8,7 +8,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -120,7 +120,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
                 .audio
                 .play(
                     &source,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         playback_rate: 0.713,
                         fade_in: Fade::linear(0.017),
                         ..Default::default()
@@ -133,7 +133,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             run.audio
                 .play(
                     &source,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         volume: 0.27,
                         start_at: Some(373.into()),
                         ..Default::default()
@@ -333,7 +333,7 @@ fn command_capture_checkpoint_charges_graph_pcm_before_copying_and_keeps_playbac
     let clip = Arc::new(AudioClip::buffered(streams::pcm(96000, 1).into(), 48000, 1, 96000, 2.0));
     let source = source(clip_node(), 1, &clip);
     let mut run = Run::new();
-    run.audio.play(&source, &PlayOptions::default()).unwrap();
+    run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(211);
     let capture = run
         .audio

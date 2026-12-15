@@ -4,7 +4,9 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn config() -> AudioConfig {
@@ -45,7 +47,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut state = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         bus: BusId(41),
         looping: true,
         volume: 0.25,
@@ -93,7 +95,7 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
     }));
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
-    let voice = state.play(&clip(), &PlayOptions::default()).unwrap();
+    let voice = state.play(&clip(), &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
         state.set_send(voice, BusId(9), 0.5, SendTap::PostFader),
         Err(AudioError::CommandQueueFull)
@@ -127,7 +129,7 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
     let voice = state
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

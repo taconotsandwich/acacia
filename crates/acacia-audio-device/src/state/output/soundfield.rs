@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioError, ChannelMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_mixer::channels::soundfield_order::invalid;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::PlayOptions};
+use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
 use glam::Quat;
 impl AudioState {
     /// Play an ACN/SN3D soundfield clip of `order`, decoded to the mix layout at
@@ -14,7 +14,7 @@ impl AudioState {
         &mut self,
         clip: &AudioClip,
         order: AmbisonicOrder,
-        options: &PlayOptions,
+        options: &AudioPlayOptions,
     ) -> Result<VoiceId, AudioError> {
         order.validate()?;
         if clip.channels != order.channel_count() {
@@ -28,7 +28,7 @@ impl AudioState {
         let decoder = self.soundfield_decoder(order, Quat::IDENTITY)?;
         self.play(
             clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 mix_matrix: Some(decoder),
                 ..options.clone()
             },

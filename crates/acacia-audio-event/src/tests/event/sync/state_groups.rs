@@ -6,7 +6,7 @@ use acacia_audio_event_model::schema::AudioStateGroup;
 use acacia_audio_event_model::schema::AudioStateTransition;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::snapshot_blend::{largest_step, sampled_db};
 use super::*;
@@ -145,7 +145,7 @@ fn rendered_pcm_follows_the_transition() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -423,7 +423,7 @@ fn replay_matches_the_state_crossfade() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -467,7 +467,7 @@ fn a_state_crossfade_costs_the_callback_no_allocation() {
     h.audio
         .play(
             &constant_audio(480_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

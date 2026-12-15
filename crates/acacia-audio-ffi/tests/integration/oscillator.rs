@@ -39,12 +39,17 @@ fn play(oscillator: In<'_, FfiAudioOscillatorOptions>, out: Out<'_, u32>) -> Sta
     }
 }
 
-fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
+fn play_with_placement(placement: acacia_audio_ffi::ffi_types::FfiAudioPlacement, out: Out<'_, u32>) -> StatusCode {
+    let play_options = FfiAudioPlayOptions {
+        flags: 1 << 18,
+        placement,
+        ..Default::default()
+    };
     // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
-        acacia_audio_play_oscillator_at(
+        acacia_audio_play_oscillator(
             Some(&options()),
-            None,
+            Some(&play_options),
             std::ptr::null(),
             0,
             None,
@@ -55,36 +60,33 @@ fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
             None,
             std::ptr::null(),
             0,
-            dimension,
-            x,
-            2.0,
-            3.0,
             out,
         )
     }
 }
 
-fn play_attached(entity: FfiEntity, dimension: u8, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
-    unsafe {
-        acacia_audio_play_oscillator_attached(
-            Some(&options()),
-            None,
-            std::ptr::null(),
-            0,
-            None,
-            std::ptr::null(),
-            0,
-            None,
-            None,
-            None,
-            std::ptr::null(),
-            0,
+fn play_at(kind: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
+    play_with_placement(
+        acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+            x,
+            y: 2.0,
+            z: 3.0,
+            kind,
+            ..Default::default()
+        },
+        out,
+    )
+}
+
+fn play_attached(entity: FfiEntity, kind: u8, out: Out<'_, u32>) -> StatusCode {
+    play_with_placement(
+        acacia_audio_ffi::ffi_types::FfiAudioPlacement {
             entity,
-            dimension,
-            out,
-        )
-    }
+            kind,
+            ..Default::default()
+        },
+        out,
+    )
 }
 
 #[test]
@@ -187,30 +189,33 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
             world.add_component(native_entity, WorldTransform3D::default());
             world.add_component(native_entity, WorldTransform2D::default());
         });
+        use acacia_audio_ffi::device::placement::{
+            PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D,
+        };
         let mut voice = 0;
-        for dimension in [2, 3] {
-            assert_eq!(play_at(dimension, 1.0, Out::from(&mut voice)), StatusCode::Ok);
+        for (at_kind, attached_kind, expected_z) in [
+            (PLACEMENT_AT_2D, PLACEMENT_ATTACHED_2D, 0.0),
+            (PLACEMENT_AT_3D, PLACEMENT_ATTACHED_3D, 3.0),
+        ] {
+            assert_eq!(play_at(at_kind, 1.0, Out::from(&mut voice)), StatusCode::Ok);
             let AudioCommand::PlayOscillator { start, .. } = rx.recv().unwrap() else {
                 panic!("missing start")
             };
+            assert_eq!(start.spatial.unwrap().position, glam::Vec3::new(1.0, 2.0, expected_z));
             assert_eq!(
-                start.spatial.unwrap().position,
-                glam::Vec3::new(1.0, 2.0, if dimension == 3 { 3.0 } else { 0.0 })
+                play_attached(entity, attached_kind, Out::from(&mut voice)),
+                StatusCode::Ok
             );
-            assert_eq!(play_attached(entity, dimension, Out::from(&mut voice)), StatusCode::Ok);
             assert!(
                 matches!(rx.recv().unwrap(), AudioCommand::PlayOscillator { start, .. } if start.spatial.is_some())
             );
         }
-        for (dimension, x) in [(1, 0.0), (2, f32::NAN), (3, f32::INFINITY)] {
-            assert_eq!(
-                play_at(dimension, x, Out::from(&mut voice)),
-                StatusCode::InvalidArgument
-            );
+        for (kind, x) in [(0, 0.0), (PLACEMENT_AT_2D, f32::NAN), (PLACEMENT_AT_3D, f32::INFINITY)] {
+            assert_eq!(play_at(kind, x, Out::from(&mut voice)), StatusCode::InvalidArgument);
         }
         let unplaced = acacia_entity_create();
         assert_eq!(
-            play_attached(unplaced, 3, Out::from(&mut voice)),
+            play_attached(unplaced, PLACEMENT_ATTACHED_3D, Out::from(&mut voice)),
             StatusCode::InvalidArgument
         );
     })

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
@@ -13,7 +13,7 @@ fn event() -> AudioEventDefinition {
     definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::effect_parameter(
         0,
-        DspEffectKind::Gain,
+        AudioEffectKind::Gain,
         0,
         3.0,
         ModulatorSource::Random {
@@ -52,7 +52,7 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(h.events.effect_count(id).unwrap(), 1);
-    assert_eq!(h.events.effect_kind(id, 0).unwrap(), DspEffectKind::Gain);
+    assert_eq!(h.events.effect_kind(id, 0).unwrap(), AudioEffectKind::Gain);
     assert_eq!(h.events.effect_param(id, 0, 0).unwrap().float().unwrap(), -12.0);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -135,7 +135,7 @@ fn event_effect_edits_do_not_restart_modulator_phase() {
 
 #[test]
 fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() {
-    for kind in DspEffectKind::ALL {
+    for kind in AudioEffectKind::ALL {
         let Ok(config) = DspEffectConfig::for_kind(kind) else {
             continue;
         };

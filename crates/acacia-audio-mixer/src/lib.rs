@@ -28,7 +28,7 @@ pub use mixer::graph::meter::BusMeterSnapshot;
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
 pub use schema::{AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr, output};
-pub use state::options::{Placement, PlayOptions};
+pub use state::options::{AudioPlacement, AudioPlayOptions};
 mod output_mode;
 pub use backend::{AudioBackend, AudioBackendInfo};
 pub use event::{

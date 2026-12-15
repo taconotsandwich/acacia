@@ -58,7 +58,7 @@ public sealed class ManagedOfflineAudio
         }
         clip = AudioClipAsset.Buffered(samples);
         voice = Audio.Play(clip.Asset, new AudioPlayOptions {
-            Loop = true, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+            Looping = true, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
         });
         monitor = voice.Value.GetMonitor();
     }
@@ -168,11 +168,12 @@ public sealed class ManagedOfflineAudio
             foreach (bool spatial3D in new[] { false, true }) {
                 float[] Render(AudioAttenuation attenuation) {
                     var options = new AudioPlayOptions {
-                        Loop = true, Spatializer = AudioSpatializer.Panning, Attenuation = attenuation,
+                        Looping = true, Spatializer = AudioSpatializer.Panning, Attenuation = attenuation,
+                        Placement = spatial3D
+                            ? AudioPlacement.At3D(new System.Numerics.Vector3(0f, 0f, 6f))
+                            : AudioPlacement.At2D(new System.Numerics.Vector2(0f, 6f)),
                     };
-                    AudioVoice spatial = spatial3D
-                        ? Audio.PlayAt3D(sample.Asset, new System.Numerics.Vector3(0f, 0f, 6f), options)
-                        : Audio.PlayAt2D(sample.Asset, new System.Numerics.Vector2(0f, 6f), options);
+                    AudioVoice spatial = Audio.Play(sample.Asset, options);
                     try {
                         if (attenuation.Curve is AudioAttenuationPoint[] caller)
                             Array.Fill(caller, new AudioAttenuationPoint(float.NaN, float.NaN));
@@ -217,7 +218,7 @@ public sealed class ManagedOfflineAudio
             Func<AudioPlayOptions, AudioVoice> play, Action editVolume)
         {
             float[] Render() {
-                AudioVoice instance = play(new AudioPlayOptions { Loop = true, Spatializer = AudioSpatializer.Panning });
+                AudioVoice instance = play(new AudioPlayOptions { Looping = true, Spatializer = AudioSpatializer.Panning });
                 try { Audio.Render(256); return Audio.Render(64); }
                 finally { instance.Stop(); Audio.Render(256); }
             }

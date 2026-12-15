@@ -14,7 +14,7 @@ use acacia_audio_spatial::{
 };
 
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 
 fn selection(mask: u8) -> ListenerSelection {
     ListenerSelection {
@@ -78,7 +78,7 @@ fn event_assignment_changes_the_rendered_side_and_zero_mask_keeps_time_moving() 
     data.listeners = Some(selection(0x80));
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events
-        .set_placement(id, Placement::At3D(glam::Vec3::X * 4.0))
+        .set_placement(id, AudioPlacement::At3D(glam::Vec3::X * 4.0))
         .unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 4.0));
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -186,7 +186,7 @@ fn a_child_keeps_its_selection_until_an_explicit_parent_override() {
         })))
         .unwrap();
     h.events
-        .set_placement(root, Placement::At3D(glam::Vec3::X * 4.0))
+        .set_placement(root, AudioPlacement::At3D(glam::Vec3::X * 4.0))
         .unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 4.0));
     h.events.start(root, Quantization::Immediate).unwrap();
@@ -242,9 +242,11 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
     let a = h.events.create(Arc::new(data.clone())).unwrap();
     let b = h.events.create(Arc::new(data)).unwrap();
     h.events
-        .set_placement(a, Placement::At3D(glam::Vec3::X * 99.0))
+        .set_placement(a, AudioPlacement::At3D(glam::Vec3::X * 99.0))
         .unwrap();
-    h.events.set_placement(b, Placement::At3D(glam::Vec3::X * 3.0)).unwrap();
+    h.events
+        .set_placement(b, AudioPlacement::At3D(glam::Vec3::X * 3.0))
+        .unwrap();
     h.events.set_listeners(a, Some(selection(0x80))).unwrap();
     h.events.start(a, Quantization::Immediate).unwrap();
     assert!(h.events.start(b, Quantization::Immediate).is_err());
@@ -262,7 +264,7 @@ fn event_builtins_follow_the_nearest_active_listener_and_removal() {
         .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events
-        .set_placement(id, Placement::At3D(glam::Vec3::X * 99.0))
+        .set_placement(id, AudioPlacement::At3D(glam::Vec3::X * 99.0))
         .unwrap();
     let listener = AudioListener {
         state: ListenerState {

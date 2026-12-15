@@ -4,7 +4,7 @@
 //! where it is instead of pulling noise up.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite, input_samples,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite, input_samples,
     smoothing_coefficient, snapshot,
 };
 
@@ -145,10 +145,10 @@ impl DspEffect for Normalize {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Normalize.name()
+        AudioEffectKind::Normalize.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Normalize
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Normalize
     }
 }
 

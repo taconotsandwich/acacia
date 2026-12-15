@@ -83,29 +83,20 @@ internal sealed class AudioGraphClipScope : IDisposable
 
 public static partial class Audio
 {
-    public static AudioVoice Play(AudioSourceGraph graph, in AudioPlayOptions options = default) => StartGraph(graph, options, 0, default, null);
-    public static AudioVoice PlayAt2D(AudioSourceGraph graph, Vector2 position, in AudioPlayOptions options = default)
-    { RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position)); return StartGraph(graph, options, 2, new Vector3(position, 0), null); }
-    public static AudioVoice PlayAt3D(AudioSourceGraph graph, Vector3 position, in AudioPlayOptions options = default)
-    { RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position)); return StartGraph(graph, options, 3, position, null); }
-    public static AudioVoice PlayAttached2D(AudioSourceGraph graph, EntityRef entity, in AudioPlayOptions options = default) => StartGraph(graph, options, 2, default, entity);
-    public static AudioVoice PlayAttached3D(AudioSourceGraph graph, EntityRef entity, in AudioPlayOptions options = default) => StartGraph(graph, options, 3, default, entity);
-
-    private static unsafe AudioVoice StartGraph(AudioSourceGraph graph, in AudioPlayOptions options, byte dimension, Vector3 position, EntityRef? attached)
+    public static unsafe AudioVoice Play(AudioSourceGraph graph, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(graph);
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Source graph playback does not support clip seek or loop options.", nameof(options));
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;
         ulong handle = graph.Handle;
         uint voice;
-        StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_source_graph_attached(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, entity.Inner, dimension, (IntPtr)(&voice))
-            : dimension != 0
-                ? NativeMethods.acacia_audio_play_source_graph_at(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_source_graph(handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, (IntPtr)(&voice));
+        StatusCode status = NativeMethods.acacia_audio_play_source_graph(
+            handle, (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset,
+            scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic,
+            scope.AttenuationCurve, scope.AttenuationCurveCount, (IntPtr)(&voice));
         GC.KeepAlive(graph);
         AudioInterop.Check(status, "Source graph playback failed");
         return new AudioVoice(voice);

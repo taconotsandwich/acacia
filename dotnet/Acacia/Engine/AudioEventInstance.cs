@@ -427,26 +427,12 @@ public sealed partial class AudioEventInstance : IDisposable
             AudioInterop.Check(NativeMethods.acacia_audio_event_set_parameter_label(Id, (IntPtr)nameData, names.Length, (IntPtr)labelData, labels.Length), "Audio event label change failed");
     }
 
-    public void SetPosition3D(Vector3 position)
+    public unsafe void SetPlacement(AudioPlacement placement)
     {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        AudioGuards.RequirePlacement(placement, nameof(placement));
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_set_position3d(Id, new Vec3 { X = position.X, Y = position.Y, Z = position.Z }), "Audio event position change failed");
-    }
-
-    public void SetPosition2D(Vector2 position)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_set_position2d(Id, new Vec2 { X = position.X, Y = position.Y }), "Audio event position change failed");
-    }
-
-    public void Attach(EntityRef target) => Attach(target, 0);
-
-    internal void Attach(EntityRef target, byte dimension)
-    {
-        ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_attach(Id, target.Inner, dimension), "Audio event attachment failed");
+        FfiAudioPlacement ffi = placement.ToFfi();
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_placement(Id, (IntPtr)(&ffi)), "Audio event placement change failed");
     }
 
     public void SetProgrammerClip(AudioAsset clip)

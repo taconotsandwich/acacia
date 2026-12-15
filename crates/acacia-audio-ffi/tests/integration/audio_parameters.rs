@@ -1,4 +1,4 @@
-use acacia_audio::{AudioMemory, DspEffectConfig, DspEffectKind};
+use acacia_audio::{AudioEffectKind, AudioMemory, DspEffectConfig};
 use std::collections::BTreeMap;
 use std::process::Command;
 
@@ -49,17 +49,17 @@ fn pascal(name: &str) -> String {
 fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
     let managed = managed_enumerations();
     let memory = AudioMemory::default();
-    // AudioEffectType and one parameter enum per built-in kind; a custom
+    // AudioEffectKind and one parameter enum per built-in kind; a custom
     // effect reports its own table.
-    assert_eq!(managed.len(), DspEffectKind::ALL.len());
-    let expected: BTreeMap<_, _> = DspEffectKind::ALL
+    assert_eq!(managed.len(), AudioEffectKind::ALL.len());
+    let expected: BTreeMap<_, _> = AudioEffectKind::ALL
         .iter()
         .map(|kind| (kind.name().to_string(), *kind as usize))
         .collect();
-    assert_eq!(managed["AudioEffectType"], expected);
-    for kind in DspEffectKind::ALL {
-        assert_eq!(DspEffectKind::try_from(kind as u8).unwrap(), kind);
-        if kind == DspEffectKind::Custom {
+    assert_eq!(managed["AudioEffectKind"], expected);
+    for kind in AudioEffectKind::ALL {
+        assert_eq!(AudioEffectKind::try_from(kind as u8).unwrap(), kind);
+        if kind == AudioEffectKind::Custom {
             assert!(kind.params().is_empty());
             assert!(DspEffectConfig::for_kind(kind).is_err());
             continue;
@@ -85,5 +85,5 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
             );
         }
     }
-    assert!(DspEffectKind::try_from(255).is_err());
+    assert!(AudioEffectKind::try_from(255).is_err());
 }

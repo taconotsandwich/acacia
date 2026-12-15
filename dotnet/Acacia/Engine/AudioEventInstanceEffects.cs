@@ -13,14 +13,14 @@ public sealed partial class AudioEventInstance
         }
     }
 
-    public AudioEffectType GetEffectType(int slot)
+    public AudioEffectKind GetEffectKind(int slot)
     {
         ValidateEffectSlot(slot);
         ThrowIfReleased();
-        int kind = NativeMethods.acacia_audio_event_get_effect_type(Id, (uint)slot);
-        if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectType)kind))
+        int kind = NativeMethods.acacia_audio_event_get_effect_kind(Id, (uint)slot);
+        if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectKind)kind))
             throw new InvalidOperationException(NativeErrors.Describe("Event effect type read failed"));
-        return (AudioEffectType)kind;
+        return (AudioEffectKind)kind;
     }
 
     public int GetEffectParameterCount(int slot)

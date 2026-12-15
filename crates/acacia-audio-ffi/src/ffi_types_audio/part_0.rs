@@ -426,7 +426,7 @@ pub struct FfiAudioSource {
     pub min_distance: f32,
     pub max_distance: f32,
     pub falloff_model: u8,
-    pub loop_enabled: u8,
+    pub looping: u8,
     pub is_playing: u8,
     pub cone_enabled: u8,
     pub cone_inner_angle: f32,

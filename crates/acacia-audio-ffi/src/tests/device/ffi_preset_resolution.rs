@@ -1,7 +1,7 @@
 use super::*;
 use crate::ffi_types::FfiAudioEffectParameter;
 use acacia_audio_clock::SendTap;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::preset::EffectDefinition;
@@ -45,7 +45,7 @@ fn typed_preset_resolution_admits_all_copies_before_allocation() {
         },
     }];
     let effects = [FfiAudioEffectPreset {
-        kind: DspEffectKind::Custom as u8,
+        kind: AudioEffectKind::Custom as u8,
         processor: name.as_ptr(),
         processor_length: name.len() as u32,
         parameters: parameters.as_ptr(),
@@ -90,7 +90,7 @@ fn initial_playback_owns_typed_preset_copies_and_their_reservation() {
         },
     }];
     let effects = [FfiAudioEffectPreset {
-        kind: DspEffectKind::Custom as u8,
+        kind: AudioEffectKind::Custom as u8,
         processor: name.as_ptr(),
         processor_length: name.len() as u32,
         parameters: parameters.as_ptr(),
@@ -166,7 +166,7 @@ fn invalid_preset_payloads_reject_without_copying_or_admission() {
     ] {
         let parameters = [FfiAudioEffectParameter { index: 0, value }];
         let effects = [FfiAudioEffectPreset {
-            kind: DspEffectKind::Custom as u8,
+            kind: AudioEffectKind::Custom as u8,
             processor: b"custom".as_ptr(),
             processor_length: 6,
             parameters: parameters.as_ptr(),
@@ -231,7 +231,7 @@ fn preset_array_boundaries_reject_before_reading_and_allow_empty_null_buffers() 
     // SAFETY: a count above the limit is refused before reading.
     assert!(unsafe { resolve(&input, &memory) }.is_err());
     let mut effect = empty_effect();
-    effect.kind = DspEffectKind::Gain as u8;
+    effect.kind = AudioEffectKind::Gain as u8;
     effect.parameters = std::ptr::NonNull::<FfiAudioEffectParameter>::dangling().as_ptr();
     effect.parameter_count = 65;
     let input = raw(std::slice::from_ref(&effect));
@@ -277,14 +277,14 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
     ];
     let effects = [
         FfiAudioEffectPreset {
-            kind: DspEffectKind::Gain as u8,
+            kind: AudioEffectKind::Gain as u8,
             bypass: 1,
             parameters: parameters.as_ptr(),
             parameter_count: 1,
             ..empty_effect()
         },
         FfiAudioEffectPreset {
-            kind: DspEffectKind::Custom as u8,
+            kind: AudioEffectKind::Custom as u8,
             processor: b"typed".as_ptr(),
             processor_length: 5,
             parameters: parameters[1..].as_ptr(),
@@ -325,7 +325,7 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
     };
     // SAFETY: every array outlives the call with its declared count.
     let (preset, storage) = unsafe { resolve(&input, &memory) }.unwrap();
-    assert_eq!(preset.effects[0].effect.kind(), DspEffectKind::Gain);
+    assert_eq!(preset.effects[0].effect.kind(), AudioEffectKind::Gain);
     assert!(preset.effects[0].bypass);
     assert_eq!(preset.effects[0].parameters, [(0, DspValue::Float(-6.0))]);
     assert_eq!(

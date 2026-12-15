@@ -17,7 +17,7 @@ use acacia_audio_mixer::dsp::chain::EffectChain;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
@@ -210,7 +210,7 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: BusId(41),
                 looping: true,
                 ..Default::default()

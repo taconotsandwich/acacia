@@ -1,6 +1,7 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::*;
 use acacia_audio_event_model::Timeline;
+use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_audio_ffi::*;
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
@@ -8,11 +9,11 @@ use acacia_audio_mixer::{
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
 #[path = "event_banks.rs"]
 mod banks;
@@ -281,28 +282,50 @@ fn event_position_and_attachment_validate_before_changing_playback() {
         let definition = asset();
         let id = create(definition);
         release_asset_handle(definition).unwrap();
-        assert_eq!(acacia_audio_event_attach(id, raw, 0), StatusCode::Ok);
-        assert_eq!(acacia_audio_event_attach(id, raw, 2), StatusCode::Ok);
+        let attached_2d = FfiAudioPlacement {
+            entity: raw,
+            kind: acacia_audio_ffi::device::placement::PLACEMENT_ATTACHED_2D,
+            ..Default::default()
+        };
+        let attached_3d = FfiAudioPlacement {
+            entity: raw,
+            kind: acacia_audio_ffi::device::placement::PLACEMENT_ATTACHED_3D,
+            ..Default::default()
+        };
+        let invalid_kind = FfiAudioPlacement {
+            entity: raw,
+            kind: 255,
+            ..Default::default()
+        };
+        assert_eq!(acacia_audio_event_set_placement(id, Some(&attached_2d)), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_event_attach(id, raw, 3),
+            acacia_audio_event_set_placement(id, Some(&attached_3d)),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_event_attach(id, raw, 255),
+            acacia_audio_event_set_placement(id, Some(&invalid_kind)),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_event_set_position2d(id, FfiVec2 { x: 2.0, y: 3.0 }),
+            acacia_audio_event_set_placement(
+                id,
+                Some(&FfiAudioPlacement {
+                    x: 2.0,
+                    y: 3.0,
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_2D,
+                    ..Default::default()
+                })
+            ),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_audio_event_set_position3d(
+            acacia_audio_event_set_placement(
                 id,
-                FfiVec3 {
+                Some(&FfiAudioPlacement {
                     x: f32::NAN,
-                    y: 0.0,
-                    z: 0.0
-                }
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+                    ..Default::default()
+                })
             ),
             StatusCode::InvalidArgument
         );
@@ -322,13 +345,15 @@ fn event_position_and_attachment_validate_before_changing_playback() {
             glam::Vec3::new(2.0, 3.0, 0.0)
         );
         assert_eq!(
-            acacia_audio_event_set_position3d(
+            acacia_audio_event_set_placement(
                 id,
-                FfiVec3 {
+                Some(&FfiAudioPlacement {
                     x: 4.0,
                     y: 5.0,
-                    z: 6.0
-                }
+                    z: 6.0,
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+                    ..Default::default()
+                })
             ),
             StatusCode::Ok
         );
@@ -341,7 +366,17 @@ fn event_position_and_attachment_validate_before_changing_playback() {
     .expect("no world is bound");
     world.despawn(entity);
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_audio_event_attach(id, raw, 0), StatusCode::EntityDead);
+        assert_eq!(
+            acacia_audio_event_set_placement(
+                id,
+                Some(&FfiAudioPlacement {
+                    entity: raw,
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_ATTACHED_2D,
+                    ..Default::default()
+                })
+            ),
+            StatusCode::EntityDead
+        );
     })
     .expect("no world is bound");
 }

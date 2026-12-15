@@ -1,14 +1,18 @@
 use crate::dsp::*;
 
-fn effect(kind: DspEffectKind, rate: u32) -> Box<dyn DspEffect> {
+fn effect(kind: AudioEffectKind, rate: u32) -> Box<dyn DspEffect> {
     match kind {
-        DspEffectKind::Delay => Box::new(Delay::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
-        DspEffectKind::Reverb => Box::new(Reverb::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
-        DspEffectKind::Chorus => Box::new(Chorus::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
-        DspEffectKind::Flanger => Box::new(Flanger::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
-        DspEffectKind::Phaser => Box::new(Phaser::new(rate)),
-        DspEffectKind::Limiter => Box::new(Limiter::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
-        DspEffectKind::Bitcrusher => Box::new(Bitcrusher::new()),
+        AudioEffectKind::Delay => Box::new(Delay::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
+        AudioEffectKind::Reverb => Box::new(Reverb::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
+        AudioEffectKind::Chorus => Box::new(Chorus::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
+        AudioEffectKind::Flanger => {
+            Box::new(Flanger::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap())
+        }
+        AudioEffectKind::Phaser => Box::new(Phaser::new(rate)),
+        AudioEffectKind::Limiter => {
+            Box::new(Limiter::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap())
+        }
+        AudioEffectKind::Bitcrusher => Box::new(Bitcrusher::new()),
         _ => unreachable!(),
     }
 }
@@ -17,13 +21,13 @@ fn effect(kind: DspEffectKind, rate: u32) -> Box<dyn DspEffect> {
 fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocating() {
     for rate in [1000, 44_100, 48_000] {
         for kind in [
-            DspEffectKind::Delay,
-            DspEffectKind::Reverb,
-            DspEffectKind::Chorus,
-            DspEffectKind::Flanger,
-            DspEffectKind::Phaser,
-            DspEffectKind::Limiter,
-            DspEffectKind::Bitcrusher,
+            AudioEffectKind::Delay,
+            AudioEffectKind::Reverb,
+            AudioEffectKind::Chorus,
+            AudioEffectKind::Flanger,
+            AudioEffectKind::Phaser,
+            AudioEffectKind::Limiter,
+            AudioEffectKind::Bitcrusher,
         ] {
             let mut measured = effect(kind, rate);
             let mut reference = effect(kind, rate);

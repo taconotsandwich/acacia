@@ -4,7 +4,7 @@
 use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions};
 
 use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
@@ -279,7 +279,7 @@ fn mix(mixer: &mut MixerEngine, output: &mut [f32], block: usize) {
 fn mixed(strikes: &[(u64, f32)], frames: usize, block: usize) -> Vec<f32> {
     let graph = prepared(&struck_by_inputs(authored(&AUTHORED)), 0.0);
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     for (frame, velocity) in strikes {
         audio
             .set_graph_value(voice, "velocity", GraphValue::Float(*velocity), *frame)

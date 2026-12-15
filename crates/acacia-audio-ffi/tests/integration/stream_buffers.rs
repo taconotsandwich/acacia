@@ -130,7 +130,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
 #[cfg(feature = "wav")]
 #[test]
 fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
-    use acacia_audio::{AudioClip, AudioCodec, AudioCommand, AudioState, PlayOptions, StreamBufferOptions};
+    use acacia_audio::{AudioClip, AudioCodec, AudioCommand, AudioPlayOptions, AudioState, StreamBufferOptions};
     let (mut world, rx) = super::support::voice_world();
     let clip = AudioClip::streaming_encoded(
         "buffers.wav".into(),
@@ -149,7 +149,7 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
             ..Default::default()
         })
         .unwrap();
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let AudioCommand::PlayStream { stream: original, .. } = rx.recv().unwrap() else {
         panic!("missing stream")
     };
@@ -161,7 +161,7 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
             ..Default::default()
         })
         .unwrap();
-    audio.play(&clip, &PlayOptions::default()).unwrap();
+    audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let AudioCommand::PlayStream { stream: next, .. } = rx.recv().unwrap() else {
         panic!("missing stream")
     };

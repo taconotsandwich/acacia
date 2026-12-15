@@ -17,7 +17,7 @@ use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::collections::BTreeSet;
 
 const TONE: &str = "tone";
@@ -223,7 +223,7 @@ fn every_instrument_creates_and_plays() {
         let before = match proof {
             Proof::Ducks(_) => {
                 let tone = h.clips[TONE].get().unwrap();
-                h.audio.play(&tone, &PlayOptions::default()).unwrap();
+                h.audio.play(&tone, &AudioPlayOptions::default()).unwrap();
                 1.0
             }
             Proof::Sounds(_) | Proof::SoundsOnceSupplied(_) => 0.0,

@@ -1,5 +1,5 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
@@ -139,10 +139,10 @@ impl DspEffect for Harmonizer {
         Self::PARAMS
     }
     fn name(&self) -> &str {
-        DspEffectKind::Harmonizer.name()
+        AudioEffectKind::Harmonizer.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Harmonizer
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Harmonizer
     }
     fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.kind(), self.snapshot_state())

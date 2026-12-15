@@ -7,11 +7,11 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig, dsp::DspParamKind, dsp::DspValue};
 use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind, state::options::PlayOptions,
+    event::parameter::ParameterKind, state::options::AudioPlayOptions,
 };
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
 use std::sync::Arc;
@@ -25,7 +25,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let clip = AudioClip::buffered(vec![0.25; 128].into(), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let effect = audio
         .add_custom_effect(voice, |_, _, _| Box::new(crate::test_effect::TypedEffect::new()))
         .unwrap();
@@ -38,7 +38,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let detector = mixer
         .add_effect(
             BusId(0),
-            &DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap(),
+            &DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();
@@ -266,7 +266,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
             |_| Some(clip.clone()),
         )
         .unwrap();
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     let pending = rx.len();
     let snapshot = AudioInspection::capture(&audio, &mixer, None, None);
     assert_eq!(pending, rx.len());

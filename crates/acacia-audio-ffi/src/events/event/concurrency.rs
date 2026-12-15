@@ -24,7 +24,7 @@ fn change(operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_configure_concurrency(
+pub unsafe extern "C" fn acacia_audio_concurrency_configure(
     name: *const u8,
     len: i32,
     settings: In<'_, FfiAudioConcurrencySettings>,
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn acacia_audio_configure_concurrency(
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_get_concurrency(
+pub unsafe extern "C" fn acacia_audio_concurrency_get(
     name: *const u8,
     len: i32,
     out: Out<'_, FfiAudioConcurrencySettings>,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
     };
     value::write_optional(
         out,
-        crate::device::status::read(|audio| audio.concurrency_settings(name).map(IntoFfi::into_ffi)),
+        crate::device::status::read(|audio| audio.get_concurrency(name).map(IntoFfi::into_ffi)),
     )
 }
 
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
 /// `name` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_remove_concurrency(name: *const u8, len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_concurrency_remove(name: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
     // as this export's contract states.
     let name = match value::name("name", unsafe { abi::utf8(name, len) }) {

@@ -11,8 +11,8 @@ use acacia_audio_voice::voice::source::VoiceState;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 #[cfg(all(test, feature = "dimension-3d"))]
@@ -138,10 +138,10 @@ fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
         .audio
         .play(
             &steady(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 priority: 255,
-                placement: Some(Placement::At3D(SOURCE)),
+                placement: Some(AudioPlacement::At3D(SOURCE)),
                 attenuation: Some(ATTENUATION),
                 ..Default::default()
             },
@@ -180,8 +180,8 @@ fn heard_by_two(listeners: ListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) {
         .audio
         .play(
             &impulse(),
-            &PlayOptions {
-                placement: Some(Placement::At3D(SOURCE)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::At3D(SOURCE)),
                 attenuation: Some(ATTENUATION),
                 listeners,
                 ..Default::default()
@@ -261,8 +261,8 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
     let voice = audio
         .play(
             &impulse(),
-            &PlayOptions {
-                placement: Some(Placement::At3D(source)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::At3D(source)),
                 attenuation: Some(ATTENUATION),
                 ..Default::default()
             },

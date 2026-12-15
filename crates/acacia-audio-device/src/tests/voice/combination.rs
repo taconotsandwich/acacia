@@ -5,8 +5,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_voice::voice::modulation::Modulator;
 
 fn point(value: f32) -> [AutomationPoint; 1] {
@@ -149,7 +149,7 @@ fn composed_delay_bounds_keep_the_entire_tail() {
         let delay = |amount, source, combination| {
             Modulator::effect_parameter(
                 0,
-                DspEffectKind::Delay,
+                AudioEffectKind::Delay,
                 acacia_audio_effects::dsp::Delay::TIME_MS,
                 amount,
                 source,

@@ -11,7 +11,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
 fn bursts() -> AudioClip {
@@ -82,7 +82,7 @@ fn command_capture_replays_onset_queue_admission_independently_of_replay_polling
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let shared = attach(&run, 1);
-        run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+        run.audio.play(&bursts(), &AudioPlayOptions::default()).unwrap();
         let mut expected_events = Vec::new();
         for chunk in 0..24 {
             run.render(4000);
@@ -119,7 +119,7 @@ fn command_capture_replays_onset_resets_and_clears_queued_events() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let shared = attach(&run, 2);
-    run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+    run.audio.play(&bursts(), &AudioPlayOptions::default()).unwrap();
     run.render(20000);
     assert_eq!(shared.read().unwrap().onset_count, 1);
     run.audio
@@ -158,7 +158,7 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     attach(&run, 2);
-    run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+    run.audio.play(&bursts(), &AudioPlayOptions::default()).unwrap();
     run.render(48000);
     run.render(48000);
     capture.stop();
@@ -247,7 +247,7 @@ fn command_capture_onset_observation_exhaustion_preserves_live_queue_pressure() 
         })
         .unwrap();
     let shared = attach(&run, 1);
-    run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+    run.audio.play(&bursts(), &AudioPlayOptions::default()).unwrap();
     run.render(48000);
     run.render(48000);
     let snapshot = shared.read().unwrap();
@@ -266,7 +266,7 @@ fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure()
     for warm in [0, 9871, 12017, 31031] {
         let mut run = Run::new();
         let shared = attach(&run, 1);
-        run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+        run.audio.play(&bursts(), &AudioPlayOptions::default()).unwrap();
         run.render(warm);
         let before = shared.read();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -326,7 +326,7 @@ fn command_capture_checkpoint_keeps_onset_resets_and_repeated_capture_ownership(
     run.audio
         .play(
             &bursts(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

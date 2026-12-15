@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioMixer, AudioPlugin, AudioState, PlayOptions, SpeakerLayout};
+use acacia_audio::{AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, SpeakerLayout};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -64,7 +64,7 @@ fn rendered(text: &str) -> f32 {
     state
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 volume: 1.0,
                 ..Default::default()

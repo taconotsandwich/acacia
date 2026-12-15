@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::stream::StreamingVoiceProducer,
     voice::stream::streaming_voice_with_latency,
@@ -35,7 +35,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     playback_rate: 1.5,
                     start_at: start_at.map(Into::into),
                     ..Default::default()
@@ -174,7 +174,7 @@ fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
     assert!(h.rx.is_empty());
     let oscillator = h
         .audio
-        .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     assert!(h.audio.set_tape_speed(oscillator, 0.0, Fade::NONE).is_err());
 }

@@ -5,9 +5,9 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget, EffectHandle};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
 use std::sync::Arc;
 
@@ -69,7 +69,7 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
                     ..Default::default()
                 },
@@ -201,7 +201,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
             0,
             Some(Modulator::effect_parameter(
                 0,
-                DspEffectKind::Gain,
+                AudioEffectKind::Gain,
                 0,
                 2.0,
                 ModulatorSource::Random {
@@ -248,9 +248,12 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
     }
     for bus in [false, true] {
         for (kind, index) in [
-            (DspEffectKind::Limiter, acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS),
             (
-                DspEffectKind::MultibandDynamics,
+                AudioEffectKind::Limiter,
+                acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
+            ),
+            (
+                AudioEffectKind::MultibandDynamics,
                 acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             ),
         ] {

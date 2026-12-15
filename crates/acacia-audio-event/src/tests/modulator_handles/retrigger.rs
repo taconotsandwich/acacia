@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::preset::AudioPreset;
@@ -33,7 +33,7 @@ impl Fixture {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     preset: Some(AudioPreset {
                         modulators: vec![Some(Modulator::volume(source))],

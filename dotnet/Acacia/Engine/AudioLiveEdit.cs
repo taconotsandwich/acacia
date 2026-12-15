@@ -62,13 +62,13 @@ public abstract record AudioLiveEdit
         public AudioLiveTarget Target { get; }
         public JsonElement Config { get; }
         /// <summary>Use the built-in effect's defaults; parameter edits can follow creation.</summary>
-        public EffectAdd(AudioLiveTarget target, AudioEffectType type)
+        public EffectAdd(AudioLiveTarget target, AudioEffectKind kind)
         {
-            EnumGuards.ThrowIfUndefined(type, nameof(type));
-            if (type == AudioEffectType.Custom) throw new ArgumentException("Custom effects require a registered factory.", nameof(type));
+            EnumGuards.ThrowIfUndefined(kind, nameof(kind));
+            if (kind == AudioEffectKind.Custom) throw new ArgumentException("Custom effects require a registered factory.", nameof(kind));
             Target = target;
-            using var document = JsonDocument.Parse("{\"type\":\"" + type + "\"" +
-                (type == AudioEffectType.ConvolutionReverb ? ",\"ir\":\"\"}" : "}"));
+            using var document = JsonDocument.Parse("{\"type\":\"" + kind + "\"" +
+                (kind == AudioEffectKind.ConvolutionReverb ? ",\"ir\":\"\"}" : "}"));
             Config = document.RootElement.Clone();
         }
         /// <summary>Owned JSON matching the runtime DspEffectConfig, including construction-time parameters.</summary>

@@ -4,7 +4,7 @@ use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 use glam::{Quat, Vec3};
 
@@ -59,8 +59,8 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
-                placement: Some(Placement::Attached2D(entity)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::Attached2D(entity)),
                 ..Default::default()
             },
         )
@@ -88,8 +88,8 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
-                placement: Some(Placement::Attached3D(entity)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::Attached3D(entity)),
                 ..Default::default()
             },
         )
@@ -124,7 +124,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
 
     app.world
         .resource_mut::<AudioState>()
-        .set_placement(voice, Placement::At3D(Vec3::ZERO))
+        .set_placement(voice, AudioPlacement::At3D(Vec3::ZERO))
         .unwrap();
     app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
     app.world
@@ -137,7 +137,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
 
     app.world
         .resource_mut::<AudioState>()
-        .set_placement(voice, Placement::Attached3D(entity))
+        .set_placement(voice, AudioPlacement::Attached3D(entity))
         .unwrap();
     app.run_once();
     assert_samples(&mut app, [0.0, 0.2]);
@@ -156,8 +156,8 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
-                placement: Some(Placement::Attached3D(entity)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::Attached3D(entity)),
                 ambisonic: Some(AmbisonicOptions {
                     rotation: left,
                     space: AmbisonicSpace::Listener,
@@ -190,8 +190,8 @@ fn source_rotation_queue_retries_publish_the_latest_observation() {
     let voice = state
         .play(
             &clip,
-            &PlayOptions {
-                placement: Some(Placement::Attached3D(entity)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::Attached3D(entity)),
                 ambisonic: Some(AmbisonicOptions::default()),
                 ..Default::default()
             },

@@ -11,7 +11,7 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
@@ -265,7 +265,7 @@ fn failed_preparation_restores_an_evicted_voice_and_queues_nothing() {
         .audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 ..Default::default()
             },

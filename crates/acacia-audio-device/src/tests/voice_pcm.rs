@@ -5,7 +5,7 @@ use acacia_audio_core::{
 };
 
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -40,7 +40,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         let source = AudioClip::buffered(samples.into(), 48_000, channels as u16, 8, 8.0 / 48_000.0)
             .with_speaker_layout(layout.clone())
             .unwrap();
-        let voice = audio.play(&source, &PlayOptions::default()).unwrap();
+        let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
         let options = AudioRecordingOptions { max_frames: 8 };
         let voice_take = audio.start_voice_recording(voice, options).unwrap();
         let bus_take = control.start_recording(BusId(0), options).unwrap();
@@ -80,7 +80,7 @@ impl Harness {
             receiver,
         }
     }
-    fn play(&mut self, frames: usize, options: PlayOptions) -> VoiceId {
+    fn play(&mut self, frames: usize, options: AudioPlayOptions) -> VoiceId {
         self.audio
             .play(
                 &AudioClip::buffered(
@@ -112,7 +112,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
     let mut h = Harness::new();
     let voice = h.play(
         4,
-        PlayOptions {
+        AudioPlayOptions {
             pan: 1.0,
             ..Default::default()
         },
@@ -155,7 +155,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
     let mut h = Harness::new();
     let voice = h.play(
         16,
-        PlayOptions {
+        AudioPlayOptions {
             pan: 1.0,
             volume: 0.5,
             ..Default::default()
@@ -163,7 +163,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
     );
     h.play(
         16,
-        PlayOptions {
+        AudioPlayOptions {
             pan: -1.0,
             volume: 4.0,
             ..Default::default()
@@ -206,7 +206,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
     let mut h = Harness::new();
     let voice = h.play(
         16,
-        PlayOptions {
+        AudioPlayOptions {
             looping: true,
             ..Default::default()
         },
@@ -238,7 +238,7 @@ fn scheduled_subscriber_starts_on_the_voice_boundary_and_keeps_the_final_partial
     let mut h = Harness::new();
     let voice = h.play(
         2,
-        PlayOptions {
+        AudioPlayOptions {
             start_at: Some((3).into()),
             ..Default::default()
         },
@@ -254,7 +254,7 @@ fn scheduled_subscriber_starts_on_the_voice_boundary_and_keeps_the_final_partial
 #[test]
 fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_readers() {
     let mut h = Harness::new();
-    let voice = h.play(16, PlayOptions::default());
+    let voice = h.play(16, AudioPlayOptions::default());
     assert!(
         h.audio
             .subscribe_pcm(VoiceId(u32::MAX), AudioPcmOptions::default())

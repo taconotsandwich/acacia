@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
@@ -148,7 +148,7 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
     let mut definition = event();
     let mut modulator = Modulator::effect_parameter(
         0,
-        DspEffectKind::Custom,
+        AudioEffectKind::Custom,
         0,
         1.0,
         ModulatorSource::Random {
@@ -162,7 +162,7 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
     let id = h.events.create(Arc::new(definition.clone())).unwrap();
     modulator.target = ModulationTarget::EffectParameter {
         slot: 0,
-        kind: DspEffectKind::Custom,
+        kind: AudioEffectKind::Custom,
         index: 1,
         amount: 1.0,
     };

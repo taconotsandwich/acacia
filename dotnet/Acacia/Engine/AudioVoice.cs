@@ -171,7 +171,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    public unsafe AudioEffect AddEffect(AudioEffectType type)
+    public unsafe AudioEffect AddEffect(AudioEffectKind type)
     {
         if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
@@ -274,41 +274,13 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioVoiceMonitor(handle);
     }
 
-    public void SetPosition3D(Vector3 position)
+    public unsafe void SetPlacement(AudioPlacement placement)
     {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        AudioGuards.RequirePlacement(placement, nameof(placement));
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_position3d(Id.NativeValue,
-            new Vec3 { X = position.X, Y = position.Y, Z = position.Z }), "Audio voice position change failed");
-    }
-
-    public void SetPosition2D(Vector2 position)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_position2d(Id.NativeValue,
-            new Vec2 { X = position.X, Y = position.Y }), "Audio voice position change failed");
-    }
-
-    public void Attach(EntityRef target) => Attach(target, 0);
-
-    private void Attach(EntityRef target, byte dimension)
-    {
-        ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_attach(Id.NativeValue, target.Inner, dimension),
-            "Audio voice attachment failed");
-    }
-
-    public void Attach(AudioSource3D target)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        Attach(target.Entity, 3);
-    }
-
-    public void Attach(AudioSource2D target)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        Attach(target.Entity, 2);
+        FfiAudioPlacement ffi = placement.ToFfi();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_placement(Id.NativeValue, (IntPtr)(&ffi)),
+            "Audio voice placement change failed");
     }
 
     /// <summary>Per-voice linear volume override.</summary>

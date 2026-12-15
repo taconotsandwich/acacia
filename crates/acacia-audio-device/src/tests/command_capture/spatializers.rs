@@ -12,7 +12,7 @@ use acacia_audio_spatial::{
     spatial::renderers::PreparedSpatializers,
 };
 
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn kinds() -> &'static [Spatializer] {
     #[cfg(feature = "hrtf")]
@@ -107,7 +107,7 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
             .audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     spatializer: Some(name.into()),
                     looping: true,
                     ..Default::default()

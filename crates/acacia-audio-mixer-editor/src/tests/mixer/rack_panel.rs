@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, DspEffectKind};
+use acacia_audio::{AudioEffectKind, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 use acacia_loader::AssetLoaderPlugin;
@@ -71,7 +71,7 @@ fn a_live_add_sends_the_kind_typed_to_the_game() {
     let sent = game.sent.borrow();
     assert_eq!(sent.len(), 1);
     assert!(
-        matches!(&sent[0], AudioLiveEdit::EffectAdd { config, .. } if config.kind() == DspEffectKind::Gain),
+        matches!(&sent[0], AudioLiveEdit::EffectAdd { config, .. } if config.kind() == AudioEffectKind::Gain),
         "{:?}",
         sent[0]
     );

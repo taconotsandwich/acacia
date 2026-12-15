@@ -3,12 +3,12 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use crate::AudioState;
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam, dsp::DspValue};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
     voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
@@ -69,7 +69,7 @@ impl Harness {
                     frequency: 1_000.0,
                     ..Default::default()
                 },
-                &PlayOptions {
+                &AudioPlayOptions {
                     priority,
                     ..Default::default()
                 },
@@ -110,7 +110,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
         .audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 1,
                 looping: true,
                 loop_region: Some(2..6),
@@ -171,8 +171,8 @@ impl DspEffect for CountBlocks {
     fn name(&self) -> &'static str {
         "CountBlocks"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }
 
@@ -209,7 +209,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     priority,
                     ..Default::default()
                 },
@@ -247,7 +247,7 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
         .audio
         .play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 start_at: Some(12.into()),
                 ..Default::default()
@@ -334,7 +334,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
         for looping in [false, true] {
             let pcm: Arc<[f32]> = (0..4096).map(|frame| (frame as f32 * 0.17).sin()).collect();
             let clip = AudioClip::buffered(pcm, rate, 1, 4096, 4096.0 / f64::from(rate));
-            let options = PlayOptions {
+            let options = AudioPlayOptions {
                 priority: 1,
                 playback_rate,
                 looping,

@@ -10,7 +10,7 @@ use acacia_loader::AssetLoaderPlugin;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {
@@ -114,7 +114,7 @@ fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core
         .resource_mut::<AudioState>()
         .play(
             &dc(level),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 volume,
                 looping: true,

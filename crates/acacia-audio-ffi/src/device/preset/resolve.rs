@@ -5,7 +5,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig, dsp::DspValue};
 use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
@@ -62,13 +62,13 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
     if effect.bypass > 1 {
         return Err(invalid("bypass must be 0 or 1"));
     }
-    let kind = DspEffectKind::try_from(effect.kind)?;
-    if effect.has_sidechain > 1 || (effect.has_sidechain != 0 && kind != DspEffectKind::MultibandDynamics) {
+    let kind = AudioEffectKind::try_from(effect.kind)?;
+    if effect.has_sidechain > 1 || (effect.has_sidechain != 0 && kind != AudioEffectKind::MultibandDynamics) {
         return Err(invalid("invalid preset external detector"));
     }
     // SAFETY: the caller's contract covers the processor name.
     let name = unsafe { text(effect.processor, effect.processor_length, 256)? };
-    if kind == DspEffectKind::Custom {
+    if kind == AudioEffectKind::Custom {
         acacia_audio_effects::validate_processor_name(name)?;
     } else {
         if !name.is_empty() {
@@ -78,7 +78,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
     }
     // SAFETY: the caller's contract covers the impulse key.
     let impulse = unsafe { text(effect.impulse, effect.impulse_length, 4096)? };
-    if !impulse.is_empty() && kind != DspEffectKind::ConvolutionReverb {
+    if !impulse.is_empty() && kind != AudioEffectKind::ConvolutionReverb {
         return Err(invalid("only convolution effects accept an impulse key"));
     }
     // SAFETY: the caller's contract covers the parameter records.
@@ -91,7 +91,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         }
         // SAFETY: the caller's contract covers each data payload.
         let value = unsafe { parameter(&value.value)? };
-        if kind != DspEffectKind::Custom {
+        if kind != AudioEffectKind::Custom {
             kind.params()
                 .get(index)
                 .ok_or_else(|| invalid("unknown preset parameter"))?
@@ -191,8 +191,8 @@ impl<'a> PresetInput<'a> {
 ///
 /// The contract of [`validate_effect`].
 unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, AudioError> {
-    let kind = DspEffectKind::try_from(effect.kind)?;
-    let definition = if kind == DspEffectKind::Custom {
+    let kind = AudioEffectKind::try_from(effect.kind)?;
+    let definition = if kind == AudioEffectKind::Custom {
         EffectDefinition::Registered {
             // SAFETY: the caller's contract covers the processor name.
             processor: unsafe { text(effect.processor, effect.processor_length, 256)? }.into(),

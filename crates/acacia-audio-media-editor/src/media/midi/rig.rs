@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioState, MidiBankOptions,
-    MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo,
-    MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus, PlayOptions, VoiceId, VoiceState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioPlayOptions, AudioState,
+    MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput, MidiInputOptions,
+    MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus, VoiceId, VoiceState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -149,9 +149,9 @@ impl Audition {
                 &bank,
                 timeline.as_ref(),
                 document.sampler,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus,
-                    ..PlayOptions::default()
+                    ..AudioPlayOptions::default()
                 },
             )
             .map_err(described)?;

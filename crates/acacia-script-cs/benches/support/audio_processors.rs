@@ -1,4 +1,6 @@
-use acacia_audio_ffi::test_support::acacia_audio::{self, AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions};
+use acacia_audio_ffi::test_support::acacia_audio::{
+    self, AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioState,
+};
 use acacia_audio_ffi::test_support::acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_ecs::World;
 use acacia_script_cs::ffi::world_ptr::enter_world;
@@ -83,7 +85,7 @@ pub(crate) fn dsp(
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -187,10 +189,10 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
         8,
         8.0 / f64::from(config.sample_rate),
     );
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
         spatializer: Some("managed-live-gain".into()),
-        placement: Some(acacia_audio::Placement::At3D([0.0, 0.0, 1.0].into())),
+        placement: Some(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into())),
         ..Default::default()
     };
     let play = |world: &mut World| world.resource_mut::<AudioState>().play(&clip, &options);

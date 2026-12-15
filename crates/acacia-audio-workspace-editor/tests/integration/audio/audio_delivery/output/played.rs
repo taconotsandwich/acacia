@@ -8,8 +8,8 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_audio::{
-    AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlugin, AudioState, HapticMotors,
-    HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
+    AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlacement, AudioPlayOptions, AudioPlugin,
+    AudioState, HapticMotors, HrtfSpatializer, SpeakerLayout, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::glam::Vec3;
@@ -48,7 +48,7 @@ fn play_on(app: &mut App, bus: &str, level: f32) -> VoiceId {
         .resource_mut::<AudioState>()
         .play(
             &dc(level),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()
@@ -149,12 +149,12 @@ fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> VoiceId {
         .resource_mut::<AudioState>()
         .play(
             &dc(level),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 priority,
                 spatializer: spatializer.map(str::to_owned),
-                placement: Some(Placement::At3D(Vec3::new(x, y, z))),
+                placement: Some(AudioPlacement::At3D(Vec3::new(x, y, z))),
                 ..Default::default()
             },
         )
@@ -301,7 +301,7 @@ fn played_share(project: &Path) -> f32 {
     );
     app.world
         .resource_mut::<AudioState>()
-        .play_soundfield(&clip, FIELD, &PlayOptions::default())
+        .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
     let mut block = Vec::new();
     for _ in 0..8 {

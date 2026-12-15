@@ -3,8 +3,8 @@
 //! the PCM of a real mixer.
 
 use acacia_audio::{
-    AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection, DspEffectConfig,
-    DspEffectKind, DspParam, DspParamKind, DspValue,
+    AudioEffectKind, AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
+    DspEffectConfig, DspParam, DspParamKind, DspValue,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
@@ -57,7 +57,7 @@ fn inside(param: &DspParam) -> f64 {
 }
 
 /// The config `kind` makes of `name = value`, written where its place says.
-fn config_with(kind: DspEffectKind, name: &str, value: f64) -> Option<toml::Table> {
+fn config_with(kind: AudioEffectKind, name: &str, value: f64) -> Option<toml::Table> {
     let mut effect = toml::Table::new();
     effect.insert("type".to_string(), kind.name().into());
     match param_place(kind, name) {
@@ -80,7 +80,7 @@ fn config_with(kind: DspEffectKind, name: &str, value: f64) -> Option<toml::Tabl
 }
 
 /// The value at `name`'s place in an effect's table.
-fn read_back(kind: DspEffectKind, name: &str, effect: &toml::Table) -> Option<toml::Value> {
+fn read_back(kind: AudioEffectKind, name: &str, effect: &toml::Table) -> Option<toml::Value> {
     match param_place(kind, name) {
         ParamPlace::Key(key) => effect.get(&key).cloned(),
         ParamPlace::Band(band, key) => effect.get("bands")?.get(band)?.get(&key).cloned(),
@@ -93,7 +93,7 @@ fn read_back(kind: DspEffectKind, name: &str, effect: &toml::Table) -> Option<to
 fn every_descriptor_a_rack_writes_reaches_the_runtime_config() {
     let mut written = 0;
     for kind in effect_kinds() {
-        if kind == DspEffectKind::ConvolutionReverb {
+        if kind == AudioEffectKind::ConvolutionReverb {
             continue;
         }
         for param in kind.params() {
@@ -125,16 +125,16 @@ fn every_descriptor_a_rack_writes_reaches_the_runtime_config() {
 fn the_page_offers_the_new_bands_and_the_harmonizer() {
     assert!(!kinds_text().contains("Custom"));
     assert!(kinds_text().contains("Harmonizer"));
-    let eq = descriptors_text(DspEffectKind::Eq);
+    let eq = descriptors_text(AudioEffectKind::Eq);
     assert!(eq.contains("sub_gain_db: -24 to 24"), "{eq}");
     assert!(eq.contains("air_frequency"), "{eq}");
-    let multiband = descriptors_text(DspEffectKind::MultibandDynamics);
+    let multiband = descriptors_text(AudioEffectKind::MultibandDynamics);
     assert!(multiband.contains("top_crossover_hz"), "{multiband}");
     assert!(
         multiband.contains("top_mix: 0 to 1, default 0 (live only)"),
         "{multiband}"
     );
-    let harmonizer = descriptors_text(DspEffectKind::Harmonizer);
+    let harmonizer = descriptors_text(AudioEffectKind::Harmonizer);
     assert!(harmonizer.contains("voice_"), "{harmonizer}");
 }
 

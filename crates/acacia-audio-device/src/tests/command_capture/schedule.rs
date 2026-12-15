@@ -6,7 +6,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
@@ -63,7 +63,7 @@ fn play_at(run: &mut Run, at: ScheduledTime, volume: f32) -> VoiceId {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(at),
                 looping: true,
                 volume,

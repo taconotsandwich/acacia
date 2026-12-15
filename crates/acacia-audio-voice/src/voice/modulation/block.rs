@@ -5,7 +5,7 @@ use crate::voice::effect_modulation::{Modulators, Target, target};
 use crate::voice::sidechain::SidechainInputs;
 
 use crate::voice::modulation::MAX_MODULATORS;
-use acacia_audio_effects::DspEffectKind;
+use acacia_audio_effects::AudioEffectKind;
 /// Prepared sample-rate control signals, shared by voice inserts and bus chains.
 #[derive(Debug, Default)]
 pub struct ModulationBlock {
@@ -65,7 +65,7 @@ impl ModulationBlock {
         self.apply_matching(frame, base, |candidate| (candidate == target).then_some(1.0))
     }
 
-    pub fn apply_effect(&self, slot: usize, kind: DspEffectKind, index: usize, frame: usize, base: f32) -> f64 {
+    pub fn apply_effect(&self, slot: usize, kind: AudioEffectKind, index: usize, frame: usize, base: f32) -> f64 {
         let expected = Target { slot, kind, index };
         self.apply_matching(frame, base, |candidate| {
             target(candidate)

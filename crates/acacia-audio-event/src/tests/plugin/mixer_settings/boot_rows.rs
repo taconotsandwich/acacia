@@ -4,7 +4,7 @@
 use super::*;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 const FRAMES: usize = 64 * BLOCK;
 
@@ -36,7 +36,7 @@ fn a_build_after_the_file_loaded_runs_its_rows_on_the_mix_it_brings_up() {
         FRAMES as f64 / 48_000.0,
     );
     let state = mix.app.world.resource_mut::<AudioState>();
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         bus,
         looping: true,
         ..Default::default()

@@ -238,7 +238,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                     occlusion: 0.5,
                     obstruction: 0.25,
                 },
-                loop_enabled: true,
+                looping: true,
                 play_on_start: true,
             },
         },
@@ -290,7 +290,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         component.attenuation_model,
         acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic
     ));
-    assert!(component.loop_enabled);
+    assert!(component.looping);
     assert!(component.play_on_start);
 
     let listener = loaded_app

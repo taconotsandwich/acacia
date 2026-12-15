@@ -11,7 +11,7 @@ use acacia_audio_core::{AudioError, AudioEventId, VoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_event_model::AudioEventDefinition;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor, register_audio_surface_descriptor,
     register_multi_position_emitter_descriptor,
@@ -672,14 +672,14 @@ impl RoomTone {
     }
 }
 
-fn tone_placement(position: Vec3, dimension: GeometryDimension) -> Option<Placement> {
+fn tone_placement(position: Vec3, dimension: GeometryDimension) -> Option<AudioPlacement> {
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let _ = position;
     match dimension {
         #[cfg(feature = "dimension-3d")]
-        GeometryDimension::ThreeD => Some(Placement::At3D(position)),
+        GeometryDimension::ThreeD => Some(AudioPlacement::At3D(position)),
         #[cfg(feature = "dimension-2d")]
-        GeometryDimension::TwoD => Some(Placement::At2D(position.truncate())),
+        GeometryDimension::TwoD => Some(AudioPlacement::At2D(position.truncate())),
         #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
         _ => None,
     }

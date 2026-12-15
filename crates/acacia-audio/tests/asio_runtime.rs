@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin, AudioRenderState,
-    AudioState, PlayOptions, switch_audio_output_device,
+    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlayOptions, AudioPlugin,
+    AudioRenderState, AudioState, switch_audio_output_device,
 };
 
 #[path = "support/asio_fixture.rs"]
@@ -57,7 +57,7 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Acacia.Engine;
 
-foreach (var type in typeof(AudioEffectType).Assembly.GetTypes()
+foreach (var type in typeof(AudioEffectKind).Assembly.GetTypes()
     .Where(type => type.IsEnum)
     .OrderBy(type => type.Name, StringComparer.Ordinal))
 {

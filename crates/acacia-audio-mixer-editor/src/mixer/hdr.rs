@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, Fade, HdrConfig,
-    HdrReleaseMode, PlayOptions, SpeakerLayout,
+    AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState,
+    Fade, HdrConfig, HdrReleaseMode, SpeakerLayout,
 };
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -173,7 +173,7 @@ impl ViewMix {
             frames as u64,
             frames as f64 / f64::from(RATE),
         );
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             bus,
             looping: true,
             ..Default::default()

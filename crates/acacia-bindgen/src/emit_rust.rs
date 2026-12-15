@@ -183,20 +183,10 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     if function.name.starts_with("acacia_terrain3d_editor_") {
         return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
     }
-    if function.name.starts_with("acacia_audio_source2d")
-        || function.name.starts_with("acacia_audio_listener2d")
-        || function.name == "acacia_audio_play_at_2d"
-        || function.name == "acacia_audio_event_set_position2d"
-        || function.name == "acacia_audio_voice_set_position2d"
-    {
+    if function.name.starts_with("acacia_audio_source2d") || function.name.starts_with("acacia_audio_listener2d") {
         return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
-    if function.name.starts_with("acacia_audio_source3d")
-        || function.name.starts_with("acacia_audio_listener3d")
-        || function.name == "acacia_audio_play_at"
-        || function.name == "acacia_audio_event_set_position3d"
-        || function.name == "acacia_audio_voice_set_position3d"
-    {
+    if function.name.starts_with("acacia_audio_source3d") || function.name.starts_with("acacia_audio_listener3d") {
         return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
     // Blend-shape entry points on SkinnedMeshRenderer, including the typed

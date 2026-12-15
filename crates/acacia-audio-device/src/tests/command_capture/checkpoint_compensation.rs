@@ -13,7 +13,7 @@ use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
@@ -55,7 +55,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             .audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(41),
                     looping: true,
                     preset: Some(AudioPreset {
@@ -77,7 +77,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         run.audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(9),
                     looping: true,
                     ..Default::default()
@@ -159,7 +159,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         run.audio
             .play(
                 &clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus: BusId(41),
                     looping: true,
                     ..Default::default()

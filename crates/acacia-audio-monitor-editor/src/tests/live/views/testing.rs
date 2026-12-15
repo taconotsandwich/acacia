@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioInspection,
-    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, Fade,
-    PlayOptions, VoiceId,
+    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
+    AudioState, Fade, VoiceId,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
@@ -155,7 +155,7 @@ impl Game {
     fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             looping: true,
             ..Default::default()
         };

@@ -4,7 +4,7 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
@@ -17,7 +17,7 @@ use std::{sync::Arc, time::Duration};
 #[cfg(test)]
 pub(crate) struct Scale {
     pub(crate) gain: f32,
-    pub(crate) kind: DspEffectKind,
+    pub(crate) kind: AudioEffectKind,
 }
 
 #[cfg(test)]
@@ -27,7 +27,7 @@ impl Scale {
     pub(crate) fn boxed() -> Box<dyn DspEffect> {
         Box::new(Self {
             gain: 1.0,
-            kind: DspEffectKind::Custom,
+            kind: AudioEffectKind::Custom,
         })
     }
 }
@@ -68,7 +68,7 @@ impl DspEffect for Scale {
     fn name(&self) -> &'static str {
         "Scale"
     }
-    fn kind(&self) -> DspEffectKind {
+    fn kind(&self) -> AudioEffectKind {
         self.kind
     }
 }
@@ -109,8 +109,8 @@ impl DspEffect for Sleep {
     fn name(&self) -> &'static str {
         "Sleep"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }
 

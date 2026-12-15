@@ -7,7 +7,7 @@ use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, BusId, VcaId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::{DspEffect, DspEffectKind};
+use acacia_audio_effects::dsp::{AudioEffectKind, DspEffect};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;

@@ -16,7 +16,7 @@ public sealed class AudioPresetTests
         parameters[0] = new(0, 99f);
         var value = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
         var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
-        Assert.Equal((byte)AudioEffectType.Custom, effect.Kind);
+        Assert.Equal((byte)AudioEffectKind.Custom, effect.Kind);
         Assert.Equal(1, effect.Bypass);
         byte[] name = new byte[effect.ProcessorLength];
         Marshal.Copy(effect.Processor, name, 0, name.Length);
@@ -52,7 +52,7 @@ public sealed class AudioPresetTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset {
             Effects = [new AudioEffectPreset("custom") { Parameters = [new(0, new AudioEffectValue.Data(new byte[65_537]))] }] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset {
-            Effects = [new AudioEffectPreset(AudioEffectType.Gain) { Parameters = [new(0, true)] }] }));
+            Effects = [new AudioEffectPreset(AudioEffectKind.Gain) { Parameters = [new(0, true)] }] }));
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class AudioPresetTests
     public void MultibandPresetMarshalsTheHighBandControls()
     {
         using var scope = new AudioPresetScope(new AudioPreset {
-            Effects = new[] { new AudioEffectPreset(AudioEffectType.MultibandDynamics) {
+            Effects = new[] { new AudioEffectPreset(AudioEffectKind.MultibandDynamics) {
                 Sidechain = AudioBusId.Master,
                 Parameters = new[] {
                     new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighUpperRatio, 4f),
@@ -122,13 +122,13 @@ public sealed class AudioPresetTests
     public void PresetsDistinguishInternalDetectorsAndRejectUnsupportedExternalDetectors()
     {
         using var scope = new AudioPresetScope(new AudioPreset {
-            Effects = [new AudioEffectPreset(AudioEffectType.MultibandDynamics)],
+            Effects = [new AudioEffectPreset(AudioEffectKind.MultibandDynamics)],
         });
         var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
         var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(preset.Effects);
         Assert.Equal(0, effect.HasSidechain);
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset {
-            Effects = [new AudioEffectPreset(AudioEffectType.Gain) { Sidechain = AudioBusId.Master }],
+            Effects = [new AudioEffectPreset(AudioEffectKind.Gain) { Sidechain = AudioBusId.Master }],
         }));
     }
 
@@ -137,7 +137,7 @@ public sealed class AudioPresetTests
     {
         var preset = new AudioPreset
         {
-            Effects = new[] { new AudioEffectPreset(AudioEffectType.ConvolutionReverb)
+            Effects = new[] { new AudioEffectPreset(AudioEffectKind.ConvolutionReverb)
             {
                 Parameters = new[] { new AudioEffectParameter(0, 0.25f) },
                 Bypass = true,
@@ -155,7 +155,7 @@ public sealed class AudioPresetTests
         Assert.Equal(preset.Modulators[0], AudioModulator.FromNative(modulator));
         Assert.Equal(40, Marshal.SizeOf<FfiAudioPreset>());
         FfiAudioEffectPreset effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
-        Assert.Equal((byte)AudioEffectType.ConvolutionReverb, effect.Kind);
+        Assert.Equal((byte)AudioEffectKind.ConvolutionReverb, effect.Kind);
         Assert.Equal(1, effect.Bypass);
         Assert.Equal(1u, effect.ParameterCount);
         FfiAudioEffectParameter parameter = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
@@ -175,11 +175,11 @@ public sealed class AudioPresetTests
     [Fact]
     public void PresetsRejectInvalidEffectsCountsAndParameters()
     {
-        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectKind.Custom) } }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = new AudioEffectPreset[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Sends = new AudioVoiceSend[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Modulators = new AudioModulator[9] }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectKind.Gain) { Parameters = new[] { new AudioEffectParameter(-1, 0) } } } }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset { Sends = new[] { new AudioVoiceSend(AudioBusId.Master, float.NaN) } }));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).ApplyPreset(new AudioPreset()));
     }

@@ -232,7 +232,7 @@ fn a_voice_played_on_the_real_game_keeps_nothing() {
     let mut audio = Audio::new();
     let game = service(TOKEN);
     let clip = acacia_audio::AudioClip::buffered(vec![0.25; 4_800].into(), 48_000, 1, 4_800, 0.1);
-    let options = acacia_audio::PlayOptions {
+    let options = acacia_audio::AudioPlayOptions {
         looping: true,
         ..Default::default()
     };

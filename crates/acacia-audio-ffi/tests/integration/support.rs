@@ -150,7 +150,7 @@ pub fn blank_source_data() -> FfiAudioSource {
         min_distance: 0.0,
         max_distance: 0.0,
         falloff_model: 0,
-        loop_enabled: 0,
+        looping: 0,
         is_playing: 0,
         cone_enabled: 0,
         cone_inner_angle: 360.0,

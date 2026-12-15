@@ -5,7 +5,7 @@ use super::*;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use glam::Vec3;
 
 const FIELD: AmbisonicOrder = AmbisonicOrder(3);
@@ -58,7 +58,7 @@ fn played_share(mix: &mut Mix) -> f32 {
     mix.app
         .world
         .resource_mut::<AudioState>()
-        .play_soundfield(&clip, FIELD, &PlayOptions::default())
+        .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
     let audio = mix.app.world.resource::<AudioState>();
     let mut block = Vec::new();

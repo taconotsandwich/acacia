@@ -10,9 +10,9 @@ use crate::events::modulator_control::acacia_audio_voice_set_modulator;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::Limiter;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -107,7 +107,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();
     enter_world(&mut world, |_| {
@@ -185,7 +185,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
                 target: 3,
                 combination: 1,
                 target_slot: 7,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_parameter: 0,
                 amount: -12.0,
                 rate_hz: 2.0,
@@ -285,21 +285,21 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_parameter: 1,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_slot: 8,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Limiter as u8,
+                target_effect: AudioEffectKind::Limiter as u8,
                 target_parameter: Limiter::LOOKAHEAD_MS as u16,
                 ..modulator(3)
             },
@@ -367,7 +367,7 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();
     let input = FfiAudioModulator {

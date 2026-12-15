@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioMixer, AudioPlugin, AudioState, BusId, PlayOptions,
+    AudioClip, AudioClock, AudioMixer, AudioPlugin, AudioState, BusId, AudioPlayOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -40,7 +40,7 @@ pub fn boot() -> Result<(), JsValue> {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },

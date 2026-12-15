@@ -5,7 +5,7 @@
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspEffectConfig, dsp::DspParam};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -57,8 +57,8 @@ impl DspEffect for NamedScale {
     fn name(&self) -> &str {
         &self.name
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }
 
@@ -114,7 +114,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
         .unwrap();
     assert_eq!(slot, h.mixer.effect_handle(MASTER, 0).unwrap());
     assert_eq!(built_for, Some((512, 1, 1_000)));
-    assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
+    assert_eq!(h.mixer.effect_kind(slot), Some(AudioEffectKind::Custom));
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();
     assert_eq!(&control.parameters[..], Scale::PARAMS);
@@ -196,7 +196,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
     let mislabelled = h.mixer.add_custom_effect(MASTER, |_, _, _| {
         Box::new(Scale {
             gain: 1.0,
-            kind: DspEffectKind::Gain,
+            kind: AudioEffectKind::Gain,
         })
     });
     assert!(matches!(

@@ -2,9 +2,9 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioEffectParameter(int Index, AudioEffectValue Value);
 
-public readonly record struct AudioEffectPreset(AudioEffectType Type)
+public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
 {
-    public AudioEffectPreset(string processor) : this(AudioEffectType.Custom)
+    public AudioEffectPreset(string processor) : this(AudioEffectKind.Custom)
     {
         Processor = processor;
     }
@@ -17,8 +17,8 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
 
     internal void Validate()
     {
-        EnumGuards.ThrowIfUndefined(Type, nameof(Type));
-        if (Type == AudioEffectType.Custom)
+        EnumGuards.ThrowIfUndefined(Kind, nameof(Kind));
+        if (Kind == AudioEffectKind.Custom)
         {
             if (string.IsNullOrWhiteSpace(Processor) || Processor.Contains('\0') || System.Text.Encoding.UTF8.GetByteCount(Processor) > 256)
                 throw new ArgumentException("Custom presets require a processor name of 1..256 UTF-8 bytes without NUL.", nameof(Processor));
@@ -26,9 +26,9 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
         else if (!string.IsNullOrEmpty(Processor))
             throw new ArgumentException("Only custom presets accept a processor name.", nameof(Processor));
         if (ImpulseResponse is { Length: > 0 } impulse &&
-            (Type != AudioEffectType.ConvolutionReverb || System.Text.Encoding.UTF8.GetByteCount(impulse) > 4096))
+            (Kind != AudioEffectKind.ConvolutionReverb || System.Text.Encoding.UTF8.GetByteCount(impulse) > 4096))
             throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(ImpulseResponse));
-        if (Sidechain.HasValue && Type != AudioEffectType.MultibandDynamics)
+        if (Sidechain.HasValue && Kind != AudioEffectKind.MultibandDynamics)
             throw new ArgumentException("External detectors require multiband dynamics.", nameof(Sidechain));
         if (Parameters is null)
             return;
@@ -52,7 +52,7 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
                 default:
                     throw new ArgumentException("Unknown audio effect value type.", nameof(Parameters));
             }
-            if (Type != AudioEffectType.Custom && parameter.Value is not AudioEffectValue.Float)
+            if (Kind != AudioEffectKind.Custom && parameter.Value is not AudioEffectValue.Float)
                 throw new ArgumentException("Built-in effects require float parameters.", nameof(Parameters));
         }
     }

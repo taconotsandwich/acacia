@@ -11,7 +11,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_audio_pcm::recording::AudioRecording;
@@ -32,7 +32,7 @@ fn start(run: &mut Run, frames: u32) -> AudioRecording {
         .audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

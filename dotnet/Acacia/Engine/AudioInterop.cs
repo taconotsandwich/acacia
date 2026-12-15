@@ -289,6 +289,10 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
     internal AudioVoice Play(in AudioPlayOptions options)
     {
         AudioGuards.RequirePlayOptions(options, nameof(options));
+        if (options.Placement.HasValue)
+            throw new ArgumentException(
+                "Audio source owns voice placement; omit Placement from play options.",
+                nameof(options));
         unsafe
         {
             using var scope = new AudioPlayScope(options);
@@ -413,13 +417,13 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
         }
     }
 
-    internal bool Loop
+    internal bool Looping
     {
-        get => ReadData().LoopEnabled != 0;
+        get => ReadData().Looping != 0;
         set
         {
             FfiAudioSource data = ReadData();
-            data.LoopEnabled = value ? (byte)1 : (byte)0;
+            data.Looping = value ? (byte)1 : (byte)0;
             WriteData(in data);
         }
     }

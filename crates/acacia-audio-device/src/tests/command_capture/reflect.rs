@@ -4,8 +4,8 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::ReflectCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::render::reflections::ReflectionStorageInternal;
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{
     mixer::state::render::reflections::ReflectionLimits, mixer::state::render::reflections::ReflectionStorage,
 };
@@ -119,9 +119,9 @@ impl Scene {
             .audio
             .play(
                 clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping,
-                    placement: Some(Placement::At3D(position)),
+                    placement: Some(AudioPlacement::At3D(position)),
                     attenuation: Some(ATTENUATION),
                     ..Default::default()
                 },

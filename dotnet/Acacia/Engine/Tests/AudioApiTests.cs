@@ -12,13 +12,13 @@ public class AudioApiTests
     {
         var voice = default(AudioVoice);
         Assert.Throws<InvalidOperationException>(() => voice.KeyOff());
-        Assert.Throws<InvalidOperationException>(() => voice.SetPosition3D(Vector3.Zero));
-        Assert.Throws<InvalidOperationException>(() => voice.SetPosition2D(Vector2.Zero));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetPosition3D(new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetPosition2D(new Vector2(0f, float.PositiveInfinity)));
-        Assert.Throws<ArgumentNullException>(() => voice.Attach((AudioSource3D)null!));
-        Assert.Throws<ArgumentNullException>(() => voice.Attach((AudioSource2D)null!));
-        Assert.Throws<InvalidOperationException>(() => voice.Attach(default(EntityRef)));
+        Assert.Throws<InvalidOperationException>(() => voice.SetPlacement(AudioPlacement.At3D(Vector3.Zero)));
+        Assert.Throws<InvalidOperationException>(() => voice.SetPlacement(AudioPlacement.At2D(Vector2.Zero)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At3D(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At2D(new Vector2(0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentException>(() => voice.SetPlacement(default));
+        Assert.Throws<InvalidOperationException>(() => voice.SetPlacement(AudioPlacement.Attached3D(default)));
+        Assert.Throws<InvalidOperationException>(() => voice.SetPlacement(AudioPlacement.Attached2D(default)));
     }
 
     [Fact]
@@ -56,16 +56,16 @@ public class AudioApiTests
         {
             Bus = AudioBusId.Sfx,
             Volume = 0.5f,
-            Loop = false,
+            Looping = false,
         });
 
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Bus));
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Volume));
-        Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Loop));
+        Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Looping));
         Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.PlaybackRate));
         Assert.Equal(AudioBusId.Sfx.Value, ffi.BusId);
         Assert.Equal(0.5f, ffi.Volume);
-        Assert.Equal(0, ffi.LoopEnabled);
+        Assert.Equal(0, ffi.Looping);
     }
 
     [Fact]
@@ -259,24 +259,44 @@ public class AudioApiTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayAt3D(sound, new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayAt2D(sound, new Vector2(float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Play(sound, new AudioPlayOptions { Placement = default(AudioPlacement) }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Spawn3D(sound, new AudioSpawnOptions
             {
                 Playback = new AudioPlayOptions { PlaybackRate = 0f },
             }));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.SpawnAt3D(sound, new Vector3(0f, float.NaN, 0f)));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Spawn3D(sound, new AudioSpawnOptions
+            {
+                Placement = AudioPlacement.At2D(Vector2.Zero),
+            }));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Spawn3D(sound, new AudioSpawnOptions
+            {
+                Playback = new AudioPlayOptions { Placement = AudioPlacement.At3D(Vector3.Zero) },
+            }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Spawn2D(sound, new AudioSpawnOptions
             {
                 Playback = new AudioPlayOptions { Pan = 2f },
             }));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.SpawnAt2D(sound, new Vector2(0f, float.NaN)));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Spawn2D(sound, new AudioSpawnOptions
+            {
+                Placement = AudioPlacement.At3D(Vector3.Zero),
+            }));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Spawn2D(sound, new AudioSpawnOptions
+            {
+                Playback = new AudioPlayOptions { Placement = AudioPlacement.At2D(Vector2.Zero) },
+            }));
+        var source3D = new AudioSource3D(default);
+        Assert.Throws<ArgumentException>(() =>
+            source3D.Play(new AudioPlayOptions { Placement = AudioPlacement.At3D(Vector3.Zero) }));
+        var source2D = new AudioSource2D(default);
+        Assert.Throws<ArgumentException>(() =>
+            source2D.Play(new AudioPlayOptions { Placement = AudioPlacement.At2D(Vector2.Zero) }));
     }
 
     [Fact]
@@ -296,7 +316,9 @@ public class AudioApiTests
     [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
-        Assert.Equal(112, Marshal.SizeOf<FfiAudioPlayOptions>());
+        Assert.Equal(136, Marshal.SizeOf<FfiAudioPlayOptions>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioPlacement>());
+        Assert.Equal(112, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Placement)).ToInt32());
         Assert.Equal(80, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopStart)).ToInt32());
         Assert.Equal(88, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnd)).ToInt32());
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Flags)).ToInt32());
@@ -305,7 +327,7 @@ public class AudioApiTests
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.PlaybackRate)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Pan)).ToInt32());
         Assert.Equal(20, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartTime)).ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnabled)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Looping)).ToInt32());
         Assert.Equal(25, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Priority)).ToInt32());
         Assert.Equal(26, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMode)).ToInt32());
         Assert.Equal(27, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.FadeInShape)).ToInt32());
@@ -373,7 +395,7 @@ public class AudioApiTests
     {
         var empty = default(AudioEffect);
         Assert.Throws<InvalidOperationException>(() => empty.Bus);
-        Assert.Throws<InvalidOperationException>(() => empty.Type);
+        Assert.Throws<InvalidOperationException>(() => empty.Kind);
         Assert.Throws<InvalidOperationException>(() => empty.LoadState);
         Assert.Throws<InvalidOperationException>(() => empty.LoadError);
         Assert.Throws<InvalidOperationException>(() => empty.Cost);
@@ -398,9 +420,9 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(-1, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectType)255));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectType.Normalize));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectType.Custom));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectKind)255));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Normalize));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Custom));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetEffect(-1));
         Assert.Throws<ArgumentNullException>(() => effect.SetImpulseResponse(null!));
     }
@@ -411,8 +433,8 @@ public class AudioApiTests
         var voice = default(AudioVoice);
         Assert.Throws<InvalidOperationException>(() => voice.EffectCount);
         Assert.Throws<InvalidOperationException>(() => voice.EffectLatencyFrames);
-        Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectType.Gain));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectType)255));
+        Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectKind.Gain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectKind)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetEffect(-1));
         Assert.Throws<InvalidOperationException>(() => voice.GetEffect(0));
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 5, TargetKind = 1, TargetId = 42, Slot = 2 });

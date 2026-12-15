@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::bus_bindings::{play_on, sent_by_tick, volume_of};
 use super::*;
@@ -77,7 +77,7 @@ fn play(h: &mut Harness, clip: &AudioClip, bus: &str) {
     h.audio
         .play(
             clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()
@@ -158,7 +158,7 @@ fn the_reading_falls_after_the_voice_stops() {
     h.audio
         .play(
             &constant_audio(4_800),
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus,
                 ..Default::default()
             },

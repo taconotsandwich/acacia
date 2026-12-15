@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspEffectKind;
+use acacia_audio_effects::AudioEffectKind;
 
 const LFO: ModulatorSource = ModulatorSource::Lfo {
     waveform: LfoWaveform::Sine,
@@ -26,16 +26,16 @@ fn sidechain(invert: bool) -> ModulatorSource {
 fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
     let effect = |slot, kind, index, amount| Modulator::effect_parameter(slot, kind, index, amount, LFO).validate();
     for (slot, kind, index) in [
-        (0, DspEffectKind::MultibandDynamics, 0),
-        (0, DspEffectKind::Limiter, 0),
+        (0, AudioEffectKind::MultibandDynamics, 0),
+        (0, AudioEffectKind::Limiter, 0),
         (
             0,
-            DspEffectKind::Custom,
+            AudioEffectKind::Custom,
             acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
         ),
         (
             acacia_audio_effects::MAX_EFFECTS - 1,
-            DspEffectKind::Custom,
+            AudioEffectKind::Custom,
             acacia_audio_effects::dsp::MAX_DSP_PARAMETERS - 1,
         ),
     ] {
@@ -44,25 +44,30 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
     for (slot, kind, index, amount) in [
         (
             0,
-            DspEffectKind::MultibandDynamics,
+            AudioEffectKind::MultibandDynamics,
             acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             1.0,
         ),
         (
             0,
-            DspEffectKind::Limiter,
+            AudioEffectKind::Limiter,
             acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
             1.0,
         ),
-        (acacia_audio_effects::MAX_EFFECTS, DspEffectKind::Limiter, 0, 1.0),
-        (0, DspEffectKind::Limiter, 0, f32::NAN),
+        (acacia_audio_effects::MAX_EFFECTS, AudioEffectKind::Limiter, 0, 1.0),
+        (0, AudioEffectKind::Limiter, 0, f32::NAN),
         (
             0,
-            DspEffectKind::Custom,
+            AudioEffectKind::Custom,
             acacia_audio_effects::dsp::MAX_DSP_PARAMETERS,
             1.0,
         ),
-        (0, DspEffectKind::Limiter, DspEffectKind::Limiter.params().len(), 1.0),
+        (
+            0,
+            AudioEffectKind::Limiter,
+            AudioEffectKind::Limiter.params().len(),
+            1.0,
+        ),
     ] {
         assert!(
             effect(slot, kind, index, amount).is_err(),

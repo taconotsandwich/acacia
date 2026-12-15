@@ -6,6 +6,8 @@ mod component_probe;
 pub mod conversions;
 
 pub mod ffi_types {
+    use acacia_scripting_core::FfiEntity;
+
     include!("ffi_types_audio.rs");
 }
 pub mod device;
@@ -100,15 +102,15 @@ pub use device::discovery::{
 pub use device::effects::{
     acacia_audio_bus_add_effect, acacia_audio_bus_get_effect, acacia_audio_bus_get_effect_count,
     acacia_audio_bus_get_effect_latency_frames, acacia_audio_effect_get_bypass, acacia_audio_effect_get_cost,
-    acacia_audio_effect_get_error, acacia_audio_effect_get_latency_frames, acacia_audio_effect_get_load_state,
-    acacia_audio_effect_get_param, acacia_audio_effect_get_param_bool, acacia_audio_effect_get_param_count,
-    acacia_audio_effect_get_param_data, acacia_audio_effect_get_param_info, acacia_audio_effect_get_param_int,
-    acacia_audio_effect_get_param_name, acacia_audio_effect_get_position, acacia_audio_effect_get_sidechain,
-    acacia_audio_effect_get_type, acacia_audio_effect_move, acacia_audio_effect_remove, acacia_audio_effect_reset_cost,
-    acacia_audio_effect_set_bypass, acacia_audio_effect_set_impulse_response, acacia_audio_effect_set_param,
-    acacia_audio_effect_set_param_bool, acacia_audio_effect_set_param_data, acacia_audio_effect_set_param_int,
-    acacia_audio_effect_set_sidechain, acacia_audio_voice_add_effect, acacia_audio_voice_get_effect,
-    acacia_audio_voice_get_effect_count, acacia_audio_voice_get_effect_latency_frames,
+    acacia_audio_effect_get_error, acacia_audio_effect_get_kind, acacia_audio_effect_get_latency_frames,
+    acacia_audio_effect_get_load_state, acacia_audio_effect_get_param, acacia_audio_effect_get_param_bool,
+    acacia_audio_effect_get_param_count, acacia_audio_effect_get_param_data, acacia_audio_effect_get_param_info,
+    acacia_audio_effect_get_param_int, acacia_audio_effect_get_param_name, acacia_audio_effect_get_position,
+    acacia_audio_effect_get_sidechain, acacia_audio_effect_move, acacia_audio_effect_remove,
+    acacia_audio_effect_reset_cost, acacia_audio_effect_set_bypass, acacia_audio_effect_set_impulse_response,
+    acacia_audio_effect_set_param, acacia_audio_effect_set_param_bool, acacia_audio_effect_set_param_data,
+    acacia_audio_effect_set_param_int, acacia_audio_effect_set_sidechain, acacia_audio_voice_add_effect,
+    acacia_audio_voice_get_effect, acacia_audio_voice_get_effect_count, acacia_audio_voice_get_effect_latency_frames,
 };
 pub use device::envelope::{
     acacia_audio_mixer_get_envelope, acacia_audio_mixer_is_envelope_running, acacia_audio_mixer_reset_envelope,
@@ -126,9 +128,8 @@ pub use device::global::{
     acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
 };
 pub use device::granular::{
-    acacia_audio_play_granular, acacia_audio_play_granular_at, acacia_audio_play_granular_attached,
-    acacia_audio_voice_get_granular, acacia_audio_voice_get_granular_status, acacia_audio_voice_seek_granular,
-    acacia_audio_voice_set_granular,
+    acacia_audio_play_granular, acacia_audio_voice_get_granular, acacia_audio_voice_get_granular_status,
+    acacia_audio_voice_seek_granular, acacia_audio_voice_set_granular,
 };
 pub use device::input::{
     acacia_audio_input_available_frames, acacia_audio_input_close_all, acacia_audio_input_get_device_id,
@@ -190,10 +191,9 @@ pub use device::midi::file::{
     acacia_audio_midi_file_timeline_event, acacia_audio_midi_file_timeline_info, acacia_audio_midi_file_track_info,
 };
 pub use device::midi::sampler::{
-    acacia_audio_midi_monitor_read, acacia_audio_play_midi, acacia_audio_play_midi_at, acacia_audio_play_midi_attached,
-    acacia_audio_voice_clear_midi_messages, acacia_audio_voice_get_midi_sampler,
-    acacia_audio_voice_midi_monitor_create, acacia_audio_voice_seek_midi, acacia_audio_voice_send_midi,
-    acacia_audio_voice_set_midi_looping,
+    acacia_audio_midi_monitor_read, acacia_audio_play_midi, acacia_audio_voice_clear_midi_messages,
+    acacia_audio_voice_get_midi_sampler, acacia_audio_voice_midi_monitor_create, acacia_audio_voice_seek_midi,
+    acacia_audio_voice_send_midi, acacia_audio_voice_set_midi_looping,
 };
 pub use device::midi::scheduler::{
     acacia_audio_midi_scheduler_cancel, acacia_audio_midi_scheduler_clear, acacia_audio_midi_scheduler_create,
@@ -224,8 +224,8 @@ pub use device::onset::{
 };
 pub use device::options::FfiAudioPlayOptions;
 pub use device::oscillator::{
-    acacia_audio_play_oscillator, acacia_audio_play_oscillator_at, acacia_audio_play_oscillator_attached,
-    acacia_audio_voice_get_oscillator, acacia_audio_voice_reset_oscillator_phase, acacia_audio_voice_set_oscillator,
+    acacia_audio_play_oscillator, acacia_audio_voice_get_oscillator, acacia_audio_voice_reset_oscillator_phase,
+    acacia_audio_voice_set_oscillator,
 };
 pub use device::output::{
     acacia_audio_get_mix_format, acacia_audio_get_mix_layout, acacia_audio_get_output_device_id,
@@ -245,16 +245,8 @@ pub use device::pcm_stream::{
     acacia_audio_pcm_stream_open, acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_try_resize_buffer,
     acacia_audio_pcm_stream_write,
 };
-pub use device::placement::acacia_audio_voice_attach;
-#[cfg(feature = "dimension-2d")]
-pub use device::placement::acacia_audio_voice_set_position2d;
-#[cfg(feature = "dimension-3d")]
-pub use device::placement::acacia_audio_voice_set_position3d;
+pub use device::placement::acacia_audio_voice_set_placement;
 pub use device::playback::acacia_audio_play;
-#[cfg(feature = "dimension-3d")]
-pub use device::playback::acacia_audio_play_at;
-#[cfg(feature = "dimension-2d")]
-pub use device::playback::acacia_audio_play_at_2d;
 pub use device::preset::{
     acacia_audio_bus_apply_preset, acacia_audio_bus_get_preset_error, acacia_audio_bus_get_preset_load_state,
     acacia_audio_voice_apply_preset, acacia_audio_voice_get_preset_error, acacia_audio_voice_get_preset_load_state,
@@ -298,8 +290,7 @@ pub use device::source_graph_composition::{acacia_audio_source_graph_compose, ac
 pub use device::source_graph_playback::{
     acacia_audio_graph_replace, acacia_audio_graph_replacement_state, acacia_audio_graph_set_boolean,
     acacia_audio_graph_set_float, acacia_audio_graph_set_integer, acacia_audio_graph_trigger,
-    acacia_audio_play_source_graph, acacia_audio_play_source_graph_at, acacia_audio_play_source_graph_attached,
-    acacia_audio_source_graph_prepare, acacia_audio_source_graph_release,
+    acacia_audio_play_source_graph, acacia_audio_source_graph_prepare, acacia_audio_source_graph_release,
 };
 pub use device::spatial::{
     acacia_audio_voice_get_listener_occlusion, acacia_audio_voice_set_cone, acacia_audio_voice_set_listener_occlusion,
@@ -331,37 +322,33 @@ pub use device::voice_mix::{
 };
 pub use events::FFI_ERROR_BOOL;
 pub use events::clock::acacia_audio_clock_get_dropped_notices;
-#[cfg(feature = "dimension-2d")]
-pub use events::event::acacia_audio_event_set_position2d;
-#[cfg(feature = "dimension-3d")]
-pub use events::event::acacia_audio_event_set_position3d;
 pub use events::event::{
-    acacia_audio_configure_concurrency, acacia_audio_event_attach, acacia_audio_event_cancel_transition,
-    acacia_audio_event_create, acacia_audio_event_get_asset_reference, acacia_audio_event_get_bus,
-    acacia_audio_event_get_child, acacia_audio_event_get_concurrency_owner, acacia_audio_event_get_effect_bypass,
-    acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_param, acacia_audio_event_get_effect_param_bool,
+    acacia_audio_concurrency_configure, acacia_audio_concurrency_get, acacia_audio_concurrency_remove,
+    acacia_audio_event_cancel_transition, acacia_audio_event_create, acacia_audio_event_get_asset_reference,
+    acacia_audio_event_get_bus, acacia_audio_event_get_child, acacia_audio_event_get_concurrency_owner,
+    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_kind,
+    acacia_audio_event_get_effect_param, acacia_audio_event_get_effect_param_bool,
     acacia_audio_event_get_effect_param_count, acacia_audio_event_get_effect_param_data,
     acacia_audio_event_get_effect_param_info, acacia_audio_event_get_effect_param_int,
-    acacia_audio_event_get_effect_param_name, acacia_audio_event_get_effect_type,
-    acacia_audio_event_get_effective_listeners, acacia_audio_event_get_error, acacia_audio_event_get_inherit_bus,
-    acacia_audio_event_get_inherit_parameters, acacia_audio_event_get_listeners, acacia_audio_event_get_modulator,
-    acacia_audio_event_get_parameter, acacia_audio_event_get_parent, acacia_audio_event_get_paused,
-    acacia_audio_event_get_playback_rate, acacia_audio_event_get_send, acacia_audio_event_get_snapshot_intensity,
-    acacia_audio_event_get_state, acacia_audio_event_get_time_stretch, acacia_audio_event_get_timeline_position,
-    acacia_audio_event_get_transition_status, acacia_audio_event_get_volume, acacia_audio_event_is_released,
-    acacia_audio_event_is_runtime_owned, acacia_audio_event_key_off, acacia_audio_event_pause,
-    acacia_audio_event_release, acacia_audio_event_remove_send, acacia_audio_event_resume,
+    acacia_audio_event_get_effect_param_name, acacia_audio_event_get_effective_listeners, acacia_audio_event_get_error,
+    acacia_audio_event_get_inherit_bus, acacia_audio_event_get_inherit_parameters, acacia_audio_event_get_listeners,
+    acacia_audio_event_get_modulator, acacia_audio_event_get_parameter, acacia_audio_event_get_parent,
+    acacia_audio_event_get_paused, acacia_audio_event_get_playback_rate, acacia_audio_event_get_send,
+    acacia_audio_event_get_snapshot_intensity, acacia_audio_event_get_state, acacia_audio_event_get_time_stretch,
+    acacia_audio_event_get_timeline_position, acacia_audio_event_get_transition_status, acacia_audio_event_get_volume,
+    acacia_audio_event_is_released, acacia_audio_event_is_runtime_owned, acacia_audio_event_key_off,
+    acacia_audio_event_pause, acacia_audio_event_release, acacia_audio_event_remove_send, acacia_audio_event_resume,
     acacia_audio_event_set_concurrency_owner, acacia_audio_event_set_effect_bypass,
     acacia_audio_event_set_effect_param, acacia_audio_event_set_effect_param_bool,
     acacia_audio_event_set_effect_param_data, acacia_audio_event_set_effect_param_int,
     acacia_audio_event_set_inherit_bus, acacia_audio_event_set_inherit_parameters, acacia_audio_event_set_listeners,
     acacia_audio_event_set_modulator, acacia_audio_event_set_parameter, acacia_audio_event_set_parameter_label,
-    acacia_audio_event_set_playback_rate, acacia_audio_event_set_programmer_clip, acacia_audio_event_set_send,
-    acacia_audio_event_set_snapshot_intensity, acacia_audio_event_set_tempo, acacia_audio_event_set_time_stretch,
-    acacia_audio_event_set_timeline_position, acacia_audio_event_set_transpose_semitones,
-    acacia_audio_event_set_volume, acacia_audio_event_start, acacia_audio_event_stop,
-    acacia_audio_event_trigger_transition, acacia_audio_get_concurrency, acacia_audio_get_global_parameter,
-    acacia_audio_remove_concurrency, acacia_audio_set_global_parameter,
+    acacia_audio_event_set_placement, acacia_audio_event_set_playback_rate, acacia_audio_event_set_programmer_clip,
+    acacia_audio_event_set_send, acacia_audio_event_set_snapshot_intensity, acacia_audio_event_set_tempo,
+    acacia_audio_event_set_time_stretch, acacia_audio_event_set_timeline_position,
+    acacia_audio_event_set_transpose_semitones, acacia_audio_event_set_volume, acacia_audio_event_start,
+    acacia_audio_event_stop, acacia_audio_event_trigger_transition, acacia_audio_get_global_parameter,
+    acacia_audio_set_global_parameter,
 };
 pub use events::inspection::{
     acacia_audio_inspection_capture, acacia_audio_inspection_command, acacia_audio_inspection_read,

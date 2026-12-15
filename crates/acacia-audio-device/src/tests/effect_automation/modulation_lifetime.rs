@@ -74,7 +74,7 @@ fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
         let effect = install(
             &mut h,
             0,
-            Modulator::effect_parameter(0, DspEffectKind::Gain, 0, 6.0, constant(1.0)),
+            Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 6.0, constant(1.0)),
         );
         let volume = install(&mut h, 1, Modulator::volume(constant(0.5)));
         assert!((h.sample() - 0.05 * db(9.0)).abs() < 1e-6);
@@ -87,7 +87,7 @@ fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
         let replacement = install(
             &mut h,
             0,
-            Modulator::effect_parameter(0, DspEffectKind::Gain, 0, 3.0, constant(1.0)),
+            Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 3.0, constant(1.0)),
         );
         assert_ne!(effect, replacement);
         assert!((h.sample() - 0.05 * db(5.0)).abs() < 1e-6);
@@ -100,12 +100,12 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
     let gain = install(
         &mut h,
         0,
-        Modulator::effect_parameter(0, DspEffectKind::Gain, 0, 6.0, constant(1.0)),
+        Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 6.0, constant(1.0)),
     );
     let pan = install(
         &mut h,
         1,
-        Modulator::effect_parameter(0, DspEffectKind::Pan, 0, 0.5, constant(1.0)),
+        Modulator::effect_parameter(0, AudioEffectKind::Pan, 0, 0.5, constant(1.0)),
     );
     h.sample();
     h.mixer
@@ -134,7 +134,7 @@ fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
             0,
             Modulator::effect_parameter(
                 0,
-                DspEffectKind::Gain,
+                AudioEffectKind::Gain,
                 0,
                 8.0,
                 ModulatorSource::Lfo {
@@ -179,7 +179,7 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
             0,
             Modulator::effect_parameter(
                 0,
-                DspEffectKind::ConvolutionReverb,
+                AudioEffectKind::ConvolutionReverb,
                 acacia_audio_effects::dsp::ConvolutionReverb::GAIN_DB,
                 6.0,
                 constant(1.0),

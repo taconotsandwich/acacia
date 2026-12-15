@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEventDefinition, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspEffectKind, DspValue,
+    AudioEffectKind, AudioEventDefinition, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspValue,
     EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
@@ -123,7 +123,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             },
             RemoteTarget::EffectParameter {
                 bus: "Music".to_owned(),
-                chain: vec![DspEffectKind::Gain],
+                chain: vec![AudioEffectKind::Gain],
                 position: 0,
                 name: "gain_db".to_owned(),
             },
@@ -293,7 +293,7 @@ fn each_place_reads_and_writes_through_the_plans() {
     let mix = format!("{MIXER}\n[[secondary_outputs]]\nname = \"Monitor\"\nbus = \"Music\"\nvolume_db = -4.0\n");
     let effect = RemoteTarget::EffectParameter {
         bus: "Music".to_owned(),
-        chain: vec![DspEffectKind::Gain],
+        chain: vec![AudioEffectKind::Gain],
         position: 0,
         name: "gain_db".to_owned(),
     };

@@ -5,7 +5,7 @@ fn public_clock_types_keep_their_unwind_safety_bounds() {
     fn compatible<T: UnwindSafe + RefUnwindSafe>() {}
     compatible::<crate::DspClock>();
     compatible::<crate::AudioClock>();
-    compatible::<crate::PlayOptions>();
+    compatible::<crate::AudioPlayOptions>();
     compatible::<acacia_audio_voice::voice::stream::StreamingVoiceConsumer>();
     fn unwind<T: UnwindSafe>() {}
     unwind::<crate::AudioPcmSubscription>();

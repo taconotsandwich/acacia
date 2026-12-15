@@ -520,7 +520,7 @@ internal struct FfiAudioSource
     public float MinDistance;
     public float MaxDistance;
     public byte FalloffModel;
-    public byte LoopEnabled;
+    public byte Looping;
     public byte IsPlaying;
     public byte ConeEnabled;
     public float ConeInnerAngle;
@@ -901,6 +901,18 @@ internal struct FfiAudioAttenuationPoint
 {
     public float Distance;
     public float Gain;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPlacement
+{
+    public Entity Entity;
+    public float X;
+    public float Y;
+    public float Z;
+    public byte Kind;
+    public byte Reserved0;
+    public ushort Reserved1;
 }
 
 [StructLayout(LayoutKind.Sequential)]

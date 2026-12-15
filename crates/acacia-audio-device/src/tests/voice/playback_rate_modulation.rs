@@ -5,7 +5,7 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -257,7 +257,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     playback_rate: if modulated { 1.0 } else { 2.0 },
                     preset: Some(AudioPreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],

@@ -57,7 +57,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.buses[index].effects.iter().flatten().count())
     }
 
-    pub fn effect_kind(&self, handle: EffectHandle) -> Option<DspEffectKind> {
+    pub fn effect_kind(&self, handle: EffectHandle) -> Option<AudioEffectKind> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
@@ -135,7 +135,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// `build` receives the block size, the output channel count and the
     /// sample rate of the live output, the arguments a built-in effect is
     /// built with, so the effect allocates every buffer there and never on
-    /// the render thread. The effect reports `DspEffectKind::Custom`; its
+    /// the render thread. The effect reports `AudioEffectKind::Custom`; its
     /// parameter table drives `set_effect_param` and snapshot overrides as
     /// a built-in table does, and removal and bypass work as for any slot.
     pub fn add_custom_effect(
@@ -169,7 +169,7 @@ impl<H: ControlHost> AudioMixer<H> {
             self.resources.sample_rate,
         )?;
         acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
-        if effect.kind() != DspEffectKind::Custom {
+        if effect.kind() != AudioEffectKind::Custom {
             return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }
         self.install_effect(bus, slot, Some(effect), None)?;

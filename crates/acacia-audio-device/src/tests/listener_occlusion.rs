@@ -10,8 +10,8 @@ use acacia_audio_spatial::{
 };
 
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions};
@@ -92,7 +92,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
     let voice = audio
         .play(
             &clip(&[1.0]),
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(128.into()),
                 ..Default::default()
             },
@@ -163,8 +163,8 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
     let voice = audio
         .play(
             &clip(&[1.0]),
-            &PlayOptions {
-                placement: Some(Placement::At3D(Vec3::ZERO)),
+            &AudioPlayOptions {
+                placement: Some(AudioPlacement::At3D(Vec3::ZERO)),
                 listeners: selection(),
                 ..Default::default()
             },
@@ -202,7 +202,7 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                     AmbisonicFormat::Fuma => [std::f32::consts::FRAC_1_SQRT_2, 0.0, 1.0, 0.0],
                 };
                 let source = clip(&frame);
-                let options = PlayOptions {
+                let options = AudioPlayOptions {
                     ambisonic: Some(AmbisonicOptions {
                         format,
                         ..Default::default()
@@ -261,7 +261,7 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
     let voice = audio
         .play(
             &clip(&[1.0, 1.0, 0.0, 0.0]),
-            &PlayOptions {
+            &AudioPlayOptions {
                 ambisonic: Some(AmbisonicOptions::default()),
                 listeners: selection(),
                 ..Default::default()
@@ -304,7 +304,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
             let voice = audio
                 .play(
                     &source,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         ambisonic: Some(AmbisonicOptions::default()),
                         ..Default::default()
                     },

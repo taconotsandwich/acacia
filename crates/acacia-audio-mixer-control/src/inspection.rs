@@ -1,7 +1,7 @@
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::mixer::BusCpuCost;
@@ -38,7 +38,7 @@ pub struct AudioVoiceInspection {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEffectInspection {
     pub handle: EffectHandle,
-    pub kind: DspEffectKind,
+    pub kind: AudioEffectKind,
     pub bypass: bool,
     pub load_state: crate::control::EffectLoadState,
     pub latency_frames: usize,

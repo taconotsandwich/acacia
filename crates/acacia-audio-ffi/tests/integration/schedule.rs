@@ -66,7 +66,7 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
         let options = FfiAudioPlayOptions {
             flags: (1 << 11) | (1 << 16) | (1 << 5),
             start_sample: start,
-            loop_enabled: 1,
+            looping: 1,
             ..Default::default()
         };
         let voice = play(asset, Some(&options)).unwrap();
@@ -152,7 +152,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
         let options = FfiAudioPlayOptions {
             flags: (1 << 11) | (1 << 16) | (1 << 5),
             start_sample: handle,
-            loop_enabled: 1,
+            looping: 1,
             ..Default::default()
         };
         let voice = play(make_audio_handle(), Some(&options)).unwrap();

@@ -23,7 +23,7 @@ pub struct AudioSourceSettings {
     pub attenuation_model: AttenuationModel,
     pub cone: Option<acacia_audio_spatial::spatial::cone::DirectionalCone>,
     pub occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams,
-    pub loop_enabled: bool,
+    pub looping: bool,
     /// Start the assigned clip once it is loaded and this source is active.
     pub play_on_start: bool,
 }
@@ -45,7 +45,7 @@ impl Default for AudioSourceSettings {
             attenuation_model: AttenuationModel::InverseSquared,
             cone: None,
             occlusion: Default::default(),
-            loop_enabled: false,
+            looping: false,
             play_on_start: false,
         }
     }

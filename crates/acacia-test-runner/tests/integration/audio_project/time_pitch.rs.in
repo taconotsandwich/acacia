@@ -1,6 +1,6 @@
 use super::evidence::failure;
 use acacia_audio::{
-    AudioClip, AudioState, ChannelMixMatrix, DspEffectConfig, Fade, PlayOptions,
+    AudioClip, AudioState, ChannelMixMatrix, DspEffectConfig, Fade, AudioPlayOptions,
     TimeStretchOptions, TimeStretchQuality, VoiceId,
 };
 use acacia_test::native::{Expect, TestContext};
@@ -33,7 +33,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
         })
         .collect::<Vec<_>>();
     let clip = AudioClip::buffered(samples.into(), RATE, 2, u64::from(RATE) * 2, 1.0);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
         mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?),
         ..Default::default()
@@ -47,7 +47,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     time_stretch: TimeStretchOptions {
                         tempo: 0.75,
                         transpose_semitones: 12.0,

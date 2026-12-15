@@ -27,7 +27,7 @@ fn full_source_table(sound_id: AssetId) -> Table {
     table.insert("MinDistance".to_string(), Value::Float(2.0));
     table.insert("MaxDistance".to_string(), Value::Float(64.0));
     table.insert("AttenuationModel".to_string(), Value::String("Custom".to_string()));
-    table.insert("LoopEnabled".to_string(), Value::Boolean(true));
+    table.insert("Looping".to_string(), Value::Boolean(true));
     table.insert("PlayOnStart".to_string(), Value::Boolean(true));
     table.insert("ConeEnabled".into(), Value::Boolean(true));
     for (key, value) in [
@@ -59,7 +59,7 @@ fn default_source_table() -> Table {
         "AttenuationModel".to_string(),
         Value::String("InverseSquared".to_string()),
     );
-    table.insert("LoopEnabled".to_string(), Value::Boolean(false));
+    table.insert("Looping".to_string(), Value::Boolean(false));
     table.insert("PlayOnStart".to_string(), Value::Boolean(false));
     table.insert("ConeEnabled".into(), Value::Boolean(false));
     for (key, value) in [
@@ -119,7 +119,7 @@ fn assert_full_round_trip<T>(
         AttenuationModel::Custom { curve } => assert!(curve.is_empty()),
         model => panic!("expected Custom attenuation, got {model:?}"),
     }
-    assert!(settings.loop_enabled);
+    assert!(settings.looping);
     assert!(settings.play_on_start);
 
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
@@ -159,7 +159,7 @@ where
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);
     assert!(matches!(settings.attenuation_model, AttenuationModel::InverseSquared));
-    assert!(!settings.loop_enabled);
+    assert!(!settings.looping);
     assert!(!settings.play_on_start);
 
     let expected = Value::Table(default_source_table());

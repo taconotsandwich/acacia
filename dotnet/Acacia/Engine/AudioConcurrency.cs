@@ -235,7 +235,7 @@ public static partial class Audio
         byte[] bytes = ConcurrencyName(name);
         FfiAudioConcurrencySettings value = settings.ToNative();
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_configure_concurrency((IntPtr)data, bytes.Length, (IntPtr)(&value)), "Concurrency configuration failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_concurrency_configure((IntPtr)data, bytes.Length, (IntPtr)(&value)), "Concurrency configuration failed");
     }
 
     public static unsafe AudioConcurrencySettings? GetConcurrency(string name)
@@ -244,7 +244,7 @@ public static partial class Audio
         FfiAudioConcurrencySettings value;
         fixed (byte* data = bytes)
         {
-            int result = NativeMethods.acacia_audio_get_concurrency((IntPtr)data, bytes.Length, (IntPtr)(&value));
+            int result = NativeMethods.acacia_audio_concurrency_get((IntPtr)data, bytes.Length, (IntPtr)(&value));
             if (result < 0) throw new InvalidOperationException(NativeErrors.Describe("Concurrency read failed"));
             return result == 0 ? null : AudioConcurrencySettings.FromNative(value);
         }
@@ -254,7 +254,7 @@ public static partial class Audio
     {
         byte[] bytes = ConcurrencyName(name);
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_remove_concurrency((IntPtr)data, bytes.Length), "Concurrency removal failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_concurrency_remove((IntPtr)data, bytes.Length), "Concurrency removal failed");
     }
 
     internal static byte[] ConcurrencyName(string name)

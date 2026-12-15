@@ -7,7 +7,7 @@ use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 use acacia_audio_mixer::event::ducking::DuckingMode;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 
 fn configure(h: &mut Harness, group: &str, mode: DuckingMode, recover: bool) {
     h.audio
@@ -140,9 +140,11 @@ fn distance_ranking_updates_when_sources_move() {
     configure(&mut h, "shared", DuckingMode::Distance, true);
     let near = create(&mut h, "near", &["shared"], 128);
     let far = create(&mut h, "far", &["shared"], 128);
-    h.events.set_placement(near, Placement::At3D(glam::Vec3::X)).unwrap();
     h.events
-        .set_placement(far, Placement::At3D(glam::Vec3::X * 2.0))
+        .set_placement(near, AudioPlacement::At3D(glam::Vec3::X))
+        .unwrap();
+    h.events
+        .set_placement(far, AudioPlacement::At3D(glam::Vec3::X * 2.0))
         .unwrap();
     h.events.start(near, Quantization::Immediate).unwrap();
     h.events.start(far, Quantization::Immediate).unwrap();
@@ -151,7 +153,7 @@ fn distance_ranking_updates_when_sources_move() {
     close(voice(&h, near).ducking_fade.current, 1.0);
     close(voice(&h, far).ducking_fade.current, 0.5);
     h.events
-        .set_placement(near, Placement::At3D(glam::Vec3::X * 3.0))
+        .set_placement(near, AudioPlacement::At3D(glam::Vec3::X * 3.0))
         .unwrap();
     h.tick();
     h.render(960);
@@ -246,7 +248,7 @@ fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     configure(&mut h, "shared", DuckingMode::Age, true);
-    let mut options = h.audio.concurrency_settings("shared").unwrap();
+    let mut options = h.audio.get_concurrency("shared").unwrap();
     options.limit_to_owner = true;
     h.audio.configure_concurrency("shared", options).unwrap();
     let a = begin(&mut h, "a", &["shared"]);

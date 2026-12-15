@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioPlugin, AudioState, BusId, Fade, HdrConfig, PlayOptions, VoiceId,
+    AudioLiveCaptureResource, AudioPlayOptions, AudioPlugin, AudioState, BusId, Fade, HdrConfig, VoiceId,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -194,7 +194,7 @@ impl Game {
     fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             looping: true,
             ..Default::default()
         };

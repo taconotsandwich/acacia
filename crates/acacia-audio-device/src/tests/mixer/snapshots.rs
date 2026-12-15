@@ -3,11 +3,11 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::snapshot::SnapshotData, state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, event::snapshot::SnapshotData, state::options::AudioPlayOptions,
 };
 use std::sync::Arc;
 
@@ -49,7 +49,7 @@ impl Harness {
         self.audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },
@@ -184,7 +184,7 @@ fn effect_value(h: &Harness) -> f32 {
 fn snapshots_drive_and_restore_the_last_multiband_parameter() {
     use acacia_audio_effects::dsp::MultibandDynamics;
     let mut h = Harness::new(32);
-    let config = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let config = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     let handle = h.mixer.add_effect(BusId(0), &config).unwrap();
     let mut data = snapshot("bright", 0.0, 0.0);
     let index = MultibandDynamics::HIGH_GAIN_DB as u8;
@@ -301,7 +301,7 @@ fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slot
 fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
     let mut h = Harness::new(32);
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 1_000, 1, 1024, 1.024);
-    let voice = h.audio.play(&clip, &PlayOptions::default()).unwrap();
+    let voice = h.audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let point = AutomationPoint {
         dsp_sample: 0,
         value: 0.5,

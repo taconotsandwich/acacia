@@ -1,7 +1,7 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_event_model::AudioEventDefinition;
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, RoomGraph3D};
 use acacia_audio_spatial::{
     AudioListener2D, AudioListener3D, AudioReverbSend, AudioZoneBindings, GeometryDimension, MAX_REVERB_BUSES,
@@ -19,7 +19,9 @@ use acacia_audio_core::{AudioClip, BusId, VoiceId};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+};
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
 
@@ -220,9 +222,9 @@ fn play_at(app: &mut App, position: Vec3) -> VoiceId {
         .resource_mut::<AudioState>()
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
-                placement: Some(Placement::At3D(position)),
+                placement: Some(AudioPlacement::At3D(position)),
                 ..Default::default()
             },
         )
@@ -371,9 +373,9 @@ fn route_commands_are_sent_only_when_a_route_changes() {
     let voice = audio
         .play(
             &clip,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
-                placement: Some(Placement::At3D(HALL)),
+                placement: Some(AudioPlacement::At3D(HALL)),
                 ..Default::default()
             },
         )
@@ -531,10 +533,10 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     bus: BusId(41),
-                    placement: Some(Placement::At3D(HALL)),
+                    placement: Some(AudioPlacement::At3D(HALL)),
                     ..Default::default()
                 },
             )

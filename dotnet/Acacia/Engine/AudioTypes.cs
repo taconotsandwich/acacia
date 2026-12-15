@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
@@ -173,6 +174,53 @@ public readonly record struct AudioAttenuation
 
 }
 
+/// <summary>Where a spatial audio voice or event plays in the world.</summary>
+public readonly record struct AudioPlacement
+{
+    internal const byte KindAt2D = 1;
+    internal const byte KindAt3D = 2;
+    internal const byte KindAttached2D = 3;
+    internal const byte KindAttached3D = 4;
+
+    internal byte Kind { get; }
+    internal Vector3 Position { get; }
+    internal EntityRef Entity { get; }
+
+    private AudioPlacement(byte kind, Vector3 position, EntityRef entity)
+    {
+        Kind = kind;
+        Position = position;
+        Entity = entity;
+    }
+
+    public static AudioPlacement At2D(Vector2 position)
+    {
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        return new AudioPlacement(KindAt2D, new Vector3(position.X, position.Y, 0f), default);
+    }
+
+    public static AudioPlacement At3D(Vector3 position)
+    {
+        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
+        return new AudioPlacement(KindAt3D, position, default);
+    }
+
+    public static AudioPlacement Attached2D(EntityRef entity) =>
+        new AudioPlacement(KindAttached2D, default, entity);
+
+    public static AudioPlacement Attached3D(EntityRef entity) =>
+        new AudioPlacement(KindAttached3D, default, entity);
+
+    internal FfiAudioPlacement ToFfi() => new()
+    {
+        Entity = Entity.Inner,
+        X = Position.X,
+        Y = Position.Y,
+        Z = Position.Z,
+        Kind = Kind,
+    };
+}
+
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
@@ -194,7 +242,7 @@ public readonly record struct AudioPlayOptions
     /// <summary>Start position in seconds.</summary>
     public float? StartTime { get; init; }
     /// <summary>Looping override.</summary>
-    public bool? Loop { get; init; }
+    public bool? Looping { get; init; }
     /// <summary>Source frame loop bounds, with an exclusive end. Supplying a region enables looping.</summary>
     public AudioLoopRegion? LoopRegion { get; init; }
     /// <summary>Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this list.</summary>
@@ -209,6 +257,7 @@ public readonly record struct AudioPlayOptions
     public AudioAttenuation? Attenuation { get; init; }
     public AudioCone? Cone { get; init; }
     public AudioOcclusion? Occlusion { get; init; }
+    public AudioPlacement? Placement { get; init; }
     public AudioScheduledTime? StartAt { get; init; }
     /// <summary>Retain the next grid position, following tempo edits until playback starts. None plays immediately.</summary>
     public Quantization? Quantize { get; init; }
@@ -218,6 +267,8 @@ public readonly record struct AudioPlayOptions
 /// <summary>Options for creating an audio source through <see cref="Audio.Spawn3D"/> or <see cref="Audio.Spawn2D"/>.</summary>
 public readonly record struct AudioSpawnOptions
 {
+    /// <summary>Where to spawn or attach the audio source.</summary>
+    public AudioPlacement? Placement { get; init; }
     /// <summary>Whether the spawned component should begin playback immediately. Defaults to true.</summary>
     public bool? AutoPlay { get; init; }
     /// <summary>Whether a runtime node owned by the spawned audio component should be destroyed after non-looping playback.</summary>
@@ -237,7 +288,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     PlaybackRate = 1u << 2,
     Pan = 1u << 3,
     StartTime = 1u << 4,
-    Loop = 1u << 5,
+    Looping = 1u << 5,
     Priority = 1u << 6,
     FadeIn = 1u << 7,
     Attenuation = 1u << 8,
@@ -250,6 +301,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     LoopRegion = 1u << 14,
     TimeStretch = 1u << 15,
     Listeners = 1u << 17,
+    Placement = 1u << 18,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -261,7 +313,7 @@ internal struct FfiAudioPlayOptions
     public float PlaybackRate;
     public float Pan;
     public float StartTime;
-    public byte LoopEnabled;
+    public byte Looping;
     public byte Priority;
     public byte AttenuationMode;
     public byte FadeInShape;
@@ -284,6 +336,7 @@ internal struct FfiAudioPlayOptions
     public byte TimeStretchQuality;
     public byte ListenerMask;
     public byte ListenerBlend;
+    public FfiAudioPlacement Placement;
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -345,10 +398,10 @@ internal struct FfiAudioPlayOptions
             ffi.StartTime = startTime;
         }
 
-        if (options.Loop is { } loop)
+        if (options.Looping is { } looping)
         {
-            flags |= FfiAudioPlayOptionFlags.Loop;
-            ffi.LoopEnabled = loop ? (byte)1 : (byte)0;
+            flags |= FfiAudioPlayOptionFlags.Looping;
+            ffi.Looping = looping ? (byte)1 : (byte)0;
         }
 
         if (options.Priority is { } priority)
@@ -388,6 +441,12 @@ internal struct FfiAudioPlayOptions
             flags |= FfiAudioPlayOptionFlags.Occlusion;
             ffi.Occlusion = occlusion.Occlusion;
             ffi.Obstruction = occlusion.Obstruction;
+        }
+        if (options.Placement is { } placement)
+        {
+            AudioGuards.RequirePlacement(placement, nameof(options));
+            flags |= FfiAudioPlayOptionFlags.Placement;
+            ffi.Placement = placement.ToFfi();
         }
         AudioScheduledTime? at = options.StartAt;
         if (options.Quantize is { } grid && grid != Quantization.None)

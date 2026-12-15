@@ -117,7 +117,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                         min_distance: 3.0,
                         max_distance: 42.0,
                         attenuation_model: AttenuationModel::Logarithmic,
-                        loop_enabled: true,
+                        looping: true,
                         ..Default::default()
                     },
                 },

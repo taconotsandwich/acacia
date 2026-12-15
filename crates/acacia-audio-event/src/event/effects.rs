@@ -3,7 +3,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::{dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
@@ -38,7 +38,7 @@ pub(super) fn prepare(
             schemas
                 .get(slot)?
                 .as_ref()
-                .filter(|schema| schema.kind() == DspEffectKind::Custom)
+                .filter(|schema| schema.kind() == AudioEffectKind::Custom)
                 .map(PresetParameters::descriptors)
         })?;
     }
@@ -70,7 +70,7 @@ impl AudioEvents {
         Ok(self.event_effects(event)?.len())
     }
 
-    pub fn effect_kind(&self, event: AudioEventId, slot: usize) -> Result<DspEffectKind, AudioError> {
+    pub fn effect_kind(&self, event: AudioEventId, slot: usize) -> Result<AudioEffectKind, AudioError> {
         Ok(self.event_effects(event)?.get(slot).ok_or_else(invalid)?.schema.kind())
     }
 

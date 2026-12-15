@@ -16,7 +16,6 @@ use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
@@ -142,41 +141,7 @@ pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, 
     })
 }
 
-/// # Safety
-///
-/// The slice and nested array contracts documented on [`acacia_audio_play_source_graph`].
-unsafe fn play(handle: u64, playback: Playback<'_>, placement: Option<Placement>, out: Out<'_, u32>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let graph = match programs().and_then(|programs| {
-        programs
-            .get(&handle)
-            .cloned()
-            .ok_or_else(|| value::invalid("graph program handle is invalid"))
-    }) {
-        Ok(graph) => graph,
-        Err(error) => return error,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    super::voice::with_audio_state_mut(|audio| {
-        let options = prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &audio.memory())?;
-        let voice = audio.play(&graph, &options)?;
-        out.write(voice.0);
-        Ok(())
-    })
-}
-
-/// Start a prepared graph program and return its voice id.
+/// Start a prepared graph program with optional spatial placement in `options` and return its voice id.
 ///
 /// # Safety
 ///
@@ -208,6 +173,19 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
+    let graph = match programs().and_then(|programs| {
+        programs
+            .get(&handle)
+            .cloned()
+            .ok_or_else(|| value::invalid("graph program handle is invalid"))
+    }) {
+        Ok(graph) => graph,
+        Err(error) => return error,
+    };
     let playback = Playback {
         options,
         spatializer_ptr,
@@ -221,158 +199,25 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
         curve_ptr,
         curve_len,
     };
-    // SAFETY: this export's contract is the contract of `play`.
-    unsafe { play(handle, playback, None, out) }
-}
-
-/// Start a spatial graph voice at a world position in dimension 2 or 3.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_source_graph`].
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-pub unsafe extern "C" fn acacia_audio_play_source_graph_at(
-    handle: u64,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    dimension: u8,
-    x: f32,
-    y: f32,
-    z: f32,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match super::playback_common::resolve_placement_at(
-            dimension,
-            x,
-            y,
-            z,
-            "graph spatial dimension is unavailable",
-        ) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(handle, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            handle,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            dimension,
-            x,
-            y,
-            z,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
-}
-
-/// Start a graph voice attached to an entity with a transform.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_source_graph`].
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-pub unsafe extern "C" fn acacia_audio_play_source_graph_attached(
-    handle: u64,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    entity: acacia_scripting_core::FfiEntity,
-    dimension: u8,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match super::placement::attached(entity, dimension) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(handle, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            handle,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            entity,
-            dimension,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
+    // SAFETY: caller upholds the pointer contracts for `playback`.
+    let prepared = match unsafe { playback.prepare() } {
+        Ok(prepared) => prepared,
+        Err(status) => return status,
+    };
+    let placement = match prepared.resolve_placement() {
+        Ok(placement) => placement,
+        Err(status) => return status,
+    };
+    let mut prepared = Some(prepared);
+    super::voice::with_audio_state_mut(|audio| {
+        let options = prepared
+            .take()
+            .expect("playback prepared once")
+            .into_options(placement, &audio.memory())?;
+        let voice = audio.play(&graph, &options)?;
+        out.write(voice.0);
+        Ok(())
+    })
 }
 
 /// # Safety

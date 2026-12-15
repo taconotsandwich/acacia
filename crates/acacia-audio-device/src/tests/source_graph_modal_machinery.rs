@@ -5,7 +5,7 @@ use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::SourceGraph;
@@ -34,7 +34,7 @@ fn striking_and_rendering_allocate_nothing() {
 
     let graph = prepared(&struck_by_inputs(authored(&AUTHORED)), 0.0);
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio.trigger_graph(voice, "strike", 100).unwrap();
     audio.trigger_graph(voice, "strike", 2_000).unwrap();
     apply(&mut mixer, &rx);
@@ -78,7 +78,7 @@ fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
     let new = prepared(&struck_at_start(one_mode(900.0, 1.0, 0.5)), 0.0);
     let alone = |graph: &SourceGraph| {
         let (mut audio, mut mixer, rx) = engine();
-        audio.play(graph, &PlayOptions::default()).unwrap();
+        audio.play(graph, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut output = vec![0.0; 4_000];
         mix(&mut mixer, &mut output, 64);
@@ -86,7 +86,7 @@ fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
     };
 
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     audio.replace_graph(voice, &new, 1_000, Fade::NONE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];

@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 
 use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use std::sync::Arc;
@@ -123,7 +123,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
     let voice = audio
         .play(
             &graph,
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some((3).into()),
                 ..Default::default()
             },
@@ -178,7 +178,7 @@ fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_control
         )
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio.trigger_graph(voice, "play", 10).unwrap();
     audio
         .set_graph_value(voice, "gain", GraphValue::Float(0.5), 20)
@@ -242,7 +242,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
         .unwrap();
     let render_chunks = |chunks: &[usize]| {
         let (mut audio, mut mixer, rx) = engine();
-        let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+        let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut output = Vec::new();
         for &n in chunks {
@@ -308,7 +308,7 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
         )
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio.play(&program, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let mut output = [0.0; 12];
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -376,7 +376,7 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
         )
         .unwrap();
     let (mut audio, _, rx) = engine();
-    assert!(audio.play(&program, &PlayOptions::default()).is_err());
+    assert!(audio.play(&program, &AudioPlayOptions::default()).is_err());
     let program = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
@@ -390,7 +390,7 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
         audio
             .play(
                 &program,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 }

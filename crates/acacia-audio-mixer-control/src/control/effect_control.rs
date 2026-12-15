@@ -3,7 +3,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::PreparedDspValue;
-use acacia_audio_effects::dsp::{DspEffect, DspEffectKind, DspParam, DspParamKind, DspValue};
+use acacia_audio_effects::dsp::{AudioEffectKind, DspEffect, DspParam, DspParamKind, DspValue};
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ pub struct EffectControl {
     pub generation: u64,
     pub latency_frames: usize,
     pub load_state: EffectLoadState,
-    pub kind: DspEffectKind,
+    pub kind: AudioEffectKind,
     pub bypass: bool,
     pub sidechain: Option<acacia_audio_core::BusId>,
     pub parameters: Arc<EffectParameters>,
@@ -133,8 +133,8 @@ impl EffectControl {
             .get(index)
             .and_then(DspParam::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
-        if (self.kind == DspEffectKind::Limiter && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
-            || (self.kind == DspEffectKind::MultibandDynamics
+        if (self.kind == AudioEffectKind::Limiter && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
+            || (self.kind == AudioEffectKind::MultibandDynamics
                 && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
         {
             return Err(invalid(

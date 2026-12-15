@@ -98,7 +98,7 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
         .modulators
         .push(acacia_audio_voice::voice::modulation::Modulator::effect_parameter(
             0,
-            acacia_audio_effects::dsp::DspEffectKind::Custom,
+            acacia_audio_effects::dsp::AudioEffectKind::Custom,
             0,
             1.0,
             acacia_audio_voice::voice::modulation::ModulatorSource::Random {

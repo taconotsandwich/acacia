@@ -15,7 +15,7 @@ public sealed class ManagedHdr
         using var clip = AudioClipAsset.Buffered(Enumerable.Repeat(Level, 1024).ToArray(), channels: 1);
         AudioBus master = AudioMixer.MasterBus;
         AudioVoice voice = Audio.Play(clip.Asset, new AudioPlayOptions {
-            Loop = true, MixMatrix = new AudioChannelMixMatrix(1, 2, [1f, 1f]),
+            Looping = true, MixMatrix = new AudioChannelMixMatrix(1, 2, [1f, 1f]),
         });
         try {
             Signal(Audio.Render(64), Level);

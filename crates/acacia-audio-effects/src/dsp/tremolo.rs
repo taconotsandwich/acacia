@@ -1,4 +1,4 @@
-use super::{DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, input_samples, snapshot};
+use super::{AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, defaults, input_samples, snapshot};
 
 pub struct Tremolo {
     values: [f32; 2],
@@ -82,9 +82,9 @@ impl DspEffect for Tremolo {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Tremolo.name()
+        AudioEffectKind::Tremolo.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Tremolo
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Tremolo
     }
 }

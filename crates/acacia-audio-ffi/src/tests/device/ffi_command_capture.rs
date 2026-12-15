@@ -2,7 +2,7 @@ use super::*;
 use crate::ffi_types::FfiAudioCommandReplayProgress;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;
 
@@ -74,7 +74,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer.clock = audio.clock_handle();
     let clip = AudioClip::buffered(vec![0.25; 256].into(), 48000, 1, 256, 256.0 / 48000.0);
-    audio.play(&clip, &PlayOptions::default()).unwrap();
+    audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     for command in rx.try_iter() {
         mixer.apply_command(command).unwrap();
     }

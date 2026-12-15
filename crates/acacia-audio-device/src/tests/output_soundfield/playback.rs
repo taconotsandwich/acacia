@@ -1,5 +1,5 @@
 use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::PlayOptions};
+use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
 use crossbeam_channel::Receiver;
 
 use super::*;
@@ -83,8 +83,8 @@ fn encoded_clip(value: AmbisonicOrder, direction: Vec3) -> (AudioClip, Vec<f32>)
     (clip, tone)
 }
 
-fn looping() -> PlayOptions {
-    PlayOptions {
+fn looping() -> AudioPlayOptions {
+    AudioPlayOptions {
         looping: true,
         ..Default::default()
     }
@@ -166,7 +166,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     ambisonic: Some(AmbisonicOptions::default()),
                     ..looping()
                 },
@@ -247,7 +247,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder(3),
-                &PlayOptions {
+                &AudioPlayOptions {
                     mix_matrix: Some(matrix),
                     ..looping()
                 }
@@ -260,7 +260,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder(3),
-                &PlayOptions {
+                &AudioPlayOptions {
                     ambisonic: Some(AmbisonicOptions::default()),
                     ..looping()
                 }
@@ -273,7 +273,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(
                 &clip,
                 AmbisonicOrder(3),
-                &PlayOptions {
+                &AudioPlayOptions {
                     spatializer: Some("panning".into()),
                     ..looping()
                 }

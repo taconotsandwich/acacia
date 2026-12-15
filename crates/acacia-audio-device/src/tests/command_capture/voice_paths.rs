@@ -1,7 +1,7 @@
 use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams};
 
@@ -15,7 +15,7 @@ fn spatial_voice(run: &mut Run) -> VoiceId {
         .audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

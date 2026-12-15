@@ -1,12 +1,18 @@
-use acacia_audio::{AudioClip, AudioCommand, AudioState, PlayOptions, VoiceId};
+use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, VoiceId};
+use acacia_audio_ffi::device::placement::{
+    PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D,
+};
+use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_audio_ffi::{
-    acacia_audio_voice_attach, acacia_audio_voice_key_off, acacia_audio_voice_set_position2d,
-    acacia_audio_voice_set_position3d,
+    FfiAudioPlayOptions, acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_set_sound,
+    acacia_audio_source3d_add, acacia_audio_source3d_play, acacia_audio_source3d_set_sound, acacia_audio_voice_key_off,
+    acacia_audio_voice_set_placement,
 };
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -16,7 +22,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |scope| {
@@ -27,9 +33,14 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
             world.add_component(native_entity, WorldTransform2D::default());
         });
 
-        for dimension in [3, 2] {
+        for kind in [PLACEMENT_ATTACHED_3D, PLACEMENT_ATTACHED_2D] {
+            let placement = FfiAudioPlacement {
+                entity,
+                kind,
+                ..Default::default()
+            };
             assert_eq!(
-                acacia_audio_voice_attach(voice.0, entity, dimension),
+                acacia_audio_voice_set_placement(voice.0, Some(&placement)),
                 StatusCode::Ok
             );
             scope.with_mut(|world| {
@@ -42,13 +53,15 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
             );
         }
 
-        let position = FfiVec3 {
+        let position = FfiAudioPlacement {
             x: 1.0,
             y: 2.0,
             z: 3.0,
+            kind: PLACEMENT_AT_3D,
+            ..Default::default()
         };
         assert_eq!(
-            acacia_audio_voice_set_position3d(voice.0, position),
+            acacia_audio_voice_set_placement(voice.0, Some(&position)),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -62,8 +75,14 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
         assert!(
             matches!(rx.recv().unwrap(), AudioCommand::SetVoicePosition { position, .. } if position == Vec3::new(1.0, 2.0, 3.0))
         );
+        let position_2d = FfiAudioPlacement {
+            x: 4.0,
+            y: 5.0,
+            kind: PLACEMENT_AT_2D,
+            ..Default::default()
+        };
         assert_eq!(
-            acacia_audio_voice_set_position2d(voice.0, FfiVec2 { x: 4.0, y: 5.0 }),
+            acacia_audio_voice_set_placement(voice.0, Some(&position_2d)),
             StatusCode::Ok
         );
         assert!(
@@ -79,49 +98,138 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
+        let attached_3d = FfiAudioPlacement {
+            entity,
+            kind: PLACEMENT_ATTACHED_3D,
+            ..Default::default()
+        };
         assert_eq!(
-            acacia_audio_voice_attach(voice.0, entity, 3),
+            acacia_audio_voice_set_placement(voice.0, Some(&attached_3d)),
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
             world.add_component(acacia_core::Entity::from(entity), WorldTransform3D::default());
         });
-        assert_eq!(acacia_audio_voice_attach(voice.0, entity, 3), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_voice_set_placement(voice.0, Some(&attached_3d)),
+            StatusCode::Ok
+        );
         rx.recv().unwrap();
 
         assert_eq!(
-            acacia_audio_voice_set_position3d(
+            acacia_audio_voice_set_placement(
                 voice.0,
-                FfiVec3 {
+                Some(&FfiAudioPlacement {
                     x: f32::NAN,
-                    y: 0.0,
-                    z: 0.0
-                }
+                    kind: PLACEMENT_AT_3D,
+                    ..Default::default()
+                })
             ),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_voice_set_position2d(
+            acacia_audio_voice_set_placement(
                 voice.0,
-                FfiVec2 {
-                    x: 0.0,
-                    y: f32::INFINITY
-                }
+                Some(&FfiAudioPlacement {
+                    y: f32::INFINITY,
+                    kind: PLACEMENT_AT_2D,
+                    ..Default::default()
+                })
             ),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_voice_attach(voice.0, entity, 1),
+            acacia_audio_voice_set_placement(
+                voice.0,
+                Some(&FfiAudioPlacement {
+                    kind: 0,
+                    ..Default::default()
+                })
+            ),
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
             assert_eq!(world.resource::<AudioState>().tracked_audio_sources.len(), 1);
         });
+        assert!(rx.is_empty());
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn source_play_rejects_placement_in_play_options() {
+    let (mut world, rx) = super::support::source_world();
+    enter_world(&mut world, |scope| {
+        let clip = super::support::make_audio_handle();
+        let entity = acacia_entity_create();
+        let native_entity = acacia_core::Entity::from(entity);
+        scope.with_mut(|world| {
+            world.add_component(native_entity, WorldTransform3D::default());
+            world.add_component(native_entity, WorldTransform2D::default());
+        });
+        assert_eq!(acacia_audio_source3d_add(entity), StatusCode::Ok);
+        assert_eq!(acacia_audio_source3d_set_sound(entity, clip), StatusCode::Ok);
+        assert_eq!(acacia_audio_source2d_add(entity), StatusCode::Ok);
+        assert_eq!(acacia_audio_source2d_set_sound(entity, clip), StatusCode::Ok);
+
+        let options = FfiAudioPlayOptions {
+            flags: 1 << 18,
+            placement: FfiAudioPlacement {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+                kind: PLACEMENT_AT_3D,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut voice = 0;
+        // SAFETY: pointer/length pairs are null with zero length.
+        unsafe {
+            assert_eq!(
+                acacia_audio_source3d_play(
+                    entity,
+                    0,
+                    Some(&options),
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Out::from(&mut voice),
+                ),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_source2d_play(
+                    entity,
+                    0,
+                    Some(&options),
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Out::from(&mut voice),
+                ),
+                StatusCode::InvalidArgument
+            );
+        }
         assert!(rx.is_empty());
     })
     .expect("no world is bound");

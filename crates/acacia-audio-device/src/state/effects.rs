@@ -5,9 +5,9 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
@@ -83,7 +83,7 @@ impl AudioState {
             .count())
     }
 
-    pub fn effect_kind(&self, handle: EffectHandle) -> Option<DspEffectKind> {
+    pub fn effect_kind(&self, handle: EffectHandle) -> Option<AudioEffectKind> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
@@ -211,7 +211,7 @@ impl AudioState {
         let (limits, rate) = self.effect_format();
         let effect = build(limits.max_frames, limits.out_channels, rate)?;
         acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
-        if effect.kind() != DspEffectKind::Custom {
+        if effect.kind() != AudioEffectKind::Custom {
             return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }
         self.install_voice_effect(
@@ -305,7 +305,7 @@ impl AudioState {
         let voice = self.validate_effect(handle)?;
         self.validate_effect_sidechain_key(key)?;
         let effect = self.effect(handle).expect("validated effect");
-        if effect.kind != DspEffectKind::MultibandDynamics {
+        if effect.kind != AudioEffectKind::MultibandDynamics {
             return Err(invalid(
                 "effect sidechain",
                 "external detector requires multiband dynamics",

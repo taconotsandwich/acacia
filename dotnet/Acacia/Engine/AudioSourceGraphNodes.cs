@@ -138,12 +138,12 @@ public sealed class AudioSourceGraphNode
         preset.Validate();
         if (preset.Sidechain.HasValue)
             throw new ArgumentException("Bus detector input requires a voice or bus effect chain.", nameof(preset));
-        var effect = preset.Type == AudioEffectType.Custom
+        var effect = preset.Kind == AudioEffectKind.Custom
             ? Table(("processor", preset.Processor!))
-            : Table(("type", preset.Type.ToString()));
+            : Table(("type", preset.Kind.ToString()));
         if (preset.ImpulseResponse is { Length: > 0 } impulse)
         {
-            if (preset.Type != AudioEffectType.ConvolutionReverb) throw new ArgumentException("Only convolution uses an impulse response.", nameof(preset));
+            if (preset.Kind != AudioEffectKind.ConvolutionReverb) throw new ArgumentException("Only convolution uses an impulse response.", nameof(preset));
             effect.Add("ir", impulse);
         }
         var parameters = (preset.Parameters ?? Array.Empty<AudioEffectParameter>())

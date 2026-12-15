@@ -5,7 +5,7 @@ use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceState;
 
@@ -32,7 +32,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
         .audio
         .play_oscillator(
             OscillatorOptions::default(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()
             },
@@ -99,7 +99,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .audio
                 .play(
                     &*clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         priority: 255,
                         volume: 0.25,
                         looping: true,

@@ -119,7 +119,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                     quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
                 },
                 pan: -0.25,
-                loop_enabled: true,
+                looping: true,
                 min_distance: 3.0,
                 max_distance: 42.0,
                 ..Default::default()

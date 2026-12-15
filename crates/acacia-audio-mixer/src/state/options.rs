@@ -9,7 +9,7 @@ use glam::Vec2;
 use glam::Vec3;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Placement {
+pub enum AudioPlacement {
     #[cfg(feature = "dimension-3d")]
     At3D(Vec3),
     #[cfg(feature = "dimension-3d")]
@@ -21,7 +21,7 @@ pub enum Placement {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlayOptions {
+pub struct AudioPlayOptions {
     pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
     pub mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     pub concurrency: acacia_audio_core::ConcurrencyOptions,
@@ -35,7 +35,7 @@ pub struct PlayOptions {
     /// Use `time_stretch` for independent tempo and transposition.
     pub playback_rate: f32,
     pub pan: f32,
-    pub start_seconds: f32,
+    pub start_time: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
     pub marker_positions: Vec<f32>,
@@ -46,11 +46,12 @@ pub struct PlayOptions {
     pub attenuation: Option<Attenuation>,
     pub cone: Option<acacia_audio_spatial::DirectionalCone>,
     pub occlusion: acacia_audio_spatial::OcclusionParams,
-    pub placement: Option<Placement>,
+    pub placement: Option<AudioPlacement>,
     pub start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub quantize: Option<acacia_audio_clock::Quantization>,
 }
 
-impl Default for PlayOptions {
+impl Default for AudioPlayOptions {
     fn default() -> Self {
         Self {
             ambisonic: None,
@@ -64,7 +65,7 @@ impl Default for PlayOptions {
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
-            start_seconds: 0.0,
+            start_time: 0.0,
             looping: false,
             loop_region: None,
             marker_positions: Vec::new(),
@@ -76,6 +77,7 @@ impl Default for PlayOptions {
             occlusion: Default::default(),
             placement: None,
             start_at: None,
+            quantize: None,
         }
     }
 }

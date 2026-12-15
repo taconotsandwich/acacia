@@ -131,7 +131,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
         min_distance: 1.0,
         max_distance: 1000.0,
         attenuation_model: AttenuationModel::Inverse,
-        loop_enabled: true,
+        looping: true,
         play_on_start: true,
         ..Default::default()
     };

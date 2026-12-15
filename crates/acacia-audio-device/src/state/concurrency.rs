@@ -241,7 +241,7 @@ impl AudioState {
         self.concurrency.lock().configure(name, settings)
     }
 
-    pub fn concurrency_settings(&self, name: &str) -> Option<ConcurrencySettings> {
+    pub fn get_concurrency(&self, name: &str) -> Option<ConcurrencySettings> {
         self.concurrency.lock().settings(name)
     }
 

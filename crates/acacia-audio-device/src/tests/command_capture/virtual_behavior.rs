@@ -5,7 +5,7 @@ use crate::command_capture::AudioCommandReplay;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -18,10 +18,10 @@ const BEHAVIORS: [VirtualBehavior; 4] = [
     VirtualBehavior::PlayFromElapsed,
 ];
 
-struct WithVirtual(PlayOptions, VirtualSettings);
+struct WithVirtual(AudioPlayOptions, VirtualSettings);
 
-impl std::borrow::Borrow<PlayOptions> for WithVirtual {
-    fn borrow(&self) -> &PlayOptions {
+impl std::borrow::Borrow<AudioPlayOptions> for WithVirtual {
+    fn borrow(&self) -> &AudioPlayOptions {
         &self.0
     }
 }
@@ -63,7 +63,7 @@ fn low(run: &mut Run, settings: VirtualSettings) -> VoiceId {
         .play_event_voice(
             &ramp(),
             &WithVirtual(
-                PlayOptions {
+                AudioPlayOptions {
                     priority: 1,
                     ..Default::default()
                 },
@@ -79,7 +79,7 @@ fn high(run: &mut Run) -> VoiceId {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 priority: 255,
                 looping: true,
                 ..Default::default()
@@ -164,7 +164,7 @@ fn a_checkpoint_taken_while_away_returns_to_the_same_position() {
 #[test]
 fn default_voices_keep_the_new_fields_out_of_a_checkpoint() {
     let mut run = Run::configured(config());
-    run.audio.play(&ramp(), &PlayOptions::default()).unwrap();
+    run.audio.play(&ramp(), &AudioPlayOptions::default()).unwrap();
     run.render(64);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.render(64);

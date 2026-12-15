@@ -3,15 +3,15 @@ use crate::AudioMixer;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::schema::output::AudioObjectConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn positioned(priority: u8) -> PlayOptions {
-    PlayOptions {
+fn positioned(priority: u8) -> AudioPlayOptions {
+    AudioPlayOptions {
         looping: true,
         priority,
-        placement: Some(acacia_audio_mixer::state::options::Placement::At3D(glam::Vec3::new(
-            1.0, 0.0, 1.0,
-        ))),
+        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(
+            glam::Vec3::new(1.0, 0.0, 1.0),
+        )),
         ..Default::default()
     }
 }
@@ -83,7 +83,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     let mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let top = run.audio.play(&clip(), &positioned(200)).unwrap();
-    let named = PlayOptions {
+    let named = AudioPlayOptions {
         spatializer: Some("hrtf".into()),
         ..positioned(50)
     };

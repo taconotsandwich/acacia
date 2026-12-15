@@ -6,7 +6,7 @@ use acacia_audio_spatial::SpatialParams;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
@@ -44,7 +44,7 @@ impl Harness {
         let voice = audio
             .play(
                 &source,
-                &PlayOptions {
+                &AudioPlayOptions {
                     mix_matrix: explicit.then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &layout)),
                     ..Default::default()
                 },
@@ -144,7 +144,7 @@ fn two_channels_with_other_roles_are_not_assumed_to_be_front_stereo() {
     audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 pan: 1.0,
                 ..Default::default()
             },

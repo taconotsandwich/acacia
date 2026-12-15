@@ -13,7 +13,7 @@ use acacia_audio_mixer::{
     event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig,
-    state::options::PlayOptions,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer::{
     config::BusConfig, config::ConcurrencyGroupConfig, config::HapticBusRow, config::MasterConfig,
@@ -108,7 +108,7 @@ impl Mix {
             frames as u64,
             frames as f64 / 48_000.0,
         );
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             bus,
             looping: true,
             ..Default::default()
@@ -332,7 +332,7 @@ impl Mix {
     /// Start a voice in the group `name`, as a game does.
     fn join(&mut self, name: &str) -> Result<acacia_audio_core::VoiceId, acacia_audio_core::AudioError> {
         let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             concurrency: ConcurrencyOptions {
                 groups: vec![name.to_string()],
                 ..Default::default()
@@ -343,7 +343,7 @@ impl Mix {
     }
 
     fn group(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.app.world.resource::<AudioState>().concurrency_settings(name)
+        self.app.world.resource::<AudioState>().get_concurrency(name)
     }
 }
 

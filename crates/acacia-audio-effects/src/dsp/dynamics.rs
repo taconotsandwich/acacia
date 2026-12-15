@@ -1,7 +1,7 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
     flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -136,11 +136,11 @@ impl DspEffect for Compressor {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Compressor.name()
+        AudioEffectKind::Compressor.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Compressor
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Compressor
     }
 }
 
@@ -316,11 +316,11 @@ impl DspEffect for Limiter {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Limiter.name()
+        AudioEffectKind::Limiter.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Limiter
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Limiter
     }
 }
 
@@ -442,11 +442,11 @@ impl DspEffect for Gate {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Gate.name()
+        AudioEffectKind::Gate.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Gate
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Gate
     }
 }
 

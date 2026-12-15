@@ -75,7 +75,7 @@ public sealed partial class AudioSource2D : Component2D
     public float Pan { get => Core.Pan; set => Core.Pan = value; }
 
     /// <summary>Whether new voices played by this component should loop by default.</summary>
-    public bool Loop { get => Core.Loop; set => Core.Loop = value; }
+    public bool Looping { get => Core.Looping; set => Core.Looping = value; }
 
     /// <summary>Default spatial attenuation for new voices played by this component.</summary>
     public AudioAttenuation Attenuation { get => Core.Attenuation; set => Core.Attenuation = value; }

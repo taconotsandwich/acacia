@@ -44,7 +44,7 @@ internal static class ManagedTimePitch
         }
         AudioVoice effectVoice = Audio.Play(clip.Asset, Options(new()));
         try {
-            AudioEffect effect = effectVoice.AddEffect(AudioEffectType.PitchShift);
+            AudioEffect effect = effectVoice.AddEffect(AudioEffectKind.PitchShift);
             effect.SetParameter((int)AudioPitchShiftParam.Semitones, 12);
             effect.SetParameter((int)AudioPitchShiftParam.Mix, 1);
             int latency = checked((int)effect.LatencyFrames);
@@ -67,7 +67,7 @@ internal static class ManagedTimePitch
     }
 
     private static AudioPlayOptions Options(AudioTimeStretchOptions stretch) => new() {
-        Loop = true, TimeStretch = stretch,
+        Looping = true, TimeStretch = stretch,
         MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
     };
 

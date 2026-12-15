@@ -1,10 +1,10 @@
 use super::support::{audio_world, make_audio_handle, written};
 use acacia_audio_ffi::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_ffi::*;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiVec3, StatusCode};
 
 fn options() -> FfiAudioGeometryOcclusionOptions {
     FfiAudioGeometryOcclusionOptions {
@@ -17,16 +17,23 @@ fn options() -> FfiAudioGeometryOcclusionOptions {
     }
 }
 
-/// The voice `acacia_audio_play_at` starts for `asset` at x = 1.
+/// The voice `acacia_audio_play` starts for `asset` at x = 1.
 fn play_at(asset: u64) -> Result<u32, StatusCode> {
-    let position = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
+    let options = FfiAudioPlayOptions {
+        flags: 1 << 18,
+        placement: acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+            x: 1.0,
+            kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     written(|out| {
         // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
-            acacia_audio_play_at(
+            acacia_audio_play(
                 asset,
-                position,
-                None,
+                Some(&options),
                 std::ptr::null(),
                 0,
                 None,

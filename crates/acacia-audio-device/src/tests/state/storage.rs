@@ -21,7 +21,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
     for transition in [false, true] {
         let (mut state, receiver, clip) = setup();
         let memory = state.memory();
-        let options = PlayOptions::default();
+        let options = AudioPlayOptions::default();
         let layers = [(&clip, options.clone()), (&clip, options)];
         let ids = if transition {
             let (ids, progress) = state
@@ -129,7 +129,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
         let before = memory.usage(None).reserved_bytes;
         let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
         memory.set_limit(Some(AudioMemoryCategory::Dsp), dsp).unwrap();
-        let options = PlayOptions::default();
+        let options = AudioPlayOptions::default();
         let result = match kind {
             0 => state.play(&clip, &options).map(drop),
             1 => state
@@ -174,7 +174,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
 #[test]
 fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparation() {
     let (mut state, rx, clip) = setup();
-    let options = PlayOptions::default();
+    let options = AudioPlayOptions::default();
     let first = state.play(&clip, &options).unwrap();
     let second = state.play(&clip, &options).unwrap();
     drop(rx.try_iter().collect::<Vec<_>>());
@@ -226,7 +226,7 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
 #[test]
 fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
     let (mut state, rx, clip) = setup();
-    let options = PlayOptions::default();
+    let options = AudioPlayOptions::default();
     let (old, _) = state
         .play_event_group(
             &[(&clip, options.clone()), (&clip, options.clone())],
@@ -277,7 +277,10 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), dsp + preparing)
         .unwrap();
-    let layers = [(&clip, PlayOptions::default()), (&clip, PlayOptions::default())];
+    let layers = [
+        (&clip, AudioPlayOptions::default()),
+        (&clip, AudioPlayOptions::default()),
+    ];
     let bytes = (2 * size_of::<Option<AudioCommand>>()) as u64;
     assert!(matches!(
         state.play_event_group(&layers, false, Default::default()),
@@ -300,7 +303,10 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
 fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_until_release() {
     for bridge_frames in [None, Some(64)] {
         let (mut state, rx, clip) = setup();
-        let layers = [(&clip, PlayOptions::default()), (&clip, PlayOptions::default())];
+        let layers = [
+            (&clip, AudioPlayOptions::default()),
+            (&clip, AudioPlayOptions::default()),
+        ];
         let (old, gate) = state.play_event_group(&layers, false, Default::default()).unwrap();
         drop((rx.try_recv().unwrap(), gate));
         let memory = state.memory();

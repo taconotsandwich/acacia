@@ -199,7 +199,7 @@ public static class AudioSettingsDataValues
     {
         Dictionary<string, object> fields = TreeReader.TableOf(node);
         if (!fields.TryGetValue("type", out object? value) || value is not string name ||
-            !Enum.TryParse(name, out AudioEffectType kind) || kind.ToString() != name ||
+            !Enum.TryParse(name, out AudioEffectKind kind) || kind.ToString() != name ||
             ParameterNames(kind) is not { } names)
             throw new FormatException("Effect configuration requires a built-in effect name.");
         var parameters = new List<AudioEffectParameter>();
@@ -208,14 +208,14 @@ public static class AudioSettingsDataValues
             if (fields.TryGetValue(names[index], out object? number))
                 parameters.Add(new(index, Parameter(number, names[index])));
         }
-        if (kind == AudioEffectType.MultibandDynamics && fields.TryGetValue("bands", out object? bands))
+        if (kind == AudioEffectKind.MultibandDynamics && fields.TryGetValue("bands", out object? bands))
             ReadBands(TreeReader.ArrayOf(bands), parameters);
-        if (kind == AudioEffectType.MultibandDynamics && fields.TryGetValue(Lookahead, out object? lookahead))
+        if (kind == AudioEffectKind.MultibandDynamics && fields.TryGetValue(Lookahead, out object? lookahead))
             parameters.Add(new((int)AudioMultibandDynamicsParam.LookaheadMs, Parameter(lookahead, Lookahead)));
-        if (kind == AudioEffectType.MultibandDynamics)
+        if (kind == AudioEffectKind.MultibandDynamics)
             ReadTop(fields, parameters);
         string? impulse = null;
-        if (kind == AudioEffectType.ConvolutionReverb)
+        if (kind == AudioEffectKind.ConvolutionReverb)
         {
             impulse = fields.TryGetValue("ir", out object? ir) && ir is string key
                 ? key
@@ -224,7 +224,7 @@ public static class AudioSettingsDataValues
         AudioBusId? sidechain = null;
         if (fields.TryGetValue("sidechain", out var detector))
         {
-            if (kind != AudioEffectType.MultibandDynamics || detector is not long bus || bus < 0 || bus > uint.MaxValue)
+            if (kind != AudioEffectKind.MultibandDynamics || detector is not long bus || bus < 0 || bus > uint.MaxValue)
                 throw new FormatException("External detector requires a multiband effect and an unsigned bus identifier.");
             sidechain = new AudioBusId((uint)bus);
         }
@@ -233,21 +233,21 @@ public static class AudioSettingsDataValues
 
     public static object WriteEffect(AudioEffectPreset effect)
     {
-        string[] names = ParameterNames(effect.Type)
-            ?? throw new FormatException($"A {effect.Type} effect has no settings form.");
-        int bandParameters = effect.Type == AudioEffectType.MultibandDynamics ? Bands * BandNames.Length : 0;
-        var fields = new Dictionary<string, object> { ["type"] = effect.Type.ToString() };
+        string[] names = ParameterNames(effect.Kind)
+            ?? throw new FormatException($"A {effect.Kind} effect has no settings form.");
+        int bandParameters = effect.Kind == AudioEffectKind.MultibandDynamics ? Bands * BandNames.Length : 0;
+        var fields = new Dictionary<string, object> { ["type"] = effect.Kind.ToString() };
         Dictionary<string, object>[]? bands = null;
         Dictionary<string, object>? top = null;
         bool topOn = false;
         foreach (AudioEffectParameter parameter in effect.Parameters ?? [])
         {
-            if (effect.Type == AudioEffectType.MultibandDynamics && parameter.Index == (int)AudioMultibandDynamicsParam.LookaheadMs)
+            if (effect.Kind == AudioEffectKind.MultibandDynamics && parameter.Index == (int)AudioMultibandDynamicsParam.LookaheadMs)
             {
                 fields[Lookahead] = TreeWriter.Of(Number(parameter));
                 continue;
             }
-            if (effect.Type == AudioEffectType.MultibandDynamics && parameter.Index >= (int)AudioMultibandDynamicsParam.TopCrossoverHz)
+            if (effect.Kind == AudioEffectKind.MultibandDynamics && parameter.Index >= (int)AudioMultibandDynamicsParam.TopCrossoverHz)
             {
                 int topIndex = parameter.Index - (int)AudioMultibandDynamicsParam.TopUpperThresholdDb;
                 if (parameter.Index == (int)AudioMultibandDynamicsParam.TopCrossoverHz)
@@ -260,7 +260,7 @@ public static class AudioSettingsDataValues
                     top[BandNames[topIndex]] = TreeWriter.Of(Number(parameter));
                 }
                 else
-                    throw new FormatException($"Parameter {parameter.Index} is not a {effect.Type} parameter.");
+                    throw new FormatException($"Parameter {parameter.Index} is not a {effect.Kind} parameter.");
                 continue;
             }
             int band = parameter.Index - names.Length;
@@ -270,7 +270,7 @@ public static class AudioSettingsDataValues
                 continue;
             }
             if (band >= bandParameters)
-                throw new FormatException($"Parameter {parameter.Index} is not a {effect.Type} parameter.");
+                throw new FormatException($"Parameter {parameter.Index} is not a {effect.Kind} parameter.");
             bands ??= [new(), new(), new()];
             bands[band / BandNames.Length][BandNames[band % BandNames.Length]] = TreeWriter.Of(Number(parameter));
         }
@@ -349,34 +349,34 @@ public static class AudioSettingsDataValues
     /// band parameters follow its crossovers in the band tables, its lookahead follows the bands and its top crossover
     /// and top band follow the lookahead. Null for a custom effect.
     /// </summary>
-    private static string[]? ParameterNames(AudioEffectType kind) => kind switch
+    private static string[]? ParameterNames(AudioEffectKind kind) => kind switch
     {
-        AudioEffectType.LowPass => Names<AudioLowPassParam>(),
-        AudioEffectType.HighPass => Names<AudioHighPassParam>(),
-        AudioEffectType.BandPass => Names<AudioBandPassParam>(),
-        AudioEffectType.Notch => Names<AudioNotchParam>(),
-        AudioEffectType.LowShelf => Names<AudioLowShelfParam>(),
-        AudioEffectType.HighShelf => Names<AudioHighShelfParam>(),
-        AudioEffectType.Peaking => Names<AudioPeakingParam>(),
-        AudioEffectType.Gain => Names<AudioGainParam>(),
-        AudioEffectType.Pan => Names<AudioPanParam>(),
-        AudioEffectType.Delay => Names<AudioDelayParam>(),
-        AudioEffectType.Compressor => Names<AudioCompressorParam>(),
-        AudioEffectType.Limiter => Names<AudioLimiterParam>(),
-        AudioEffectType.Gate => Names<AudioGateParam>(),
-        AudioEffectType.Reverb => Names<AudioReverbParam>(),
-        AudioEffectType.ConvolutionReverb => Names<AudioConvolutionReverbParam>(),
-        AudioEffectType.Eq => Names<AudioEqParam>(),
-        AudioEffectType.Chorus => Names<AudioChorusParam>(),
-        AudioEffectType.Flanger => Names<AudioFlangerParam>(),
-        AudioEffectType.Phaser => Names<AudioPhaserParam>(),
-        AudioEffectType.Tremolo => Names<AudioTremoloParam>(),
-        AudioEffectType.Distortion => Names<AudioDistortionParam>(),
-        AudioEffectType.Bitcrusher => Names<AudioBitcrusherParam>(),
-        AudioEffectType.PitchShift => Names<AudioPitchShiftParam>(),
-        AudioEffectType.Normalize => Names<AudioNormalizeParam>(),
-        AudioEffectType.MultibandDynamics => Crossovers,
-        AudioEffectType.Harmonizer => HarmonizerNames,
+        AudioEffectKind.LowPass => Names<AudioLowPassParam>(),
+        AudioEffectKind.HighPass => Names<AudioHighPassParam>(),
+        AudioEffectKind.BandPass => Names<AudioBandPassParam>(),
+        AudioEffectKind.Notch => Names<AudioNotchParam>(),
+        AudioEffectKind.LowShelf => Names<AudioLowShelfParam>(),
+        AudioEffectKind.HighShelf => Names<AudioHighShelfParam>(),
+        AudioEffectKind.Peaking => Names<AudioPeakingParam>(),
+        AudioEffectKind.Gain => Names<AudioGainParam>(),
+        AudioEffectKind.Pan => Names<AudioPanParam>(),
+        AudioEffectKind.Delay => Names<AudioDelayParam>(),
+        AudioEffectKind.Compressor => Names<AudioCompressorParam>(),
+        AudioEffectKind.Limiter => Names<AudioLimiterParam>(),
+        AudioEffectKind.Gate => Names<AudioGateParam>(),
+        AudioEffectKind.Reverb => Names<AudioReverbParam>(),
+        AudioEffectKind.ConvolutionReverb => Names<AudioConvolutionReverbParam>(),
+        AudioEffectKind.Eq => Names<AudioEqParam>(),
+        AudioEffectKind.Chorus => Names<AudioChorusParam>(),
+        AudioEffectKind.Flanger => Names<AudioFlangerParam>(),
+        AudioEffectKind.Phaser => Names<AudioPhaserParam>(),
+        AudioEffectKind.Tremolo => Names<AudioTremoloParam>(),
+        AudioEffectKind.Distortion => Names<AudioDistortionParam>(),
+        AudioEffectKind.Bitcrusher => Names<AudioBitcrusherParam>(),
+        AudioEffectKind.PitchShift => Names<AudioPitchShiftParam>(),
+        AudioEffectKind.Normalize => Names<AudioNormalizeParam>(),
+        AudioEffectKind.MultibandDynamics => Crossovers,
+        AudioEffectKind.Harmonizer => HarmonizerNames,
         _ => null,
     };
 

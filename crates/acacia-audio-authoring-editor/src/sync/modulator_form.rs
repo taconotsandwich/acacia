@@ -5,7 +5,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    BusId, DspEffectKind, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
+    AudioEffectKind, BusId, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
     ModulatorSource, SendTap,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -184,12 +184,12 @@ pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<Modula
     }
 }
 
-fn effect_kind(text: &str) -> Result<DspEffectKind, String> {
-    DspEffectKind::ALL
+fn effect_kind(text: &str) -> Result<AudioEffectKind, String> {
+    AudioEffectKind::ALL
         .into_iter()
         .find(|kind| kind.name() == text)
         .ok_or_else(|| {
-            let names: Vec<&str> = DspEffectKind::ALL.iter().map(|kind| kind.name()).collect();
+            let names: Vec<&str> = AudioEffectKind::ALL.iter().map(|kind| kind.name()).collect();
             format!("'{text}' is not an effect: use {}.", names.join(", "))
         })
 }

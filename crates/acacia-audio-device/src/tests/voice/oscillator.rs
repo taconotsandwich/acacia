@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::{AudioError, Waveform};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::oscillator::Oscillator, voice::oscillator::OscillatorOptions};
 
 #[test]
@@ -85,7 +85,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
                 waveform: Waveform::Sawtooth,
                 ..Default::default()
             },
-            &PlayOptions::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let mut output = [0.0; 31];
@@ -146,7 +146,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
                 frequency: 1000.0,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some((3).into()),
                 ..Default::default()
             },
@@ -188,7 +188,7 @@ fn oscillator_render_has_no_callback_allocation_and_playback_rate_keeps_elapsed_
                 frequency: 500.0,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 playback_rate: 2.0,
                 ..Default::default()
             },
@@ -218,7 +218,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
                         frequency,
                         ..Default::default()
                     },
-                    &PlayOptions::default()
+                    &AudioPlayOptions::default()
                 )
                 .is_err()
         );
@@ -227,7 +227,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
         audio
             .play_oscillator(
                 OscillatorOptions::default(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 }
@@ -251,7 +251,7 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
                 frequency: 1000.0,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(3.into()),
                 ..Default::default()
             },
@@ -301,7 +301,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
     }
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
-        .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     apply(&mut mixer, &rx);
     for phase in [-0.1, 1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -311,7 +311,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
         ));
     }
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0; 8]), 48_000, 1, 8, 0.0);
-    let buffered = audio.play(&clip, &PlayOptions::default()).unwrap();
+    let buffered = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     assert!(audio.reset_oscillator_phase(buffered, 0.0).is_err());
     assert!(audio.reset_oscillator_phase(VoiceId(999), 0.0).is_err());

@@ -11,7 +11,7 @@ use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionProgress;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{
     command::{VoiceTransition, transition::TransitionBridge},
     mixer::state::ActiveVoice,
@@ -92,7 +92,7 @@ pub(super) fn old_voice(run: &mut Run) -> VoiceId {
     run.audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -118,9 +118,9 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
         let old = old_voice(&mut run);
         run.render(31);
         let next = clip();
-        let options = PlayOptions {
+        let options = AudioPlayOptions {
             start_at: Some(80.into()),
-            start_seconds: 0.001,
+            start_time: 0.001,
             looping: true,
             fade_in: Fade::s_curve(13.7 / 48000.0),
             volume: 0.35,
@@ -365,7 +365,7 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
     let old = old_voice(&mut run);
     let at = clock.schedule_beat(&run.audio, 0.01).unwrap();
     let source = clip();
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
         start_at: Some(at),
         ..Default::default()
@@ -406,7 +406,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = old_voice(&mut run);
     let source = clip();
-    let options = |at| PlayOptions {
+    let options = |at| AudioPlayOptions {
         start_at: Some(ScheduledTime::from(at)),
         looping: true,
         ..Default::default()
@@ -452,13 +452,13 @@ fn command_capture_replay_handles_empty_buffered_transition_destinations() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let source = AudioClip::buffered(Arc::from([]), 48000, 1, 0, 0.0);
-    run.audio.play(&source, &PlayOptions::default()).unwrap();
+    run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let old = old_voice(&mut run);
     run.render(17);
     run.audio
         .transition_event_group(
             &[old],
-            &[(&source, PlayOptions::default())],
+            &[(&source, AudioPlayOptions::default())],
             false,
             false,
             Fade::linear(8.0 / 48000.0),

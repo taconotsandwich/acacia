@@ -4,15 +4,15 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn dynamics(key: Option<BusId>) -> DspEffectConfig {
-    let mut config = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let mut config = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     if let DspEffectConfig::MultibandDynamics {
         sidechain,
         lookahead_ms,
@@ -92,7 +92,7 @@ fn setup_latencies(
             .audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     bus,
                     looping: true,
                     mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
@@ -281,7 +281,7 @@ fn external_sidechain_compensation_preserves_shared_key_history_and_checkpoint_a
         .audio
         .play(
             &silence,
-            &PlayOptions {
+            &AudioPlayOptions {
                 bus: BusId(41),
                 looping: true,
                 ..Default::default()

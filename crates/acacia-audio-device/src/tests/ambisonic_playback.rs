@@ -9,7 +9,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::VoiceStart};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::GraphPin;
@@ -25,8 +25,8 @@ use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use glam::{Quat, Vec3};
 
-fn options() -> PlayOptions {
-    PlayOptions {
+fn options() -> AudioPlayOptions {
+    AudioPlayOptions {
         ambisonic: Some(AmbisonicOptions::default()),
         ..Default::default()
     }
@@ -88,7 +88,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     let voice = audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(3.into()),
                 ..options()
             },
@@ -146,7 +146,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     assert!(audio.play(&clip(2, 48_000), &options()).is_err());
     assert!(rx.is_empty());
     let source = clip(4, 48_000);
-    let invalid = PlayOptions {
+    let invalid = AudioPlayOptions {
         mix_matrix: Some(
             AmbisonicFormat::Ambix
                 .decoding_matrix(&SpeakerLayout::stereo())
@@ -159,7 +159,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
         audio
             .play(
                 &source,
-                &PlayOptions {
+                &AudioPlayOptions {
                     spatializer: Some("builtin".into()),
                     ..options()
                 }
@@ -244,7 +244,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                             audio
                                 .play(
                                     &source,
-                                    &PlayOptions {
+                                    &AudioPlayOptions {
                                         ambisonic,
                                         mix_matrix: matrix,
                                         time_stretch: stretch,
@@ -437,7 +437,7 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
             .is_err()
     );
     let (mut audio, mut mixer, rx) = engine(8);
-    let voice = audio.play(&tagged, &PlayOptions::default()).unwrap();
+    let voice = audio.play(&tagged, &AudioPlayOptions::default()).unwrap();
     assert_eq!(
         audio.voice_ambisonic_options(voice).unwrap().unwrap().format,
         AmbisonicFormat::Ambix

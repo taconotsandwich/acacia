@@ -1,5 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples, snapshot,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples,
+    snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -105,10 +106,10 @@ impl DspEffect for PitchShift {
         Self::PARAMS
     }
     fn name(&self) -> &str {
-        DspEffectKind::PitchShift.name()
+        AudioEffectKind::PitchShift.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::PitchShift
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::PitchShift
     }
     fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.kind(), self.snapshot_state())

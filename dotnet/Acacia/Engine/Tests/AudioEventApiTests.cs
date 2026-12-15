@@ -71,8 +71,9 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = (Quantization)255 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEventAt3D(asset, new Vector3(float.NaN, 0, 0)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEventAt2D(asset, new Vector2(0, float.PositiveInfinity)));
+        Assert.Throws<ArgumentException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At3D(new Vector3(float.NaN, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At2D(new Vector2(0, float.PositiveInfinity)));
         Assert.Throws<ArgumentNullException>(() => Audio.CreateEvent(null!));
         Assert.Throws<ArgumentException>(() => Audio.CreateEvent(new AudioEventAsset(AssetId.Empty, 1)));
     }
@@ -91,7 +92,8 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetPosition3D(new Vector3(float.PositiveInfinity, 0, 0)));
+        Assert.Throws<ArgumentException>(() => instance.SetPlacement(default));
+        Assert.Throws<InvalidOperationException>(() => instance.SetPlacement(AudioPlacement.At3D(Vector3.Zero)));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = double.NaN);
         Assert.Throws<InvalidOperationException>(() => instance.TimelinePosition = 1);

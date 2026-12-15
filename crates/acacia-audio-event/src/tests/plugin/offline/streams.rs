@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioClip, AudioCodec};
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
 fn clips(rate: u32, frames: usize) -> [AudioClip; 2] {
@@ -91,7 +91,7 @@ fn manual_encoded_streams_match_buffered_pcm_with_a_ring_smaller_than_a_block() 
                 .resource_mut::<AudioState>()
                 .play(
                     &clip,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         playback_rate: pitch,
                         ..Default::default()
                     },
@@ -118,7 +118,7 @@ fn manual_stream_seek_loop_and_key_off_match_buffered_playback() {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     loop_region: Some(1024..3072),
                     ..Default::default()
@@ -153,7 +153,7 @@ fn manual_stream_live_loop_edits_do_not_depend_on_ring_size() {
             .resource_mut::<AudioState>()
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     loop_region: Some(1024..3072),
                     ..Default::default()
@@ -187,7 +187,7 @@ fn manual_encoded_reads_replay_with_a_small_ring_and_larger_decoded_buffer() {
     let clip = clips(48_000, 4096)[1].clone();
     app.world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     let output = render(&app, 5000);
     capture.stop();
@@ -216,7 +216,7 @@ fn manual_encoded_event_layers_start_together_without_a_worker_tick() {
             .world
             .resource_mut::<AudioState>()
             .play_event_group(
-                &[(clip, PlayOptions::default()), (clip, PlayOptions::default())],
+                &[(clip, AudioPlayOptions::default()), (clip, AudioPlayOptions::default())],
                 false,
                 Default::default(),
             )
@@ -238,7 +238,7 @@ fn manual_encoded_short_clip_finishes_without_a_priming_delay() {
         let mut app = app();
         app.world
             .resource_mut::<AudioState>()
-            .play(&clip, &PlayOptions::default())
+            .play(&clip, &AudioPlayOptions::default())
             .unwrap();
         let output = render(&app, 128);
         assert!(output[..14].iter().any(|sample| *sample != 0.0));
@@ -265,7 +265,7 @@ fn manual_render_rejects_bad_encoded_input_without_waiting_forever() {
     );
     app.world
         .resource_mut::<AudioState>()
-        .play(&clip, &PlayOptions::default())
+        .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     assert!(render(&app, 1024).iter().all(|sample| *sample == 0.0));
     assert_eq!(app.world.resource::<AudioState>().diagnostics().voices_rejected, 1);

@@ -58,7 +58,7 @@ internal static class StreamProfile
 
     private static void CheckCostResets(AudioVoice voice)
     {
-        AudioEffect effect = voice.AddEffect(AudioEffectType.Gain);
+        AudioEffect effect = voice.AddEffect(AudioEffectKind.Gain);
         AudioBus bus = AudioMixer.MasterBus;
         double start = Audio.DspTime;
         Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));

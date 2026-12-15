@@ -1,5 +1,5 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
-use acacia_audio::{AudioCommand, DspEffectKind};
+use acacia_audio::{AudioCommand, AudioEffectKind};
 use acacia_audio_ffi::ffi_types::{
     FfiAudioEffectHandle, FfiAudioModulator, FfiAudioModulatorHandle, FfiAudioVoiceSend,
 };
@@ -29,7 +29,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         parameter_count: 1,
         impulse: std::ptr::null(),
         impulse_length: 0,
-        kind: DspEffectKind::Gain as u8,
+        kind: AudioEffectKind::Gain as u8,
         bypass: 1,
         has_sidechain: 0,
         sidechain: 0,
@@ -221,7 +221,7 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
             parameter_count: 0,
             impulse: std::ptr::null(),
             impulse_length: 0,
-            kind: DspEffectKind::Gain as u8,
+            kind: AudioEffectKind::Gain as u8,
             bypass: 0,
             has_sidechain: 0,
             sidechain: 0,
@@ -278,7 +278,7 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
                 }
             });
             assert_eq!(status, StatusCode::Ok);
-            effect.kind = DspEffectKind::ConvolutionReverb as u8;
+            effect.kind = AudioEffectKind::ConvolutionReverb as u8;
             effect.impulse = b"missing".as_ptr();
             effect.impulse_length = 7;
             preset.effects = &effect;

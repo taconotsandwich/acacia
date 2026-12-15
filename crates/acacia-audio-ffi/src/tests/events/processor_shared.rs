@@ -47,7 +47,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.0; 8]), 48_000, 2, 4, 4.0 / 48_000.0);
         let voice = audio
-            .play(&clip, &acacia_audio_mixer::state::options::PlayOptions::default())
+            .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
             .unwrap();
         let processors = audio.processors().unwrap().clone();
         let counts = Arc::new(test_fixture::Counters::default());

@@ -1,7 +1,7 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
     frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -177,11 +177,11 @@ impl DspEffect for Delay {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Delay.name()
+        AudioEffectKind::Delay.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Delay
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Delay
     }
 }
 

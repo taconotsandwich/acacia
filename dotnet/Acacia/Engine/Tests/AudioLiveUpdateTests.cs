@@ -127,12 +127,12 @@ public sealed class AudioLiveUpdateTests
         var voiceTarget = new AudioLiveTarget(new AudioVoiceId(8));
         Assert.Equal(new AudioVoiceId(8), voiceTarget.Voice);
         Assert.Null(voiceTarget.Bus);
-        var voiceAddEdit = new AudioLiveEdit.EffectAdd(voiceTarget, AudioEffectType.Gain);
+        var voiceAddEdit = new AudioLiveEdit.EffectAdd(voiceTarget, AudioEffectKind.Gain);
         using var voiceEdit = JsonDocument.Parse(AudioLiveCodec.WriteEdit(voiceAddEdit));
         Assert.Equal(7u, voiceEdit.RootElement.GetProperty("target").GetProperty("Voice").GetUInt32());
-        var edit = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.Gain);
+        var edit = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectKind.Gain);
         Assert.Equal("Gain", edit.Config.GetProperty("type").GetString());
-        var convolution = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.ConvolutionReverb);
+        var convolution = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectKind.ConvolutionReverb);
         Assert.Equal("", convolution.Config.GetProperty("ir").GetString());
         using var start = JsonDocument.Parse(AudioLiveCodec.WriteEdit(new AudioLiveEdit.EventStart(1)));
         Assert.Equal("immediate", start.RootElement.GetProperty("quantization").GetProperty("type").GetString());
@@ -149,6 +149,6 @@ public sealed class AudioLiveUpdateTests
         Assert.Throws<ArgumentException>(() => AudioLiveCodec.ReadEditResult([]));
         Assert.ThrowsAny<JsonException>(() => AudioLiveCodec.ReadEditResult("bad"u8));
         Assert.Throws<ArgumentException>(() =>
-            new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.Custom));
+            new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectKind.Custom));
     }
 }

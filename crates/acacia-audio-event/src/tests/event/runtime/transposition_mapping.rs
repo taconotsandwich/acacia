@@ -9,7 +9,7 @@ use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinition {
@@ -90,7 +90,9 @@ fn builtin_speed_maps_motion_to_pitch_and_named_parameters_can_shadow_it() {
         data.automation[0] =
             Automation::new("Speed", AutomationTarget::Transposition, vec![(0.0, 0.0), (10.0, 12.0)]).unwrap();
         let id = h.events.create(Arc::new(data)).unwrap();
-        h.events.set_placement(id, Placement::At3D(glam::Vec3::ZERO)).unwrap();
+        h.events
+            .set_placement(id, AudioPlacement::At3D(glam::Vec3::ZERO))
+            .unwrap();
         h.events.update_spatial(0.1, |_| Some(glam::Vec3::ZERO));
         h.events.start(id, Quantization::Immediate).unwrap();
         h.tick();

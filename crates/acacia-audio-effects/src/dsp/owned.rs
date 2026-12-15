@@ -1,4 +1,4 @@
-use super::{DspEffect, DspEffectKind, DspParam, DspParamRange, DspSnapshotError, DspValue};
+use super::{AudioEffectKind, DspEffect, DspParam, DspParamRange, DspSnapshotError, DspValue};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -84,7 +84,7 @@ impl<T: DspEffect> DspEffect for OwnedEffect<T> {
         self.processor.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
+    fn kind(&self) -> AudioEffectKind {
         self.processor.kind()
     }
 }

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
-    BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind, DynamicsBandConfig, Eq,
+    AudioEffectKind, BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DynamicsBandConfig, Eq,
     Flanger, Gain, Gate, Harmonizer, HighPass, HighShelf, Limiter, LowPass, LowShelf, MultibandDynamics, Normalize,
     Notch, Pan, Peaking, Phaser, PitchShift, Reverb, Tremolo,
 };
@@ -298,35 +298,35 @@ impl DspEffectConfig {
         }
     }
 
-    pub const fn kind(&self) -> DspEffectKind {
+    pub const fn kind(&self) -> AudioEffectKind {
         match self {
-            Self::MultibandDynamics { .. } => DspEffectKind::MultibandDynamics,
-            Self::LowPass { .. } => DspEffectKind::LowPass,
-            Self::HighPass { .. } => DspEffectKind::HighPass,
-            Self::BandPass { .. } => DspEffectKind::BandPass,
-            Self::Notch { .. } => DspEffectKind::Notch,
-            Self::LowShelf { .. } => DspEffectKind::LowShelf,
-            Self::HighShelf { .. } => DspEffectKind::HighShelf,
-            Self::Peaking { .. } => DspEffectKind::Peaking,
-            Self::Gain { .. } => DspEffectKind::Gain,
-            Self::Pan { .. } => DspEffectKind::Pan,
-            Self::Delay { .. } => DspEffectKind::Delay,
-            Self::Compressor { .. } => DspEffectKind::Compressor,
-            Self::Limiter { .. } => DspEffectKind::Limiter,
-            Self::Gate { .. } => DspEffectKind::Gate,
-            Self::Reverb { .. } => DspEffectKind::Reverb,
-            Self::PitchShift { .. } => DspEffectKind::PitchShift,
-            Self::Harmonizer { .. } => DspEffectKind::Harmonizer,
-            Self::Normalize { .. } => DspEffectKind::Normalize,
-            Self::Chorus { .. } => DspEffectKind::Chorus,
-            Self::Flanger { .. } => DspEffectKind::Flanger,
-            Self::Phaser { .. } => DspEffectKind::Phaser,
-            Self::Tremolo { .. } => DspEffectKind::Tremolo,
-            Self::Distortion { .. } => DspEffectKind::Distortion,
-            Self::Bitcrusher { .. } => DspEffectKind::Bitcrusher,
-            Self::Eq { .. } => DspEffectKind::Eq,
+            Self::MultibandDynamics { .. } => AudioEffectKind::MultibandDynamics,
+            Self::LowPass { .. } => AudioEffectKind::LowPass,
+            Self::HighPass { .. } => AudioEffectKind::HighPass,
+            Self::BandPass { .. } => AudioEffectKind::BandPass,
+            Self::Notch { .. } => AudioEffectKind::Notch,
+            Self::LowShelf { .. } => AudioEffectKind::LowShelf,
+            Self::HighShelf { .. } => AudioEffectKind::HighShelf,
+            Self::Peaking { .. } => AudioEffectKind::Peaking,
+            Self::Gain { .. } => AudioEffectKind::Gain,
+            Self::Pan { .. } => AudioEffectKind::Pan,
+            Self::Delay { .. } => AudioEffectKind::Delay,
+            Self::Compressor { .. } => AudioEffectKind::Compressor,
+            Self::Limiter { .. } => AudioEffectKind::Limiter,
+            Self::Gate { .. } => AudioEffectKind::Gate,
+            Self::Reverb { .. } => AudioEffectKind::Reverb,
+            Self::PitchShift { .. } => AudioEffectKind::PitchShift,
+            Self::Harmonizer { .. } => AudioEffectKind::Harmonizer,
+            Self::Normalize { .. } => AudioEffectKind::Normalize,
+            Self::Chorus { .. } => AudioEffectKind::Chorus,
+            Self::Flanger { .. } => AudioEffectKind::Flanger,
+            Self::Phaser { .. } => AudioEffectKind::Phaser,
+            Self::Tremolo { .. } => AudioEffectKind::Tremolo,
+            Self::Distortion { .. } => AudioEffectKind::Distortion,
+            Self::Bitcrusher { .. } => AudioEffectKind::Bitcrusher,
+            Self::Eq { .. } => AudioEffectKind::Eq,
             #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb { .. } => DspEffectKind::ConvolutionReverb,
+            Self::ConvolutionReverb { .. } => AudioEffectKind::ConvolutionReverb,
         }
     }
 }

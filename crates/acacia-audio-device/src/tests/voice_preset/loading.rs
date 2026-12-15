@@ -3,7 +3,7 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
@@ -29,7 +29,7 @@ impl Harness {
         let voice = audio
             .play(
                 &super::clip(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     preset: Some(AudioPreset {
                         effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }.into()],

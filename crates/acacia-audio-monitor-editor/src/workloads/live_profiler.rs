@@ -4,8 +4,8 @@ use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AUDIO_INSPECTION_DOMAIN, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
-    PlayOptions, decode_audio_inspection_record,
+    AUDIO_INSPECTION_DOMAIN, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
+    AudioState, decode_audio_inspection_record,
 };
 use acacia_inspection::remote::{decode_frame, encode_frame};
 use acacia_inspection::{InspectionRegistry, InspectionRequest, MAX_FRAME_BYTES, PlaySessionId, WireMessage};
@@ -55,7 +55,7 @@ impl ProfilerWorkload {
                 state
                     .play(
                         &clip,
-                        &PlayOptions {
+                        &AudioPlayOptions {
                             looping: true,
                             ..Default::default()
                         },

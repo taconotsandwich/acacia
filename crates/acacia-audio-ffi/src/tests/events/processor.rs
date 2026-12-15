@@ -20,7 +20,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -215,7 +215,7 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         let voice = audio
             .play(
                 &clip,
-                &PlayOptions {
+                &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
                 },

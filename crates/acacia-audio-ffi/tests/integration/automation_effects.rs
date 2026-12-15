@@ -1,5 +1,5 @@
 use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, play};
-use acacia_audio::{AudioCommand, ClockAutomationTarget, DspEffectKind, EffectTarget};
+use acacia_audio::{AudioCommand, AudioEffectKind, ClockAutomationTarget, EffectTarget};
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
@@ -28,9 +28,9 @@ fn add_effect(kind: u8, owner: u32) -> FfiAudioEffectHandle {
     };
     let (status, effect) = kept(blank, |out| {
         if kind == 5 {
-            acacia_audio_voice_add_effect(owner, DspEffectKind::Gain as u8, out)
+            acacia_audio_voice_add_effect(owner, AudioEffectKind::Gain as u8, out)
         } else {
-            acacia_audio_bus_add_effect(owner, DspEffectKind::Gain as u8, out)
+            acacia_audio_bus_add_effect(owner, AudioEffectKind::Gain as u8, out)
         }
     });
     assert_eq!(status, StatusCode::Ok);

@@ -10,7 +10,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 struct Measurements {
     envelope: Option<EnvelopeSnapshot>,
@@ -102,7 +102,7 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -153,7 +153,7 @@ fn command_capture_checkpoint_requires_valid_analyzer_history_and_unique_identit
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -238,7 +238,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
         .audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 start_at: Some(301.into()),
                 ..Default::default()

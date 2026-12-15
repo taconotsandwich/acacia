@@ -410,7 +410,7 @@ impl AudioEvents {
                 &self.memory,
             )?;
             if index == destination_count {
-                voice_options.start_seconds = 0.0;
+                voice_options.start_time = 0.0;
                 voice_options.loop_region = None;
             }
             Ok((clip.as_ref(), voice_options))

@@ -22,17 +22,17 @@ mod routing;
 mod time_stretch;
 mod transition;
 pub use concurrency::{
-    acacia_audio_configure_concurrency, acacia_audio_event_get_concurrency_owner,
-    acacia_audio_event_set_concurrency_owner, acacia_audio_get_concurrency, acacia_audio_remove_concurrency,
+    acacia_audio_concurrency_configure, acacia_audio_concurrency_get, acacia_audio_concurrency_remove,
+    acacia_audio_event_get_concurrency_owner, acacia_audio_event_set_concurrency_owner,
 };
 pub use effects::{
-    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_param,
-    acacia_audio_event_get_effect_param_bool, acacia_audio_event_get_effect_param_count,
-    acacia_audio_event_get_effect_param_data, acacia_audio_event_get_effect_param_info,
-    acacia_audio_event_get_effect_param_int, acacia_audio_event_get_effect_param_name,
-    acacia_audio_event_get_effect_type, acacia_audio_event_set_effect_bypass, acacia_audio_event_set_effect_param,
-    acacia_audio_event_set_effect_param_bool, acacia_audio_event_set_effect_param_data,
-    acacia_audio_event_set_effect_param_int,
+    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_kind,
+    acacia_audio_event_get_effect_param, acacia_audio_event_get_effect_param_bool,
+    acacia_audio_event_get_effect_param_count, acacia_audio_event_get_effect_param_data,
+    acacia_audio_event_get_effect_param_info, acacia_audio_event_get_effect_param_int,
+    acacia_audio_event_get_effect_param_name, acacia_audio_event_set_effect_bypass,
+    acacia_audio_event_set_effect_param, acacia_audio_event_set_effect_param_bool,
+    acacia_audio_event_set_effect_param_data, acacia_audio_event_set_effect_param_int,
 };
 pub use listeners::{
     acacia_audio_event_get_effective_listeners, acacia_audio_event_get_listeners, acacia_audio_event_set_listeners,
@@ -47,11 +47,7 @@ pub use parameters::{
     acacia_audio_event_get_parameter, acacia_audio_event_set_parameter, acacia_audio_event_set_parameter_label,
     acacia_audio_get_global_parameter, acacia_audio_set_global_parameter,
 };
-pub use placement::acacia_audio_event_attach;
-#[cfg(feature = "dimension-2d")]
-pub use placement::acacia_audio_event_set_position2d;
-#[cfg(feature = "dimension-3d")]
-pub use placement::acacia_audio_event_set_position3d;
+pub use placement::acacia_audio_event_set_placement;
 pub use routing::{acacia_audio_event_get_send, acacia_audio_event_remove_send, acacia_audio_event_set_send};
 pub use time_stretch::{
     acacia_audio_event_get_time_stretch, acacia_audio_event_set_tempo, acacia_audio_event_set_time_stretch,

@@ -12,7 +12,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::scoring::VirtualVoice;
 use acacia_audio_voice::voice::source::VoiceState;
@@ -40,7 +40,7 @@ impl AudioState {
     pub fn play(
         &mut self,
         source: &(impl crate::AudioPlayable + ?Sized),
-        options: &PlayOptions,
+        options: &AudioPlayOptions,
     ) -> Result<VoiceId, AudioError> {
         source.play_on(self, options)
     }
@@ -48,7 +48,7 @@ impl AudioState {
     pub(crate) fn play_source(
         &mut self,
         source: StartSource<'_>,
-        options: &PlayOptions,
+        options: &AudioPlayOptions,
     ) -> Result<VoiceId, AudioError> {
         options.concurrency.validate()?;
         self.reconcile_voices();
@@ -217,7 +217,7 @@ impl AudioState {
             .map_or(VoiceState::Inactive, |voice| voice.state)
     }
 
-    pub fn set_placement(&mut self, voice_id: VoiceId, placement: Placement) -> Result<(), AudioError> {
+    pub fn set_placement(&mut self, voice_id: VoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
         let (position, source) = placement_details(Some(placement));
         if self.find_voice(voice_id).is_none()
             && self
@@ -341,7 +341,7 @@ impl AudioState {
     }
 }
 
-fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
+fn validate_options(options: &AudioPlayOptions) -> Result<(), AudioError> {
     options
         .cone
         .map_or(Ok(()), acacia_audio_spatial::spatial::cone::DirectionalCone::validate)?;
@@ -354,10 +354,28 @@ fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
             reason: "must be finite and in the range -1..=1",
         });
     }
-    if !options.start_seconds.is_finite() || options.start_seconds < 0.0 {
+    if !options.start_time.is_finite() || options.start_time < 0.0 {
         return Err(AudioError::InvalidParameter {
-            name: "start_seconds",
+            name: "start_time",
             reason: "must be non-negative and finite",
+        });
+    }
+    if options.start_at.is_some() && options.quantize.is_some() {
+        return Err(AudioError::InvalidParameter {
+            name: "quantize",
+            reason: "cannot combine start_at and quantize",
+        });
+    }
+    if matches!(
+        options.quantize,
+        Some(
+            acacia_audio_clock::Quantization::NextBeatMultiple(0)
+                | acacia_audio_clock::Quantization::NextNoteDivision(0)
+        )
+    ) {
+        return Err(AudioError::InvalidParameter {
+            name: "quantize",
+            reason: "grid multiple must be nonzero",
         });
     }
     Ok(())
@@ -384,15 +402,15 @@ fn validate_positive(value: f32, name: &'static str) -> Result<(), AudioError> {
     }
 }
 
-fn placement_details(placement: Option<Placement>) -> (Option<Vec3>, Option<AudioSourceKey>) {
+fn placement_details(placement: Option<AudioPlacement>) -> (Option<Vec3>, Option<AudioSourceKey>) {
     let Some(placement) = placement else {
         return (None, None);
     };
     match placement {
         #[cfg(feature = "dimension-3d")]
-        Placement::At3D(position) => (Some(position), None),
+        AudioPlacement::At3D(position) => (Some(position), None),
         #[cfg(feature = "dimension-3d")]
-        Placement::Attached3D(entity) => (
+        AudioPlacement::Attached3D(entity) => (
             Some(Vec3::ZERO),
             Some(AudioSourceKey {
                 entity,
@@ -400,9 +418,9 @@ fn placement_details(placement: Option<Placement>) -> (Option<Vec3>, Option<Audi
             }),
         ),
         #[cfg(feature = "dimension-2d")]
-        Placement::At2D(position) => (Some(Vec3::new(position.x, position.y, 0.0)), None),
+        AudioPlacement::At2D(position) => (Some(Vec3::new(position.x, position.y, 0.0)), None),
         #[cfg(feature = "dimension-2d")]
-        Placement::Attached2D(entity) => (
+        AudioPlacement::Attached2D(entity) => (
             Some(Vec3::ZERO),
             Some(AudioSourceKey {
                 entity,

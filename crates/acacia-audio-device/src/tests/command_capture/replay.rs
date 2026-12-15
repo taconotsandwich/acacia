@@ -13,7 +13,7 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{
@@ -213,7 +213,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
         .audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -287,7 +287,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
                 noise_seed: 731,
                 ..Default::default()
             },
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.2,
                 ..Default::default()
             },
@@ -301,7 +301,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
     let source = clip();
     let grain = run
         .audio
-        .play_granular(&source, granular, &PlayOptions::default())
+        .play_granular(&source, granular, &AudioPlayOptions::default())
         .unwrap();
     run.render(129);
     run.audio
@@ -346,10 +346,10 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.3,
                 looping: true,
-                start_seconds: 0.002,
+                start_time: 0.002,
                 time_stretch: TimeStretchOptions {
                     tempo: 0.7,
                     transpose_semitones: 2.5,
@@ -369,7 +369,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
     run.audio
         .play(
             &soundfield,
-            &PlayOptions {
+            &AudioPlayOptions {
                 volume: 0.4,
                 looping: true,
                 ambisonic: Some(AmbisonicOptions {
@@ -427,7 +427,7 @@ fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_contr
         })
         .unwrap();
     run.audio
-        .play_oscillator(Default::default(), &PlayOptions::default())
+        .play_oscillator(Default::default(), &AudioPlayOptions::default())
         .unwrap();
     run.render(32);
     assert!(AudioCommandReplay::new(capture.snapshot(), &acacia_audio_core::AudioMemory::default()).is_err());
@@ -440,7 +440,7 @@ fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_contr
     run.mixer.apply_command(run.rx.recv().unwrap()).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
-        .play_oscillator(Default::default(), &PlayOptions::default())
+        .play_oscillator(Default::default(), &AudioPlayOptions::default())
         .unwrap();
     run.render(32);
     capture.stop();
@@ -451,7 +451,7 @@ fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_contr
 fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+    run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);
     capture.stop();
     let log = capture.snapshot();

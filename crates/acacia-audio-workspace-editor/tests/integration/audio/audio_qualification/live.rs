@@ -38,7 +38,7 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
             };
             banks.load_clip_bytes(bank, "tone", &flow.sound, options).unwrap();
             let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
-            let options = PlayOptions {
+            let options = AudioPlayOptions {
                 bus,
                 looping: true,
                 ..Default::default()

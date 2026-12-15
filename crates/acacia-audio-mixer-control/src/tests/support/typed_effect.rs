@@ -1,4 +1,4 @@
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspSidechain, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam, dsp::DspSidechain, dsp::DspValue};
 
 pub struct TypedEffect {
     pub parameters: Vec<DspParam>,
@@ -82,7 +82,7 @@ impl DspEffect for TypedEffect {
     fn name(&self) -> &str {
         "Typed"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }

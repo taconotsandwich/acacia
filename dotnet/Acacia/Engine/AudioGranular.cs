@@ -90,41 +90,21 @@ public readonly record struct AudioGranularStatus(double PlayheadSeconds, uint A
 
 public static partial class Audio
 {
-    public static AudioVoice PlayGranular(AudioAsset sound, AudioGranularOptions? granular = null, in AudioPlayOptions options = default) =>
-        StartGranular(sound, granular, options, 0, default, null);
-
-    public static AudioVoice PlayGranularAt2D(AudioAsset sound, AudioGranularOptions granular, Vector2 position, in AudioPlayOptions options = default)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return StartGranular(sound, granular, options, 2, new Vector3(position, 0), null);
-    }
-    public static AudioVoice PlayGranularAt3D(AudioAsset sound, AudioGranularOptions granular, Vector3 position, in AudioPlayOptions options = default)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return StartGranular(sound, granular, options, 3, position, null);
-    }
-    public static AudioVoice PlayGranularAttached2D(AudioAsset sound, AudioGranularOptions granular, EntityRef entity, in AudioPlayOptions options = default) =>
-        StartGranular(sound, granular, options, 2, default, entity);
-    public static AudioVoice PlayGranularAttached3D(AudioAsset sound, AudioGranularOptions granular, EntityRef entity, in AudioPlayOptions options = default) =>
-        StartGranular(sound, granular, options, 3, default, entity);
-
-    private static unsafe AudioVoice StartGranular(AudioAsset sound, AudioGranularOptions? granular, in AudioPlayOptions options,
-        byte dimension, Vector3 position, EntityRef? attached)
+    public static unsafe AudioVoice PlayGranular(AudioAsset sound, AudioGranularOptions? granular = null, in AudioPlayOptions options = default)
     {
         FfiAudioGranularOptions generator = (granular ?? new AudioGranularOptions()).ToNative();
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Use granular looping and seek controls.", nameof(options));
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;
-        StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_granular_attached(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, entity.Inner, dimension, (IntPtr)(&voice))
-            : dimension != 0
-                ? NativeMethods.acacia_audio_play_granular_at(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_granular(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount, (IntPtr)(&voice));
+        StatusCode status = NativeMethods.acacia_audio_play_granular(
+            sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength,
+            scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic,
+            scope.AttenuationCurve, scope.AttenuationCurveCount, (IntPtr)(&voice));
         AudioInterop.Check(status, "Granular creation failed");
         return new AudioVoice(voice);
     }

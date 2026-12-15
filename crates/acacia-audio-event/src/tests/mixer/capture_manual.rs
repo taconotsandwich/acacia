@@ -3,7 +3,7 @@ use acacia_app::App;
 use acacia_audio_core::{AudioClip, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
 use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_loader::AssetLoaderPlugin;
@@ -34,7 +34,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     let source = AudioClip::buffered(clip(RATE as usize), RATE, 2, u64::from(RATE), 1.0);
     app.world
         .resource_mut::<AudioState>()
-        .play(&source, &PlayOptions::default())
+        .play(&source, &AudioPlayOptions::default())
         .unwrap();
     let mut expected = Vec::new();
     for frames in [1, 513, 17, 4096, 8191, 37] {

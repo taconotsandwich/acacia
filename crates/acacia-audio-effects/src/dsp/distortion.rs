@@ -1,5 +1,5 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 
@@ -83,9 +83,9 @@ impl DspEffect for Distortion {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Distortion.name()
+        AudioEffectKind::Distortion.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Distortion
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Distortion
     }
 }

@@ -1,7 +1,7 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
     frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -257,11 +257,11 @@ impl DspEffect for Reverb {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Reverb.name()
+        AudioEffectKind::Reverb.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Reverb
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Reverb
     }
 }
 

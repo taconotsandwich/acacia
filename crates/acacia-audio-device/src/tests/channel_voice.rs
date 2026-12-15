@@ -4,7 +4,7 @@ use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::Sourc
 use acacia_audio_clock::Fade;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
@@ -74,7 +74,7 @@ fn eight_channel_sources_use_every_column_of_a_stereo_matrix() {
     audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 mix_matrix: Some(matrix),
                 ..Default::default()
             },
@@ -100,7 +100,7 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
             audio
                 .play(
                     &source,
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         mix_matrix: Some(invalid),
                         ..Default::default()
                     }
@@ -113,7 +113,7 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     let voice = audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 mix_matrix: Some(original.clone()),
                 ..Default::default()
             },
@@ -154,7 +154,7 @@ fn live_routing_survives_scheduling_pause_pan_and_clear_without_seeking() {
     let voice = audio
         .play(
             &source,
-            &PlayOptions {
+            &AudioPlayOptions {
                 start_at: Some(3.into()),
                 mix_matrix: Some(stereo([1.0, 0.0, 0.0, 1.0])),
                 ..Default::default()
@@ -230,7 +230,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                         audio
                             .play(
                                 &source,
-                                &PlayOptions {
+                                &AudioPlayOptions {
                                     mix_matrix: Some(matrix),
                                     time_stretch: options,
                                     ..Default::default()
@@ -264,7 +264,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
 #[test]
 fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
     let (mut audio, mut mixer, rx) = engine(8);
-    let voice = audio.play(&clip(2, 48_000), &PlayOptions::default()).unwrap();
+    let voice = audio.play(&clip(2, 48_000), &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     let command = AudioCommand::SetVoiceMixMatrix {
         voice_id: voice,
@@ -300,7 +300,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
             } else {
                 vec![1.0, 1.0]
             };
-            let options = PlayOptions {
+            let options = AudioPlayOptions {
                 mix_matrix: Some(ChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap()),
                 ..Default::default()
             };
@@ -364,7 +364,7 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
     let voice = audio
         .play(
             &clip(2, 48_000),
-            &PlayOptions {
+            &AudioPlayOptions {
                 mix_matrix: Some(original.clone()),
                 ..Default::default()
             },

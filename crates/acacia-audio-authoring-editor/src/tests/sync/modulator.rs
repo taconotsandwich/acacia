@@ -1,7 +1,7 @@
 //! The modulator panel's rules that hold without an editor.
 
 use acacia_audio::{
-    AudioEventDefinition, BusId, DspEffectKind, EventCommand, Instrument, LfoWaveform, ModulationCombination,
+    AudioEffectKind, AudioEventDefinition, BusId, EventCommand, Instrument, LfoWaveform, ModulationCombination,
     ModulationTarget, Modulator, ModulatorSource, SendTap, VoiceSend,
 };
 use acacia_audio_effects::{dsp::Limiter, dsp::MultibandDynamics};
@@ -69,7 +69,7 @@ fn every_target_round_trips_through_its_text() {
         ModulationTarget::Transposition { amount: -12.5 },
         ModulationTarget::EffectParameter {
             slot: 7,
-            kind: DspEffectKind::LowPass,
+            kind: AudioEffectKind::LowPass,
             index: 0,
             amount: 0.5,
         },
@@ -294,7 +294,7 @@ fn a_target_with_nothing_to_bind_is_reported() {
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
     let unsent = send(BusId(1), SendTap::PreFader);
     assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
-    let unbound = warnings(Modulator::effect_parameter(3, DspEffectKind::LowPass, 0, 1.0, SEEDED));
+    let unbound = warnings(Modulator::effect_parameter(3, AudioEffectKind::LowPass, 0, 1.0, SEEDED));
     assert!(unbound[0].message.contains("slot 3 holds no LowPass"), "{unbound:?}");
 
     let mut sent = event();
@@ -357,7 +357,7 @@ fn a_line_names_the_source_and_where_it_goes() {
 #[test]
 fn modulators_round_trip_through_the_document() {
     let modulators = vec![
-        Modulator::effect_parameter(1, DspEffectKind::LowPass, 0, 0.5, SEEDED),
+        Modulator::effect_parameter(1, AudioEffectKind::LowPass, 0, 0.5, SEEDED),
         Modulator::transposition(
             2.0,
             ModulatorSource::Lfo {

@@ -10,7 +10,7 @@ use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedAnalyzerObservatio
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use acacia_audio_analysis::{
@@ -101,7 +101,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -319,7 +319,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -373,7 +373,7 @@ fn command_capture_stopping_analyzer_capture_seals_reset_observations() {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -415,7 +415,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },
@@ -457,7 +457,7 @@ fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     run.audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 ..Default::default()
             },

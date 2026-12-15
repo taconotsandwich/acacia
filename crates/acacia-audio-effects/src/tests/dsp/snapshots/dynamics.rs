@@ -12,11 +12,11 @@ fn round_trip(effect: &dyn DspEffect) -> Box<dyn DspEffect> {
 #[test]
 fn processor_snapshots_preserve_dynamics_and_phase_instead_of_restarting_them() {
     for kind in [
-        DspEffectKind::Compressor,
-        DspEffectKind::Gate,
-        DspEffectKind::Limiter,
-        DspEffectKind::Normalize,
-        DspEffectKind::Tremolo,
+        AudioEffectKind::Compressor,
+        AudioEffectKind::Gate,
+        AudioEffectKind::Limiter,
+        AudioEffectKind::Normalize,
+        AudioEffectKind::Tremolo,
     ] {
         let mut original = DspEffectConfig::for_kind(kind)
             .unwrap()

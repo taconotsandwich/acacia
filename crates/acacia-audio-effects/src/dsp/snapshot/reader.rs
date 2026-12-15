@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde::de::DeserializeOwned;
 
-use super::{DspEffectKind, DspSnapshotError};
+use super::{AudioEffectKind, DspSnapshotError};
 
 pub struct Reader<'a> {
     remaining: &'a [u8],
@@ -23,7 +23,7 @@ impl<'a> Reader<'a> {
         self.remaining
     }
 
-    pub(crate) fn new(kind: DspEffectKind, input: &'a [u8]) -> Result<Self, DspSnapshotError> {
+    pub(crate) fn new(kind: AudioEffectKind, input: &'a [u8]) -> Result<Self, DspSnapshotError> {
         Self::with_header(kind as u8, input)
     }
 

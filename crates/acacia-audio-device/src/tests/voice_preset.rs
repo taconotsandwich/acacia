@@ -3,7 +3,7 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,
     voice::preset::EffectPreset, voice::routing::VoiceSend,
@@ -54,7 +54,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let voice = audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 preset: Some(preset.clone()),
                 ..Default::default()
@@ -121,7 +121,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
             audio
                 .play(
                     &clip(),
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         preset: Some(invalid),
                         ..Default::default()
                     }
@@ -152,7 +152,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     let voice = audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 looping: true,
                 preset: Some(preset(-6.0206)),
                 ..Default::default()
@@ -212,7 +212,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
     let voice = audio
         .play(
             &clip(),
-            &PlayOptions {
+            &AudioPlayOptions {
                 preset: Some(preset(-6.0)),
                 ..Default::default()
             },
@@ -248,7 +248,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
             audio
                 .play(
                     &clip(),
-                    &PlayOptions {
+                    &AudioPlayOptions {
                         preset: Some(invalid),
                         ..Default::default()
                     }
@@ -279,7 +279,7 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
     let (sender, commands) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let options = PlayOptions {
+    let options = AudioPlayOptions {
         looping: true,
         preset: Some(restored),
         ..Default::default()

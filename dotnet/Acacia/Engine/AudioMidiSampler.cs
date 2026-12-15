@@ -5,72 +5,36 @@ namespace Acacia.Engine;
 public static partial class Audio
 {
     public static AudioVoice PlayMidi(MidiSampleBank bank, MidiFileTimeline? timeline = null,
-        MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default) =>
-        StartMidi(bank, timeline, sampler, options, 0, default, null);
-
-    public static AudioVoice PlayMidiAt2D(MidiSampleBank bank, Vector2 position,
-        MidiFileTimeline? timeline = null, MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return StartMidi(bank, timeline, sampler, options, 2, new Vector3(position, 0), null);
-    }
-
-    public static AudioVoice PlayMidiAt3D(MidiSampleBank bank, Vector3 position,
-        MidiFileTimeline? timeline = null, MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return StartMidi(bank, timeline, sampler, options, 3, position, null);
-    }
-
-    public static AudioVoice PlayMidiAttached2D(MidiSampleBank bank, EntityRef entity,
-        MidiFileTimeline? timeline = null, MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default) =>
-        StartMidi(bank, timeline, sampler, options, 2, default, entity);
-
-    public static AudioVoice PlayMidiAttached3D(MidiSampleBank bank, EntityRef entity,
-        MidiFileTimeline? timeline = null, MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default) =>
-        StartMidi(bank, timeline, sampler, options, 3, default, entity);
-
-    private static AudioVoice StartMidi(MidiSampleBank bank, MidiFileTimeline? timeline, MidiSamplerOptions? sampler,
-        in AudioPlayOptions options, byte dimension, Vector3 position, EntityRef? attached)
+        MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(bank);
         var native = (sampler ?? new MidiSamplerOptions()).ToNative();
         if (timeline is null && native.Looping != 0)
             throw new ArgumentException("Looping requires a MIDI file timeline.", nameof(sampler));
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Use MIDI looping and seek controls.", nameof(options));
         lock (bank.Handle.Gate)
         {
             if (timeline is not null)
             {
                 lock (timeline.Handle.Gate)
-                    return StartMidiNative(bank.Handle.Id, timeline.Handle.Id, native, options, dimension, position, attached);
+                    return StartMidiNative(bank.Handle.Id, timeline.Handle.Id, native, options);
             }
-            return StartMidiNative(bank.Handle.Id, 0, native, options, dimension, position, attached);
+            return StartMidiNative(bank.Handle.Id, 0, native, options);
         }
     }
 
     private static unsafe AudioVoice StartMidiNative(ulong bank, ulong timeline, FfiMidiSamplerOptions sampler,
-        in AudioPlayOptions options, byte dimension, Vector3 position, EntityRef? attached)
+        in AudioPlayOptions options)
     {
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;
-        StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_midi_attached(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
-                scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
-                entity.Inner, dimension, (IntPtr)(&voice))
-            : dimension != 0
-                ? NativeMethods.acacia_audio_play_midi_at(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
-                    scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
-                    dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_midi(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
-                    scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
-                    (IntPtr)(&voice));
+        StatusCode status = NativeMethods.acacia_audio_play_midi(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
+            scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
+            scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
+            (IntPtr)(&voice));
         AudioInterop.Check(status, "MIDI sampler creation failed");
         return new AudioVoice(voice);
     }

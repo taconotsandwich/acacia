@@ -1,5 +1,5 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
@@ -179,7 +179,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
     assert_frequency(&mut f, 750.0);
     let oscillator = f
         .audio
-        .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
     for voice in [oscillator, VoiceId(u32::MAX)] {
@@ -191,7 +191,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
         f.audio
             .play_oscillator(
                 OscillatorOptions::default(),
-                &PlayOptions {
+                &AudioPlayOptions {
                     preset: Some(preset),
                     ..Default::default()
                 }

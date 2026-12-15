@@ -8,8 +8,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 
 use super::*;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
@@ -62,23 +62,23 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
 
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
-    for kind in DspEffectKind::ALL
+    for kind in AudioEffectKind::ALL
         .into_iter()
         .take(14)
         .chain([
-            DspEffectKind::Eq,
-            DspEffectKind::Chorus,
-            DspEffectKind::Flanger,
-            DspEffectKind::Phaser,
-            DspEffectKind::Tremolo,
-            DspEffectKind::Distortion,
-            DspEffectKind::Bitcrusher,
-            DspEffectKind::PitchShift,
-            DspEffectKind::Normalize,
-            DspEffectKind::MultibandDynamics,
-            DspEffectKind::Harmonizer,
+            AudioEffectKind::Eq,
+            AudioEffectKind::Chorus,
+            AudioEffectKind::Flanger,
+            AudioEffectKind::Phaser,
+            AudioEffectKind::Tremolo,
+            AudioEffectKind::Distortion,
+            AudioEffectKind::Bitcrusher,
+            AudioEffectKind::PitchShift,
+            AudioEffectKind::Normalize,
+            AudioEffectKind::MultibandDynamics,
+            AudioEffectKind::Harmonizer,
         ])
-        .chain(std::iter::once(DspEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
+        .chain(std::iter::once(AudioEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
     {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut run = Run::new();
@@ -205,7 +205,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
                 effect.snapshot.as_mut().unwrap().pop();
             }
             1 => effect.snapshot.as_mut().unwrap().push(0),
-            2 => effect.snapshot.as_mut().unwrap()[0] = DspEffectKind::Pan as u8,
+            2 => effect.snapshot.as_mut().unwrap()[0] = AudioEffectKind::Pan as u8,
             3 => effect.preparation.channels = 1,
             4 => effect.parameters[0] = 2.0,
             _ => unreachable!(),
@@ -229,7 +229,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
             ..Default::default()
         })
         .unwrap();
-    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::Delay).unwrap());
+    let effect = processed(&DspEffectConfig::for_kind(AudioEffectKind::Delay).unwrap());
     run.audio
         .try_send(AudioCommand::SetBusEffect {
             bus: BusId(0),
@@ -249,7 +249,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
             .unwrap()
             .effect()
             .kind(),
-        DspEffectKind::Delay
+        AudioEffectKind::Delay
     );
     assert!(AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).is_err());
 }
@@ -258,7 +258,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
 fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let mut effect = processed(&DspEffectConfig::for_kind(DspEffectKind::PitchShift).unwrap());
+    let mut effect = processed(&DspEffectConfig::for_kind(AudioEffectKind::PitchShift).unwrap());
     effect.preparation = None;
     run.audio
         .try_send(AudioCommand::SetBusEffect {

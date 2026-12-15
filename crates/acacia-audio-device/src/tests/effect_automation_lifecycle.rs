@@ -46,7 +46,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
 #[cfg(feature = "convolution")]
 fn impulse_reload_preserves_clock_curves_and_underlying_edits() {
     for bus in [false, true] {
-        let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb).unwrap();
+        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap();
         let mut h = Harness::new(bus, config, &[0.1; 4], true);
         let curve = h.schedule(0, &[point(0, 0.25), point(16, 0.75)]).unwrap();
         h.sample();
@@ -137,8 +137,8 @@ impl DspEffect for Custom {
     fn name(&self) -> &str {
         "custom"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
     fn params(&self) -> &[DspParam] {
         &self.params

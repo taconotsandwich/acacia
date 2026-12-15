@@ -1,20 +1,20 @@
-use crate::dsp::{Chorus, DspEffect, DspEffectKind, Flanger, Limiter, Reverb};
+use crate::dsp::{AudioEffectKind, Chorus, DspEffect, Flanger, Limiter, Reverb};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-const KINDS: [DspEffectKind; 4] = [
-    DspEffectKind::Reverb,
-    DspEffectKind::Limiter,
-    DspEffectKind::Chorus,
-    DspEffectKind::Flanger,
+const KINDS: [AudioEffectKind; 4] = [
+    AudioEffectKind::Reverb,
+    AudioEffectKind::Limiter,
+    AudioEffectKind::Chorus,
+    AudioEffectKind::Flanger,
 ];
 
-fn processor(kind: DspEffectKind, memory: &AudioMemory) -> Result<Box<dyn DspEffect>, AudioError> {
+fn processor(kind: AudioEffectKind, memory: &AudioMemory) -> Result<Box<dyn DspEffect>, AudioError> {
     Ok(match kind {
-        DspEffectKind::Reverb => Box::new(Reverb::new(2, 48000, memory)?),
-        DspEffectKind::Limiter => Box::new(Limiter::new(2, 48000, memory)?),
-        DspEffectKind::Chorus => Box::new(Chorus::new(2, 48000, memory)?),
-        DspEffectKind::Flanger => Box::new(Flanger::new(2, 48000, memory)?),
+        AudioEffectKind::Reverb => Box::new(Reverb::new(2, 48000, memory)?),
+        AudioEffectKind::Limiter => Box::new(Limiter::new(2, 48000, memory)?),
+        AudioEffectKind::Chorus => Box::new(Chorus::new(2, 48000, memory)?),
+        AudioEffectKind::Flanger => Box::new(Flanger::new(2, 48000, memory)?),
         _ => unreachable!(),
     })
 }

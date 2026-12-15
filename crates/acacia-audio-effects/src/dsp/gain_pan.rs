@@ -3,7 +3,7 @@
 use std::f32::consts::FRAC_PI_4;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 
@@ -96,11 +96,11 @@ impl DspEffect for Gain {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Gain.name()
+        AudioEffectKind::Gain.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Gain
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Gain
     }
 }
 
@@ -202,11 +202,11 @@ impl DspEffect for Pan {
     }
 
     fn name(&self) -> &'static str {
-        DspEffectKind::Pan.name()
+        AudioEffectKind::Pan.name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Pan
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Pan
     }
 }
 

@@ -214,7 +214,7 @@ public sealed class ManagedAppleAudio
     }
 
     private static AudioPlayOptions Options() => new() {
-        Loop = true, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+        Looping = true, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
     };
 
     private async Task Until(TestContext test, string phase, Func<bool> ready, int seconds = 8)
