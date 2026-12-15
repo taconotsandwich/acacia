@@ -149,6 +149,7 @@ pub(super) fn push_replication_bridge_inbound(
 // `Arc<Mutex<>>`s so cross-thread access (background driver thread vs
 // engine thread) is sound.
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn flush_net_events_to_engine_queue() -> Result<(), u32> {
     let events = match with_world(|world| {
         world.get_resource::<NetworkSession>().map(|net| {
