@@ -13,11 +13,11 @@ public sealed partial class CharacterController3D : Component3D
 
     /// <summary>Queue a character movement. The actual movement is resolved by the engine
     /// during the Update phase with slide, step, and ground detection logic.</summary>
-    public void Move(Vector3 motion)
+    public void MoveBy(Vector3 motion)
     {
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_character_controller3d_move(Entity.Inner, motion.X, motion.Y, motion.Z),
+            NativeMethods.acacia_character_controller3d_move_by(Entity.Inner, motion.X, motion.Y, motion.Z),
             "Failed to move CharacterController3D");
     }
 

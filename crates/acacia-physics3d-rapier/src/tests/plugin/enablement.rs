@@ -113,7 +113,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
 
     app.world
         .resource_mut::<CharacterMotionBuffer3D>()
-        .add_motion(character, Vec3::new(0.5, 0.0, 0.0));
+        .move_by(character, Vec3::new(0.5, 0.0, 0.0));
     app.update();
     {
         let controller = app.world.get_component::<CharacterController3D>(character).unwrap();

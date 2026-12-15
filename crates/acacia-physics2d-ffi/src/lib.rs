@@ -29,7 +29,7 @@ pub mod types;
 
 use character::{
     acacia_character_controller2d_get_ground_normal, acacia_character_controller2d_get_is_grounded,
-    acacia_character_controller2d_get_velocity, acacia_character_controller2d_move,
+    acacia_character_controller2d_get_velocity, acacia_character_controller2d_move_by,
     acacia_character_controller2d_set_skin_width, acacia_character_controller2d_set_slope_limit,
     acacia_character_controller2d_set_step_height,
 };
@@ -68,7 +68,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_character_controller2d_get_ground_normal,
         acacia_character_controller2d_get_is_grounded,
         acacia_character_controller2d_get_velocity,
-        acacia_character_controller2d_move,
+        acacia_character_controller2d_move_by,
         acacia_character_controller2d_set_skin_width,
         acacia_character_controller2d_set_slope_limit,
         acacia_character_controller2d_set_step_height,

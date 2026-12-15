@@ -18,11 +18,11 @@ public sealed partial class CharacterController2D : Component2D
 
     /// <summary>Queue a 2D character movement. The actual motion is resolved by the
     /// engine during the Update phase with slide, step, and ground detection logic.</summary>
-    public void Move(Vector2 motion)
+    public void MoveBy(Vector2 motion)
     {
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_character_controller2d_move(Entity.Inner, motion.X, motion.Y),
+            NativeMethods.acacia_character_controller2d_move_by(Entity.Inner, motion.X, motion.Y),
             "Failed to move CharacterController2D");
     }
 

@@ -103,9 +103,9 @@ fn force_buffer_and_motion_buffer_reuse_capacity() {
     let m_cap = mb.motions.capacity();
     let map_cap = mb.motion_map.capacity();
     let second = Entity::new(2, 1);
-    mb.add_motion(e, Vec2::X);
-    mb.add_motion(e, Vec2::Y);
-    mb.add_motion(second, Vec2::NEG_X);
+    mb.move_by(e, Vec2::X);
+    mb.move_by(e, Vec2::Y);
+    mb.move_by(second, Vec2::NEG_X);
     mb.aggregate_motions();
     assert_eq!(mb.motion_map.get(&e), Some(&(Vec2::X + Vec2::Y)));
     assert_eq!(mb.motion_map.get(&second), Some(&Vec2::NEG_X));

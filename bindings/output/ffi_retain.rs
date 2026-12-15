@@ -1622,7 +1622,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_velocity();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_character_controller2d_move();
+        fn acacia_character_controller2d_move_by();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_set_skin_width();
         #[cfg(feature = "acacia-physics2d")]
@@ -1636,7 +1636,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_get_velocity();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_character_controller3d_move();
+        fn acacia_character_controller3d_move_by();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_skin_width();
         #[cfg(feature = "acacia-physics3d")]
@@ -5418,7 +5418,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_character_controller2d_move as *const () as usize);
+    black_box(acacia_character_controller2d_move_by as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_set_skin_width as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
@@ -5432,7 +5432,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_get_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_character_controller3d_move as *const () as usize);
+    black_box(acacia_character_controller3d_move_by as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_skin_width as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

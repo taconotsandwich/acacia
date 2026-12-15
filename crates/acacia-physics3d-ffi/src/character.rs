@@ -1,5 +1,5 @@
 mod motion;
-pub use motion::acacia_character_controller3d_move;
+pub use motion::acacia_character_controller3d_move_by;
 
 mod read;
 pub use read::{

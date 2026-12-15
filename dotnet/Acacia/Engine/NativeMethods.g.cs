@@ -19642,24 +19642,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Queue a character movement for the current frame.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move_by")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_character_controller3d_move_native(Entity entity, float x, float y, float z);
+    private static partial StatusCode acacia_character_controller3d_move_by_native(Entity entity, float x, float y, float z);
 
-    internal static StatusCode acacia_character_controller3d_move(Entity entity, float x, float y, float z)
+    internal static StatusCode acacia_character_controller3d_move_by(Entity entity, float x, float y, float z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_character_controller3d_move_native(entity, x, y, z);
+            return acacia_character_controller3d_move_by_native(entity, x, y, z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_character_controller3d_move_native(entity, x, y, z);
+            return acacia_character_controller3d_move_by_native(entity, x, y, z);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_move", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_move_by", __ffiStart);
         }
     }
 
@@ -19810,24 +19810,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Queue a 2D character movement for the current frame.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_move")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_move_by")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_character_controller2d_move_native(Entity entity, float x, float y);
+    private static partial StatusCode acacia_character_controller2d_move_by_native(Entity entity, float x, float y);
 
-    internal static StatusCode acacia_character_controller2d_move(Entity entity, float x, float y)
+    internal static StatusCode acacia_character_controller2d_move_by(Entity entity, float x, float y)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_character_controller2d_move_native(entity, x, y);
+            return acacia_character_controller2d_move_by_native(entity, x, y);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_character_controller2d_move_native(entity, x, y);
+            return acacia_character_controller2d_move_by_native(entity, x, y);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_move", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_move_by", __ffiStart);
         }
     }
 

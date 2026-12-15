@@ -40,7 +40,7 @@ fn spawn_static_box(app: &mut App, pos: Vec2, half: Vec2) -> Entity {
 fn queue_motion(app: &mut App, entity: Entity, motion: Vec2) {
     app.world
         .resource_mut::<CharacterMotionBuffer2D>()
-        .add_motion(entity, motion);
+        .move_by(entity, motion);
 }
 
 fn character_position(app: &App, e: Entity) -> Vec2 {

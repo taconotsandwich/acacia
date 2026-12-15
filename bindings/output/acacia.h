@@ -3799,14 +3799,14 @@ acacia_status_code acacia_camera2d_set(acacia_entity entity, const acacia_camera
 acacia_status_code acacia_camera2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_world_to_screen(acacia_entity entity, const acacia_vec2* world_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_fit_zoom(acacia_entity entity, const acacia_vec2* world_size, float* out);
-acacia_status_code acacia_character_controller3d_move(acacia_entity entity, float x, float y, float z);
+acacia_status_code acacia_character_controller3d_move_by(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_character_controller3d_get_is_grounded(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_character_controller3d_get_ground_normal(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_character_controller3d_get_velocity(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_character_controller3d_set_skin_width(acacia_entity entity, float value);
 acacia_status_code acacia_character_controller3d_set_slope_limit(acacia_entity entity, float value);
 acacia_status_code acacia_character_controller3d_set_step_height(acacia_entity entity, float value);
-acacia_status_code acacia_character_controller2d_move(acacia_entity entity, float x, float y);
+acacia_status_code acacia_character_controller2d_move_by(acacia_entity entity, float x, float y);
 acacia_status_code acacia_character_controller2d_get_is_grounded(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_character_controller2d_get_ground_normal(acacia_entity entity, acacia_vec2* out);
 acacia_status_code acacia_character_controller2d_get_velocity(acacia_entity entity, acacia_vec2* out);
