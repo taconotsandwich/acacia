@@ -31077,48 +31077,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer and write the total count to `out_required`. Grow and retry while the total exceeds the capacity; a null buffer asks only for the count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_debug_loaded_agent_types")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_loaded_agent_types")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav3d_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity, IntPtr out_required);
+    private static partial StatusCode acacia_nav_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity, IntPtr out_required);
 
-    internal static StatusCode acacia_nav3d_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity, IntPtr out_required)
+    internal static StatusCode acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity, IntPtr out_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_debug_loaded_agent_types", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_loaded_agent_types", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_debug_get_stats")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_stats")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_debug_get_stats_native(uint agent_type_id, IntPtr out_stats);
+    private static partial byte acacia_nav_debug_get_stats_native(uint agent_type_id, IntPtr out_stats);
 
-    internal static byte acacia_nav3d_debug_get_stats(uint agent_type_id, IntPtr out_stats)
+    internal static byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_debug_get_stats_native(agent_type_id, out_stats);
+            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_debug_get_stats_native(agent_type_id, out_stats);
+            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_debug_get_stats", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_get_stats", __ffiStart);
         }
     }
 

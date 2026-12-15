@@ -198,7 +198,7 @@ public class NavMeshTests
             (typeof(NavDebugFlags), "Acacia.Engine.Navigation"),
             (typeof(NavDebugConfig), "Acacia.Engine.Navigation"),
             (typeof(NavMeshBakeSettings3D), "Acacia.Engine.Navigation"),
-            (typeof(NavMeshStats3D), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshStats), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit2D), "Acacia.Engine.Navigation"),
             (typeof(NavPath3D), "Acacia.Engine.Navigation"),

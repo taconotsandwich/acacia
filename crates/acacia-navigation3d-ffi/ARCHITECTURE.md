@@ -18,7 +18,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `agent`, `query` | `acacia_nav_agent3d_*` and `FfiOffMeshLinkData`; `acacia_nav3d_find_path`, async path handles over `AsyncPathTable`, `FfiNavMeshHit3D` |
 | `navigation_builder`, `bake_tiled` | `acacia_nav3d_builder_*` staging surfaces, obstacles, area modifiers and links; tiled bake results read tile by tile; `FfiNavMeshBakeSettings3D` |
 | `handle`, `registry`, `streaming`, `world` | `acacia_tiled_nav_*` over a handle table of tiled navmeshes and their queries; streaming policies, a filesystem source and ticks; `acacia_nav_world_register_tiled` |
-| `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats3D`); kinds 56 to 58 for the agent, surface and obstacle components |
+| `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats`); kinds 56 to 58 for the agent, surface and obstacle components |
 | `test_fixtures` | Test grid tiles and transient worlds, with `test-fixtures` |
 
 ## Key types

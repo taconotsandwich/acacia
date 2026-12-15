@@ -8,7 +8,7 @@ namespace Acacia.Engine.Navigation;
 /// <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D.NavmeshStats"/>. Used by the editor's Navigation
 /// window to display vertex / polygon counts and a memory estimate.
 /// </summary>
-public readonly struct NavMeshStats3D
+public readonly struct NavMeshStats
 {
     /// <summary>Approximate in-memory size of the navmesh in bytes.</summary>
     public readonly ulong EstimatedBytes;
@@ -28,7 +28,7 @@ public readonly struct NavMeshStats3D
     /// <summary>Axis-aligned maximum corner of the navmesh's bounds.</summary>
     public readonly Vector3 BoundsMax;
 
-    internal NavMeshStats3D(
+    internal NavMeshStats(
         ulong estimatedBytes,
         uint vertexCount,
         uint polygonCount,

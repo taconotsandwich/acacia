@@ -30,11 +30,11 @@ public static class NavigationWorld3D
                     fixed (uint* ptr = buffer)
                     {
                         NavigationGuards.ThrowIfFailed(
-                            NativeMethods.acacia_nav3d_debug_loaded_agent_types(
+                            NativeMethods.acacia_nav_debug_loaded_agent_types(
                                 (IntPtr)ptr,
                                 capacity,
                                 (IntPtr)(&required)),
-                            "acacia_nav3d_debug_loaded_agent_types failed");
+                            "acacia_nav_debug_loaded_agent_types failed");
                     }
                     if (required > capacity)
                     {
@@ -55,17 +55,17 @@ public static class NavigationWorld3D
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
     /// loaded for that agent type.
     /// </summary>
-    public static NavMeshStats3D? NavmeshStats(int agentTypeId)
+    public static NavMeshStats? NavmeshStats(int agentTypeId)
     {
         unsafe
         {
-            FfiNavMeshStats3D stats = default;
-            byte ok = NativeMethods.acacia_nav3d_debug_get_stats(
+            FfiNavMeshStats stats = default;
+            byte ok = NativeMethods.acacia_nav_debug_get_stats(
                 (uint)agentTypeId,
                 (IntPtr)(&stats));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NavmeshStats)))
                 return null;
-            return new NavMeshStats3D(
+            return new NavMeshStats(
                 stats.EstimatedBytes,
                 stats.VertexCount,
                 stats.PolygonCount,

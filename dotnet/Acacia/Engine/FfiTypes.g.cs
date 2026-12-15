@@ -2188,7 +2188,7 @@ internal struct FfiNavMeshBakeSettings3D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshStats3D
+internal struct FfiNavMeshStats
 {
     public ulong EstimatedBytes;
     public uint VertexCount;
