@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use acacia_scripting_core::abi::{self, ArgError, In, Out, required};
+use acacia_ffi_abi::{self as abi, ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
@@ -25,7 +25,7 @@ use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpS
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_register_pump_callback(callback: Option<HttpPumpCallback>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || http_status::Runtime,
         || {
             if let Err(code) = with_server(|_| Ok(())) {
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     execution: u8,
     out_route_id: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_route_id.is_null() {
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || match with_server(HttpServer::clear_routes) {
             Ok(()) => ok(),
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_http_server_start(
     config: In<'_, FfiHttpServerConfig>,
     out_info: Out<'_, FfiHttpStartInfo>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if acacia_scripting_core::dispatch::managed_play_service_starts_blocked() {
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_http_server_start(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stop() -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || match with_server(HttpServer::stop) {
             Ok(()) => ok(),
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_http_server_stop() -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || match with_server(HttpServer::begin_stop) {
             Ok(()) => ok(),
@@ -203,7 +203,7 @@ pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
 /// When `message_len` is above zero, `message_ptr` must point to that many
 /// readable bytes.
 pub unsafe extern "C" fn acacia_http_server_report_fatal_error(message_ptr: *const u8, message_len: i32) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             let message_len = match text_len("message", message_len, 8 * 1024) {
@@ -229,7 +229,7 @@ pub unsafe extern "C" fn acacia_http_server_report_fatal_error(message_ptr: *con
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             let ready = match ready {
@@ -248,7 +248,7 @@ pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_status(out_status: Out<'_, FfiHttpServerStatus>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_status.is_null() {
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
     output_capacity: u64,
     out_required: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_required.is_null() {
@@ -323,7 +323,7 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_stats.is_null() {

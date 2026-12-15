@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use acacia_scripting_core::abi::{self, ArgError, Len, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Len, Out};
 
 use crate::core::transport::quic::{
     MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             start_quic_authority(false, validator, validator_context, out_validator_lease, || {
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             start_quic_authority(true, validator, validator_context, out_validator_lease, || {
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     private_key_capacity: i32,
     out_private_key_len: Out<'_, i32>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_certificate_len.is_null() {

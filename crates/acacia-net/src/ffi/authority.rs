@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 use super::FfiJoinTicketValidator;
 use super::support::{map_net_error, status_invalid, status_ok, with_net};

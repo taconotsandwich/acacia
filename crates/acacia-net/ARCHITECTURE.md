@@ -104,7 +104,7 @@ Package: `acacia-networking`. Zone: runtime.
   `script-replication`: `acacia-node`, `acacia-loader`,
   `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
   `acacia-script-rs` with `native-script-replication`; `acacia-ffi-abi`
-  on Windows MSVC.
+  with `script-bridge`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`,
   `rustls`, `rcgen`, `webpki-roots`, `tokio` with `quic`;
   `tokio-tungstenite`, `tokio-rustls` with `websocket`; `lz4_flex` with

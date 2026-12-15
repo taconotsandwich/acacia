@@ -40,7 +40,7 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-script-bridge = ["script-replication", "interest"]
+script-bridge = ["script-replication", "interest", "dep:acacia-ffi-abi"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["script-bridge", "quic"]
 
@@ -65,6 +65,7 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-ffi-abi = { path = "../acacia-ffi-abi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 acacia-script-fields = { path = "../acacia-script-fields", optional = true }
 acacia-script-time = { path = "../acacia-script-time", optional = true }
@@ -105,6 +106,7 @@ serde = { workspace = true }
 tracing-subscriber = { workspace = true }
 # For tests/integration/ffi.rs only; needed to drive the FFI surface with the
 # shared error buffer + world pointer the engine FFI uses.
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }
@@ -142,5 +144,3 @@ required-features = ["authority"]
 [lints]
 workspace = true
 
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

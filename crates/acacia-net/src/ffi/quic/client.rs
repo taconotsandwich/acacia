@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 
 use crate::core::join_ticket::MAX_JOIN_TICKET_BYTES;
 use crate::core::transport::quic::MAX_CERTIFICATE_DER_BYTES;
@@ -34,7 +34,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_conn.is_null() {
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_conn.is_null() {
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticate
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_conn.is_null() {

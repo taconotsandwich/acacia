@@ -1,5 +1,5 @@
 use super::support::{bad_arg, status_invalid, status_ok};
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, ScriptTypeId, ffi::access::read_world};
 
 #[repr(C)]
@@ -15,7 +15,7 @@ pub struct FfiNetworkInputAck {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let result = read_world(|world| {
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_net_input_ack(
     attachment: u64,
     out_ack: Out<'_, FfiNetworkInputAck>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_ack.is_null() {

@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{self as abi, ArgError, Len};
 use acacia_scripting_core::{
     FfiEntity, ManagedScriptStore, ScriptTypeId, StatusCode,
-    abi::{self, ArgError, Len},
     error_buffer::set_last_error,
     ffi::access::{read_world, write_world},
     script_commands::is_deferred,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     payload: *const u8,
     length: i32,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if request.is_null() {

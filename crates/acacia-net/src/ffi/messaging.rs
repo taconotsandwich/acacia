@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Len, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Len, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::channel::ChannelKind;
@@ -28,7 +28,7 @@ fn payload_len(len: i32) -> Result<usize, u32> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     path_len: i32,
     out_id: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if path_ptr.is_null() {
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     bytes_ptr: *const u8,
     bytes_len: i32,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     bytes_ptr: *const u8,
     bytes_len: i32,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
     out_count: Out<'_, i32>,
     out_payload_used: Out<'_, i32>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_count.is_null() {
@@ -334,7 +334,7 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_len.is_null() {
@@ -373,7 +373,7 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_len.is_null() {
@@ -450,7 +450,7 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     bytes_ptr: *const u8,
     bytes_len: i32,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let len = match payload_len(bytes_len) {

@@ -7,7 +7,7 @@ use crate::replication::{
     ReplicationBridgeSession,
 };
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::{
     access::ffi_entity,

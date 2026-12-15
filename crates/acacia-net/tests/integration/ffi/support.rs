@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 fn ffi_len(len: usize) -> i32 {
     i32::try_from(len).expect("FFI test buffer length exceeds i32")
