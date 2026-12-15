@@ -44,7 +44,7 @@ public sealed partial class MeshCollider : Collider3D
         fixed (uint* iPtr = indices)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_trimesh_collider_set(
+                NativeMethods.acacia_mesh_collider_set(
                     Entity.Inner,
                     (IntPtr)vPtr,
                     vertices.Length,

@@ -44,11 +44,11 @@ fn collider_props_component_name() {
 }
 
 #[test]
-fn collider_trimesh() {
+fn collider_mesh() {
     let verts = vec![Vec3::ZERO, Vec3::X, Vec3::Y];
     let indices = vec![[0, 1, 2]];
-    let c = Collider3D::trimesh(verts.clone(), indices.clone());
-    assert!(matches!(c, Collider3D::TriMesh { vertices, indices: idx }
+    let c = Collider3D::mesh(verts.clone(), indices.clone());
+    assert!(matches!(c, Collider3D::Mesh { vertices, indices: idx }
         if vertices == verts && idx == indices));
 }
 
@@ -62,8 +62,8 @@ fn collider_heightfield() {
 }
 
 #[test]
-fn collider_trimesh_serde_round_trip() {
-    let c = Collider3D::trimesh(
+fn collider_mesh_serde_round_trip() {
+    let c = Collider3D::mesh(
         vec![
             Vec3::new(1.0, 2.0, 3.0),
             Vec3::new(4.0, 5.0, 6.0),

@@ -85,7 +85,7 @@ fn child(world: &World, entity: Entity, chunk: IVec3) -> Option<Entity> {
 
 fn trimesh(world: &World, child: Entity) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     match &*world.get_component::<Collider3D>(child).unwrap() {
-        Collider3D::TriMesh { vertices, indices } => (vertices.clone(), indices.clone()),
+        Collider3D::Mesh { vertices, indices } => (vertices.clone(), indices.clone()),
         other => panic!("not a trimesh: {other:?}"),
     }
 }

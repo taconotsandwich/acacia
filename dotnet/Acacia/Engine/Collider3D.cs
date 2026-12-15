@@ -8,7 +8,7 @@ public enum ColliderShapeType3D : byte
     Cylinder = 3,
     Cone = 4,
     ConvexHull = 5,
-    TriMesh = 6,
+    Mesh = 6,
     Heightfield = 7,
 }
 

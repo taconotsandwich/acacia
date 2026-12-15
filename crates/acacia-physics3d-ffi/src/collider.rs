@@ -5,7 +5,7 @@ mod simple_shapes;
 mod type_query;
 mod types;
 
-pub use complex_shapes::{acacia_heightfield_collider_set, acacia_trimesh_collider_set};
+pub use complex_shapes::{acacia_heightfield_collider_set, acacia_mesh_collider_set};
 pub use props::{acacia_collider_props3d_get, acacia_collider_props3d_set};
 pub use simple_shapes::{
     acacia_box_collider3d_get, acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
@@ -15,5 +15,5 @@ pub use simple_shapes::{
 pub use type_query::acacia_collider3d_get_type;
 pub use types::{
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CONVEX_HULL, COLLIDER_TYPE_CYLINDER,
-    COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
+    COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH, COLLIDER_TYPE_SPHERE,
 };

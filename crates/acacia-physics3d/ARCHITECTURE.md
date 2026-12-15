@@ -22,7 +22,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `backend` | `PhysicsBackend3D`, the object-safe backend contract |
-| `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, trimesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask`, `CharacterController3D` |
+| `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, mesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask`, `CharacterController3D` |
 | `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `OverlapHit3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |

@@ -3864,7 +3864,7 @@ acacia_status_code acacia_cylinder_collider_get(acacia_entity entity, acacia_cyl
 acacia_status_code acacia_cylinder_collider_set(acacia_entity entity, const acacia_cylinder_collider* data);
 acacia_status_code acacia_cone_collider_get(acacia_entity entity, acacia_cone_collider* out);
 acacia_status_code acacia_cone_collider_set(acacia_entity entity, const acacia_cone_collider* data);
-acacia_status_code acacia_trimesh_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count, const uint32_t* indices_ptr, int32_t triangle_count);
+acacia_status_code acacia_mesh_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count, const uint32_t* indices_ptr, int32_t triangle_count);
 acacia_status_code acacia_heightfield_collider_set(acacia_entity entity, const float* heights_ptr, int32_t rows, int32_t cols, float scale_x, float scale_y, float scale_z);
 acacia_status_code acacia_collider2d_get_type(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_collider_props2d_get(acacia_entity entity, acacia_collider_props2_d* out);

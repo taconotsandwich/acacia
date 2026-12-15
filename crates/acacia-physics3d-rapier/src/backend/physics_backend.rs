@@ -82,7 +82,7 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic =
-                    matches!(collider_shape, EcsCollider::TriMesh { .. }) && rb.body_type != BodyType::Static;
+                    matches!(collider_shape, EcsCollider::Mesh { .. }) && rb.body_type != BodyType::Static;
 
                 if is_heightfield && rb.body_type != BodyType::Static {
                     tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
@@ -116,7 +116,7 @@ impl PhysicsBackend3D for RapierBackend3D {
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
         let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
 
         if enforce_heightfield_static && is_heightfield && !is_body_fixed {
             tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
@@ -144,7 +144,7 @@ impl PhysicsBackend3D for RapierBackend3D {
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
         let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
 
         if is_heightfield && !is_body_fixed {
             tracing::error!(

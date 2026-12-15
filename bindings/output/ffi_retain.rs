@@ -2291,6 +2291,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_mesh_asset_index_count();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_asset_vertex_count();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_mesh_collider_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_create_from_data();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3414,8 +3416,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_transform3d_set_position_batch();
         #[cfg(feature = "dimension-3d")]
         fn acacia_transform3d_teleport();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_trimesh_collider_set();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_active_count();
         #[cfg(feature = "acacia-tweening")]
@@ -6059,6 +6059,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_asset_index_count as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_mesh_collider_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_create_from_data as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -7182,8 +7184,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_transform3d_set_position_batch as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_transform3d_teleport as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_trimesh_collider_set as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_active_count as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

@@ -20935,24 +20935,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set a triangle mesh collider from raw vertex and index data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trimesh_collider_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trimesh_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
+    private static partial StatusCode acacia_mesh_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
 
-    internal static StatusCode acacia_trimesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count)
+    internal static StatusCode acacia_mesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+            return acacia_mesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+            return acacia_mesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_trimesh_collider_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_mesh_collider_set", __ffiStart);
         }
     }
 

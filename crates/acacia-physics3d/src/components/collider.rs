@@ -27,7 +27,7 @@ pub enum Collider3D {
     ConvexHull {
         points: Vec<Vec3>,
     },
-    TriMesh {
+    Mesh {
         vertices: Vec<Vec3>,
         indices: Vec<[u32; 3]>,
     },
@@ -62,8 +62,8 @@ impl Collider3D {
         Self::ConvexHull { points }
     }
 
-    pub fn trimesh(vertices: Vec<Vec3>, indices: Vec<[u32; 3]>) -> Self {
-        Self::TriMesh { vertices, indices }
+    pub fn mesh(vertices: Vec<Vec3>, indices: Vec<[u32; 3]>) -> Self {
+        Self::Mesh { vertices, indices }
     }
 
     pub fn heightfield(heights: Vec<Vec<f32>>, scale: Vec3) -> Self {

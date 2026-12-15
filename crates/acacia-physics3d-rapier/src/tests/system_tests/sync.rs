@@ -434,7 +434,7 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     };
     backend.sync_entity(parent, &rb, &make_transform(Vec3::ZERO), None, None, &config);
 
-    let trimesh = EcsCollider::TriMesh {
+    let trimesh = EcsCollider::Mesh {
         vertices: vec![
             Vec3::new(-1.0, -1.0, 5.0),
             Vec3::new(1.0, -1.0, 5.0),

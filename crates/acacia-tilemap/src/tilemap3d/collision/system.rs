@@ -205,7 +205,7 @@ fn spawn_child(
     transform: WorldTransform3D,
 ) -> Entity {
     let child = world.spawn();
-    world.add_component(child, Collider3D::trimesh(mesh.vertices, mesh.indices));
+    world.add_component(child, Collider3D::mesh(mesh.vertices, mesh.indices));
     if let Some(props) = &placement.props {
         world.add_component(child, *props);
     }
