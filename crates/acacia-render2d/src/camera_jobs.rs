@@ -9,9 +9,9 @@ use acacia_render::{
 };
 
 use crate::camera_selection::{
-    ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates, render2d_view,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates, render_2d_view,
 };
-use crate::camera2d::{Camera2D, PixelsPerUnit, camera2d_target_size};
+use crate::camera2d::{Camera2D, PixelsPerUnit, camera_2d_target_size};
 use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
 use crate::gpu_table::SpriteGpuTable;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
@@ -19,7 +19,7 @@ use crate::view_uniform::{prepare_sprite_view_uniform, prepare_world_sprite_view
 
 /// Every active `Camera2D` with a transform that an [`ExclusiveCamera2D`]
 /// admits, in render order.
-pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
+pub fn camera_2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut jobs = Vec::new();
     world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
@@ -148,7 +148,7 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
 
 /// Prepare the view, sprites and contributed draws for `camera`, replacing
 /// what `PreRender` prepared for the active camera.
-pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
+pub fn prepare_camera_2d_job(world: &mut World, camera: &RenderCamera2D) {
     crate::parallax::prepare_parallax(world, camera.transform.position);
     prepare_sprite_view_uniform(world, Some(camera));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)), false);
@@ -170,7 +170,7 @@ pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
 /// was last prepared for the same view, and count its sprites among the
 /// frame total. Registered as a [`acacia_render::PrepareRenderOutput`].
 pub(crate) fn prepare_render2d_output(world: &mut World) {
-    let Some(view) = render2d_view(world) else {
+    let Some(view) = render_2d_view(world) else {
         return;
     };
     #[cfg(feature = "lighting-2d")]
@@ -183,7 +183,7 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
         .is_some_and(|prepared| prepared.0 == Some(view));
     if !prepared {
         match view {
-            Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
+            Render2DView::Camera2D(camera) => prepare_camera_2d_job(world, &camera),
             Render2DView::World3D { view_projection, .. } => {
                 crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
                 prepare_world_sprite_view_uniform(world, view_projection);
@@ -202,13 +202,13 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
 
 /// `Render` system for 2D compositions: renders each active `Camera2D` as its
 /// own job, or the pipeline once with the default output when there is none.
-pub fn render2d_pipeline_system(world: &mut World) {
+pub fn render_2d_pipeline_system(world: &mut World) {
     acacia_zone::Zones::prepare(world);
     drive_render_pipeline(
         world,
         |_| Ok(()),
         |world, frame, ()| {
-            let jobs = camera2d_render_jobs(world);
+            let jobs = camera_2d_render_jobs(world);
             if jobs.is_empty() {
                 frame.render_output(world, RenderOutputDescriptor::default());
                 return;
@@ -225,7 +225,7 @@ pub fn render2d_pipeline_system(world: &mut World) {
 /// The active `Camera2D`s and their priorities, in render order, for a
 /// composition whose render system belongs to another camera kind.
 pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
-    camera2d_render_jobs(world)
+    camera_2d_render_jobs(world)
         .into_iter()
         .map(|job| (job.entity, job.camera.priority))
         .collect()
@@ -252,7 +252,7 @@ fn render_camera2d_job(world: &mut World, frame: &mut RenderPipelineFrame<'_>, j
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
-    let size = camera2d_target_size(world, &job.camera);
+    let size = camera_2d_target_size(world, &job.camera);
     let (view, _) = sprite_view_data(job, &size, &ppu);
     frame.render_output(
         world,

@@ -22,7 +22,7 @@ fn describe(world: &World, _width: u32, _height: u32) -> Option<String> {
     world.for_each_instance::<Camera2D>(Active, |entity, camera| {
         cameras.push((entity, *camera, ()));
     });
-    let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
+    let (entity, camera, ()) = acacia_render2d::select_active_camera_2d(cameras)?;
     let position = world
         .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position)

@@ -52,7 +52,7 @@ impl<T> MainCameraSelector3D<T> {
 /// `Active` policy: the highest-priority enabled `Base` camera. Equal
 /// priority prefers the lower runtime entity index, independent of archetype
 /// or query iteration order.
-pub fn select_main_camera3d<T>(
+pub fn select_main_camera_3d<T>(
     candidates: impl IntoIterator<Item = (Entity, Camera3D, T)>,
 ) -> Option<(Entity, Camera3D, T)> {
     let mut selector = MainCameraSelector3D { selected: None };
@@ -63,9 +63,9 @@ pub fn select_main_camera3d<T>(
 }
 
 /// Select the main `Camera3D` with a `WorldTransform3D` that is active in
-/// the hierarchy, by the [`select_main_camera3d`] rule, among the cameras an
+/// the hierarchy, by the [`select_main_camera_3d`] rule, among the cameras an
 /// [`ExclusiveCamera3D`] admits.
-pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
+pub fn main_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut selector = MainCameraSelector3D { selected: None };
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
@@ -90,10 +90,10 @@ pub struct CaptureCamera3D {
 impl Resource for CaptureCamera3D {}
 
 /// Select the camera the render pipeline is drawing. Falls back to
-/// [`main_camera3d`] when no camera is being drawn or the recorded one is no
+/// [`main_camera_3d`] when no camera is being drawn or the recorded one is no
 /// longer an enabled `Camera3D` active in the hierarchy that an
 /// [`ExclusiveCamera3D`] admits.
-pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
+pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
     let capture = world
         .get_resource::<CurrentRenderCameraOutput>()
         .is_some_and(|output| output.capture);
@@ -135,7 +135,7 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfor
             let (camera, transform) = row.get();
             Some((entity, camera.clone(), *transform))
         });
-    current.or_else(|| main_camera3d(world))
+    current.or_else(|| main_camera_3d(world))
 }
 
 /// Active 3D view's unjittered frustum, or the canonical camera's when no output
@@ -145,12 +145,12 @@ pub fn active_camera_frustum(world: &World) -> Option<acacia_core::Frustum> {
         return (view.space == acacia_render::RenderViewSpace::World3D)
             .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection));
     }
-    render_camera3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
+    render_camera_3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
 }
 
-/// Active [`render_camera3d`] frustum together with its unjittered view-projection matrix.
-pub fn render_camera3d_frustum(world: &World) -> (acacia_core::Frustum, glam::Mat4) {
-    render_camera3d(world)
+/// Active [`render_camera_3d`] frustum together with its unjittered view-projection matrix.
+pub fn render_camera_3d_frustum(world: &World) -> (acacia_core::Frustum, glam::Mat4) {
+    render_camera_3d(world)
         .map(|(_, camera, transform)| {
             let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
             (camera.frustum(&transform), view_proj)

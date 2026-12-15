@@ -13,7 +13,7 @@
 //!   as static instance batches, one per tile part
 //! - chunk colliders (feature `physics-3d`): one trimesh child per chunk
 //!   of a tilemap whose entity carries a `Rigidbody3D`
-//! - [`add_tilemap3d_navigation_surfaces`] (feature `navigation-3d`): the
+//! - [`add_tilemap_3d_navigation_surfaces`] (feature `navigation-3d`): the
 //!   chunk triangles as navmesh bake surfaces
 
 mod cells;
@@ -38,22 +38,22 @@ mod tilemap;
 mod tileset;
 mod tileset_loader;
 
-pub use self::serde::register_tilemap3d_descriptor;
+pub use self::serde::register_tilemap_3d_descriptor;
 pub use cells::{
     CHUNK_SIZE, Chunk3D, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key, local_index,
 };
 #[cfg(feature = "physics-3d")]
 pub use collision::{
-    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap3d_colliders_system,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap_3d_colliders_system,
 };
-pub use hydration::{Tilemap3DHydrationState, hydrate_tilemap3d_cells_system};
+pub use hydration::{Tilemap3DHydrationState, hydrate_tilemap_3d_cells_system};
 #[cfg(feature = "navigation-3d")]
-pub use navigation::add_tilemap3d_navigation_surfaces;
+pub use navigation::add_tilemap_3d_navigation_surfaces;
 pub use orientation::{CellAxis, CellOrientation};
 pub use plugin::{HYDRATE_TILEMAP3D_SET, TilemapPlugin3D};
 pub use raycast::CellHit;
 #[cfg(feature = "render-3d")]
-pub use render::{Tilemap3DRenderCache, build_tilemap3d_batches_system};
+pub use render::{Tilemap3DRenderCache, build_tilemap_3d_batches_system};
 #[cfg(feature = "render-3d")]
 pub use render_plugin::{BUILD_TILEMAP3D_BATCHES_SET, TilemapRenderPlugin3D};
 pub use tile_data::{TileData3DDecodeError, TileData3DLoader};

@@ -89,7 +89,7 @@ fn camera_authored_default_is_unchanged() {
 #[cfg(feature = "authoring")]
 fn culling_mask_field_uses_render_layer_metadata() {
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
 
     let descriptor = registry.get_by_name("Camera2D").unwrap();
     let field = descriptor
@@ -115,7 +115,7 @@ fn descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -161,7 +161,7 @@ fn unnamed_renderer_reads_as_the_project_default() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Camera2D").unwrap();
 
     let omitted = world.spawn();
@@ -185,7 +185,7 @@ fn unknown_clear_mode_reads_as_solid_color() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera2D").unwrap();
@@ -205,7 +205,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera2D").unwrap();
@@ -223,7 +223,7 @@ fn camera_rejects_invalid_zoom() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let mut registry = NodeComponentRegistry::new();
-    register_camera2d_descriptor(&mut registry);
+    register_camera_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("Camera2D").unwrap();

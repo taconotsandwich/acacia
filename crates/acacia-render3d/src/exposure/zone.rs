@@ -68,7 +68,7 @@ impl Default for ExposureOverride {
 /// Resolves a camera's 3D zone query from its [`Camera3D::zone_anchor`] when
 /// active with a finite `WorldTransform3D`, falling back with a diagnostic to
 /// the camera's own transform position.
-pub fn camera3d_zone_query(
+pub fn camera_3d_zone_query(
     world: &World,
     entity: Entity,
     camera: &Camera3D,

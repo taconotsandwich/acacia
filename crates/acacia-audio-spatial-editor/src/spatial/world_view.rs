@@ -181,9 +181,9 @@ pub(crate) fn register_sources(app: &mut App) {
     app.world.register_component::<AudioSource2D>("AudioSource2D");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     #[cfg(feature = "dimension-3d")]
-    acacia_audio::register_audio_source3d_descriptor(registry);
+    acacia_audio::register_audio_source_3d_descriptor(registry);
     #[cfg(feature = "dimension-2d")]
-    acacia_audio::register_audio_source2d_descriptor(registry);
+    acacia_audio::register_audio_source_2d_descriptor(registry);
 }
 
 #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]

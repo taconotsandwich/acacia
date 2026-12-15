@@ -25,7 +25,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
-use crate::camera_selection::{ExclusiveCamera2D, select_active_camera2d};
+use crate::camera_selection::{ExclusiveCamera2D, select_active_camera_2d};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport_rect_from_transform};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
@@ -42,7 +42,7 @@ use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport
 /// - No entity has both `Camera2D` and `WorldTransform2D`.
 ///
 /// With no admitted camera there is no 2D lighting output to prepare.
-pub fn prepare_light2d_viewport_system(
+pub fn prepare_light_2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static WorldTransform2D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera2D>>,
     screen: Option<Res<'_, ScreenSize>>,
@@ -61,7 +61,7 @@ pub fn prepare_light2d_viewport_system(
     let screen = screen.as_deref().copied().unwrap_or_default();
     let ppu = ppu.as_deref().copied().unwrap_or_default();
 
-    let active = select_active_camera2d(
+    let active = select_active_camera_2d(
         cameras
             .iter()
             .filter(|(entity, _, _)| ExclusiveCamera2D::admits(exclusive.as_deref(), *entity))
@@ -100,7 +100,7 @@ pub(crate) fn prepare_light2d_output(world: &mut acacia_ecs::World, camera: &cra
     if world.get_resource::<LightActive2D>().is_none() {
         return;
     }
-    let size = crate::camera2d::camera2d_target_size(world, &camera.camera);
+    let size = crate::camera2d::camera_2d_target_size(world, &camera.camera);
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .as_deref()
@@ -118,7 +118,7 @@ pub(crate) fn register_light2d_viewport_system(app: &mut acacia_app::App) {
     app.schedule.add_system_to_set(
         acacia_ecs::Phase::PreRender,
         "PrepareLight2DViewport",
-        prepare_light2d_viewport_system,
+        prepare_light_2d_viewport_system,
     );
 }
 

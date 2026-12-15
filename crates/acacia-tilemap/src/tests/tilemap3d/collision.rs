@@ -12,7 +12,7 @@ use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
     CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D, TileCollision3D, TileDef3D,
-    TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, generate_tilemap3d_colliders_system,
+    TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, generate_tilemap_3d_colliders_system,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
@@ -112,7 +112,7 @@ fn two_full_box_neighbours_share_no_faces() {
     let mut app = app();
     let world = &mut app.world;
     let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
 
     let child = child(world, entity, IVec3::ZERO).expect("the chunk collides");
     assert_eq!(
@@ -141,25 +141,25 @@ fn editing_one_cell_replaces_only_its_chunk_collider() {
         vec![tile(0, AssetId::new(), UNIT_BOX)],
         &[IVec3::ZERO, IVec3::X, far_cell],
     );
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     let (near_chunk, far_chunk) = (IVec3::ZERO, IVec3::X);
     let near = child(world, entity, near_chunk).unwrap();
     let far = child(world, entity, far_chunk).unwrap();
     assert_ne!(near, far, "each chunk owns its own collider");
 
     set_cell(world, entity, IVec3::X, TileCell3D::EMPTY);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     let rebuilt = child(world, entity, near_chunk).unwrap();
     assert_ne!(rebuilt, near);
     assert!(!world.is_alive(near), "the old near collider is despawned");
     assert_eq!(child(world, entity, far_chunk), Some(far), "the far chunk is untouched");
     assert_eq!(trimesh(world, rebuilt).1.len(), 12);
 
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     assert_eq!(child(world, entity, near_chunk), Some(rebuilt), "nothing changed");
 
     set_cell(world, entity, far_cell, TileCell3D::EMPTY);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     assert_eq!(child(world, entity, far_chunk), None);
     assert!(!world.is_alive(far), "an emptied chunk has no collider");
     assert_eq!(collider_children(world), vec![rebuilt]);
@@ -172,17 +172,17 @@ fn no_rigidbody_means_no_colliders() {
     let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO]);
     let body = *world.get_component::<Rigidbody3D>(entity).unwrap();
     world.remove_component::<Rigidbody3D>(entity);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     assert!(world.get_component::<ChunkColliderState>(entity).is_none());
     assert!(collider_children(world).is_empty());
 
     world.add_component(entity, body);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     let children = collider_children(world);
     assert_eq!(children.len(), 1);
 
     world.remove_component::<Rigidbody3D>(entity);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     assert!(world.get_component::<ChunkColliderState>(entity).is_none());
     assert!(!world.is_alive(children[0]), "losing the body drops the colliders");
 }
@@ -221,7 +221,7 @@ fn part_meshes_give_box_none_its_bounds_and_mesh_none_its_triangles() {
         IVec3::new(5, 0, 0),
         TileCell3D::new(2, CellOrientation::IDENTITY),
     );
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
 
     let (vertices, indices) = trimesh(world, child(world, entity, IVec3::ZERO).unwrap());
     // Two full boxes (20 triangles over 12 corners) and one welded cube
@@ -249,7 +249,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
         ..ColliderProps3D::default()
     };
     world.add_component(entity, trigger);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
 
     let first = child(world, entity, IVec3::ZERO).unwrap();
     let (vertices, indices) = trimesh(world, first);
@@ -265,7 +265,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
 
     let solid = ColliderProps3D::default();
     world.add_component(entity, solid);
-    generate_tilemap3d_colliders_system(world);
+    generate_tilemap_3d_colliders_system(world);
     let second = child(world, entity, IVec3::ZERO).unwrap();
     assert_ne!(second, first, "new props rebuild the chunk");
     assert_eq!(*world.get_component::<ColliderProps3D>(second).unwrap(), solid);

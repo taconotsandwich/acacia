@@ -8,7 +8,7 @@
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
-use acacia_render3d::render_camera3d;
+use acacia_render3d::render_camera_3d;
 use bytemuck::Zeroable;
 use glam::Vec3;
 
@@ -40,7 +40,7 @@ pub fn active_camera_world_position(world: &World) -> Vec3 {
     {
         return Vec3::ZERO;
     }
-    render_camera3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
+    render_camera_3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
 }
 
 /// `PreRender` system: walk every [`Terrain3D`] entity and ensure
@@ -88,7 +88,7 @@ fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     if view.as_ref().is_some_and(|view| view.space != RenderViewSpace::World3D) {
         return None;
     }
-    let (_, camera, transform) = render_camera3d(world)?;
+    let (_, camera, transform) = render_camera_3d(world)?;
     let view_projection = view.map_or_else(
         || camera.projection_matrix() * camera.view_matrix(&transform),
         |view| view.view_projection,

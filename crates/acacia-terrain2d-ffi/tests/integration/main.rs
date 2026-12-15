@@ -10,7 +10,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::{
-    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
+    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 use acacia_terrain2d_ffi::{
     FfiShapePoint, acacia_shape_outline_compute, acacia_shape_outline_is_clockwise, acacia_terrain2d_get_color,
@@ -52,7 +52,7 @@ fn setup() -> (App, Entity) {
     terrain.set_points(&square(4.0)).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     (app, entity)
 }
 
@@ -112,13 +112,13 @@ fn ffi_set_points_marks_the_mesh_dirty() {
         app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         original_revision
     );
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     {
         let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
         assert_eq!(cache.revision, original_revision + 1);
         assert_eq!(cache.mesh.bounds.max, Vec2::splat(6.0));
     }
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
         app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         original_revision + 1

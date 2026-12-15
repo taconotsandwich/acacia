@@ -224,7 +224,7 @@ pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry)
     register_skin_ref_descriptor(registry);
     register_morph_target_ref_descriptor(registry);
     register_morph_weights_descriptor(registry);
-    register_animator3d_descriptor(registry);
+    register_animator_3d_descriptor(registry);
     register_pose_output_descriptor(registry);
     register_skinning_data_descriptor(registry);
     register_transform_animation_target_3d_descriptor(registry);
@@ -246,7 +246,7 @@ pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(MorphWeights::node_component_registration());
 }
 
-pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_animator_3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(Animator3D::node_component_registration());
 }
 

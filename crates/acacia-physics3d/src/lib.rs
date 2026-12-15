@@ -21,9 +21,10 @@ pub use node_descriptors::{
 pub use queries::{OverlapHit3D, PhysicsHit3D, QueryShape3D};
 pub use resources::{
     DebugDrawBuffer3D, DebugDrawCommand3D, ForceBuffer3D, ForceEntry3D, PhysicsConfig3D, PhysicsDebugConfig3D,
-    PhysicsDebugFlags3D, PhysicsWorld3D, register_physics3d_inspection,
+    PhysicsDebugFlags3D, PhysicsWorld3D, register_physics_3d_inspection,
 };
 pub use systems::{
-    CharacterMotionBuffer3D, character_clear_deactivated, character_move, joint_break_check, joint_sync,
-    physics_cleanup, physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
+    CharacterMotionBuffer3D, character_clear_deactivated_3d, character_move_3d, joint_break_check_3d, joint_sync_3d,
+    physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
+    physics_writeback_3d,
 };

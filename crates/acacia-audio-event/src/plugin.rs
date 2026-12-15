@@ -39,18 +39,18 @@ use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 #[cfg(feature = "dimension-2d")]
-use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
+use acacia_audio_mixer::node_descriptors::register_audio_source_2d_descriptor;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
+use acacia_audio_mixer::node_descriptors::register_audio_source_3d_descriptor;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
 #[cfg(feature = "dimension-2d")]
-use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener_2d_descriptor;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
+use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener_3d_descriptor;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -447,13 +447,13 @@ fn register_audio_node_components(app: &mut App) {
     let registry = app.world.resource_mut::<acacia_node::NodeComponentRegistry>();
     #[cfg(feature = "dimension-3d")]
     {
-        register_audio_source3d_descriptor(registry);
-        register_audio_listener3d_descriptor(registry);
+        register_audio_source_3d_descriptor(registry);
+        register_audio_listener_3d_descriptor(registry);
     }
     #[cfg(feature = "dimension-2d")]
     {
-        register_audio_source2d_descriptor(registry);
-        register_audio_listener2d_descriptor(registry);
+        register_audio_source_2d_descriptor(registry);
+        register_audio_listener_2d_descriptor(registry);
     }
 }
 

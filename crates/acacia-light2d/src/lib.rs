@@ -35,8 +35,8 @@ pub use components::{
 };
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
-    register_ambient_light2d_descriptor, register_directional_light2d_descriptor, register_point_light2d_descriptor,
-    register_shadow_caster2d_descriptor,
+    register_ambient_light_2d_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
+    register_shadow_caster_2d_descriptor,
 };
 pub use render_feature::LightRenderFeature2D;
 pub use shadow::ShadowPreparedFrame;
@@ -67,10 +67,10 @@ impl Plugin for LightPlugin2D {
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_point_light2d_descriptor(registry);
-            register_directional_light2d_descriptor(registry);
-            register_ambient_light2d_descriptor(registry);
-            register_shadow_caster2d_descriptor(registry);
+            register_point_light_2d_descriptor(registry);
+            register_directional_light_2d_descriptor(registry);
+            register_ambient_light_2d_descriptor(registry);
+            register_shadow_caster_2d_descriptor(registry);
         }
 
         // Marker resource so the sprite render feature can detect lighting is active.
@@ -105,14 +105,14 @@ impl Plugin for LightPlugin2D {
         // The sprite feature builds the shadow map when this output draws
         // lit sprites, before the light pass consumes it.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            add_light2d_render_features(pipeline);
+            add_light_2d_render_features(pipeline);
         }
     }
 }
 
 /// Append the light pass to `pipeline`, lighting into `ldr` when
 /// it has a post chain and into the frame otherwise.
-pub fn add_light2d_render_features(pipeline: &mut RenderPipeline) {
+pub fn add_light_2d_render_features(pipeline: &mut RenderPipeline) {
     let output_target = light2d_output_target(pipeline);
     acacia_render::config::insert_feature_in_canonical_order(
         pipeline,

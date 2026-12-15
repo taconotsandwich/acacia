@@ -32,7 +32,7 @@ pub fn physics_cleanup_2d(
     worlds.cleanup_dead_all();
 }
 
-/// `&mut World` variant used by `App::physics2d_simulate`.
+/// `&mut World` variant used by `App::physics_2d_simulate`.
 pub fn cleanup_2d_exclusive(world: &mut World) {
     let mut worlds = world
         .remove_resource::<PhysicsWorlds2D>()

@@ -65,7 +65,7 @@ pub fn joint_sync_2d(
 
 /// After the physics step, read each tracked joint's constraint impulses and
 /// break it if its configured force / torque threshold was exceeded. Mirrors
-/// the 3D `joint_break_check` (impulse / dt as the force estimate).
+/// the 3D `joint_break_check_3d` (impulse / dt as the force estimate).
 pub fn joint_break_check_2d(
     mut joints: Query<(Entity, &mut Joint2D), Active>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,

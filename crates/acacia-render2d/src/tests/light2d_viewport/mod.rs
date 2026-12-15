@@ -4,7 +4,7 @@ use acacia_ecs::world::World;
 fn run_system(world: &mut World) {
     use acacia_ecs::{IntoSystem, System};
 
-    let mut system = prepare_light2d_viewport_system.into_system();
+    let mut system = prepare_light_2d_viewport_system.into_system();
     system.initialize(world);
     system.run(world);
 }

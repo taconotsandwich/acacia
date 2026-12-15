@@ -25,7 +25,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, trimesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask3D`, `CharacterController3D` |
 | `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `OverlapHit3D` |
-| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig3D` and `DebugDrawBuffer3D`, `register_physics3d_inspection` |
+| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig3D` and `DebugDrawBuffer3D`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
 | `node_descriptors` | `register_rigidbody_descriptor`, `register_collider_descriptor`, `register_collider_props_descriptor`, `register_character_controller_descriptor` |
 
@@ -43,19 +43,19 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 ## Flow
 
-1. `physics_cleanup` keeps active rigidbodies and the static bodies of
+1. `physics_cleanup_3d` keeps active rigidbodies and the static bodies of
    bare colliders, removes the rest, and takes out disabled colliders
    while their body stays.
-2. `physics_sync` rebuilds colliders whose shape or props changed,
+2. `physics_sync_3d` rebuilds colliders whose shape or props changed,
    creates or updates bodies, attaches each child collider to the nearest
    ancestor body found with `resolve_owning_body_by`, and makes a static
-   body for a collider with no ancestor body. `joint_sync` inserts active
-   joints and removes deactivated ones.
-3. `physics_step` applies `ForceBuffer3D` and steps the world at the
+   body for a collider with no ancestor body. `joint_sync_3d` inserts
+   active joints and removes deactivated ones.
+3. `physics_step_3d` applies `ForceBuffer3D` and steps the world at the
    configured fixed delta.
-4. `joint_break_check` breaks joints past their force or torque
+4. `joint_break_check_3d` breaks joints past their force or torque
    thresholds.
-5. `cache_parent_transforms` and `physics_writeback` write every
+5. `cache_parent_transforms` and `physics_writeback_3d` write every
    non-static body's world pose and parent-relative local pose back.
 6. `physics_publish_events_3d` drains the world's events into ECS events
    and, when the resource exists, the `EngineEventQueue`.
@@ -71,7 +71,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 3. 3D physics has one world. Unlike 2D there is no world id on
    `Rigidbody3D` and no script-driven stepping.
 4. A broken joint's constraint is removed and `broken` is set on its
-   component; `joint_sync` never reinserts a broken joint.
+   component; `joint_sync_3d` never reinserts a broken joint.
 5. Writeback compares poses by bits and leaves an unmoved body's
    transforms untouched, so change filters and transform propagation pass
    it by.

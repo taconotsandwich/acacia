@@ -114,7 +114,7 @@ pub struct Camera3D {
     pub zone_anchor: Option<Entity>,
 }
 
-pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+pub fn camera_3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
     let exclusive = ExclusiveCamera3D::of(world);
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
@@ -132,7 +132,7 @@ impl acacia_render::render_texture_asset::RenderTextureCamera for Camera3D {
     }
 }
 
-pub fn is_camera3d_target(world: &World, target: Entity) -> bool {
+pub fn is_camera_3d_target(world: &World, target: Entity) -> bool {
     world.get_component::<Camera3D>(target).is_some()
 }
 
@@ -313,7 +313,7 @@ pub fn shutter_frame_interval(time: Option<&Time>) -> Option<f32> {
 ///
 /// `CurrentRenderView` is owned by the dimension-neutral render core, so the
 /// 3D constructor is a free function here rather than an inherent method.
-pub fn current_render_view_from_camera3d(
+pub fn current_render_view_from_camera_3d(
     entity: Entity,
     camera: &Camera3D,
     transform: &WorldTransform3D,

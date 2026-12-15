@@ -54,7 +54,7 @@ Package: `acacia-particles3d`. Zone: runtime.
    `WorldTransform3D`, resolves mesh-surface samples through
    `MeshSampleDataCache`, and calls `simulate_particle_system`.
 3. `ParticleRenderPlugin3D` registers the view and `VfxRenderPlugin`;
-   the draw pass asks the view for the camera through `main_camera3d`.
+   the draw pass asks the view for the camera through `main_camera_3d`.
 
 ## Invariants and decisions
 

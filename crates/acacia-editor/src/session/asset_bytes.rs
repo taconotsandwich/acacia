@@ -10,7 +10,7 @@ impl EditorSession {
 
     /// An unoccupied tile data source path for `stem` beside the saved
     /// active world, which must hold a Tilemap3D component.
-    pub fn resolve_tilemap3d_data_path(&self, stem: &str) -> Result<String, project::EditorProjectError> {
+    pub fn resolve_tilemap_3d_data_path(&self, stem: &str) -> Result<String, project::EditorProjectError> {
         project::resolve_tilemap3d_data_path(&self.workspace.state, stem)
     }
 

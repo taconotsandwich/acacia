@@ -4,7 +4,7 @@ use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite, TextureAtlas};
 
 use crate::terrain2d::{
-    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
+    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
@@ -93,7 +93,7 @@ fn one_draw_item_per_terrain2d() {
     app.world.add_component(hidden_layer, RenderLayers(1 << 2));
     let disabled = spawn_terrain(&mut app.world, &profile, Vec2::ZERO, 0, 0);
 
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     for entity in [front, back, offscreen, hidden_layer, disabled] {
         let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
         assert_eq!(cache.mesh.fill_indices.len(), 6);

@@ -86,7 +86,7 @@ fn invalid_indices_and_gains_are_rejected_before_a_component_is_added() {
     let mut world = World::new();
     world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener3d_descriptor(&mut registry);
+    register_audio_listener_3d_descriptor(&mut registry);
     let descriptor = registry.get_by_name("AudioListener3D").unwrap();
     for (field, value) in [
         ("Index", Value::Integer(-1)),
@@ -110,7 +110,7 @@ fn listener3d_descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener3d_descriptor(&mut registry);
+    register_audio_listener_3d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -139,7 +139,7 @@ fn listener2d_descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<AudioListener2D>("AudioListener2D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener2d_descriptor(&mut registry);
+    register_audio_listener_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -170,7 +170,7 @@ fn absent_listener_fields_decode_to_primary_at_full_weight_and_volume() {
     let mut world = World::new();
     world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener3d_descriptor(&mut registry);
+    register_audio_listener_3d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("AudioListener3D").unwrap();
@@ -187,7 +187,7 @@ fn volume_rejects_integer() {
     let mut world = World::new();
     world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener3d_descriptor(&mut registry);
+    register_audio_listener_3d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("AudioListener3D").unwrap();
@@ -206,7 +206,7 @@ fn non_table_value_is_rejected() {
     let mut world = World::new();
     world.register_component::<AudioListener2D>("AudioListener2D");
     let mut registry = NodeComponentRegistry::new();
-    register_audio_listener2d_descriptor(&mut registry);
+    register_audio_listener_2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("AudioListener2D").unwrap();

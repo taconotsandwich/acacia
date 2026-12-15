@@ -12,7 +12,7 @@ use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapPlugin3D,
-    register_tilemap3d_descriptor,
+    register_tilemap_3d_descriptor,
 };
 use glam::{IVec3, Vec3};
 
@@ -65,7 +65,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     }
 
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap3d_descriptor(&mut registry);
+    register_tilemap_3d_descriptor(&mut registry);
     let descriptor = registry.get_by_name("Tilemap3D").unwrap();
     let value = component_value(&format!(
         "[node]\nname = \"Level\"\n\n\

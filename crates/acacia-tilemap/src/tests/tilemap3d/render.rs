@@ -13,7 +13,7 @@ use glam::{Affine3A, IVec3, Vec3};
 
 use crate::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
-    Tilemap3DRenderCache, Tileset3D, build_tilemap3d_batches_system,
+    Tilemap3DRenderCache, Tileset3D, build_tilemap_3d_batches_system,
 };
 
 fn mesh_server(meshes: &[AssetId]) -> AssetServer {
@@ -109,7 +109,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     let entity = world.spawn();
     world.add_component(entity, tilemap);
 
-    build_tilemap3d_batches_system(&mut world);
+    build_tilemap_3d_batches_system(&mut world);
     let (near, far) = (IVec3::ZERO, IVec3::X);
     let (near_owner, far_owner) = (owner(&world, entity, near), owner(&world, entity, far));
     assert_ne!(near_owner, far_owner, "each chunk owns its own batches");
@@ -140,7 +140,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         .unwrap()
         .set_tile(IVec3::new(1, 0, 1), TileCell3D::EMPTY)
         .unwrap();
-    build_tilemap3d_batches_system(&mut world);
+    build_tilemap_3d_batches_system(&mut world);
     {
         let cache = world.resource::<Tilemap3DRenderCache>();
         assert_eq!(cache.owner(entity, near), Some(near_owner), "the owner key is stable");
@@ -154,7 +154,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         .unwrap()
         .set_tile(IVec3::new(17, 0, 0), TileCell3D::new(1, turned))
         .unwrap();
-    build_tilemap3d_batches_system(&mut world);
+    build_tilemap_3d_batches_system(&mut world);
     assert!(
         !world.resource::<StaticInstanceBatches>().contains(far_owner),
         "a chunk with nothing to draw has no entry"
@@ -163,7 +163,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     assert_eq!(world.resource::<Tilemap3DRenderCache>().owner(entity, far), None);
 
     assert!(world.despawn(entity));
-    build_tilemap3d_batches_system(&mut world);
+    build_tilemap_3d_batches_system(&mut world);
     assert!(world.resource::<StaticInstanceBatches>().is_empty());
 }
 
@@ -202,7 +202,7 @@ fn chunk_instances_carry_world_bounds_center_and_radius() {
     let entity = world.spawn();
     world.add_component(entity, tilemap);
 
-    build_tilemap3d_batches_system(&mut world);
+    build_tilemap_3d_batches_system(&mut world);
 
     let mut table = acacia_render3d::InstanceTable::new();
     world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);

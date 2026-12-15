@@ -10,8 +10,8 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::*;
 use crate::camera_selection::{
-    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d, active_render_camera2d, camera2d_job,
-    render2d_view,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera_2d, active_render_camera_2d, camera2d_job,
+    render_2d_view,
 };
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::view_uniform::sprite_view_data;
@@ -83,10 +83,10 @@ fn camera2d_jobs_run_in_ascending_priority_with_the_active_camera_last() {
     let low_second = spawn(0);
     let high_second = spawn(1);
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
+    let jobs: Vec<Entity> = camera_2d_render_jobs(&world).iter().map(|job| job.entity).collect();
 
     assert_eq!(jobs, vec![low_second, low_first, high_second, high]);
-    assert_eq!(active_render_camera2d(&world).map(|camera| camera.entity), Some(high));
+    assert_eq!(active_render_camera_2d(&world).map(|camera| camera.entity), Some(high));
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn camera2d_jobs_skip_disabled_inactive_and_untransformed_cameras() {
     let untransformed = world.spawn();
     world.add_component(untransformed, Camera2D::default());
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
+    let jobs: Vec<Entity> = camera_2d_render_jobs(&world).iter().map(|job| job.entity).collect();
 
     assert_eq!(jobs, vec![drawn]);
 }
@@ -198,7 +198,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         kind,
         culling_mask: 0b10,
     };
-    let view = |world: &World| match render2d_view(world) {
+    let view = |world: &World| match render_2d_view(world) {
         Some(Render2DView::Camera2D(camera)) => Some(Ok((camera.entity, camera.transform.position))),
         Some(Render2DView::World3D {
             culling_mask,
@@ -237,10 +237,10 @@ fn only_an_exclusive_camera2d_renders_or_is_active() {
     let outranking = spawn_camera(&mut world, camera(1, CameraClearMode::SolidColor), Vec2::ZERO);
     world.insert_resource(ExclusiveCamera2D(named));
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
+    let jobs: Vec<Entity> = camera_2d_render_jobs(&world).iter().map(|job| job.entity).collect();
     assert_eq!(jobs, vec![named]);
-    assert_eq!(active_camera2d(&world).map(|(entity, _)| entity), Some(named));
-    assert_eq!(active_render_camera2d(&world).map(|camera| camera.entity), Some(named));
+    assert_eq!(active_camera_2d(&world).map(|(entity, _)| entity), Some(named));
+    assert_eq!(active_render_camera_2d(&world).map(|camera| camera.entity), Some(named));
     assert_eq!(camera2d_job(&world, outranking), None);
 }
 
@@ -268,10 +268,10 @@ fn a_3d_view_draws_its_world_sprites_when_the_exclusive_camera2d_cannot_render()
         culling_mask: 0b10,
     });
 
-    assert!(camera2d_render_jobs(&world).is_empty());
-    assert_eq!(active_render_camera2d(&world), None);
+    assert!(camera_2d_render_jobs(&world).is_empty());
+    assert_eq!(active_render_camera_2d(&world), None);
     assert!(matches!(
-        render2d_view(&world),
+        render_2d_view(&world),
         Some(Render2DView::World3D {
             culling_mask: 0b10,
             view_projection: drawn,
@@ -307,7 +307,7 @@ fn each_camera2d_output_carries_its_zone_query_and_layers() {
         },
         position,
     );
-    let jobs = camera2d_render_jobs(&world);
+    let jobs = camera_2d_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].entity, entity);
     let output = output(&mut world, &jobs[0], true, true);
@@ -338,7 +338,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
         },
         Vec2::new(1.0, 2.0),
     );
-    let job = camera2d_render_jobs(&world)[0];
+    let job = camera_2d_render_jobs(&world)[0];
     let out_anchored = output(&mut world, &job, true, true);
     let expected_anchored = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, Vec2::new(25.0, -8.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),
@@ -348,7 +348,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
 
     // Inactive anchor falls back to camera transform and leaves zone_anchor None.
     world.set_active(anchor, false);
-    let job = camera2d_render_jobs(&world)[0];
+    let job = camera_2d_render_jobs(&world)[0];
     let out_fallback = output(&mut world, &job, true, true);
     let expected_fallback = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, Vec2::new(1.0, 2.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),

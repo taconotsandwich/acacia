@@ -40,7 +40,7 @@ pub fn active_runtime_camera2d(r: &ViewportRenderer) -> Option<(Entity, acacia_r
                 cameras.push((entity, *camera, ()));
             }
         });
-    let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
+    let (entity, camera, ()) = acacia_render2d::select_active_camera_2d(cameras)?;
     Some((entity, camera, camera2d_position(r, entity)))
 }
 

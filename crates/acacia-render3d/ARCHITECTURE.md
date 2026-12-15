@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources and PreRender systems |
 | `camera3d`, `camera_lens`, `camera_effects`, `camera_serde` | `Camera3D` and `Projection`, viewports, `CameraOverlayStack`, `CameraLens`, `CameraEffects`, the camera descriptor |
-| `camera_selection3d` | `main_camera3d`, `render_camera3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
+| `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `VisibilityBitset3D`, `render_bounding_sphere` |

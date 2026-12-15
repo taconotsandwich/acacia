@@ -27,7 +27,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
-use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera3d_exposure_mode};
+use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera_3d_exposure_mode};
 use acacia_rhi::{BufferUsages, SubmissionId};
 use glam::{UVec2, Vec2};
 
@@ -193,7 +193,7 @@ pub struct ExposureMeterFeature;
 fn automatic_metering(world: &World) -> Option<ExposureMetering> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let camera = world.get_component::<Camera3D>(entity)?;
-    (camera3d_exposure_mode(world, &camera) == ExposureMode::Automatic).then_some(camera.exposure.metering)
+    (camera_3d_exposure_mode(world, &camera) == ExposureMode::Automatic).then_some(camera.exposure.metering)
 }
 
 fn exposure_needs_frames(world: &World, history: &CurrentViewHistory, meter: &LuminanceMeter) -> bool {
@@ -207,9 +207,9 @@ fn exposure_needs_frames(world: &World, history: &CurrentViewHistory, meter: &Lu
         return false;
     };
     let exposure = if let Some(zones) = acacia_render::CurrentRenderZones::current(world) {
-        acacia_render3d::camera3d_exposure_for_query(world, entity, &camera, Some(&zones.query))
+        acacia_render3d::camera_3d_exposure_for_query(world, entity, &camera, Some(&zones.query))
     } else {
-        acacia_render3d::camera3d_exposure(world, entity, &camera)
+        acacia_render3d::camera_3d_exposure(world, entity, &camera)
     };
     let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
     if convergence.stable_frames() <= 1 {

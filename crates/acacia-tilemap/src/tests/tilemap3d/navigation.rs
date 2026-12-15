@@ -15,7 +15,7 @@ use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
-    TilemapPlugin3D, Tileset3D, add_tilemap3d_navigation_surfaces,
+    TilemapPlugin3D, Tileset3D, add_tilemap_3d_navigation_surfaces,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
@@ -77,7 +77,7 @@ fn floor(xs: RangeInclusive<i32>, zs: RangeInclusive<i32>, id: u32) -> Vec<(IVec
 
 fn surfaces(world: &World) -> NavMeshBuilder3D {
     let mut builder = NavMeshBuilder3D::new();
-    add_tilemap3d_navigation_surfaces(&mut builder, world);
+    add_tilemap_3d_navigation_surfaces(&mut builder, world);
     builder
 }
 

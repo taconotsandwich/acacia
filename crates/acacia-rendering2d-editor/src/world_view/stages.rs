@@ -14,7 +14,7 @@ use acacia_render2d::SpritesFeature;
 fn add_pipeline_features(app: &mut App) {
     if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
         acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
-        pipeline.add_feature(Box::new(SpritesFeature::camera2d_layer("ldr")));
+        pipeline.add_feature(Box::new(SpritesFeature::camera_2d_layer("ldr")));
     }
 }
 

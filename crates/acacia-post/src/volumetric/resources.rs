@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_gpu::api::ShaderArtifactPackage;
-use acacia_render3d::render_camera3d;
+use acacia_render3d::render_camera_3d;
 use glam::{Mat4, Vec2};
 
 use super::uniforms::FroxelParamsGpu;
@@ -14,7 +14,7 @@ pub(super) const SHADOW_UNIFORMS_BYTES: usize = std::mem::size_of::<acacia_light
 /// Resolve the active camera's projection matrix and near/far planes, mirroring
 /// `active_camera_projection` in `ssao.rs`/`ssr.rs`.
 pub(super) fn active_camera_projection(world: &World) -> (Mat4, f32, f32) {
-    render_camera3d(world)
+    render_camera_3d(world)
         .map(|(_, camera, _)| (camera.projection_matrix(), camera.near(), camera.far()))
         .unwrap_or((Mat4::IDENTITY, 0.1, 100.0))
 }
@@ -36,7 +36,7 @@ pub(super) fn froxel_params(world: &World, grid_size: [u32; 3], viewport_size: [
 /// configured). Used by the scatter pass to convert view-space froxel
 /// positions to world-space for shadow projection.
 pub(super) fn active_camera_view(world: &World) -> Mat4 {
-    render_camera3d(world)
+    render_camera_3d(world)
         .map(|(_, camera, transform)| camera.view_matrix(&transform))
         .unwrap_or(Mat4::IDENTITY)
 }

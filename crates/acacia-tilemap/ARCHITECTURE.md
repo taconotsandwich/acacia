@@ -144,6 +144,6 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   `tilemap3d::TilemapRenderPlugin3D` (`acacia-runtime`, editor manifest,
   World Views).
 - `register_tilemap_descriptor`, `register_tilemap_animator_descriptor`,
-  `tilemap3d::register_tilemap3d_descriptor` (`acacia-build`).
+  `tilemap3d::register_tilemap_3d_descriptor` (`acacia-build`).
 - `TILEMAP_SHADER_VARIANTS`, `TILEMAP_DISPLAY_SHADER_VARIANTS`,
   `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap-shader-aot`).

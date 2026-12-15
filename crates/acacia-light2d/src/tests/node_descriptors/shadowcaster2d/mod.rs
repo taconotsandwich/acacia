@@ -6,7 +6,7 @@ const EXPECTED_KEYS: [&str; 1] = ["Shape"];
 
 fn registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster2d_descriptor(&mut registry);
+    register_shadow_caster_2d_descriptor(&mut registry);
     registry
 }
 
@@ -49,7 +49,7 @@ fn descriptor_round_trips_empty_shape() {
     let mut world = World::new();
     world.register_component::<ShadowCaster2D>("ShadowCaster2D");
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster2d_descriptor(&mut registry);
+    register_shadow_caster_2d_descriptor(&mut registry);
 
     let e = world.spawn();
     world.add_component(e, ShadowCaster2D::default());
@@ -68,7 +68,7 @@ fn descriptor_round_trips_polygon() {
     let mut world = World::new();
     world.register_component::<ShadowCaster2D>("ShadowCaster2D");
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster2d_descriptor(&mut registry);
+    register_shadow_caster_2d_descriptor(&mut registry);
 
     let shape = vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)];
     let e = world.spawn();

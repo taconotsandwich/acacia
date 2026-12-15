@@ -11,7 +11,7 @@ use acacia_render::plugin::RenderCorePlugin;
 use std::collections::HashSet;
 
 use crate::camera_serde::register_camera_descriptor;
-use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, is_camera3d_target};
+use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera_3d_viewports_into, is_camera_3d_target};
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
@@ -159,8 +159,8 @@ fn install_render3d_domain(app: &mut App) {
     crate::ZoneOverrides::register(&mut app.world);
 
     let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
-    viewport_providers.register_viewport_provider(camera3d_viewports_into);
-    viewport_providers.register_target_validator(is_camera3d_target);
+    viewport_providers.register_viewport_provider(camera_3d_viewports_into);
+    viewport_providers.register_target_validator(is_camera_3d_target);
 
     if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
         register_camera_descriptor(registry);

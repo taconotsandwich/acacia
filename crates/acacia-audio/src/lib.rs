@@ -577,9 +577,9 @@ pub use acacia_audio_io::set_android_activity;
 pub use acacia_audio_midi_io as midi;
 pub use acacia_audio_mixer::config;
 #[cfg(feature = "dimension-2d")]
-pub use acacia_audio_mixer::node_descriptors::register_audio_source2d_descriptor;
+pub use acacia_audio_mixer::node_descriptors::register_audio_source_2d_descriptor;
 #[cfg(feature = "dimension-3d")]
-pub use acacia_audio_mixer::node_descriptors::register_audio_source3d_descriptor;
+pub use acacia_audio_mixer::node_descriptors::register_audio_source_3d_descriptor;
 pub use acacia_audio_pcm::AudioPcmFormat;
 pub use acacia_audio_pcm::AudioPcmOptions;
 pub use acacia_audio_pcm::AudioPcmStatus;
@@ -588,9 +588,9 @@ pub use acacia_audio_source_graph as source_graph;
 pub use acacia_audio_spatial::spatial;
 pub use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 #[cfg(feature = "dimension-2d")]
-pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener2d_descriptor;
+pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener_2d_descriptor;
 #[cfg(feature = "dimension-3d")]
-pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener3d_descriptor;
+pub use acacia_audio_spatial::spatial::listeners::descriptors::register_audio_listener_3d_descriptor;
 pub use acacia_audio_spatial::spatial::panning::compute_pan_angle;
 pub use acacia_audio_spatial::spatial::panning::constant_power_pan;
 pub use acacia_audio_voice::voice::stream::streaming_voice;

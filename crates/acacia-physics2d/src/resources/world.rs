@@ -434,7 +434,7 @@ impl PhysicsWorlds2D {
 }
 
 /// Registers the 2D physics reader in [`acacia_physics_core::inspection::PhysicsInspectionState`].
-pub fn register_physics2d_inspection(world: &mut World) {
+pub fn register_physics_2d_inspection(world: &mut World) {
     configure_physics_inspection(world, |state| {
         state.register_2d(Arc::new(|world, step| {
             world

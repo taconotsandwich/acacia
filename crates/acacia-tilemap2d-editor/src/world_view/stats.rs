@@ -10,7 +10,7 @@ use acacia_editor_host::world_view::extensions::{
 };
 use acacia_gpu::TextureStore;
 use acacia_loader::AssetServer;
-use acacia_render2d::camera_selection::{Render2DView, render2d_view};
+use acacia_render2d::camera_selection::{Render2DView, render_2d_view};
 use acacia_tilemap::{Tilemap2D, TilemapPreparedFrame, TilemapRenderResources, Tileset};
 
 /// What the 2D cameras' tilemap output prepared this frame.
@@ -46,7 +46,7 @@ fn reset(world: &mut World) {
 }
 
 fn collect(world: &mut World) {
-    if !matches!(render2d_view(world), Some(Render2DView::Camera2D(_))) {
+    if !matches!(render_2d_view(world), Some(Render2DView::Camera2D(_))) {
         return;
     }
     let output = {

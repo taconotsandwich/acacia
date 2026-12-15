@@ -163,7 +163,7 @@ fn disabled_camera_not_selected() {
     world.add_component(entity, camera);
     world.add_component(entity, WorldTransform3D::identity());
     world.set_component_enabled::<Camera3D>(entity, false);
-    let selected = crate::main_camera3d(&world);
+    let selected = crate::main_camera_3d(&world);
     assert!(selected.is_none(), "disabled camera should not be selected");
 }
 

@@ -36,7 +36,7 @@ fn setup(open: bool, collider: Collider2D) -> (App, Entity) {
 fn closed_shape_fills_its_polygon_collider() {
     let (mut app, entity) = setup(false, Collider2D::polygon(Vec::new()));
     let props = *app.world.get_component::<ColliderProps2D>(entity).unwrap();
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     let collider = app.world.get_component::<Collider2D>(entity).unwrap();
     let Collider2D::Polygon { vertices } = &*collider else {
         panic!("polygon expected")
@@ -52,7 +52,7 @@ fn closed_shape_fills_its_polygon_collider() {
 #[test]
 fn open_shape_fills_its_edge_collider() {
     let (mut app, entity) = setup(true, Collider2D::edge(Vec::new()));
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     let collider = app.world.get_component::<Collider2D>(entity).unwrap();
     let Collider2D::Edge { points } = &*collider else {
         panic!("edge expected")
@@ -69,7 +69,7 @@ fn collider_offset_moves_the_outline_outward() {
         .get_component_mut::<Terrain2D>(entity)
         .unwrap()
         .collider_offset = 0.5;
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     let collider = app.world.get_component::<Collider2D>(entity).unwrap();
     let Collider2D::Polygon { vertices } = &*collider else {
         panic!("polygon expected")
@@ -92,7 +92,7 @@ fn collider_offset_moves_an_open_outline_along_its_end_normals() {
         .get_component_mut::<Terrain2D>(entity)
         .unwrap()
         .collider_offset = 0.5;
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     let collider = app.world.get_component::<Collider2D>(entity).unwrap();
     let Collider2D::Edge { points } = &*collider else {
         panic!("edge expected")
@@ -119,14 +119,14 @@ fn update_collider_off_leaves_the_collider_alone() {
         .get_component_mut::<Terrain2D>(entity)
         .unwrap()
         .update_collider = false;
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     assert_eq!(*app.world.get_component::<Collider2D>(entity).unwrap(), original);
 }
 
 #[test]
 fn closed_shape_repeats_the_first_edge_point() {
     let (mut app, entity) = setup(false, Collider2D::edge(Vec::new()));
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     let collider = app.world.get_component::<Collider2D>(entity).unwrap();
     let Collider2D::Edge { points } = &*collider else {
         panic!("edge expected")
@@ -139,7 +139,7 @@ fn closed_shape_repeats_the_first_edge_point() {
 fn an_incompatible_collider_is_preserved() {
     let original = Collider2D::circle(3.0);
     let (mut app, entity) = setup(false, original.clone());
-    sync_terrain2d_collider_system(&mut app.world);
+    sync_terrain_2d_collider_system(&mut app.world);
     assert_eq!(*app.world.get_component::<Collider2D>(entity).unwrap(), original);
     assert!(app.world.get_component::<ShapeColliderWarning>(entity).is_some());
 }

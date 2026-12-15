@@ -7,11 +7,11 @@ pub mod step;
 pub mod sync;
 pub mod writeback;
 
-pub use character::{CharacterMotionBuffer3D, character_clear_deactivated, character_move};
-pub use cleanup::physics_cleanup;
+pub use character::{CharacterMotionBuffer3D, character_clear_deactivated_3d, character_move_3d};
+pub use cleanup::physics_cleanup_3d;
 pub use debug::physics_debug_draw;
-pub use joints::{joint_break_check, joint_sync};
+pub use joints::{joint_break_check_3d, joint_sync_3d};
 pub use publish::physics_publish_events_3d;
-pub use step::physics_step;
-pub use sync::physics_sync;
-pub use writeback::{cache_parent_transforms, physics_writeback};
+pub use step::physics_step_3d;
+pub use sync::physics_sync_3d;
+pub use writeback::{cache_parent_transforms, physics_writeback_3d};

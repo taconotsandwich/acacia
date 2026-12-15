@@ -24,14 +24,14 @@ struct Navigation2DSystemsRegistered;
 /// Engine plugin that installs the 2D navigation runtime.
 pub struct NavigationPlugin2D;
 
-pub fn register_navigation2d_components(app: &mut App) {
+pub fn register_navigation_2d_components(app: &mut App) {
     app.world.register_component::<NavMeshSurface2D>("NavMeshSurface2D");
     app.world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     app.world.register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
     app.world.register_component::<NavMeshSource>("NavMeshSource");
 }
 
-pub fn register_navigation2d_node_descriptors(registry: &mut NodeComponentRegistry) {
+pub fn register_navigation_2d_node_descriptors(registry: &mut NodeComponentRegistry) {
     register_nav_mesh_surface_2d_descriptor(registry);
     register_nav_mesh_agent_2d_descriptor(registry);
     register_nav_mesh_obstacle_2d_descriptor(registry);
@@ -46,7 +46,7 @@ impl NavigationPlugin2D {
             .world
             .get_resource_mut::<NodeComponentRegistry>()
             .ok_or(NavigationPluginError::MissingNodeComponentRegistry)?;
-        register_navigation2d_node_descriptors(registry);
+        register_navigation_2d_node_descriptors(registry);
         Ok(())
     }
 }
@@ -57,7 +57,7 @@ impl Plugin for NavigationPlugin2D {
             return;
         }
 
-        register_navigation2d_components(app);
+        register_navigation_2d_components(app);
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }

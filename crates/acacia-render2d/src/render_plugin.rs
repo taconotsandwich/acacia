@@ -60,7 +60,7 @@ impl Plugin for InterleavedCamera2DPlugin {
         let mut chain = RenderPipeline::new();
         #[cfg(feature = "lighting-2d")]
         if light2d_active {
-            acacia_light2d::add_light2d_render_features(&mut chain);
+            acacia_light2d::add_light_2d_render_features(&mut chain);
         }
         insert_sprites_features(&mut chain, light2d_active);
         if app.world.get_resource::<CameraRenderers>().is_none() {
@@ -82,7 +82,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
     registry.register("acacia::sprites", |_settings, _context| {
-        Ok(Box::new(SpritesFeature::camera2d_layer("ldr")))
+        Ok(Box::new(SpritesFeature::camera_2d_layer("ldr")))
     });
     registry.register("acacia::world_sprites", |_settings, context| {
         if context != acacia_render::config::RendererContext::Renderer3D {
@@ -127,7 +127,7 @@ fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) 
     }
     let layer = |target: &'static str| {
         Box::new(if has_3d {
-            SpritesFeature::camera2d_layer(target)
+            SpritesFeature::camera_2d_layer(target)
         } else {
             SpritesFeature::with_target(target)
         })

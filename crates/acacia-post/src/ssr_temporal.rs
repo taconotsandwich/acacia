@@ -37,7 +37,7 @@ use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};
-use acacia_render3d::render_camera3d;
+use acacia_render3d::render_camera_3d;
 use acacia_rhi::TextureFormat;
 
 use crate::temporal::{TemporalBuildState, TemporalHistoryState};
@@ -81,7 +81,7 @@ pub(crate) struct SsrCamera {
 
 impl SsrCamera {
     fn of(world: &World, prepared: &CurrentRenderView) -> Option<Self> {
-        let (_, camera, transform) = render_camera3d(world)?;
+        let (_, camera, transform) = render_camera_3d(world)?;
         let projection = camera.projection_matrix();
         let view = camera.view_matrix(&transform);
         // This is the identical unjittered construction used by the canonical

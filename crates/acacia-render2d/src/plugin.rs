@@ -14,7 +14,7 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
-use crate::camera2d_serde::register_camera2d_descriptor;
+use crate::camera2d_serde::register_camera_2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
@@ -51,7 +51,7 @@ impl Plugin for SpritePlugin {
         // NodeComponentRegistry resource isn't present — e.g., headless tests
         // that don't need .node round-trip).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_camera2d_descriptor(registry);
+            register_camera_2d_descriptor(registry);
             register_ysort_descriptor(registry);
             register_isometric_sort_descriptor(registry);
             register_parallax_layer_descriptor(registry);

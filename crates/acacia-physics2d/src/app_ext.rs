@@ -1,5 +1,5 @@
 //! `AppPhysicsExt2D` — extension trait on `acacia_app::App` providing
-//! `physics2d_simulate(dt)`. Used in netcode lockstep / rollback when
+//! `physics_2d_simulate(dt)`. Used in netcode lockstep / rollback when
 //! `PhysicsConfig2D.simulation_mode == Script`.
 //!
 //! `AppQueriesExt2D` — extension trait for read-only physics queries
@@ -22,15 +22,15 @@ pub trait AppPhysicsExt2D {
     /// If called while `simulation_mode == FixedUpdate`, logs a warning and
     /// does nothing — calling alongside the scheduler-driven step would
     /// double-step every world.
-    fn physics2d_simulate(&mut self, dt: f32);
+    fn physics_2d_simulate(&mut self, dt: f32);
 }
 
 impl AppPhysicsExt2D for acacia_app::App {
-    fn physics2d_simulate(&mut self, dt: f32) {
+    fn physics_2d_simulate(&mut self, dt: f32) {
         let mode = self.world.resource::<PhysicsConfig2D>().simulation_mode;
         if mode != SimulationMode2D::Script {
             tracing::warn!(
-                "App::physics2d_simulate called with simulation_mode != Script; \
+                "App::physics_2d_simulate called with simulation_mode != Script; \
                  ignoring to avoid double-stepping with the engine driver"
             );
             return;
@@ -60,7 +60,7 @@ impl AppPhysicsExt2D for acacia_app::App {
 
 #[allow(clippy::too_many_arguments)]
 pub trait AppQueriesExt2D {
-    fn physics2d_raycast(
+    fn physics_2d_raycast(
         &self,
         world: WorldId2D,
         origin: Vec2,
@@ -69,7 +69,7 @@ pub trait AppQueriesExt2D {
         query: PhysicsQuery2D,
     ) -> Option<PhysicsHit2D>;
 
-    fn physics2d_raycast_all(
+    fn physics_2d_raycast_all(
         &self,
         world: WorldId2D,
         origin: Vec2,
@@ -78,7 +78,7 @@ pub trait AppQueriesExt2D {
         query: PhysicsQuery2D,
     ) -> Vec<PhysicsHit2D>;
 
-    fn physics2d_shapecast(
+    fn physics_2d_shapecast(
         &self,
         world: WorldId2D,
         shape: QueryShape2D,
@@ -89,7 +89,7 @@ pub trait AppQueriesExt2D {
         query: PhysicsQuery2D,
     ) -> Option<PhysicsHit2D>;
 
-    fn physics2d_overlap_circle(
+    fn physics_2d_overlap_circle(
         &self,
         world: WorldId2D,
         center: Vec2,
@@ -97,7 +97,7 @@ pub trait AppQueriesExt2D {
         query: PhysicsQuery2D,
     ) -> Vec<OverlapHit2D>;
 
-    fn physics2d_overlap_box(
+    fn physics_2d_overlap_box(
         &self,
         world: WorldId2D,
         center: Vec2,
@@ -106,11 +106,11 @@ pub trait AppQueriesExt2D {
         query: PhysicsQuery2D,
     ) -> Vec<OverlapHit2D>;
 
-    fn physics2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
+    fn physics_2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
 }
 
 impl AppQueriesExt2D for acacia_app::App {
-    fn physics2d_raycast(
+    fn physics_2d_raycast(
         &self,
         world: WorldId2D,
         origin: Vec2,
@@ -123,7 +123,7 @@ impl AppQueriesExt2D for acacia_app::App {
         w.raycast(origin, dir, max_distance, query)
     }
 
-    fn physics2d_raycast_all(
+    fn physics_2d_raycast_all(
         &self,
         world: WorldId2D,
         origin: Vec2,
@@ -138,7 +138,7 @@ impl AppQueriesExt2D for acacia_app::App {
         }
     }
 
-    fn physics2d_shapecast(
+    fn physics_2d_shapecast(
         &self,
         world: WorldId2D,
         shape: QueryShape2D,
@@ -153,7 +153,7 @@ impl AppQueriesExt2D for acacia_app::App {
         w.shapecast(shape, origin, angle, dir, max_distance, query)
     }
 
-    fn physics2d_overlap_circle(
+    fn physics_2d_overlap_circle(
         &self,
         world: WorldId2D,
         center: Vec2,
@@ -167,7 +167,7 @@ impl AppQueriesExt2D for acacia_app::App {
         }
     }
 
-    fn physics2d_overlap_box(
+    fn physics_2d_overlap_box(
         &self,
         world: WorldId2D,
         center: Vec2,
@@ -182,7 +182,7 @@ impl AppQueriesExt2D for acacia_app::App {
         }
     }
 
-    fn physics2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    fn physics_2d_point_inside(&self, world: WorldId2D, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
         let worlds = self.world.resource::<PhysicsWorlds2D>();
         match worlds.get(world) {
             Some(w) => w.point_inside(point, query),

@@ -4,7 +4,7 @@ use acacia_render::{
     CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView, RenderOutputDescriptor, RenderPipeline,
     drive_render_pipeline,
 };
-use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
+use acacia_render3d::{Camera3D, current_render_view_from_camera_3d};
 use half::f16;
 
 use super::super::Frame;
@@ -14,8 +14,8 @@ use super::scene::{self, SIZE, Scene};
 fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
     let camera = scene.app.world.get_component::<Camera3D>(scene.camera).unwrap().clone();
     let transform = *scene.app.world.get_component::<WorldTransform3D>(scene.camera).unwrap();
-    let exposure = acacia_render3d::camera3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
-    let view = current_render_view_from_camera3d(scene.camera, &camera, &transform);
+    let exposure = acacia_render3d::camera_3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
+    let view = current_render_view_from_camera_3d(scene.camera, &camera, &transform);
     let descriptor = RenderOutputDescriptor {
         camera_entity: Some(scene.camera),
         kind: Some(CameraSourceKind::Camera3D),

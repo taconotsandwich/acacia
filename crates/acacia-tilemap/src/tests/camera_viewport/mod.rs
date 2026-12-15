@@ -2,7 +2,7 @@ use acacia_core::Aabb2D;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
-use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera2d};
+use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera_2d};
 use glam::Vec2;
 
 use super::camera_viewport;
@@ -50,7 +50,7 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
 }
 
 fn active_viewport(world: &World) -> Option<Aabb2D> {
-    active_render_camera2d(world).map(|camera| camera_viewport(world, &camera))
+    active_render_camera_2d(world).map(|camera| camera_viewport(world, &camera))
 }
 
 #[test]

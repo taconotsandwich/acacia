@@ -67,7 +67,7 @@ impl<T> CameraSelector2D<T> {
 ///
 /// This is the common selection operation for consumers that already have
 /// camera candidates available through a query or another world abstraction.
-pub fn select_active_camera2d<T>(
+pub fn select_active_camera_2d<T>(
     candidates: impl IntoIterator<Item = (Entity, Camera2D, T)>,
 ) -> Option<(Entity, Camera2D, T)> {
     let mut selector = CameraSelector2D { selected: None };
@@ -79,7 +79,7 @@ pub fn select_active_camera2d<T>(
 
 /// Select the active enabled `Camera2D` an [`ExclusiveCamera2D`] admits,
 /// without requiring a transform.
-pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
+pub fn active_camera_2d(world: &World) -> Option<(Entity, Camera2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
@@ -94,7 +94,7 @@ pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
 
 /// Select the active enabled `Camera2D` that has a `WorldTransform2D`,
 /// among the cameras an [`ExclusiveCamera2D`] admits.
-pub fn active_camera2d_with_transform(world: &World) -> Option<(Entity, Camera2D, WorldTransform2D)> {
+pub fn active_camera_2d_with_transform(world: &World) -> Option<(Entity, Camera2D, WorldTransform2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
@@ -116,8 +116,8 @@ pub struct RenderCamera2D {
 }
 
 /// The active `Camera2D`, which draws last and owns the window's view.
-pub fn active_render_camera2d(world: &World) -> Option<RenderCamera2D> {
-    active_camera2d_with_transform(world).map(|(entity, camera, transform)| RenderCamera2D {
+pub fn active_render_camera_2d(world: &World) -> Option<RenderCamera2D> {
+    active_camera_2d_with_transform(world).map(|(entity, camera, transform)| RenderCamera2D {
         entity,
         camera,
         transform,
@@ -165,14 +165,14 @@ pub enum Render2DView {
 /// frame, every other output draws the active `Camera2D`'s layer. Otherwise,
 /// or with no active `Camera2D`, a 3D camera's output draws the sprites it
 /// sees in its world.
-pub fn render2d_view(world: &World) -> Option<Render2DView> {
+pub fn render_2d_view(world: &World) -> Option<Render2DView> {
     let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
     let kind = current.and_then(|current| current.kind);
     if kind == Some(CameraSourceKind::Camera2D) {
         return current_camera2d_job(world).map(Render2DView::Camera2D);
     }
     if world.get_resource::<InterleavedCameraJobs>().is_none()
-        && let Some(camera) = active_render_camera2d(world)
+        && let Some(camera) = active_render_camera_2d(world)
     {
         return Some(Render2DView::Camera2D(camera));
     }

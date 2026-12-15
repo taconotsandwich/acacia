@@ -5,8 +5,8 @@ use acacia_ecs::{World, WorldTransform2D};
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use crate::camera_selection::{active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates};
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_background};
+use crate::camera_selection::{active_camera_2d_with_transform, active_render_camera_2d, compare_camera2d_candidates};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera_2d_background};
 use crate::parallax::{ParallaxOffset, parallax_offset_system};
 use crate::render_feature::collect_sprites;
 use crate::renderer::SpriteRenderer;
@@ -137,14 +137,14 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
 
     assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
     assert_eq!(
-        active_camera2d_with_transform(&world).map(|(entity, _, _)| entity),
+        active_camera_2d_with_transform(&world).map(|(entity, _, _)| entity),
         Some(lower)
     );
-    assert_eq!(active_camera2d_background(&world), Some(lower_background));
+    assert_eq!(active_camera_2d_background(&world), Some(lower_background));
 
     let screen = *world.resource::<ScreenSize>();
     let ppu = *world.resource::<PixelsPerUnit>();
-    let camera = active_render_camera2d(&world).expect("an active camera");
+    let camera = active_render_camera_2d(&world).expect("an active camera");
     let (view, _) = sprite_view_data(&camera, &screen, &ppu);
     assert_eq!(view.entity, Some(lower));
 
@@ -185,7 +185,7 @@ fn equal_priority_light2d_viewport_agrees_across_archetypes() {
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
 
-    let mut system = crate::light2d_viewport::prepare_light2d_viewport_system.into_system();
+    let mut system = crate::light2d_viewport::prepare_light_2d_viewport_system.into_system();
     system.initialize(&mut world);
     system.run(&mut world);
 

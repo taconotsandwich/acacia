@@ -1,4 +1,4 @@
-//! Backend → ECS writeback. Mirrors `physics_writeback` in
+//! Backend → ECS writeback. Mirrors `physics_writeback_3d` in
 //! crates/acacia-physics3d/src/systems/writeback.rs — writes BOTH
 //! `WorldTransform2D` (so next sync sees the latest position) AND
 //! `Transform2D` (so propagation renders consistently), plus the
@@ -146,7 +146,7 @@ fn write_prev(
     }
 }
 
-/// `&mut World` variant for `App::physics2d_simulate`.
+/// `&mut World` variant for `App::physics_2d_simulate`.
 pub fn writeback_2d_exclusive(world: &mut World) {
     // Collect what we need to write: (entity, new_global, new_local, new_prev).
     let mut scratch = world.remove_resource::<PhysicsWritebackScratch2D>().unwrap_or_default();

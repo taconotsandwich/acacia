@@ -26,8 +26,8 @@ use glam::Vec2;
 
 use crate::atlas_index::SpriteAtlasIndex;
 use crate::atlas_upload::SpriteAtlasTextures;
-use crate::camera_selection::{Render2DView, active_render_camera2d};
-use crate::camera2d::{PixelsPerUnit, camera2d_target_size, viewport_rect};
+use crate::camera_selection::{Render2DView, active_render_camera_2d};
+use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
@@ -73,7 +73,7 @@ pub struct CollectedFrame {
 /// sorted list for on-demand CPU inspection (editor stats, picking, and test
 /// reference oracles). Production rendering culls and sorts on the GPU.
 pub fn collect_sprites(world: &World) -> CollectedFrame {
-    let view = active_render_camera2d(world).map(Render2DView::Camera2D);
+    let view = active_render_camera_2d(world).map(Render2DView::Camera2D);
     collect_sprites_for_view(world, view.as_ref())
 }
 
@@ -119,7 +119,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
 
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
-            let screen = camera2d_target_size(world, &camera.camera);
+            let screen = camera_2d_target_size(world, &camera.camera);
             let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
             (camera.camera.culling_mask, Some(viewport))
         }

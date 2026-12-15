@@ -7,7 +7,7 @@ use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroup, Buffer, CommandEncoder};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, RenderTargetSettings};
-use acacia_render3d::{Camera3D, render_camera3d};
+use acacia_render3d::{Camera3D, render_camera_3d};
 use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent, TextureFormat};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
@@ -507,7 +507,7 @@ pub(crate) fn prepare_line_output_view(world: &mut World) {
 
 /// The view of the output about to be drawn, from the camera drawing it.
 fn output_view(world: &World) -> Option<LineViewUniform> {
-    render_camera3d(world).map(|(_, camera, transform)| LineViewUniform::from_camera(&camera, &transform))
+    render_camera_3d(world).map(|(_, camera, transform)| LineViewUniform::from_camera(&camera, &transform))
 }
 
 pub(crate) fn line_color_format(world: &World, target: &str) -> TextureFormat {

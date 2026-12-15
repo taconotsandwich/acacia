@@ -44,7 +44,7 @@ fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
     world.register_component::<Animator2D>("Animator2D");
     let mut registry = NodeComponentRegistry::new();
-    register_animator2d_descriptor(&mut registry);
+    register_animator_2d_descriptor(&mut registry);
     (world, registry)
 }
 

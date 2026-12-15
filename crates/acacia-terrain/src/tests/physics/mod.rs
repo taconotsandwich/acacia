@@ -317,7 +317,7 @@ fn collision_resolution_downsample_keeps_origin_vertex() {
 //
 // `create_terrain_physics_props` is the bridge between the
 // `TerrainData` asset and the [`ColliderProps3D`]
-// components the `physics_sync` system reads. The tests below
+// components the `physics_sync_3d` system reads. The tests below
 // pin: (1) the default values
 // (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
 // and (2) custom values on the asset propagate through to the

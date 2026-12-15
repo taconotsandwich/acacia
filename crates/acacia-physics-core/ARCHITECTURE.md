@@ -52,8 +52,8 @@ Package: `acacia-physics`. Zone: runtime.
    then a snap to the ground when the motion does not rise.
    `update_character_controller_state` writes the result back.
 2. Each dimension crate registers its world reader through
-   `configure_physics_inspection` (`register_physics2d_inspection`,
-   `register_physics3d_inspection`) and times each step phase with a
+   `configure_physics_inspection` (`register_physics_2d_inspection`,
+   `register_physics_3d_inspection`) and times each step phase with a
    `PhysicsPhaseGuard`; `PhysicsInspectionProvider::capture` encodes both
    dimensions' snapshots as one typed payload.
 

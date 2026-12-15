@@ -246,7 +246,7 @@ enum ColliderActionKind {
     /// parent terrain's [`TerrainData::friction`],
     /// [`TerrainData::restitution`], and
     /// [`TerrainData::collision_groups_membership`] — the
-    /// `physics_sync` system reads them when it inserts the Rapier
+    /// `physics_sync_3d` system reads them when it inserts the Rapier
     /// collider so the per-terrain physics material lands on the
     /// actual collision shape.
     Insert(Collider3D, Vec3, ColliderProps3D),

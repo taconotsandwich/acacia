@@ -1,5 +1,5 @@
 use super::*;
-use crate::exposure::camera3d_exposure;
+use crate::exposure::camera_3d_exposure;
 use acacia_render::camera::ExposureMode;
 
 #[test]
@@ -11,7 +11,7 @@ fn sunny_16_has_expected_ev100() {
 /// The factor `camera` scales scene light by in a world without project
 /// settings, a clock or automatic exposure.
 fn pre_exposure(camera: &Camera3D) -> f32 {
-    camera3d_exposure(&World::new(), Entity::new(1, 1), camera).pre_exposure
+    camera_3d_exposure(&World::new(), Entity::new(1, 1), camera).pre_exposure
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn fixed_exposure_ignores_lens_shutter_and_iso() {
     let mut time = Time::new();
     time.advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
-    assert_eq!(camera3d_exposure(&world, Entity::new(1, 1), &camera).ev100, 9.0);
+    assert_eq!(camera_3d_exposure(&world, Entity::new(1, 1), &camera).ev100, 9.0);
 }
 
 #[test]
@@ -94,7 +94,10 @@ fn physical_exposure_without_usable_inputs_keeps_the_authored_ev100() {
     let mut camera = physical_camera(0.0, 1.0 / 50.0, 100.0);
     camera.exposure.ev100 = 11.0;
     assert_eq!(camera.physical_ev100(None), None);
-    assert_eq!(camera3d_exposure(&World::new(), Entity::new(1, 1), &camera).ev100, 11.0);
+    assert_eq!(
+        camera_3d_exposure(&World::new(), Entity::new(1, 1), &camera).ev100,
+        11.0
+    );
 
     camera.lens.aperture = 2.8;
     camera.shutter_time = 0.0;

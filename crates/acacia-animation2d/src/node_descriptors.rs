@@ -17,7 +17,7 @@ use crate::animator::Animator2D;
 /// field list; this only hands it to the registry. Registering twice overwrites
 /// with a value built from the same type, so the call stays idempotent without
 /// an early return of its own.
-pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_animator_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(Animator2D::node_component_registration());
 }
 

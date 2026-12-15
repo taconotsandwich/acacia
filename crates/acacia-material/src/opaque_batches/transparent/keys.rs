@@ -7,7 +7,7 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::keyed_sort::KeyedSortPass;
 #[cfg(test)]
 use acacia_render3d::InstanceData;
-use acacia_render3d::{INDIRECT_ARGS_STRIDE, render_camera3d};
+use acacia_render3d::{INDIRECT_ARGS_STRIDE, render_camera_3d};
 use glam::{Mat4, Vec3};
 
 use super::super::CompactCullMode;
@@ -243,7 +243,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
             return None;
         }
         let frustum = Frustum::from_view_proj(view.unjittered_view_projection);
-        if let Some((entity, camera, transform)) = render_camera3d(world)
+        if let Some((entity, camera, transform)) = render_camera_3d(world)
             && view.entity == Some(entity)
         {
             return Some(view_params_from_frustum(
@@ -263,7 +263,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
         return Some(view_params_from_frustum(&frustum, pos, mask));
     }
 
-    let (_, camera, transform) = render_camera3d(world)?;
+    let (_, camera, transform) = render_camera_3d(world)?;
     Some(view_params_from_frustum(
         &camera.frustum(&transform),
         transform.position,

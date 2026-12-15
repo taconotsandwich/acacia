@@ -67,7 +67,7 @@ fn spawn_camera(world: &mut World, camera: Camera3D, position: Option<Vec3>) -> 
 fn exposure_of(world: &mut World, entity: Entity) -> CameraExposure {
     acacia_zone::Zones::prepare(world);
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
-    camera3d_exposure(world, entity, &camera)
+    camera_3d_exposure(world, entity, &camera)
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn camera3d_exposure_settings_and_zone_anchor_follow_prepared_queries() {
     // Disabling the anchor falls back to camera position outside the zone.
     world.set_active(anchor, false);
     assert_eq!(exposure_of(&mut world, entity).ev100, 12.0);
-    let (fallback_query, resolved_anchor) = camera3d_zone_query(&world, entity, &anchored_camera, None);
+    let (fallback_query, resolved_anchor) = camera_3d_zone_query(&world, entity, &anchored_camera, None);
     assert!(fallback_query.is_some());
     assert_eq!(resolved_anchor, None);
 }

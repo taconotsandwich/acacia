@@ -16,7 +16,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component, Resource};
 use glam::Vec2;
 
-use crate::camera_selection::active_camera2d_with_transform;
+use crate::camera_selection::active_camera_2d_with_transform;
 use crate::sort::ParallaxLayer;
 
 /// World-space offset applied to a parallax-tagged sprite at instance-emit
@@ -38,7 +38,7 @@ impl Resource for ParallaxOffsetScratch {}
 /// With no Camera2D entity in the world the system early-returns without
 /// touching components.
 pub fn parallax_offset_system(world: &mut World) {
-    let Some((_, _, camera_transform)) = active_camera2d_with_transform(world) else {
+    let Some((_, _, camera_transform)) = active_camera_2d_with_transform(world) else {
         return;
     };
     prepare_parallax(world, camera_transform.position);

@@ -366,7 +366,7 @@ impl Animator2D {
 /// Indefinite playback wraps to its shortest complete period so float
 /// precision stays bounded across long play sessions. Finite playback stops
 /// after exactly `repeat_count` authored traversals and pulses `just_finished`.
-pub fn animator2d_tick_system(
+pub fn animator_2d_tick_system(
     mut players: Query<'_, (acacia_core::Entity, &'static mut Animator2D), Active>,
     time: Option<Res<'_, Time>>,
     mut finished_events: acacia_ecs::EventWriter<'_, Animator2DFinishedEvent>,

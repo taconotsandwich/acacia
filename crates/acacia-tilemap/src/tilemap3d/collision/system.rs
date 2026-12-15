@@ -78,7 +78,7 @@ pub const GENERATE_TILEMAP3D_COLLIDERS_SET: &str = "GenerateTilemap3DColliders";
 /// `PreRender` system: rebuild the collider child of every changed chunk of
 /// every active [`Tilemap3D`] with a `Rigidbody3D`. A tilemap that lost its
 /// body, was disabled or went inactive loses its chunk colliders.
-pub fn generate_tilemap3d_colliders_system(world: &mut World) {
+pub fn generate_tilemap_3d_colliders_system(world: &mut World) {
     let mut candidates = Vec::new();
     world.query_each::<Entity, Active, (With<Tilemap3D>, With<Rigidbody3D>)>(|entity| {
         candidates.push(entity);

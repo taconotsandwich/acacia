@@ -128,13 +128,13 @@ impl DescriptorFieldGroup for ListenerZoneLayersKey {
 /// `#[derive(NodeComponent)]` on the component builds the registration from its
 /// field list; this only hands it to the registry.
 #[cfg(feature = "dimension-3d")]
-pub fn register_audio_listener3d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_audio_listener_3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AudioListener3D::node_component_registration());
 }
 
 /// Register the node descriptor and codecs for `AudioListener2D`.
 #[cfg(feature = "dimension-2d")]
-pub fn register_audio_listener2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_audio_listener_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AudioListener2D::node_component_registration());
 }
 

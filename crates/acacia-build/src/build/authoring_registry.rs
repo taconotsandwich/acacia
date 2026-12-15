@@ -72,7 +72,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-rendering2d")]
     register_owned(&mut registry, &mut owners, &["acacia-rendering2d"], |registry| {
-        acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
+        acacia_render2d::camera2d_serde::register_camera_2d_descriptor(registry);
         acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
         acacia_render2d::sort_serde::register_ysort_descriptor(registry);
         acacia_render2d::sort_serde::register_isometric_sort_descriptor(registry);
@@ -81,7 +81,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-animation2d")]
     register_owned(&mut registry, &mut owners, &["acacia-animation2d"], |registry| {
-        acacia_animation2d::node_descriptors::register_animator2d_descriptor(registry);
+        acacia_animation2d::node_descriptors::register_animator_2d_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-tilemap")]
@@ -92,7 +92,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-tilemap3d")]
     register_owned(&mut registry, &mut owners, &["acacia-tilemap3d"], |registry| {
-        acacia_tilemap::tilemap3d::register_tilemap3d_descriptor(registry);
+        acacia_tilemap::tilemap3d::register_tilemap_3d_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-ui")]
@@ -108,10 +108,10 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-audio")]
     register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
-        acacia_audio::register_audio_source3d_descriptor(registry);
-        acacia_audio::register_audio_source2d_descriptor(registry);
-        acacia_audio::register_audio_listener3d_descriptor(registry);
-        acacia_audio::register_audio_listener2d_descriptor(registry);
+        acacia_audio::register_audio_source_3d_descriptor(registry);
+        acacia_audio::register_audio_source_2d_descriptor(registry);
+        acacia_audio::register_audio_listener_3d_descriptor(registry);
+        acacia_audio::register_audio_listener_2d_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_room_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_portal_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_surface_descriptor(registry);
@@ -125,17 +125,17 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-navigation2d")]
     register_owned(&mut registry, &mut owners, &["acacia-navigation2d"], |registry| {
-        acacia_navigation2d::register_navigation2d_node_descriptors(registry);
+        acacia_navigation2d::register_navigation_2d_node_descriptors(registry);
     });
 
     #[cfg(feature = "acacia-navigation3d")]
     register_owned(&mut registry, &mut owners, &["acacia-navigation3d"], |registry| {
-        acacia_navigation3d::register_navigation3d_node_descriptors(registry);
+        acacia_navigation3d::register_navigation_3d_node_descriptors(registry);
     });
 
     #[cfg(feature = "acacia-terrain2d")]
     register_owned(&mut registry, &mut owners, &["acacia-terrain2d"], |registry| {
-        acacia_terrain::terrain2d::register_terrain2d_descriptor(registry);
+        acacia_terrain::terrain2d::register_terrain_2d_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-terrain3d")]
@@ -175,10 +175,10 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // The 2D lights ship in their own package, not acacia-rendering2d.
     #[cfg(feature = "acacia-lighting2d")]
     register_owned(&mut registry, &mut owners, &["acacia-lighting2d"], |registry| {
-        acacia_light2d::node_descriptors::register_ambient_light2d_descriptor(registry);
-        acacia_light2d::node_descriptors::register_directional_light2d_descriptor(registry);
-        acacia_light2d::node_descriptors::register_point_light2d_descriptor(registry);
-        acacia_light2d::node_descriptors::register_shadow_caster2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_ambient_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_directional_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_point_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_shadow_caster_2d_descriptor(registry);
     });
 
     // The vfx crate exposes a combined `register_emitter_descriptors`, but the
@@ -204,11 +204,11 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // when it is built with 2D and Zone3D when it is built with 3D, which
     // these packages enable.
     register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
-        acacia_zone::Zones::register_zone2d_descriptor(registry);
+        acacia_zone::Zones::register_zone_2d_descriptor(registry);
     });
 
     register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
-        acacia_zone::Zones::register_zone3d_descriptor(registry);
+        acacia_zone::Zones::register_zone_3d_descriptor(registry);
     });
 
     AuthoringComponents { registry, owners }
@@ -277,7 +277,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_light3d::ProbeVolume>("ProbeVolume");
         app.world
             .resource_mut::<acacia_render::CameraViewportProviders>()
-            .register_target_validator(acacia_render3d::is_camera3d_target);
+            .register_target_validator(acacia_render3d::is_camera_3d_target);
     }
 
     #[cfg(feature = "acacia-rendering2d")]
@@ -367,12 +367,12 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
 
     #[cfg(feature = "acacia-navigation2d")]
     {
-        acacia_navigation2d::register_navigation2d_components(app);
+        acacia_navigation2d::register_navigation_2d_components(app);
     }
 
     #[cfg(feature = "acacia-navigation3d")]
     {
-        acacia_navigation3d::register_navigation3d_components(app);
+        acacia_navigation3d::register_navigation_3d_components(app);
     }
 
     #[cfg(feature = "acacia-terrain2d")]

@@ -4,7 +4,7 @@ use acacia_loader::Handle;
 use acacia_node::NodeComponent as _;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string};
-use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, register_terrain2d_descriptor};
+use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, register_terrain_2d_descriptor};
 use glam::Vec2;
 use uuid::Uuid;
 
@@ -107,7 +107,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
 fn node_file_terrain2d_round_trips_its_points() {
     let mut world = setup_world();
     let mut registry = NodeComponentRegistry::new();
-    register_terrain2d_descriptor(&mut registry);
+    register_terrain_2d_descriptor(&mut registry);
 
     let closed = create_node(&mut world, NodeDimension::D2);
     world.assign_id(closed);

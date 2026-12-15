@@ -66,7 +66,7 @@ pub(super) fn clear_component(value: f32, default: f64) -> f64 {
 /// The factor `camera` scales scene light by this frame, in the exposure
 /// mode it resolves to.
 fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> f32 {
-    acacia_render3d::camera3d_exposure(world, entity, camera).pre_exposure
+    acacia_render3d::camera_3d_exposure(world, entity, camera).pre_exposure
 }
 
 fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
@@ -170,9 +170,9 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
             return;
         }
         let (zone_query, zone_anchor) =
-            acacia_render3d::camera3d_zone_query(world, entity, camera, Some(transform.position));
+            acacia_render3d::camera_3d_zone_query(world, entity, camera, Some(transform.position));
         let pre_exposure =
-            acacia_render3d::camera3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
+            acacia_render3d::camera_3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
         let settings = match camera.render_type {
             CameraRenderType::Base => camera_settings_with_pre_exposure(camera, pre_exposure),
             CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(camera, pre_exposure),
@@ -195,7 +195,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
 
     base_cameras.sort_by_key(|job| job.camera.priority);
     let main_base =
-        acacia_render3d::select_main_camera3d(base_cameras.iter().map(|job| (job.entity, job.camera.clone(), ())))
+        acacia_render3d::select_main_camera_3d(base_cameras.iter().map(|job| (job.entity, job.camera.clone(), ())))
             .map(|(entity, _, _)| entity);
 
     let overlay_stack = world.get_resource::<CameraOverlayStack>();

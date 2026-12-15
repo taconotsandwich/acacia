@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, ComputePass, ComputePipeline, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
-use acacia_render3d::render_camera3d;
+use acacia_render3d::render_camera_3d;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ShaderStages, TextureSampleType, TextureViewDimension,
 };
@@ -155,7 +155,7 @@ pub(super) fn ssao_history_copy_pipeline(
 }
 
 pub(super) fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
-    let (proj, view) = render_camera3d(world)
+    let (proj, view) = render_camera_3d(world)
         .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
         .unwrap_or((Mat4::IDENTITY, Mat4::IDENTITY));
     (proj, proj.inverse(), view)

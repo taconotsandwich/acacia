@@ -176,7 +176,7 @@ pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>
         let e = acacia_core::Entity::from(entity);
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
-        crate::overlays::overlay_record_light2d(e, ffi_light);
+        crate::overlays::overlay_record_light_2d(e, ffi_light);
         acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Lighting2dCommand::SetLight2D {
             entity: e,
             data: ffi_light,

@@ -28,7 +28,7 @@ static RENDER_MESHES: TileCollision3D = TileCollision3D::Mesh(None);
 /// Its `navigation_area` becomes the surface's area override. A tilemap whose
 /// tileset is still loading, or a chunk with a tile mesh still loading, is
 /// left out with a warning; a mesh that failed to load adds nothing.
-pub fn add_tilemap3d_navigation_surfaces(builder: &mut NavMeshBuilder3D, world: &World) {
+pub fn add_tilemap_3d_navigation_surfaces(builder: &mut NavMeshBuilder3D, world: &World) {
     let mut tilemaps = Vec::new();
     world.query_each::<Entity, Active, With<Tilemap3D>>(|entity| tilemaps.push(entity));
     let server = world.get_resource::<AssetServer>();

@@ -20,7 +20,7 @@ fn simulate_skips_step_when_mode_is_script() {
     );
 
     for _ in 0..5 {
-        app.physics2d_simulate(0.016);
+        app.physics_2d_simulate(0.016);
     }
     assert!(
         body_pos(&app, e).y < 10.0,
@@ -34,7 +34,7 @@ fn simulate_warns_and_no_ops_in_fixed_update_mode() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
     let initial = body_pos(&app, e).y;
     // Default mode is FixedUpdate.
-    app.physics2d_simulate(0.016);
+    app.physics_2d_simulate(0.016);
     let after = body_pos(&app, e).y;
     assert!(
         (after - initial).abs() < 1e-6,
@@ -68,7 +68,7 @@ fn simulate_with_variable_dt_scales_motion() {
         .world
         .resource_mut::<ForceBuffer2D>()
         .add_impulse(e_small, Vec2::new(10.0, 0.0));
-    app_small.physics2d_simulate(0.008);
+    app_small.physics_2d_simulate(0.008);
     let dx_small = body_pos(&app_small, e_small).x;
 
     let mut app_large = make_app();
@@ -92,7 +92,7 @@ fn simulate_with_variable_dt_scales_motion() {
         .world
         .resource_mut::<ForceBuffer2D>()
         .add_impulse(e_large, Vec2::new(10.0, 0.0));
-    app_large.physics2d_simulate(0.032);
+    app_large.physics_2d_simulate(0.032);
     let dx_large = body_pos(&app_large, e_large).x;
 
     let ratio = dx_large / dx_small.max(1e-6);
@@ -393,7 +393,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert!(
         !pw.get(WorldId2D(0)).unwrap().has_body(e),
-        "physics_step should not see in-frame spawns; rapier body should be absent after tick 1"
+        "physics_step_2d should not see in-frame spawns; rapier body should be absent after tick 1"
     );
     drop(pw);
 

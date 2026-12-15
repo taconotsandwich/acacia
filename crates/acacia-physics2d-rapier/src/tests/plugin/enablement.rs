@@ -60,16 +60,16 @@ fn a_disabled_collider_leaves_a_script_driven_simulation() {
     let mut app = make_app();
     app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
     let e = spawn_floating(&mut app, Vec2::ZERO);
-    app.physics2d_simulate(0.016);
+    app.physics_2d_simulate(0.016);
     assert!(default_world(&app, |world| world.has_collider(e)));
 
     app.world.set_component_enabled::<Collider2D>(e, false);
-    app.physics2d_simulate(0.016);
+    app.physics_2d_simulate(0.016);
     assert!(!default_world(&app, |world| world.has_collider(e)));
     assert!(default_world(&app, |world| world.has_body(e)), "the body keeps simulating");
 
     app.world.set_component_enabled::<Collider2D>(e, true);
-    app.physics2d_simulate(0.016);
+    app.physics_2d_simulate(0.016);
     assert!(default_world(&app, |world| world.has_collider(e)));
 }
 
@@ -169,7 +169,7 @@ fn a_joint_on_its_own_entity_keeps_its_backend_joint_in_a_script_driven_simulati
     app.update();
     let inserted = backend_joint(&app, joint).expect("the joint is in the simulation");
 
-    app.physics2d_simulate(0.016);
+    app.physics_2d_simulate(0.016);
     assert_eq!(
         backend_joint(&app, joint),
         Some(inserted),

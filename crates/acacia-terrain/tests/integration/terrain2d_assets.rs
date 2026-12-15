@@ -10,7 +10,7 @@ use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_render2d::{Sprite, SpriteAlphaEncoding, StoredAtlasEntry, StoredSprite, StoredTextureAtlas, TextureAtlas};
 use acacia_terrain::terrain2d::{
     SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
-    StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
+    StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 use glam::Vec2;
 use serde::Serialize;
@@ -213,7 +213,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);
 
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
 
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 1);

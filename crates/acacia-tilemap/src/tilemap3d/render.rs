@@ -97,7 +97,7 @@ enum Change {
 
 /// `PreRender` system: rebuild the batches of every changed chunk of every
 /// active [`Tilemap3D`], and drop those of chunks and tilemaps that are gone.
-pub fn build_tilemap3d_batches_system(world: &mut World) {
+pub fn build_tilemap_3d_batches_system(world: &mut World) {
     if world.get_resource::<StaticInstanceBatches>().is_none() {
         return;
     }

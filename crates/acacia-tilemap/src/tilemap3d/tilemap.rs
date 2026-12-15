@@ -59,7 +59,7 @@ impl Tilemap3DSettingError {
 ///
 /// [`Self::tileset`] names the tiles the cell ids refer to, and
 /// [`Self::tile_data`] the asset the cells load from; see
-/// [`hydrate_tilemap3d_cells_system`](super::hydrate_tilemap3d_cells_system).
+/// [`hydrate_tilemap_3d_cells_system`](super::hydrate_tilemap_3d_cells_system).
 #[derive(Debug, Clone, Component)]
 #[component(enableable)]
 pub struct Tilemap3D {

@@ -3,7 +3,7 @@ use acacia_core::Frustum;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_render::CameraRenderType;
-use acacia_render3d::{Camera3D, Projection, main_camera3d};
+use acacia_render3d::{Camera3D, Projection, main_camera_3d};
 use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
@@ -191,7 +191,7 @@ fn terrain_output(
 ) -> acacia_render::CurrentRenderView {
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
-    let mut view = acacia_render3d::current_render_view_from_camera3d(entity, &camera, &transform);
+    let mut view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform);
     view.jitter = jitter;
     view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(acacia_render::CurrentRenderCamera {
@@ -212,7 +212,7 @@ fn terrain_projection_culling_and_centre_use_the_current_output() {
     let main = terrain_output_camera(&mut world, 20, Vec3::new(-500.0, 2.0, -700.0));
     let position = Vec3::new(1200.0, 30.0, 2400.0);
     let secondary = terrain_output_camera(&mut world, 0, position);
-    assert_eq!(main_camera3d(&world).unwrap().0, main);
+    assert_eq!(main_camera_3d(&world).unwrap().0, main);
     let view = terrain_output(&mut world, secondary, glam::Vec2::new(0.003, -0.004));
 
     let uniform = active_camera_view_uniform(&world).unwrap();

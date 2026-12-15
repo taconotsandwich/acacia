@@ -23,9 +23,9 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `clip` | `SpriteAnimationClip`, `StoredSpriteAnimationClip`, `PlaybackDirection`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`, `ClipTiming` and `ClipPlaybackCursor`; built without `render` |
-| `animator` | `Animator2D`, `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator2d_tick_system` |
+| `animator` | `Animator2D`, `SpritePlayOptions`, `SpriteReplacement`, `Animator2DFinishedEvent`, `animator_2d_tick_system` |
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
-| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator2d_descriptor` |
+| `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
 
 ## Key types
@@ -42,11 +42,11 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 1. `AnimationPlugin2D` registers `Animator2D` and its finish event, the
    `Animator2DTick` system in `Phase::Update`, the node descriptor, the
    loader and the effective-sprite contributor.
-2. `animator2d_tick_system` advances each active animator by its clock's
+2. `animator_2d_tick_system` advances each active animator by its clock's
    delta; a finite clip that completes sends `Animator2DFinishedEvent` and
    pushes `ANIMATOR2D_FINISHED` on the `EngineEventQueue`.
 3. The 2D collect step asks the registry, which calls
-   `animator2d_effective_sprite` and draws that frame in place of the
+   `animator_2d_effective_sprite` and draws that frame in place of the
    renderer's authored sprite.
 
 ## Invariants and decisions

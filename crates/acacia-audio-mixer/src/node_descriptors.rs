@@ -20,12 +20,12 @@ use acacia_audio_core::{AudioClip, BusId};
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 
 #[cfg(feature = "dimension-3d")]
-pub fn register_audio_source3d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_audio_source_3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AudioSource3D::node_component_registration());
 }
 
 #[cfg(feature = "dimension-2d")]
-pub fn register_audio_source2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_audio_source_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AudioSource2D::node_component_registration());
 }
 

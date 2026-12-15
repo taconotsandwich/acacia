@@ -66,7 +66,7 @@ type SyncQueries3D<'w> = (
     AddedBodyColliderQuery<'w>,
 );
 
-pub fn physics_sync(
+pub fn physics_sync_3d(
     queries: SyncQueries3D<'_>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,

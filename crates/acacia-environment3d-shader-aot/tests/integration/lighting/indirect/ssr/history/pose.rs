@@ -5,7 +5,7 @@ use acacia_render::{
     CameraSourceKind, CurrentRenderCamera, CurrentRenderView, CurrentViewHistory, InterleavedCameraJobs, PlannedOutput,
     RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderPipelineFrame, ViewKey,
 };
-use acacia_render3d::{Camera3D, render_camera3d};
+use acacia_render3d::{Camera3D, render_camera_3d};
 use glam::Mat4;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::Mutex;
@@ -42,7 +42,7 @@ impl RenderFeature for ObserveOutput {
                 key: history.key(),
                 frame: history.frame_index(),
                 extent: [graph.viewport_width(), graph.viewport_height()],
-                canonical: render_camera3d(world)
+                canonical: render_camera_3d(world)
                     .map(|(_, camera, pose)| camera.projection_matrix() * camera.view_matrix(&pose)),
             });
         *world.resource::<Witness>().0.lock().unwrap() = observed;

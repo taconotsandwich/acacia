@@ -145,28 +145,28 @@ fn camera_exposure_resolves_its_mode_and_ev100() {
     let mut world = World::new();
 
     // No project settings: an unset mode is Fixed, at the authored EV100.
-    let fixed = camera3d_exposure(&world, entity, &camera(None));
+    let fixed = camera_3d_exposure(&world, entity, &camera(None));
     assert_eq!(fixed.mode, ExposureMode::Fixed);
     assert_eq!(fixed.ev100, 12.0);
     assert!(close(fixed.pre_exposure, 1.0 / (1.2 * 4096.0)));
 
     // The project default reaches the cameras that set none.
     project_default(&mut world, ExposureMode::Automatic);
-    let unmeasured = camera3d_exposure(&world, entity, &camera(None));
+    let unmeasured = camera_3d_exposure(&world, entity, &camera(None));
     assert_eq!(unmeasured.mode, ExposureMode::Automatic);
     assert_eq!(unmeasured.ev100, 12.0, "the authored EV100 until it measures");
 
     let mut automatic = AutomaticExposure::default();
     automatic.set(entity, 5.0);
     world.insert_resource(automatic);
-    let adapted = camera3d_exposure(&world, entity, &camera(None));
+    let adapted = camera_3d_exposure(&world, entity, &camera(None));
     assert_eq!(adapted.ev100, 5.0);
     assert!(close(adapted.pre_exposure, 1.0 / (1.2 * 32.0)));
-    let other = camera3d_exposure(&world, Entity::new(8, 1), &camera(None));
+    let other = camera_3d_exposure(&world, Entity::new(8, 1), &camera(None));
     assert_eq!(other.ev100, 12.0, "each camera adapts on its own");
 
     // A camera's own mode wins over the project's.
-    let own = camera3d_exposure(&world, entity, &camera(Some(ExposureMode::Fixed)));
+    let own = camera_3d_exposure(&world, entity, &camera(Some(ExposureMode::Fixed)));
     assert_eq!((own.mode, own.ev100), (ExposureMode::Fixed, 12.0));
 }
 
@@ -179,16 +179,16 @@ fn physical_exposure_cuts_the_shutter_to_the_world_frame() {
     physical.shutter_time = 1.0 / 50.0;
     physical.iso = 100.0;
     let at_50 = (2.8f32 * 2.8 * 50.0).log2();
-    assert!(close(camera3d_exposure(&world, entity, &physical).ev100, at_50));
+    assert!(close(camera_3d_exposure(&world, entity, &physical).ev100, at_50));
 
     let mut time = Time::new();
     time.advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     let at_60 = (2.8f32 * 2.8 * 60.0).log2();
-    assert!(close(camera3d_exposure(&world, entity, &physical).ev100, at_60));
+    assert!(close(camera_3d_exposure(&world, entity, &physical).ev100, at_60));
 
     physical.lens.aperture = 0.0;
-    assert_eq!(camera3d_exposure(&world, entity, &physical).ev100, 12.0);
+    assert_eq!(camera_3d_exposure(&world, entity, &physical).ev100, 12.0);
 }
 
 fn spawn(world: &mut World, mode: Option<ExposureMode>) -> Entity {

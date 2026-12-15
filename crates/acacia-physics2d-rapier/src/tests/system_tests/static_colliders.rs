@@ -34,7 +34,7 @@ fn global_transform(position: Vec2) -> WorldTransform2D {
 
 fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
     let hit = app
-        .physics2d_raycast(
+        .physics_2d_raycast(
             WorldId2D(0),
             Vec2::new(x, 1.0),
             Vec2::NEG_Y,

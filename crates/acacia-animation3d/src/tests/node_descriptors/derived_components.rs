@@ -18,7 +18,7 @@ const MORPH_ENTRY_KEYS: [&str; 2] = ["Name", "Weight"];
 
 fn migrated_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
-    register_animator3d_descriptor(&mut registry);
+    register_animator_3d_descriptor(&mut registry);
     register_pose_output_descriptor(&mut registry);
     register_skinning_data_descriptor(&mut registry);
     register_morph_weights_descriptor(&mut registry);

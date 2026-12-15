@@ -10,7 +10,7 @@ use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, GpuDeviceId};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::render_camera3d;
+use acacia_render3d::render_camera_3d;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::{LightBuffer3D, MAX_LIGHTS_3D};
@@ -439,7 +439,7 @@ fn build_cluster_pipeline(
 /// The near and far planes of the camera `world` renders from, or those of a
 /// default camera when there is none.
 fn camera_clip_planes(world: &World) -> (f32, f32) {
-    let camera = render_camera3d(world).map(|(_, camera, _)| camera).unwrap_or_default();
+    let camera = render_camera_3d(world).map(|(_, camera, _)| camera).unwrap_or_default();
     (camera.near(), camera.far())
 }
 
