@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, SyncHandleTable, required, slice};
+use acacia_ffi_abi::{ArgError, In, Out, SyncHandleTable, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use std::sync::Arc;
@@ -488,7 +488,7 @@ pub unsafe extern "C" fn acacia_tween_advance_clock(
             return report("name", ArgError::Null { len: Some(0) });
         }
         // SAFETY: caller provides `name_ptr` pointing to `name_len` valid UTF-8 bytes.
-        let name = match unsafe { acacia_scripting_core::abi::utf8(name_ptr, name_len) } {
+        let name = match unsafe { acacia_ffi_abi::utf8(name_ptr, name_len) } {
             Ok(name) => name,
             Err(err) => return report("name", err),
         };

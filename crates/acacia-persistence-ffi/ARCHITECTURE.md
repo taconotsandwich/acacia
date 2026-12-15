@@ -43,9 +43,9 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-storage`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-ecs`, `acacia-core`, `rayon`, `serde_json`; `acacia-ffi-abi` on
-  Windows MSVC. Dependent: `acacia-script-cs` (`acacia-persistence`).
+- `acacia-storage`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `rayon`,
+  `serde_json`. Dependent: `acacia-script-cs` (`acacia-persistence`).
 
 ## Testing
 

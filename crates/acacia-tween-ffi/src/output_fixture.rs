@@ -29,7 +29,7 @@ pub extern "C" fn acacia_test_tween_native_output_failure() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_host_dispatch(callback: Option<extern "C" fn()>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         use acacia_scripting_core::ffi::world_ptr::{cross_world, with_active_world};
 
         boundary(|| {

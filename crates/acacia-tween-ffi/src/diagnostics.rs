@@ -1,10 +1,6 @@
 use super::{TweenSnapshotFfi, playback::boundary};
-use acacia_scripting_core::{
-    StatusCode,
-    abi::{ArgError, Out, out_slice},
-    ffi::access::read_world,
-    report,
-};
+use acacia_ffi_abi::{ArgError, Out, out_slice};
+use acacia_scripting_core::{StatusCode, ffi::access::read_world, report};
 
 /// Copy active root snapshots in dense storage order. Offset permits bounded
 /// caller buffers; callers must not mutate playback between chunks.

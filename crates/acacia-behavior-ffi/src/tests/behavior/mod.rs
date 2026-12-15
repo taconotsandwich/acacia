@@ -26,7 +26,7 @@ use super::{
     acacia_behavior_get_state, acacia_behavior_resume_condition, acacia_behavior_resume_task,
     acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len, acacia_behavior_swap, acacia_behavior_tick,
 };
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 
 #[test]
 fn leaf_yield_conversion_preserves_wire_fields() {

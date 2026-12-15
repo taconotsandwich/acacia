@@ -18,7 +18,7 @@ use acacia_collections_ffi::{
     acacia_collections_spatial_map_query_aabb, acacia_collections_spatial_map_query_sphere,
     acacia_collections_spatial_map_remove,
 };
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use glam::Vec3;
 
 fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 

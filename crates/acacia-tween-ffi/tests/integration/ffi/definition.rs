@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_tween_ffi::{
     acacia_tween_advance, acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
 };

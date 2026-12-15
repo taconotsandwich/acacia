@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::Transform3D};
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::{
     FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
 };
@@ -76,9 +76,8 @@ impl Lease {
         )
     }
     fn snapshot(&self) -> acacia_tween_ffi::TweenSnapshotFfi {
-        let (status, snapshot) = acacia_scripting_core::abi::out_value(|output| {
-            acacia_tween_ffi::acacia_tween_lease_snapshot(self.0, output)
-        });
+        let (status, snapshot) =
+            acacia_ffi_abi::out_value(|output| acacia_tween_ffi::acacia_tween_lease_snapshot(self.0, output));
         assert_eq!(status, StatusCode::Ok);
         snapshot
     }

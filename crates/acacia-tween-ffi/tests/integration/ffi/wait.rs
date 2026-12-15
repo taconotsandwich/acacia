@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_tween_ffi::{TweenSnapshotFfi, acacia_tween_lease_wait};
 use std::sync::{Arc, Mutex};
 

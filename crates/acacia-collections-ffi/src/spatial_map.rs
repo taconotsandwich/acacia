@@ -1,8 +1,8 @@
 use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiSpatialHandle;
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::Vec3;
@@ -26,7 +26,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf_elements: u32, max_depth: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !validate_aabb(bounds) {
             return 0;
         }
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = MAPS.remove(map);
     })
 }
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
     value: u64,
     out_handle: Out<'_, FfiSpatialHandle>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
             if out_handle.is_null() {
                 report("out_handle", ArgError::Null { len: None });
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
     handle: FfiSpatialHandle,
     out_value: Out<'_, u64>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
             if out_value.is_null() {
                 report("out_value", ArgError::Null { len: None });
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| {
             if validate_aabb(new_aabb) {
                 map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, SpatialMap::clear);
     })
 }
@@ -139,7 +139,7 @@ pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, SpatialMap::rebuild);
     })
 }
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         MAPS.with_mut(map, |map| map.len().min(i32::MAX as usize) as i32)
             .unwrap_or(0)
     })
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable values.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable values.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,

@@ -5,7 +5,7 @@ use acacia_events::{
     DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent,
     FfiEngineEventBatchInfo,
 };
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::{
     StatusCode,
     ffi::{events::acacia_events_drain, world_ptr::enter_world},

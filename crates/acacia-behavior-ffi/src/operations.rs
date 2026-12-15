@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{BehaviorVm, ExitCause, LayerStatus, LeafResult, VmError, VmYield};
-use acacia_scripting_core::abi::{ArgError, Out, slice, utf8};
+use acacia_ffi_abi::{ArgError, Out, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_behavior_tick(
     delta_time: f32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
             vm.begin_tick(delta_time)
         })
@@ -60,7 +60,7 @@ pub extern "C" fn acacia_behavior_resume_condition(
     value: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
             vm.submit(LeafResult::Condition(value != 0))
         })
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_behavior_resume_task(
     status: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let status = match status {
             0 => LayerStatus::Running,
             1 => LayerStatus::Success,
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_behavior_resume_action(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
             vm.submit(LeafResult::Action)
         })
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_behavior_continue_event(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         advance(
             entity,
             script_type_id,
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_behavior_cancel(
     attachment_identity: u64,
     handle: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let owner = owner(entity, script_type_id, attachment_identity);
         match with_instance_mut(owner, handle, |vm| vm.cancel_operation().map_err(map_vm_error)) {
             Ok(()) => StatusCode::Ok,
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_behavior_reset(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         advance(
             entity,
             script_type_id,
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_behavior_stop(
     cause: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let cause = match cause {
             value if value == ExitCause::Cancelled as u8 => ExitCause::Cancelled,
             value if value == ExitCause::Disabled as u8 => ExitCause::Disabled,
@@ -202,7 +202,7 @@ pub extern "C" fn acacia_behavior_set_paused(
     handle: u64,
     paused: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let owner = owner(entity, script_type_id, attachment_identity);
         match with_instance_mut(owner, handle, |vm| {
             if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
     state_len: i32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `region_ptr` as `region_len` readable UTF-8 bytes.
         let region = match unsafe { utf8(region_ptr, region_len) } {
             Ok(region) => region,
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn acacia_behavior_swap(
     preserve_state: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
         let graph = match unsafe { slice(graph_ptr, graph_len) } {
             Ok(graph) => graph,

@@ -1,5 +1,5 @@
 use acacia_behavior::BehaviorSnapshot;
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_behavior_snapshot_len(
     handle: u64,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     buffer_len: i32,
     out_written: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_written.is_null() {
             return report("out_written", ArgError::Null { len: None });
         }

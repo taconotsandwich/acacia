@@ -4,7 +4,7 @@ use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{ArgError, Out, c_str, copy_exact};
+use acacia_ffi_abi::{ArgError, Out, c_str, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};

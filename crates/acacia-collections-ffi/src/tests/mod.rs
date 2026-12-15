@@ -3,7 +3,7 @@ use crate::ffi_types::FfiBvhHandle;
 use crate::ffi_types::FfiNearestResult;
 use crate::ffi_types::FfiRayHit;
 use crate::ffi_types::FfiSpatialHandle;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use std::mem::MaybeUninit;
 

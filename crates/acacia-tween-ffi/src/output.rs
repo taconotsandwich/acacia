@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use super::error::{boundary, status};
+use acacia_ffi_abi::{ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use acacia_tween::{TweenError, output::OutputState};

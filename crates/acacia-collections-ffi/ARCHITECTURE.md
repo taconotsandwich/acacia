@@ -43,9 +43,9 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Dependencies
 
-- Workspace: `acacia-collections`, `acacia-core`, `acacia-scripting-core`
-  (`std`, `managed`) for arguments, handle tables and last error, and
-  `acacia-ffi-abi` on Windows MSVC. External: `glam`.
+- Workspace: `acacia-collections`, `acacia-core`, `acacia-ffi-abi`
+  (arguments, handle tables, panic guard), `acacia-scripting-core`
+  (`std`, `managed`) for last error and world frames. External: `glam`.
 - Dependents: `acacia-script-cs`, behind its `acacia-collections` feature.
 
 ## Testing

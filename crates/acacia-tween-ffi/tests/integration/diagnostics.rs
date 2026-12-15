@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 #[test]
 fn scheduled_diagnostics_bridge_checks_pointers_and_copies_the_same_records() {

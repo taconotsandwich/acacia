@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_tween_ffi::{
     TweenCapacityFfi, TweenStatisticsFfi, acacia_tween_dispatch, acacia_tween_get_statistics,
     acacia_tween_init_capacity, acacia_tween_lease_observe,

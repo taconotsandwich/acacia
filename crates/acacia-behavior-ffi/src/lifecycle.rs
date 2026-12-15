@@ -1,6 +1,6 @@
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm};
 use acacia_core::ComponentTypeId;
-use acacia_scripting_core::abi::{ArgError, Out, slice};
+use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -20,7 +20,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
     graph_len: i32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_behavior_destroy(
     attachment_identity: u64,
     handle: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let owner = owner(entity, script_type_id, attachment_identity);
         match with_bound_world_mut(|world| {
             validate_live_owner(world, owner)?;

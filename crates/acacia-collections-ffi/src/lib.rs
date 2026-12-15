@@ -15,7 +15,7 @@ use std::mem::MaybeUninit;
 
 use crate::ffi_types::FfiAabb3D;
 use acacia_core::Aabb3D;
-use acacia_scripting_core::abi::write_iter;
+use acacia_ffi_abi::write_iter;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
