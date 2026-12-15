@@ -35263,21 +35263,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Cast a capsule defined by two points and a radius, and return the closest hit.</summary>
+    /// <summary>Cast a rotated capsule and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_capsulecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics3d_capsulecast_native(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics3d_capsulecast_native(Vec3 center, float half_height, float radius, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
 
-    internal static byte acacia_physics3d_capsulecast(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    internal static byte acacia_physics3d_capsulecast(Vec3 center, float half_height, float radius, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics3d_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_capsulecast_native(center, half_height, radius, rotation, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics3d_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_capsulecast_native(center, half_height, radius, rotation, direction, max_dist, query, out_hit);
         }
         finally
         {
@@ -35311,21 +35311,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Find all entities overlapping a capsule defined by two points and radius. Returns the number found.</summary>
+    /// <summary>Find all entities overlapping a rotated capsule. Returns the number found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_overlap_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics3d_overlap_capsule_native(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_overlap_capsule_native(Vec3 center, float half_height, float radius, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics3d_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_overlap_capsule(Vec3 center, float half_height, float radius, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics3d_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_capsule_native(center, half_height, radius, rotation, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics3d_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_capsule_native(center, half_height, radius, rotation, query, out_buf, buf_len);
         }
         finally
         {

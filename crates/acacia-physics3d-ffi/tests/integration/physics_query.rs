@@ -6,8 +6,9 @@ use acacia_physics3d_ffi::ffi_types::{
 };
 use acacia_physics3d_ffi::physics_query::{
     acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
-    acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_sphere,
-    acacia_physics3d_point_inside, acacia_physics3d_raycast, acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
+    acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule,
+    acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
+    acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
@@ -258,9 +259,10 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
 
         let mut center_hit = blank_hit();
         let hit_center = acacia_physics3d_capsulecast(
-            FfiVec3 { x: 2.0, y: 0.0, z: 0.0 },
-            FfiVec3 { x: 2.0, y: 2.0, z: 0.0 },
+            FfiVec3 { x: 2.0, y: 1.0, z: 0.0 },
+            1.0,
             0.25,
+            rotation(),
             FfiVec3 { x: 0.0, y: 0.0, z: 1.0 },
             5.0,
             query(),
@@ -270,18 +272,16 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         assert_eq!(center_hit.entity, center_target.0);
 
         let mut horiz_hit = blank_hit();
+        let horiz_rot: FfiQuat = Quat::from_rotation_arc(Vec3::Y, Vec3::X).into();
         let hit_horiz = acacia_physics3d_capsulecast(
             FfiVec3 {
-                x: -1.0,
+                x: 0.0,
                 y: 20.0,
                 z: 0.0,
             },
-            FfiVec3 {
-                x: 1.0,
-                y: 20.0,
-                z: 0.0,
-            },
+            1.0,
             0.25,
+            horiz_rot,
             FfiVec3 { x: 0.0, y: 0.0, z: 1.0 },
             5.0,
             query(),
@@ -289,6 +289,26 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         );
         assert_eq!(hit_horiz, FfiBool::TRUE);
         assert_eq!(horiz_hit.entity, horiz_target.0);
+
+        let mut overlap_buf = [FfiEntity(0); 8];
+        // SAFETY: `overlap_buf` holds 8 writable entities.
+        let overlap_count = unsafe {
+            acacia_physics3d_overlap_capsule(
+                FfiVec3 {
+                    x: 0.0,
+                    y: 20.0,
+                    z: 2.0,
+                },
+                1.0,
+                0.25,
+                horiz_rot,
+                query(),
+                overlap_buf.as_mut_ptr(),
+                overlap_buf.len() as i32,
+            )
+        };
+        assert_eq!(overlap_count, 1);
+        assert_eq!(overlap_buf[0], horiz_target);
     })
     .expect("no world is bound");
 }

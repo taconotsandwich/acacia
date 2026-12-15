@@ -170,7 +170,42 @@ public class PhysicsApiTests
             nameof(Physics3D.CheckCapsule),
             typeof(bool),
             typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapCapsule),
+            typeof(PhysicsOverlap3D[]),
             typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapCapsule),
+            typeof(int),
+            typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Span<PhysicsOverlap3D>),
+            typeof(Quaternion),
+            typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.CapsuleCast),
+            typeof(bool),
+            typeof(Vector3),
+            typeof(float),
+            typeof(float),
+            typeof(Quaternion),
+            typeof(Vector3),
+            typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
             typeof(PhysicsQueryFilter3D));
 

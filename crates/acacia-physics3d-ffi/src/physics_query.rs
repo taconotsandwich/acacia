@@ -5,7 +5,7 @@ use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 
 use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
@@ -52,20 +52,6 @@ impl From<PhysicsHit3D> for FfiRaycastHitFfi {
             entity: FfiEntity::from(hit.entity).0,
         }
     }
-}
-
-fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
-    let a: Vec3 = point_a.into();
-    let b: Vec3 = point_b.into();
-    let axis = b - a;
-    let length = axis.length();
-    let rotation = if length > 1e-6 {
-        Quat::from_rotation_arc(Vec3::Y, axis / length)
-    } else {
-        Quat::IDENTITY
-    };
-
-    ((a + b) * 0.5, length * 0.5, rotation)
 }
 
 /// Get the current physics gravity vector.

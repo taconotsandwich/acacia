@@ -12,7 +12,7 @@ use glam::Vec3;
 
 use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
-use super::{capsule_pose, physics_query_filter, validate_query};
+use super::{physics_query_filter, validate_query};
 
 /// Cast a sphere along a direction and return the closest hit.
 ///
@@ -144,16 +144,17 @@ pub extern "C" fn acacia_physics3d_boxcast(
     })
 }
 
-/// Cast a capsule along a direction and return the closest hit.
+/// Cast a rotated capsule along a direction and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics3d_capsulecast(
-    point_a: FfiVec3,
-    point_b: FfiVec3,
+    center: FfiVec3,
+    half_height: f32,
     radius: f32,
+    rotation: FfiQuat,
     direction: FfiVec3,
     max_dist: f32,
     query: FfiPhysicsQueryFfi,
@@ -165,12 +166,19 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             return FfiBool::FALSE;
         }
 
-        if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
-            || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
-        {
-            return FfiBool::FALSE;
-        }
+        let center = match require_finite_vec3(Vec3::from(center), "capsulecast center") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let half_height = match require_non_negative(half_height, "capsule half height") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
         let radius = match require_positive(radius, "capsule radius") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let rotation = match require_non_zero_quat(Quat::from(rotation), "capsulecast rotation") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
@@ -186,7 +194,6 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             return FfiBool::FALSE;
         }
 
-        let (center, half_height, rotation) = capsule_pose(point_a, point_b);
         let shape = QueryShape3D::Capsule { half_height, radius };
         let result = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {

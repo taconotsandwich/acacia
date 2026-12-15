@@ -4,13 +4,13 @@ use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
 
 use acacia_scripting_core::ffi::validation::{
-    require_finite_vec3, require_non_zero_quat, require_positive, require_positive_vec3,
+    require_finite_vec3, require_non_negative, require_non_zero_quat, require_positive, require_positive_vec3,
 };
 use glam::{Quat, Vec3};
 
 use crate::ffi_types::FfiPhysicsQueryFfi;
 
-use super::{capsule_pose, physics_query_filter, validate_query};
+use super::{physics_query_filter, validate_query};
 
 /// Writes as many overlapped entities as fit into `out`.
 fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<PhysicsOverlap3D>) -> i32 {
@@ -142,8 +142,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
     })
 }
 
-/// Find all entities whose colliders overlap a capsule defined by two
-/// endpoints and a radius.
+/// Find all entities whose colliders overlap a rotated capsule.
 ///
 /// Returns the number of entities written (capped at `buf_len`). If `out_buf`
 /// is null or `buf_len` <= 0, returns 0.
@@ -155,20 +154,28 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
-    point_a: FfiVec3,
-    point_b: FfiVec3,
+    center: FfiVec3,
+    half_height: f32,
     radius: f32,
+    rotation: FfiQuat,
     query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
     acacia_scripting_core::abi::guard(|| {
-        if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
-            || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
-        {
-            return 0;
-        }
+        let center = match require_finite_vec3(Vec3::from(center), "capsule center") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let half_height = match require_non_negative(half_height, "capsule half height") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
         let radius = match require_positive(radius, "capsule radius") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let rotation = match require_non_zero_quat(Quat::from(rotation), "capsule rotation") {
             Ok(value) => value,
             Err(_) => return 0,
         };
@@ -188,7 +195,6 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
             return 0;
         }
 
-        let (center, half_height, rotation) = capsule_pose(point_a, point_b);
         let hits = super::with_world(|world| {
             let query = match physics_query_filter(world, query) {
                 Ok(value) => value,

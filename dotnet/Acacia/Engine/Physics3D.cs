@@ -176,25 +176,27 @@ public static class Physics3D
         Shapecast(origin, radius, default, Quaternion.Identity, direction, out hit, maxDistance, query, ShapeCastKind.Sphere);
 
     public static unsafe bool CapsuleCast(
-        Vector3 pointA,
-        Vector3 pointB,
+        Vector3 center,
+        float halfHeight,
         float radius,
+        Quaternion rotation,
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQueryFilter3D query = default)
     {
-        pointA = PhysicsGuards.RequireFinite(pointA, nameof(pointA));
-        pointB = PhysicsGuards.RequireFinite(pointB, nameof(pointB));
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        halfHeight = PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         FfiRaycastHit ffiHit = default;
         byte result = NativeMethods.acacia_physics3d_capsulecast(
-            ToVec3(pointA),
-            ToVec3(pointB),
+            ToVec3(center),
+            halfHeight,
             radius,
+            ToQuat(rotation),
             ToVec3(direction),
             nativeMaxDistance,
             nativeQuery,
@@ -225,9 +227,14 @@ public static class Physics3D
         return OverlapSphere(center, radius, query).Length > 0;
     }
 
-    public static bool CheckCapsule(Vector3 pointA, Vector3 pointB, float radius, PhysicsQueryFilter3D query = default)
+    public static bool CheckCapsule(
+        Vector3 center,
+        float halfHeight,
+        float radius,
+        Quaternion rotation = default,
+        PhysicsQueryFilter3D query = default)
     {
-        return OverlapCapsule(pointA, pointB, radius, query).Length > 0;
+        return OverlapCapsule(center, halfHeight, radius, rotation, query).Length > 0;
     }
 
     public static bool CheckBox(
@@ -253,12 +260,13 @@ public static class Physics3D
             capacity => RawOverlapSphere(center, radius, ToFfiQuery(query), capacity));
 
     public static PhysicsOverlap3D[] OverlapCapsule(
-        Vector3 pointA,
-        Vector3 pointB,
+        Vector3 center,
+        float halfHeight,
         float radius,
+        Quaternion rotation = default,
         PhysicsQueryFilter3D query = default) =>
         OverlapArray(
-            capacity => RawOverlapCapsule(pointA, pointB, radius, ToFfiQuery(query), capacity));
+            capacity => RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), capacity));
 
     public static PhysicsOverlap3D[] OverlapBox(
         Vector3 center,
@@ -276,12 +284,15 @@ public static class Physics3D
         FillOverlaps(results, RawOverlapSphere(center, radius, ToFfiQuery(query), results.Length));
 
     public static int OverlapCapsule(
-        Vector3 pointA,
-        Vector3 pointB,
+        Vector3 center,
+        float halfHeight,
         float radius,
         Span<PhysicsOverlap3D> results,
+        Quaternion rotation = default,
         PhysicsQueryFilter3D query = default) =>
-        FillOverlaps(results, RawOverlapCapsule(pointA, pointB, radius, ToFfiQuery(query), results.Length));
+        FillOverlaps(
+            results,
+            RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), results.Length));
 
     public static int OverlapBox(
         Vector3 center,
@@ -486,27 +497,28 @@ public static class Physics3D
     }
 
     private static unsafe Entity[] RawOverlapCapsule(
-        Vector3 pointA,
-        Vector3 pointB,
+        Vector3 center,
+        float halfHeight,
         float radius,
+        Quat rotation,
         FfiPhysicsQuery query,
         int capacity)
     {
-        pointA = PhysicsGuards.RequireFinite(pointA, nameof(pointA));
-        pointB = PhysicsGuards.RequireFinite(pointB, nameof(pointB));
+        center = PhysicsGuards.RequireFinite(center, nameof(center));
+        halfHeight = PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         if (capacity <= 0)
             return Array.Empty<Entity>();
 
-        var ffiA = ToVec3(pointA);
-        var ffiB = ToVec3(pointB);
+        var ffiCenter = ToVec3(center);
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
             int count = NativeMethods.acacia_physics3d_overlap_capsule(
-                ffiA,
-                ffiB,
+                ffiCenter,
+                halfHeight,
                 radius,
+                rotation,
                 query,
                 (IntPtr)ptr,
                 capacity);
