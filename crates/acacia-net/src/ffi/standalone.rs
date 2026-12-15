@@ -191,27 +191,31 @@ pub(super) fn restore_standalone_session(handle: u64, session: StandaloneSession
     });
 }
 
-pub(super) fn begin_managed_play_session() -> Result<bool, String> {
-    let _lifecycle = STANDALONE_LIFECYCLE_GATE
-        .lock()
-        .map_err(|_| "standalone network lifecycle gate is poisoned".to_string())?;
+pub(super) fn begin_managed_play_session() -> Result<bool, acacia_scripting_core::ManagedPlayError> {
+    let _lifecycle = STANDALONE_LIFECYCLE_GATE.lock().map_err(|_| {
+        acacia_scripting_core::ManagedPlayError::HookFailed("standalone network lifecycle gate is poisoned".to_string())
+    })?;
     if STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst) {
-        return Err("standalone network session accounting invariant is broken".to_string());
+        return Err(acacia_scripting_core::ManagedPlayError::HookFailed(
+            "standalone network session accounting invariant is broken".to_string(),
+        ));
     }
     let previously_blocked = acacia_scripting_core::dispatch::try_begin_managed_play_and_block_service_starts()
-        .ok_or_else(|| "a managed play generation is already active".to_string())?;
+        .ok_or(acacia_scripting_core::ManagedPlayError::GenerationAlreadyActive)?;
     let active = ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst);
     if STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst) {
         acacia_scripting_core::dispatch::cancel_managed_play_start(previously_blocked);
-        return Err("standalone network session accounting invariant is broken".to_string());
+        return Err(acacia_scripting_core::ManagedPlayError::HookFailed(
+            "standalone network session accounting invariant is broken".to_string(),
+        ));
     }
     if active == 0 {
         Ok(previously_blocked)
     } else {
         acacia_scripting_core::dispatch::cancel_managed_play_start(previously_blocked);
-        Err(format!(
+        Err(acacia_scripting_core::ManagedPlayError::HookFailed(format!(
             "managed play cannot begin while {active} standalone network session(s) are active"
-        ))
+        )))
     }
 }
 

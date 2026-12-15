@@ -280,6 +280,7 @@ mod activity;
 mod clone;
 mod component;
 mod dynamic;
+pub use dynamic::DynamicComponentError;
 mod enable;
 mod entity;
 mod instances;

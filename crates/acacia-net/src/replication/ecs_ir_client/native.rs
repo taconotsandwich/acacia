@@ -27,7 +27,8 @@ pub(super) fn capture(
         .ok_or(EcsIrClientApplyError::MissingScriptMetadata {
             script_type_id: script.field_map.type_id,
         })?;
-    capture_script_fields(world, entity, entry, &script.field_map).map_err(EcsIrClientApplyError::NativeStorage)
+    capture_script_fields(world, entity, entry, &script.field_map)
+        .map_err(|error| EcsIrClientApplyError::NativeStorage(error.to_string()))
 }
 
 pub(super) fn prepare(
@@ -60,7 +61,7 @@ pub(super) fn prepare(
             &script.field_map,
             &ScriptFieldSnapshot { fixed, dynamic: fields },
         )
-        .map_err(EcsIrClientApplyError::NativeStorage)?;
+        .map_err(|error| EcsIrClientApplyError::NativeStorage(error.to_string()))?;
         return Ok(ScriptStorageValue::Native { component, instance });
     }
     Ok(ScriptStorageValue::Managed {

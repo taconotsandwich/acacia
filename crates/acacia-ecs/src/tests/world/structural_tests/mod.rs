@@ -109,7 +109,10 @@ fn batch_removal_prevalidates_before_storage_changes() {
 
     let result = world.remove_components_by_id(entity, &[ComponentTypeId::of::<Required>()]);
 
-    assert_eq!(result, Err("cannot remove: required by dependent component"));
+    assert_eq!(
+        result,
+        Err(crate::DynamicComponentError::RemovalPrevented { dependent: "Dependent" })
+    );
     assert_eq!(world.structural_epoch(), epoch);
     assert_eq!(world.entity_meta(entity).archetype_id, archetype);
     assert!(world.get_component::<Required>(entity).is_some());

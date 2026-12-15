@@ -36,7 +36,8 @@ use crate::interpolation::buffer::{SamplingParams, SnapshotBuffer};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::interpolate::Interpolated;
 use crate::interpolation::registry::{
-    ApplySampleFn, ForgetEntityFn, IngestCurrentFn, IngestFullFn, InterpolatedTypeRecord, InterpolationRegistry,
+    ApplySampleFn, ForgetEntityFn, IngestCurrentFn, IngestFullFn, InterpolatedTypeRecord, InterpolationIngestError,
+    InterpolationRegistry,
 };
 use crate::interpolation::systems::{
     NET_INTERP_SET, net_interp_apply, net_interp_handle_disconnect, net_interp_ingest, register_net_interp_marker,
@@ -172,13 +173,14 @@ where
     // ingest_full: decode `bytes` into a fresh `T`, push into the per-
     // type SnapshotBuffer<T>.
     let ingest_full: IngestFullFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick, bytes| {
-        let value: T =
-            T::decode_full(bytes).map_err(|e| format!("interpolation ingest_full({}): {}", T::wire_type_name(), e))?;
+        let value: T = T::decode_full(bytes).map_err(|source| InterpolationIngestError::Decode {
+            type_name: T::wire_type_name(),
+            source,
+        })?;
         let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
-            return Err(format!(
-                "interpolation ingest_full({}): SnapshotBuffer not installed",
-                T::wire_type_name()
-            ));
+            return Err(InterpolationIngestError::MissingSnapshotBuffer {
+                type_name: T::wire_type_name(),
+            });
         };
         buf.push(entity, tick, value);
         Ok(())
@@ -188,17 +190,15 @@ where
     // component; copy that current value into the interpolation buffer.
     let ingest_current: IngestCurrentFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick| {
         let Some(value) = world.get_component::<T>(entity).map(|value| value.clone()) else {
-            return Err(format!(
-                "interpolation ingest_current({}): {:?} has no component",
-                T::wire_type_name(),
-                entity
-            ));
+            return Err(InterpolationIngestError::MissingComponent {
+                type_name: T::wire_type_name(),
+                entity,
+            });
         };
         let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
-            return Err(format!(
-                "interpolation ingest_current({}): SnapshotBuffer not installed",
-                T::wire_type_name()
-            ));
+            return Err(InterpolationIngestError::MissingSnapshotBuffer {
+                type_name: T::wire_type_name(),
+            });
         };
         buf.push(entity, tick, value);
         Ok(())

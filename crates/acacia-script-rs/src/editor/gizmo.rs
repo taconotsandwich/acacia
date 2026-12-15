@@ -1,12 +1,36 @@
-use acacia_script_fields::authored_fields::AuthoredScriptFields;
-use alloc::{
-    format,
-    string::{String, ToString},
-};
+use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+use alloc::string::{String, ToString};
 use core::marker::PhantomData;
 use linkme::distributed_slice;
 
 use crate::fields::FieldValue;
+
+/// Error returned when reading an authored script field from a [`GizmoTarget`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum GizmoFieldError {
+    Read(AuthoredFieldError),
+    MissingField { node: String, field: String },
+}
+
+impl core::fmt::Display for GizmoFieldError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Read(source) => write!(f, "{source}"),
+            Self::MissingField { node, field } => {
+                write!(f, "Node '{node}' has no authored value for field '{field}'.")
+            }
+        }
+    }
+}
+
+impl core::error::Error for GizmoFieldError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Read(source) => Some(source),
+            Self::MissingField { .. } => None,
+        }
+    }
+}
 
 /// The selection states a gizmo drawer runs in, and the one it is called for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -67,10 +91,13 @@ impl<'a, T> GizmoTarget<'a, T> {
         self.input.scale
     }
 
-    pub fn get<V: FieldValue>(&self, field: &str) -> Result<V, String> {
+    pub fn get<V: FieldValue>(&self, field: &str) -> Result<V, GizmoFieldError> {
         V::read_authored(self.input.fields, field)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("Node '{}' has no authored value for field '{field}'.", self.node()))
+            .map_err(GizmoFieldError::Read)?
+            .ok_or_else(|| GizmoFieldError::MissingField {
+                node: self.node().to_string(),
+                field: field.to_string(),
+            })
     }
 }
 

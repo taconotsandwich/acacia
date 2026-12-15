@@ -27,14 +27,14 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
 | `src/core/transport/` | `TransportConfig`: QUIC (quinn, rustls), WebSocket, listeners, loopback, faulty loopback |
-| `codec`, `message`, `channel`, `sender` | `FrameHeader` and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
+| `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: spatial-grid relevancy and per-client spawn and despawn (`net_interest`) |
 | `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |
 | `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | The ECS-IR path: server emission, client apply, wire types, the plugin |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
-| `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`) |
+| `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |

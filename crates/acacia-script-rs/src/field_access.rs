@@ -17,6 +17,19 @@ pub enum ScriptFieldAccessError {
     Fault,
 }
 
+impl core::fmt::Display for ScriptFieldAccessError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::MissingComponent => f.write_str("native script component is missing"),
+            Self::InvalidPayload => f.write_str("invalid native script field payload"),
+            Self::FieldTypeMismatch => f.write_str("native script field type mismatch"),
+            Self::Fault => f.write_str("native script field access faulted"),
+        }
+    }
+}
+
+impl core::error::Error for ScriptFieldAccessError {}
+
 /// Generated access to declared fields in a script's actual typed ECS column.
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFieldAccess {

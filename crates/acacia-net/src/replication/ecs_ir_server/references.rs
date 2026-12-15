@@ -193,7 +193,7 @@ pub(super) fn materialize_script_snapshot(
                 })
         })
         .transpose()
-        .map_err(EcsIrServerError::NativeStorage)?
+        .map_err(|error| EcsIrServerError::NativeStorage(error.to_string()))?
         .map(|snapshot| (snapshot.fixed, snapshot.dynamic));
     #[cfg(not(feature = "native-script-replication"))]
     let native_snapshot: Option<(Vec<u8>, DynamicScriptFields)> = None;

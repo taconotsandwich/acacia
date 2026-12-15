@@ -14,6 +14,48 @@ fn next_dispatch_revision() -> u64 {
     }
 }
 
+/// Error returned when registering a network contract on a script type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkContractError {
+    ZeroId,
+    DuplicateId,
+    ScriptNotRegistered,
+}
+
+impl core::fmt::Display for NetworkContractError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ZeroId => f.write_str("network contract ID cannot be zero"),
+            Self::DuplicateId => f.write_str("network contract is already assigned to another script"),
+            Self::ScriptNotRegistered => f.write_str("script must be registered before its network contract"),
+        }
+    }
+}
+
+impl core::error::Error for NetworkContractError {}
+
+/// Error returned when registering a script RPC method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScriptRpcRegistrationError {
+    InvalidMetadata,
+    ScriptNotRegistered,
+    ConflictingMethod,
+    CapacityExceeded,
+}
+
+impl core::fmt::Display for ScriptRpcRegistrationError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::InvalidMetadata => f.write_str("invalid script RPC metadata"),
+            Self::ScriptNotRegistered => f.write_str("script type must be registered before its RPC methods"),
+            Self::ConflictingMethod => f.write_str("conflicting script RPC method"),
+            Self::CapacityExceeded => f.write_str("script RPC method capacity exceeded"),
+        }
+    }
+}
+
+impl core::error::Error for ScriptRpcRegistrationError {}
+
 /// Metadata for a registered script type.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScriptTypeInfo {
@@ -116,9 +158,9 @@ impl ScriptTypeMap {
         &mut self,
         script_type: ScriptTypeId,
         network_type: u64,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), NetworkContractError> {
         if network_type == 0 {
-            return Err("network contract ID cannot be zero");
+            return Err(NetworkContractError::ZeroId);
         }
         let staged = self.staged.is_some();
         let types = self.staged.as_mut().map_or(&mut self.type_map, |set| &mut set.type_map);
@@ -126,11 +168,11 @@ impl ScriptTypeMap {
             .iter()
             .any(|(id, info)| *id != script_type && info.network_type_id == network_type)
         {
-            return Err("network contract is already assigned to another script");
+            return Err(NetworkContractError::DuplicateId);
         }
         let info = types
             .get_mut(&script_type)
-            .ok_or("script must be registered before its network contract")?;
+            .ok_or(NetworkContractError::ScriptNotRegistered)?;
         if info.network_type_id == network_type {
             return Ok(());
         }
@@ -145,15 +187,18 @@ impl ScriptTypeMap {
         self.type_map.values().flat_map(|info| info.rpc_methods.iter().copied())
     }
 
-    pub fn register_rpc(&mut self, method: crate::script_rpc::ScriptRpcMethod) -> Result<(), &'static str> {
+    pub fn register_rpc(
+        &mut self,
+        method: crate::script_rpc::ScriptRpcMethod,
+    ) -> Result<(), ScriptRpcRegistrationError> {
         if !method.is_valid() {
-            return Err("invalid script RPC metadata");
+            return Err(ScriptRpcRegistrationError::InvalidMetadata);
         }
         let staged = self.staged.is_some();
         let types = self.staged.as_mut().map_or(&mut self.type_map, |set| &mut set.type_map);
         let script_type = ScriptTypeId::from_raw_unchecked(method.script_type);
         if !types.contains_key(&script_type) {
-            return Err("script type must be registered before its RPC methods");
+            return Err(ScriptRpcRegistrationError::ScriptNotRegistered);
         }
         if let Some(existing) = types
             .values()
@@ -163,11 +208,11 @@ impl ScriptTypeMap {
             return if *existing == method {
                 Ok(())
             } else {
-                Err("conflicting script RPC method")
+                Err(ScriptRpcRegistrationError::ConflictingMethod)
             };
         }
         if types.values().map(|info| info.rpc_methods.len()).sum::<usize>() >= 4096 {
-            return Err("script RPC method capacity exceeded");
+            return Err(ScriptRpcRegistrationError::CapacityExceeded);
         }
         let info = types.get_mut(&script_type).unwrap();
         info.rpc_methods.push(method);

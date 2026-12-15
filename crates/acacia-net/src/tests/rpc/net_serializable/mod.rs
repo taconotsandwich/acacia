@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use serde::{Deserialize, Serialize};
 
 use super::*;
-use crate::core::codec::{decode_bounded, encode_bounded_str, take_bounded_str};
+use crate::core::codec::{decode_bounded, encode_bounded_value, take_bounded_value};
 
 const ICON: Uuid = Uuid::from_u128(0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5);
 
@@ -214,7 +214,7 @@ fn values_travel_inline_with_no_length_prefix() {
         level: 3,
         name: "ab".into(),
     };
-    let bytes = encode_bounded_str(&(7u8, &packed, 9u8)).unwrap();
+    let bytes = encode_bounded_value(&(7u8, &packed, 9u8)).unwrap();
     assert_eq!(bytes, [7, 0x80, 0x06, 2, b'a', b'b', 9]);
     let decoded: (u8, Packed, u8) = decode_bounded(&bytes).unwrap();
     assert_eq!(decoded, (7, packed, 9));
@@ -224,9 +224,9 @@ fn values_travel_inline_with_no_length_prefix() {
 #[test]
 fn remaining_follows_the_tracked_cursor_and_is_zero_outside_it() {
     let mut cursor: &[u8] = &[0x80, 0x06, 1, b'x', 0x80, 0x02, 0, 0xEE];
-    let first: Packed = take_bounded_str(&mut cursor).unwrap();
+    let first: Packed = take_bounded_value(&mut cursor).unwrap();
     assert_eq!((first.level, SEEN.get()), (3, (8, 4)));
-    let second: Packed = take_bounded_str(&mut cursor).unwrap();
+    let second: Packed = take_bounded_value(&mut cursor).unwrap();
     assert_eq!((second.level, SEEN.get()), (1, (4, 1)));
     assert_eq!(cursor, [0xEE]);
     assert_eq!(crate::core::codec::decode_remaining(), 0);
@@ -253,5 +253,5 @@ fn write_errors_fail_the_encode() {
         level: u8::MAX,
         name: String::new(),
     };
-    assert!(encode_bounded_str(&packed).is_err());
+    assert!(encode_bounded_value(&packed).is_err());
 }

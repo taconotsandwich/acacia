@@ -20,7 +20,7 @@ pub use catalog::{
 };
 pub use error::ScriptReplicationError;
 #[cfg(feature = "native-script-replication")]
-pub use native::NativeScriptReplication;
+pub use native::{NativeScriptReplication, NativeScriptReplicationError};
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
     ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,

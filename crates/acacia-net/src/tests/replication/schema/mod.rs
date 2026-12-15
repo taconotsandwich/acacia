@@ -63,7 +63,7 @@ fn rows_must_be_strictly_sorted_unique_and_nonzero() {
 fn wire_rows_reject_an_over_limit_length_before_allocation() {
     let bytes = postcard::to_allocvec(&(MAX_SCRIPT_SCHEMA_ROWS + 1)).expect("encode oversized row count");
     assert_eq!(bytes, [0x81, 0x80, 0x01]);
-    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaRows>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaRows>(&bytes).is_err());
 }
 
 #[test]
@@ -71,9 +71,9 @@ fn offer_deserialization_rejects_a_tampered_digest() {
     let schema = try_schema(rows()).unwrap();
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
     let digest_offset = postcard::to_allocvec(&offer.generation()).unwrap().len();
-    let mut bytes = crate::core::codec::encode_bounded_str(&offer).unwrap();
+    let mut bytes = crate::core::codec::encode_bounded_value(&offer).unwrap();
     bytes[digest_offset] ^= 1;
-    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]
@@ -82,9 +82,9 @@ fn offer_deserialization_rejects_a_tampered_reference_schema_digest() {
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
     let reference_digest_offset = postcard::to_allocvec(&offer.generation()).unwrap().len()
         + postcard::to_allocvec(&offer.digest()).unwrap().len();
-    let mut bytes = crate::core::codec::encode_bounded_str(&offer).unwrap();
+    let mut bytes = crate::core::codec::encode_bounded_value(&offer).unwrap();
     bytes[reference_digest_offset] ^= 1;
-    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]

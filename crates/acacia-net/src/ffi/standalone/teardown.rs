@@ -79,19 +79,21 @@ fn report_foreign_sessions(remaining: u64, retained_on_thread: usize, failures: 
     }
 }
 
-pub(crate) fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(), String> {
-    let _lifecycle = STANDALONE_LIFECYCLE_GATE
-        .lock()
-        .map_err(|_| "standalone network lifecycle gate is poisoned".to_string())?;
+pub(crate) fn stop_and_destroy_all_standalone_sessions(
+    timeout: Duration,
+) -> Result<(), acacia_scripting_core::ManagedPlayError> {
+    let _lifecycle = STANDALONE_LIFECYCLE_GATE.lock().map_err(|_| {
+        acacia_scripting_core::ManagedPlayError::HookFailed("standalone network lifecycle gate is poisoned".to_string())
+    })?;
     let session = STANDALONE_SESSIONS.with(|registered| std::mem::take(&mut *registered.borrow_mut()));
     let Some((handle, session)) = session else {
         let active = ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst);
         return if active == 0 {
             Ok(())
         } else {
-            Err(format!(
+            Err(acacia_scripting_core::ManagedPlayError::HookFailed(format!(
                 "{active} standalone network session(s) belong to a different creator thread"
-            ))
+            )))
         };
     };
 
@@ -114,7 +116,7 @@ pub(crate) fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Res
     if failures.is_empty() {
         Ok(())
     } else {
-        Err(failures.join("; "))
+        Err(acacia_scripting_core::ManagedPlayError::HookFailed(failures.join("; ")))
     }
 }
 

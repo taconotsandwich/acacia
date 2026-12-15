@@ -254,7 +254,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     // Decode branches per field. We emit a sequential match on the bitmask bits.
     //
     // W10 M4 hardening: per-field decode goes through the shared
-    // `take_bounded_str` helper. It rejects a cursor larger than the frame
+    // `take_bounded_value` helper. It rejects a cursor larger than the frame
     // payload cap before postcard reads it, and postcard withholds sequence
     // allocation hints that exceed the remaining capped input. Crafted
     // `Vec<_>` headers therefore cannot drive a large pre-allocation.
@@ -265,8 +265,11 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
         .map(|((name, byte), bit)| {
             quote! {
                 if mask[#byte] & (1u8 << #bit) != 0 {
-                    let value: _ = ::acacia_net::core::codec::take_bounded_str(&mut cursor)
-                        .map_err(|e| format!("apply_delta field {}: {}", stringify!(#name), e))?;
+                    let value: _ = ::acacia_net::core::codec::take_bounded_value(&mut cursor)
+                        .map_err(|source| ::acacia_net::core::codec::ReplicationCodecError::DeltaField {
+                            field: stringify!(#name),
+                            source: ::std::boxed::Box::new(source),
+                        })?;
                     self.#name = value;
                 }
             }
@@ -302,16 +305,18 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             }
 
             fn encode_full_into(&self, out: &mut ::std::vec::Vec<u8>) {
-                ::acacia_net::core::codec::encode_bounded_into_str(self, out)
+                ::acacia_net::core::codec::encode_bounded_into(self, out)
                     .expect("Replicated::encode_full_into: postcard");
             }
 
-            fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {
-                // W10 M4: route through `decode_bounded_str` so a crafted
+            fn decode_full(
+                bytes: &[u8],
+            ) -> ::std::result::Result<Self, ::acacia_net::core::codec::ReplicationCodecError> {
+                // W10 M4: route through `decode_bounded_value` so a crafted
                 // `Vec<_>` length header in the full snapshot cannot drive
                 // a large pre-allocation. Trailing bytes remain accepted for
                 // the replication framing contract.
-                ::acacia_net::core::codec::decode_bounded_str::<Self>(bytes)
+                ::acacia_net::core::codec::decode_bounded_value::<Self>(bytes)
             }
 
             fn encode_delta(&self, baseline: &Self) -> ::std::option::Option<::std::vec::Vec<u8>> {
@@ -321,7 +326,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 #(
                     if self.#field_names != baseline.#field_names {
                         mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
-                        ::acacia_net::core::codec::encode_bounded_into_str(
+                        ::acacia_net::core::codec::encode_bounded_into(
                             &self.#field_names,
                             &mut payload,
                         )
@@ -338,13 +343,17 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 ::std::option::Option::Some(out)
             }
 
-            fn apply_delta(&mut self, bytes: &[u8]) -> ::std::result::Result<(), ::std::string::String> {
+            fn apply_delta(
+                &mut self,
+                bytes: &[u8],
+            ) -> ::std::result::Result<(), ::acacia_net::core::codec::ReplicationCodecError> {
                 if bytes.len() < #n_mask_bytes {
-                    return ::std::result::Result::Err(::std::format!(
-                        "apply_delta: short buffer ({} < {})",
-                        bytes.len(),
-                        #n_mask_bytes
-                    ));
+                    return ::std::result::Result::Err(
+                        ::acacia_net::core::codec::ReplicationCodecError::ShortDeltaBuffer {
+                            length: bytes.len(),
+                            mask_bytes: #n_mask_bytes,
+                        },
+                    );
                 }
                 let (mask_slice, rest) = bytes.split_at(#n_mask_bytes);
                 let mut mask = [0u8; #n_mask_bytes];

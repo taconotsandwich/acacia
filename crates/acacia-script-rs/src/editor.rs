@@ -45,7 +45,7 @@ use ::linkme::distributed_slice;
 pub use acacia_script_manifest::editor::EditorWindowInstances;
 pub use acacia_script_rs_derive::{AgenticSchema, agentic_tool};
 mod gizmo;
-pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType};
+pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoFieldError, GizmoInput, GizmoTarget, GizmoType};
 
 #[cfg(feature = "std")]
 pub mod document;

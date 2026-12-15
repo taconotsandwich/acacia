@@ -96,11 +96,11 @@ pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, 
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub mod layers;
 pub use layers::{CollisionFilter, RenderLayers};
-pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
+pub use tags::{Name, TagError, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 #[cfg(feature = "dimension-2d")]
 pub use transform2d::{Transform2D, WorldTransform2D, decompose_affine_2d};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{Transform3D, WorldTransform3D};
-pub use world::{InstanceLookupError, World};
+pub use world::{DynamicComponentError, InstanceLookupError, World};
 pub use world_access::{ComponentRow, ComponentRowMut, WorldAccess};

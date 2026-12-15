@@ -23,7 +23,7 @@ pub(super) fn receive(target: EntityRef) {
 /// entity with network id `id`.
 fn arguments(id: NetworkEntityId) -> Vec<u8> {
     let mut bytes = Vec::new();
-    acacia_net::core::codec::encode_bounded_into_str(&(Some(id),), &mut bytes).unwrap();
+    acacia_net::core::codec::encode_bounded_into(&(Some(id),), &mut bytes).unwrap();
     bytes
 }
 

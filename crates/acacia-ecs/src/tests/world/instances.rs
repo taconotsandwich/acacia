@@ -119,7 +119,7 @@ fn add_instance_by_id_rejects_a_typed_id() {
     let entity = world.spawn();
     assert_eq!(
         world.add_instance_by_id(entity, ComponentTypeId::of::<Collider>(), &5.0f32.to_ne_bytes(),),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(world.get_component::<Collider>(entity).is_none());
 }

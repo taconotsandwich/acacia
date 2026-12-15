@@ -56,8 +56,8 @@ fn component_removal_round_trips_in_v1_message() {
         entries: Vec::new(),
     };
 
-    let bytes = crate::core::codec::encode_bounded_str(&message).unwrap();
-    let decoded: ReplicationMessage = crate::core::codec::decode_bounded_str(&bytes).unwrap();
+    let bytes = crate::core::codec::encode_bounded_value(&message).unwrap();
+    let decoded: ReplicationMessage = crate::core::codec::decode_bounded_value(&bytes).unwrap();
 
     assert_eq!(decoded, message);
 }
@@ -65,7 +65,7 @@ fn component_removal_round_trips_in_v1_message() {
 #[test]
 fn network_entity_id_rejects_zero_on_the_wire() {
     let bytes = [0x00];
-    assert!(crate::core::codec::decode_bounded_str::<NetworkEntityId>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_value::<NetworkEntityId>(&bytes).is_err());
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn encoded_size_estimator_matches_wire_payload() {
             },
         ],
     };
-    let encoded = crate::core::codec::encode_bounded_str(&message).unwrap();
+    let encoded = crate::core::codec::encode_bounded_value(&message).unwrap();
 
     assert_eq!(message.encoded_payload_len(), encoded.len());
     assert_eq!(

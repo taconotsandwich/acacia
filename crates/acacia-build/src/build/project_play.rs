@@ -64,7 +64,8 @@ pub(super) fn inspect_project_scripts(
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson = serde_json::from_slice(&bytes)
         .map_err(|error| CliError::Other(format!("invalid project script manifest: {error}")))?;
-    let reference_fields = acacia_script_rs::document_script_reference_fields(&document).map_err(CliError::Other)?;
+    let reference_fields = acacia_script_rs::document_script_reference_fields(&document)
+        .map_err(|error| CliError::Other(error.to_string()))?;
     Ok(ProjectScriptManifest {
         document: image.manifest,
         reference_fields,

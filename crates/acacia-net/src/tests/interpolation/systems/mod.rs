@@ -46,7 +46,13 @@ fn fan_out_record() -> InterpolatedTypeRecord {
         type_name: "FanOutValue",
         ingest_full: Arc::new(|world, entity, tick, payload| {
             let [value] = payload else {
-                return Err("FanOutValue requires one payload byte".to_owned());
+                return Err(crate::interpolation::InterpolationIngestError::Decode {
+                    type_name: "FanOutValue",
+                    source: crate::core::codec::ReplicationCodecError::ShortDeltaBuffer {
+                        length: payload.len(),
+                        mask_bytes: 1,
+                    },
+                });
             };
             world
                 .resource_mut::<SnapshotBuffer<FanOutValue>>()
@@ -54,10 +60,12 @@ fn fan_out_record() -> InterpolatedTypeRecord {
             Ok(())
         }),
         ingest_current: Arc::new(|world, entity, tick| {
-            let value = world
-                .get_component::<FanOutValue>(entity)
-                .map(|value| *value)
-                .ok_or_else(|| "FanOutValue component is missing".to_owned())?;
+            let value = world.get_component::<FanOutValue>(entity).map(|value| *value).ok_or(
+                crate::interpolation::InterpolationIngestError::MissingComponent {
+                    type_name: "FanOutValue",
+                    entity,
+                },
+            )?;
             world
                 .resource_mut::<SnapshotBuffer<FanOutValue>>()
                 .push(entity, tick, value);

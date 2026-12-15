@@ -244,7 +244,7 @@ impl World {
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
-    ) -> Result<Vec<ComponentTypeId>, &'static str> {
+    ) -> Result<Vec<ComponentTypeId>, DynamicComponentError> {
         let dependents = self.component_registry.required_by(type_id);
         let mut cascade = Vec::new();
 
@@ -270,7 +270,7 @@ impl World {
                 RemovalPolicy::Prevent => {
                     let dep_name = self.component_registry.get(dep_tid).map_or("unknown", |i| i.name);
                     tracing::warn!("cannot remove component: required by {}", dep_name);
-                    return Err("cannot remove: required by dependent component");
+                    return Err(DynamicComponentError::RemovalPrevented { dependent: dep_name });
                 }
                 RemovalPolicy::Cascade => {
                     cascade.push(dep_tid);
@@ -289,7 +289,7 @@ impl World {
         &self,
         present_types: &[ComponentTypeId],
         requested_types: &[ComponentTypeId],
-    ) -> Result<SmallVec<[ComponentTypeId; 16]>, &'static str> {
+    ) -> Result<SmallVec<[ComponentTypeId; 16]>, DynamicComponentError> {
         let present: HashSet<ComponentTypeId> = present_types.iter().copied().collect();
         let mut requested: SmallVec<[ComponentTypeId; 16]> = requested_types
             .iter()
@@ -364,7 +364,9 @@ impl World {
                 match policy {
                     RemovalPolicy::Prevent => {
                         tracing::warn!("cannot remove component: required by {}", dependent_name);
-                        return Err("cannot remove: required by dependent component");
+                        return Err(DynamicComponentError::RemovalPrevented {
+                            dependent: dependent_name,
+                        });
                     }
                     RemovalPolicy::Warn => warned_dependents.push(dependent_name),
                     RemovalPolicy::Cascade => {}

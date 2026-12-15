@@ -188,21 +188,24 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         bytes: &[u8],
-    ) -> Result<usize, &'static str> {
+    ) -> Result<usize, DynamicComponentError> {
         let Some((archetype_id, _)) = self.entity_location(entity) else {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         };
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
-            None => return Err("component type not registered"),
+            None => return Err(DynamicComponentError::NotRegistered),
         };
 
         if !info.byte_accessible {
-            return Err("component is not byte accessible");
+            return Err(DynamicComponentError::NotByteAccessible);
         }
         if bytes.len() != info.layout.size() {
-            return Err("data size mismatch");
+            return Err(DynamicComponentError::SizeMismatch {
+                expected: info.layout.size(),
+                actual: bytes.len(),
+            });
         }
 
         // If the entity does NOT have the base component yet, use normal add.

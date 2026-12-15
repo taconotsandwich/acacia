@@ -24,7 +24,7 @@
 //!   silently becoming null - the same choice the editor's manifest makes.
 
 use alloc::borrow::ToOwned;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_binary::Value;
@@ -87,7 +87,9 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
     let mut data = NativeDataRegistry::new();
     crate::registry::register_linked_native(&mut scripts, &mut data, None)?;
     let zone_schemas = acacia_scripting_core::zone_schema_records::collect_zone_schemas()
-        .map_err(|reason| crate::registry::RegistryError::MalformedManifest { reason })?
+        .map_err(|error| crate::registry::RegistryError::MalformedManifest {
+            reason: error.to_string(),
+        })?
         .into_iter()
         .map(|entry| ZoneSchemaJson {
             owner: entry.owner,
@@ -114,7 +116,9 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 ///
 /// The scripts are already sorted by name, so the registration order - and with
 /// it the message of a duplicate-name error - is the canonical one.
-pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result<ScriptReferenceFieldRegistry, String> {
+pub fn document_script_reference_fields(
+    document: &ScriptManifestJson,
+) -> Result<ScriptReferenceFieldRegistry, crate::registry::ScriptReferenceFieldError> {
     let node_ref = FieldKind::NodeRef.as_str();
     let mut references = ScriptReferenceFieldRegistry::new();
     for script in &document.scripts {
@@ -131,7 +135,12 @@ pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result
                 )
             })
             .collect();
-        references.register_script(script.name.as_str(), fields)?;
+        references
+            .register_script(script.name.as_str(), fields)
+            .map_err(|detail| crate::registry::ScriptReferenceFieldError::DuplicateScript {
+                script: script.name.clone(),
+                detail,
+            })?;
         let renamed = script
             .fields
             .iter()

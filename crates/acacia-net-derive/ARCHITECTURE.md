@@ -27,7 +27,8 @@ Package: `acacia-networking`. Zone: runtime.
   `#[net_message(namespace = "...")]` to share a C# type's id.
 - `Replicated`: 1 to 64 named fields; `wire_id`, full encode and decode,
   `encode_delta` and `apply_delta` over a little-endian changed-field
-  bitmask and postcard values, through `take_bounded_str` and its peers.
+  bitmask and postcard values, through `take_bounded_value` and its peers
+  returning `ReplicationCodecError`.
 - `ServerRpc` and `ClientRpc`: `NetMessage` plus `ServerRpcMarker` or
   `ClientRpcMarker`.
 

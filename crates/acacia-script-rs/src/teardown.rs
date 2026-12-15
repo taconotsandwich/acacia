@@ -96,24 +96,54 @@ pub fn run_native_despawn_teardown(world: &mut World, registry: &NativeScriptReg
     });
 }
 
+/// Error returned when detaching a native script from an entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DetachNativeScriptError {
+    ColumnNotRegistered,
+    NotAttached,
+    RemoveFailed(acacia_ecs::DynamicComponentError),
+}
+
+impl core::fmt::Display for DetachNativeScriptError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ColumnNotRegistered => f.write_str("native script column is not registered"),
+            Self::NotAttached => f.write_str("native script is not attached"),
+            Self::RemoveFailed(source) => write!(f, "failed to remove native script component: {source}"),
+        }
+    }
+}
+
+impl core::error::Error for DetachNativeScriptError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::RemoveFailed(source) => Some(source),
+            Self::ColumnNotRegistered | Self::NotAttached => None,
+        }
+    }
+}
+
 pub fn detach_native_script(
     world: &mut World,
     registry: &NativeScriptRegistry,
     entity: Entity,
     script_type_id: acacia_scripting_core::ScriptTypeId,
-) -> Result<bool, &'static str> {
+) -> Result<bool, DetachNativeScriptError> {
     let component = registry
         .get(script_type_id)
         .and_then(ScriptTypeEntry::component_type_id)
-        .ok_or("native script column is not registered")?;
+        .ok_or(DetachNativeScriptError::ColumnNotRegistered)?;
     if world.component_added_at(entity, component).is_none() {
-        return Err("native script is not attached");
+        return Err(DetachNativeScriptError::NotAttached);
     }
     with_script_entity_retiring(world, entity, |world| {
         let owns_scope = !script_commands::is_deferred_for(world);
         let mut scope = script_commands::DeferredWorldScope::enter(world);
         fire_native_entity_teardown(scope.world(), registry, entity, Some(component));
-        let result = scope.world().remove_component_by_id(entity, component);
+        let result = scope
+            .world()
+            .remove_component_by_id(entity, component)
+            .map_err(DetachNativeScriptError::RemoveFailed);
         scope.commit();
         if owns_scope {
             script_commands::flush_core_commands(world);

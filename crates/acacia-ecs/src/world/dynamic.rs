@@ -3,6 +3,40 @@ use crate::column::{ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedC
 use crate::component::Component;
 use crate::query::ActivityPolicyKind;
 
+/// Error returned by dynamic component insertion and removal on [`World`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DynamicComponentError {
+    EntityDead,
+    NotRegistered,
+    TypeMismatch,
+    NotByteAccessible,
+    SizeMismatch { expected: usize, actual: usize },
+    EmptyBatch,
+    DuplicateComponent,
+    RemovalPrevented { dependent: &'static str },
+}
+
+impl core::fmt::Display for DynamicComponentError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::EntityDead => f.write_str("entity is dead"),
+            Self::NotRegistered => f.write_str("component type not registered"),
+            Self::TypeMismatch => f.write_str("component value type does not match registration"),
+            Self::NotByteAccessible => f.write_str("component is not byte accessible"),
+            Self::SizeMismatch { expected, actual } => {
+                write!(f, "data size mismatch: expected {expected} bytes, got {actual}")
+            }
+            Self::EmptyBatch => f.write_str("component batch is empty"),
+            Self::DuplicateComponent => f.write_str("component type appears more than once"),
+            Self::RemovalPrevented { dependent } => {
+                write!(f, "cannot remove: required by dependent component '{dependent}'")
+            }
+        }
+    }
+}
+
+impl core::error::Error for DynamicComponentError {}
+
 pub(super) fn entity_location_in(
     entities: &[EntityMeta],
     next_index: &AtomicU32,
@@ -110,19 +144,19 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         value: alloc::boxed::Box<dyn core::any::Any + Send + Sync>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), DynamicComponentError> {
         if !self.is_alive(entity) {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         }
         if self.component_registry.get(type_id).is_none() {
-            return Err("component type not registered");
+            return Err(DynamicComponentError::NotRegistered);
         }
         if !self
             .archetypes
             .column_registration(type_id)
             .accepts_boxed(value.as_ref())
         {
-            return Err("component value type does not match registration");
+            return Err(DynamicComponentError::TypeMismatch);
         }
         self.add_owned_component_by_id(entity, type_id, OwnedValue::Typed(value))
     }
@@ -132,14 +166,14 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         value: OwnedValue,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), DynamicComponentError> {
         if !self.is_alive(entity) {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         }
         let info = self
             .component_registry
             .get(type_id)
-            .ok_or("component type not registered")?;
+            .ok_or(DynamicComponentError::NotRegistered)?;
         assert_eq!(
             info.byte_accessible,
             matches!(value, OwnedValue::Bytes(_)),
@@ -157,21 +191,24 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         bytes: &[u8],
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), DynamicComponentError> {
         if !self.is_alive(entity) {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         }
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
-            None => return Err("component type not registered"),
+            None => return Err(DynamicComponentError::NotRegistered),
         };
 
         if !info.byte_accessible {
-            return Err("component is not byte accessible");
+            return Err(DynamicComponentError::NotByteAccessible);
         }
         if bytes.len() != info.layout.size() {
-            return Err("data size mismatch");
+            return Err(DynamicComponentError::SizeMismatch {
+                expected: info.layout.size(),
+                actual: bytes.len(),
+            });
         }
         let mut source = ByteSource::new(type_id, bytes);
         self.add_component_from_source(entity, type_id, &mut source);
@@ -209,25 +246,28 @@ impl World {
         &mut self,
         entity: Entity,
         components: &[(ComponentTypeId, &[u8])],
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), DynamicComponentError> {
         if !self.is_alive(entity) {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         }
         if components.is_empty() {
-            return Err("component batch is empty");
+            return Err(DynamicComponentError::EmptyBatch);
         }
         for (index, (type_id, bytes)) in components.iter().copied().enumerate() {
             if components[..index].iter().any(|(earlier, _)| *earlier == type_id) {
-                return Err("component type appears more than once");
+                return Err(DynamicComponentError::DuplicateComponent);
             }
             let Some(info) = self.component_registry.get(type_id) else {
-                return Err("component type not registered");
+                return Err(DynamicComponentError::NotRegistered);
             };
             if !info.byte_accessible {
-                return Err("component is not byte accessible");
+                return Err(DynamicComponentError::NotByteAccessible);
             }
             if bytes.len() != info.layout.size() {
-                return Err("data size mismatch");
+                return Err(DynamicComponentError::SizeMismatch {
+                    expected: info.layout.size(),
+                    actual: bytes.len(),
+                });
             }
         }
 
@@ -271,7 +311,11 @@ impl World {
     /// Returns `Ok(true)` if the component was present and removed,
     /// `Ok(false)` if the component was not present, or `Err` if the entity is
     /// dead.
-    pub fn remove_component_by_id(&mut self, entity: Entity, type_id: ComponentTypeId) -> Result<bool, &'static str> {
+    pub fn remove_component_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Result<bool, DynamicComponentError> {
         self.remove_component_by_id_internal(entity, type_id, false)
     }
 
@@ -285,9 +329,9 @@ impl World {
         &mut self,
         entity: Entity,
         type_ids: &[ComponentTypeId],
-    ) -> Result<usize, &'static str> {
+    ) -> Result<usize, DynamicComponentError> {
         let Some((archetype_id, row)) = self.entity_location(entity) else {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         };
         if type_ids.is_empty() {
             return Ok(0);
@@ -310,7 +354,7 @@ impl World {
         &mut self,
         entity: Entity,
         type_id: ComponentTypeId,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, DynamicComponentError> {
         self.remove_component_by_id_internal(entity, type_id, true)
     }
 
@@ -319,9 +363,9 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         force_cascade_dependents: bool,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<bool, DynamicComponentError> {
         let Some((archetype_id, row)) = self.entity_location(entity) else {
-            return Err("entity is dead");
+            return Err(DynamicComponentError::EntityDead);
         };
 
         if !self.archetypes.get(archetype_id).has_component(type_id) {

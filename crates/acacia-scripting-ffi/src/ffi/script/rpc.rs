@@ -20,7 +20,7 @@ pub extern "C" fn acacia_script_register_network_contract(
         }) {
             Some(Some(Ok(()))) => StatusCode::Ok,
             Some(Some(Err(error))) => {
-                set_last_error(error);
+                set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             }
             Some(None) => StatusCode::ScriptNotFound,
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_script_register_rpc(
         }) {
             Some(Some(Ok(()))) => StatusCode::Ok,
             Some(Some(Err(error))) => {
-                set_last_error(error);
+                set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             }
             Some(None) => {

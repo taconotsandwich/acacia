@@ -94,7 +94,7 @@ fn test_add_component_by_id_dead_entity() {
     world.despawn(e);
     assert_eq!(
         world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
-        Err("entity is dead")
+        Err(DynamicComponentError::EntityDead)
     );
 }
 
@@ -105,7 +105,7 @@ fn test_add_component_by_id_unregistered_type() {
     let type_id = ComponentTypeId::next_dynamic();
     assert_eq!(
         world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
-        Err("component type not registered")
+        Err(DynamicComponentError::NotRegistered)
     );
 }
 
@@ -115,7 +115,10 @@ fn test_add_component_by_id_wrong_size() {
     let e = world.spawn();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let buf = [0u8; 1];
-    assert_eq!(world.add_component_by_id(e, type_id, &buf), Err("data size mismatch"));
+    assert_eq!(
+        world.add_component_by_id(e, type_id, &buf),
+        Err(DynamicComponentError::SizeMismatch { expected: 4, actual: 1 })
+    );
 }
 
 #[test]
@@ -125,7 +128,7 @@ fn test_add_component_by_id_typed_id() {
     let type_id = ComponentTypeId::of::<Position>();
     assert_eq!(
         world.add_component_by_id(entity, type_id, &[0; core::mem::size_of::<Position>()]),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(world.get_component::<Position>(entity).is_none());
 }
@@ -160,7 +163,7 @@ fn add_components_by_id_validation_is_atomic() {
     let components = [(dynamic, dynamic_bytes.as_slice()), (typed, typed_bytes.as_slice())];
     assert_eq!(
         world.add_components_by_id(entity, &components),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(!world.has_component_by_id(entity, dynamic));
     assert!(world.get_component::<Position>(entity).is_none());
@@ -175,7 +178,7 @@ fn add_components_by_id_rejects_duplicate_types_before_mutation() {
     let descriptor = (id, bytes.as_slice());
     let result = world.add_components_by_id(entity, &[descriptor, descriptor]);
 
-    assert_eq!(result, Err("component type appears more than once"));
+    assert_eq!(result, Err(DynamicComponentError::DuplicateComponent));
     assert!(!world.has_component_by_id(entity, id));
 }
 

@@ -29,7 +29,7 @@ fn replication_wire_rejects_oversize_vec_header() {
             payload: vec![],
         }],
     };
-    let mut bytes = acacia_net::core::codec::encode_bounded_str(&msg).expect("serialize");
+    let mut bytes = acacia_net::core::codec::encode_bounded_value(&msg).expect("serialize");
 
     // Layout for these one-byte postcard varints:
     //   bytes[0]    = tick (42)

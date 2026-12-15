@@ -75,7 +75,7 @@ fn wrong_boxed_type_is_rejected_before_changing_the_entity() {
     let entity = world.spawn();
     assert_eq!(
         world.add_boxed_component_by_id(entity, id, Box::new(7_u32)),
-        Err("component value type does not match registration")
+        Err(crate::DynamicComponentError::TypeMismatch)
     );
     assert!(!world.has_component_by_id(entity, id));
     world
@@ -83,7 +83,7 @@ fn wrong_boxed_type_is_rejected_before_changing_the_entity() {
         .unwrap();
     assert_eq!(
         world.add_boxed_component_by_id(entity, id, Box::new(7_u32)),
-        Err("component value type does not match registration")
+        Err(crate::DynamicComponentError::TypeMismatch)
     );
     let cell = WorldAccess::from_world(&mut world);
     let mut row = cell.component_row_mut_by_id_unasserted(entity, id).unwrap();

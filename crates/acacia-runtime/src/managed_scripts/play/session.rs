@@ -22,7 +22,8 @@ struct PackagedManagedPlayShutdownRegistered;
 impl acacia_ecs::Resource for PackagedManagedPlayShutdownRegistered {}
 
 pub(crate) fn begin_managed_play_session() -> Result<u64, String> {
-    let previously_blocked = acacia_scripting_core::dispatch::begin_managed_play_session()?;
+    let previously_blocked =
+        acacia_scripting_core::dispatch::begin_managed_play_session().map_err(|error| error.to_string())?;
     MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(previously_blocked, Ordering::SeqCst);
     let owner = loop {
         let candidate = NEXT_MANAGED_PLAY_OWNER.fetch_add(1, Ordering::SeqCst);

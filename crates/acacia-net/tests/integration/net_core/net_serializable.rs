@@ -6,7 +6,7 @@
 use std::cell::Cell;
 
 use acacia_core::{AssetId, Entity};
-use acacia_net::core::codec::{decode_bounded, encode_bounded_str};
+use acacia_net::core::codec::{decode_bounded, encode_bounded_value};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
 use acacia_net::rpc::wire::{
@@ -182,7 +182,7 @@ fn reads_and_writes_the_csharp_fixture() {
     let decoded: (u8, Packed, u8) = decode_bounded(&fixture).unwrap();
     assert_eq!(decoded, (BEFORE, sample(), AFTER));
     assert_eq!(REMAINING_AT_READ.get(), fixture.len() - 1);
-    assert_eq!(encode_bounded_str(&(BEFORE, sample(), AFTER)).unwrap(), fixture);
+    assert_eq!(encode_bounded_value(&(BEFORE, sample(), AFTER)).unwrap(), fixture);
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn entities_travel_by_network_id_as_rpc_arguments() {
     })
     .unwrap();
     assert_eq!(bytes, [0x01, 0x2A]);
-    assert!(encode_bounded_str(&Target(EntityRef(Some(entity)))).is_err());
+    assert!(encode_bounded_value(&Target(EntityRef(Some(entity)))).is_err());
 
     let received = decode_with_entities::<Target>(&bytes, |id| {
         assert_eq!(Some(id), NetworkEntityId::new(42));

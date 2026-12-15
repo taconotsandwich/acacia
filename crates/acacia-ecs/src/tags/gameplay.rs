@@ -1,5 +1,4 @@
 use alloc::collections::{BTreeMap, BTreeSet};
-use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -8,12 +7,43 @@ use acacia_derive::Component;
 
 use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
 
+/// Error returned by gameplay tag registration, lookup, and assignment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TagError {
+    InvalidName(String),
+    DuplicateTag(String),
+    UnknownTag(String),
+    TooManyTags,
+    EntityDead,
+    RegistryNotInstalled,
+}
+
+impl core::fmt::Display for TagError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::InvalidName(name) => {
+                write!(
+                    f,
+                    "invalid tag '{name}': use nonempty dot-separated letters, digits, '_' or '-'"
+                )
+            }
+            Self::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
+            Self::UnknownTag(name) => write!(f, "unknown tag '{name}'"),
+            Self::TooManyTags => f.write_str("too many tags"),
+            Self::EntityDead => f.write_str("entity is not alive"),
+            Self::RegistryNotInstalled => f.write_str("tag registry is not installed"),
+        }
+    }
+}
+
+impl core::error::Error for TagError {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TagId(u32);
 
 impl TagId {
-    fn for_index(index: usize) -> Result<Self, &'static str> {
-        u32::try_from(index).map(Self).map_err(|_| "too many tags")
+    fn for_index(index: usize) -> Result<Self, TagError> {
+        u32::try_from(index).map(Self).map_err(|_| TagError::TooManyTags)
     }
 }
 
@@ -39,19 +69,19 @@ pub struct TagRegistry {
 impl Resource for TagRegistry {}
 
 impl TagRegistry {
-    pub fn new(names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, String> {
+    pub fn new(names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, TagError> {
         Self::default().reconfigured(names)
     }
 
     // Retained names keep their IDs; retired IDs are never reused in this world.
-    pub fn reconfigured(&self, names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, String> {
+    pub fn reconfigured(&self, names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, TagError> {
         let mut declared = BTreeSet::new();
         let mut all = BTreeSet::new();
         for name in names {
             let name = name.as_ref();
             Self::validate_name(name)?;
             if !declared.insert(name.to_string()) {
-                return Err(format!("duplicate tag '{name}'"));
+                return Err(TagError::DuplicateTag(name.to_string()));
             }
             all.insert(name.to_string());
             for ancestor in ancestor_names(name) {
@@ -81,7 +111,7 @@ impl TagRegistry {
         Ok(registry)
     }
 
-    fn push_entry(&mut self, name: String) -> Result<TagId, &'static str> {
+    fn push_entry(&mut self, name: String) -> Result<TagId, TagError> {
         let id = TagId::for_index(self.entries.len())?;
         self.entries.push(Some(Entry {
             name,
@@ -90,11 +120,9 @@ impl TagRegistry {
         Ok(id)
     }
 
-    pub fn validate_name(name: &str) -> Result<(), String> {
+    pub fn validate_name(name: &str) -> Result<(), TagError> {
         if !Self::valid_name(name.as_bytes()) {
-            return Err(format!(
-                "invalid tag '{name}': use nonempty dot-separated letters, digits, '_' or '-'"
-            ));
+            return Err(TagError::InvalidName(name.to_string()));
         }
         Ok(())
     }
@@ -109,11 +137,11 @@ impl TagRegistry {
             && bytes.windows(2).all(|pair| pair != b"..")
     }
 
-    pub fn resolve(&self, name: &str) -> Result<TagId, String> {
+    pub fn resolve(&self, name: &str) -> Result<TagId, TagError> {
         self.names
             .get(name)
             .copied()
-            .ok_or_else(|| format!("unknown tag '{name}'"))
+            .ok_or_else(|| TagError::UnknownTag(name.to_string()))
     }
 
     pub fn name(&self, id: TagId) -> Option<&str> {
@@ -148,7 +176,7 @@ impl Tags {
     pub fn from_names(
         registry: &TagRegistry,
         names: impl IntoIterator<Item = impl AsRef<str>>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, TagError> {
         let mut tags = Self::default();
         for name in names {
             tags.insert(registry.resolve(name.as_ref())?);
@@ -217,7 +245,7 @@ impl TagQuery {
         names: impl IntoIterator<Item = impl AsRef<str>>,
         mode: TagQueryMode,
         matching: TagMatch,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, TagError> {
         Ok(Self {
             tags: Tags::from_names(registry, names)?,
             mode,
@@ -239,13 +267,17 @@ impl TagQuery {
 }
 
 impl World {
-    pub fn set_tags(&mut self, entity: Entity, names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<(), String> {
+    pub fn set_tags(
+        &mut self,
+        entity: Entity,
+        names: impl IntoIterator<Item = impl AsRef<str>>,
+    ) -> Result<(), TagError> {
         if !self.is_alive(entity) {
-            return Err("entity is not alive".to_string());
+            return Err(TagError::EntityDead);
         }
         let registry = self
             .get_resource::<TagRegistry>()
-            .ok_or("tag registry is not installed")?;
+            .ok_or(TagError::RegistryNotInstalled)?;
         let tags = Tags::from_names(&registry, names)?;
         drop(registry);
         Tags::register(self);

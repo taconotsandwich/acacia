@@ -53,7 +53,8 @@ impl ScriptState {
                 owner,
                 storage_identity: attachment,
                 metadata: metadata.clone(),
-                fields: acacia_script_rs::replication::capture_script_fields(world, entity, entry, metadata)?,
+                fields: acacia_script_rs::replication::capture_script_fields(world, entity, entry, metadata)
+                    .map_err(|error| error.to_string())?,
             });
         }
         let map = world
@@ -163,7 +164,8 @@ impl ScriptState {
                                 entry,
                                 &self.metadata,
                                 &self.fields,
-                            )?,
+                            )
+                            .map_err(|error| error.to_string())?,
                         ))
                     } else {
                         None

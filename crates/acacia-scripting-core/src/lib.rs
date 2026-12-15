@@ -90,7 +90,7 @@ pub mod status;
 pub mod types;
 
 #[cfg(feature = "managed")]
-pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
+pub use dispatch::{ManagedPlayError, ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 #[cfg(feature = "managed")]
 pub use domain_ffi::{
     DomainFfiExports, DomainFfiScanError, DomainFfiSymbol, no_mangle_exports_in_source,
@@ -136,7 +136,7 @@ pub use script_quarantine::ScriptQuarantine;
 #[cfg(feature = "managed")]
 pub use script_slot::ScriptSlot;
 #[cfg(feature = "managed-data")]
-pub use script_type_map::ScriptTypeMap;
+pub use script_type_map::{NetworkContractError, ScriptRpcRegistrationError, ScriptTypeMap};
 pub use status::StatusCode;
 #[cfg(feature = "managed")]
 pub use types::*;

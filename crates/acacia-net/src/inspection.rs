@@ -168,8 +168,8 @@ pub struct NetInspection {
 }
 
 /// Decode a [`NetInspection`] payload emitted on `"acacia.net"`.
-pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, String> {
-    typed_payload::decode(NET_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(NET_INSPECTION_PAYLOAD, payload)
 }
 
 /// [`InspectionProvider`] serving the `"acacia.net"` domain.

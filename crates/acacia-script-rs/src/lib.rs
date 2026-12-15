@@ -238,7 +238,8 @@ pub use registry::records::{
 };
 pub use registry::{
     DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeDataRegistry,
-    NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry, register_native_records,
+    NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptReferenceFieldError, ScriptTypeEntry,
+    register_native_records,
 };
 // The self-serving registration entry point, which reads the record slices the
 // `plugin` feature compiles rather than records handed in by a caller.
@@ -253,7 +254,9 @@ pub use schedule::{
     native_script_late_update_key, native_script_update_key,
 };
 pub use storage::{ScriptStorageError, register_script_components};
-pub use teardown::{detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown};
+pub use teardown::{
+    DetachNativeScriptError, detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
+};
 pub use transitions::install_native_script_activity_observer;
 
 // Canonical core color, geometry, curve, and pose value types shared with C#.

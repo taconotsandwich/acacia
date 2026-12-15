@@ -30,7 +30,8 @@ mod session;
 #[cfg(feature = "script-replication")]
 fn managed_play_start_admission() -> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError>
 {
-    acacia_scripting_core::dispatch::enter_managed_play_service_start().map_err(NetError::Transport)
+    acacia_scripting_core::dispatch::enter_managed_play_service_start()
+        .map_err(|error| NetError::Transport(error.to_string()))
 }
 
 #[cfg(not(feature = "script-replication"))]

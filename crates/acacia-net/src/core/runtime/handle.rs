@@ -9,7 +9,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
-use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus};
+use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportChoice;
 
 #[cfg(feature = "tap")]

@@ -225,7 +225,7 @@ fn send_recv_raw_bytes_round_trip() {
         seq: 42,
         text: "x".repeat(4_096),
     };
-    let payload = acacia_net::core::codec::encode_bounded_str(&msg).unwrap();
+    let payload = acacia_net::core::codec::encode_bounded_value(&msg).unwrap();
 
     // Send via the FFI.
     enter_world(&mut client.world, |_| {
@@ -305,7 +305,7 @@ fn send_recv_raw_bytes_round_trip() {
     );
 
     // Decoding the payload on the receiver side yields the original.
-    let decoded: ProbeMsg = acacia_net::core::codec::decode_bounded_str(&got).expect("decode");
+    let decoded: ProbeMsg = acacia_net::core::codec::decode_bounded_value(&got).expect("decode");
     assert_eq!(decoded, msg);
 }
 
@@ -321,12 +321,12 @@ fn raw_bytes_match_typed_payload() {
         text: "compat".into(),
     };
     // The bytes the typed Sender produces inside its frame's payload are
-    // exactly `encode_bounded_str(&msg)` (see `core/codec.rs::encode`).
-    let typed_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("postcard");
+    // exactly `encode_bounded_value(&msg)` (see `core/codec.rs::encode`).
+    let typed_payload = acacia_net::core::codec::encode_bounded_value(&msg).expect("postcard");
     // The raw-bytes path takes that same `typed_payload` directly.
     // No equivalence wrapper to test here beyond constructing both ways
     // and asserting they're equal — the only thing the FFI changes is
     // *who* performs the encoding.
-    let raw_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("postcard");
+    let raw_payload = acacia_net::core::codec::encode_bounded_value(&msg).expect("postcard");
     assert_eq!(typed_payload, raw_payload);
 }
