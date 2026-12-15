@@ -1,21 +1,54 @@
 //! Dispatch code listeners between routing steps, outside document and stream borrows.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_ecs::{Entity, World};
 use acacia_events::EngineEventQueue;
+use acacia_ffi_abi::HandleTable;
 use acacia_ui_api::{
     UiActionEvent, UiCommandError, UiCommandListener, UiCommandListenerId, UiDispatchOutcome, UiDispatchPhase,
-    UiElementId, UiEventKey, UiEventSet, UiListenerCall, UiListenerHosts,
+    UiElementId, UiEventKey, UiEventSet, UiListenerCall, UiListenerHostKind, UiListenerHosts, UiListenerId,
 };
 
 use super::{BorrowedSource, UiAction, UiActionSource, action_for_source, deliver_source_to_queue};
 use crate::{MountedUiInstance, UiDocumentStore};
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ListenerSlot {
+    pub(crate) canvas: Option<Entity>,
+    pub(crate) element: UiElementId,
+    pub(crate) host: UiListenerHostKind,
+}
+
+#[derive(Default)]
+pub(crate) struct ListenerHandleTable {
+    table: Mutex<HandleTable<ListenerSlot>>,
+}
+
+impl ListenerHandleTable {
+    fn lock(&self) -> MutexGuard<'_, HandleTable<ListenerSlot>> {
+        self.table.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn insert(&self, slot: ListenerSlot) -> Option<UiListenerId> {
+        self.lock().insert(slot).map(UiListenerId::new)
+    }
+
+    pub(crate) fn get(&self, listener: UiListenerId) -> Option<ListenerSlot> {
+        self.lock().get(listener.get()).copied()
+    }
+
+    pub(crate) fn remove(&self, listener: UiListenerId) -> Option<ListenerSlot> {
+        self.lock().remove(listener.get())
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ListenerTable {
+    handles: Arc<ListenerHandleTable>,
+    canvas: Option<Entity>,
     nodes: BTreeMap<(u64, u32), Vec<UiCommandListener>>,
     events: UiEventSet,
 }
@@ -25,11 +58,40 @@ fn slot(element: UiElementId) -> (u64, u32) {
 }
 
 impl ListenerTable {
+    pub(crate) fn attach_handles(&mut self, handles: Arc<ListenerHandleTable>, canvas: Entity) {
+        debug_assert!(
+            self.nodes.is_empty(),
+            "listeners must be registered after inserting the mounted instance into UiDocumentStore"
+        );
+        self.handles = handles;
+        self.canvas = Some(canvas);
+    }
+
+    pub(crate) fn attach_handles_from(&mut self, previous: &Self) {
+        debug_assert!(self.nodes.is_empty());
+        self.handles = Arc::clone(&previous.handles);
+        self.canvas = previous.canvas;
+    }
+
     pub(crate) fn on(&self, element: UiElementId) -> &[UiCommandListener] {
         self.nodes.get(&slot(element)).map_or(&[], Vec::as_slice)
     }
 
+    fn mint(&self, element: UiElementId, host: UiListenerHostKind) -> Option<UiListenerId> {
+        self.handles.insert(ListenerSlot {
+            canvas: self.canvas,
+            element,
+            host,
+        })
+    }
+
     fn remove(&mut self, args: UiCommandListenerId) -> bool {
+        let Some(entry_slot) = self.handles.get(args.listener) else {
+            return false;
+        };
+        if entry_slot.element != args.element || entry_slot.host != args.host {
+            return false;
+        }
         let Some(listeners) = self.nodes.get_mut(&slot(args.element)) else {
             return false;
         };
@@ -46,33 +108,36 @@ impl ListenerTable {
         self.events = self.nodes.values().flatten().fold(UiEventSet::EMPTY, |events, entry| {
             events | UiEventSet::of(entry.event, entry.phase)
         });
+        self.handles.remove(args.listener);
         true
     }
 }
 
 impl MountedUiInstance {
-    /// Install a listener on a live element.
-    pub fn add_event_listener(&mut self, registration: UiCommandListener) -> Result<(), UiCommandError> {
+    /// Install a listener on a live element and return its engine-minted generational id.
+    pub fn add_event_listener(&mut self, mut registration: UiCommandListener) -> Result<UiListenerId, UiCommandError> {
         self.resolve(registration.element).map_err(|err| match err {
             crate::UiHandleRefusal::Stale => UiCommandError::StaleGeneration,
             _ => UiCommandError::UnknownElement,
         })?;
-        if registration.listener.get() == 0 || registration.event.payload_kind(registration.phase).is_none() {
+        if registration.event.payload_kind(registration.phase).is_none() {
             return Err(UiCommandError::TransactionRejected);
         }
-        let list = self.code_listeners.nodes.entry(slot(registration.element)).or_default();
-        if list
-            .iter()
-            .any(|entry| entry.host == registration.host && entry.listener == registration.listener)
-        {
-            return Err(UiCommandError::TransactionRejected);
-        }
-        list.push(registration);
+        let listener = self
+            .code_listeners
+            .mint(registration.element, registration.host)
+            .ok_or(UiCommandError::TransactionRejected)?;
+        registration.listener = listener;
+        self.code_listeners
+            .nodes
+            .entry(slot(registration.element))
+            .or_default()
+            .push(registration);
         self.code_listeners.events |= UiEventSet::of(registration.event, registration.phase);
-        Ok(())
+        Ok(listener)
     }
 
-    /// Remove an installed listener.
+    /// Remove an installed listener and release its handle-table slot.
     pub fn remove_event_listener(&mut self, registration: UiCommandListenerId) -> bool {
         self.code_listeners.remove(registration)
     }

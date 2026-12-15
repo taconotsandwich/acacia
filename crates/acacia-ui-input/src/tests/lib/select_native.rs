@@ -234,7 +234,7 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
             .add_event_listener(UiCommandListener {
                 command: UiCommandId::new(id),
                 element: state.identify(select),
-                listener: UiListenerId::new(id),
+                listener: UiListenerId::ZERO,
                 event,
                 phase: UiEventPhase::End,
                 host: UiListenerHostKind::Rust,

@@ -58,6 +58,7 @@ fn reported(world: &World, from: u64) -> Vec<(u32, UiEventId)> {
 
 struct Cancel {
     preactivated: bool,
+    target: acacia_ui_api::UiListenerId,
 }
 
 impl acacia_ui_api::UiListenerHost for Cancel {
@@ -75,7 +76,7 @@ impl acacia_ui_api::UiListenerHost for Cancel {
             let state = store.get(canvas).unwrap();
             assert!(state.is_checked(state.resolve(handle).unwrap()));
         }
-        outcome.default_prevented = calls[0].listener.get() == 1;
+        outcome.default_prevented = calls[0].listener == self.target;
     }
 
     fn remove(&self, _: &mut World, _: acacia_ui_api::UiListenerId) {}
@@ -91,15 +92,12 @@ fn cancel_next(
     use acacia_ui_api::{
         UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerHosts, UiListenerId, UiListenerOptions,
     };
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, Cancel { preactivated });
-    world.insert_resource(hosts);
     let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
-    state
+    let target = state
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
             element: state.identify(node),
-            listener: UiListenerId::new(1),
+            listener: UiListenerId::ZERO,
             event: what.0,
             phase: what.1,
             host: UiListenerHostKind::Rust,
@@ -110,6 +108,9 @@ fn cancel_next(
             },
         })
         .unwrap();
+    let mut hosts = UiListenerHosts::default();
+    hosts.set(UiListenerHostKind::Rust, Cancel { preactivated, target });
+    world.insert_resource(hosts);
 }
 
 fn checked(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
@@ -231,7 +232,7 @@ fn a_canceled_submit_keeps_its_popup_open() {
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(2),
             element: state.identify(done),
-            listener: UiListenerId::new(2),
+            listener: UiListenerId::ZERO,
             event: CLICK.0,
             phase: CLICK.1,
             host: UiListenerHostKind::Rust,

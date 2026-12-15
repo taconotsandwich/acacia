@@ -95,8 +95,10 @@ Package: `acacia-ui`. Zone: runtime.
    canvas just ahead of its host: focus clears and moves, and a hit test
    lands, on the canvas a click there would reach.
 7. Listener registration requires a world and is refused by the proxy.
-   The queue carries the listener id and options. The Rust callback table
-   and invocation live in `acacia-script-rs`; this crate owns no callables.
+   `AddEventListener` mints its generational `UiListenerId` in
+   `acacia-ui-mount` and returns it in `UiCommandResultValueData::Listener`.
+   The Rust callback table and invocation live in `acacia-script-rs`; this
+   crate owns no callables.
 8. The crate forbids `unsafe` code.
 
 ## Dependencies

@@ -648,6 +648,7 @@ impl MountedUiInstance {
 pub struct UiDocumentStore {
     canvases: BTreeMap<Entity, MountedUiInstance>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
+    pub(crate) listener_handles: Arc<crate::action_events::dispatch::ListenerHandleTable>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
 
@@ -658,6 +659,7 @@ impl UiDocumentStore {
         Self {
             canvases: BTreeMap::new(),
             dispatch_queue: Default::default(),
+            listener_handles: Default::default(),
             accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
         }
     }
@@ -672,6 +674,9 @@ impl UiDocumentStore {
 
     pub fn insert(&mut self, entity: Entity, mut state: MountedUiInstance) {
         state.dispatch_queue = Arc::clone(&self.dispatch_queue);
+        state
+            .code_listeners
+            .attach_handles(Arc::clone(&self.listener_handles), entity);
         self.accessibility_ids.retire_stale_for(entity, &state);
         self.canvases.insert(entity, state);
     }
@@ -679,6 +684,32 @@ impl UiDocumentStore {
     pub fn remove(&mut self, entity: Entity) -> Option<MountedUiInstance> {
         self.accessibility_ids.retire_canvas(entity);
         self.canvases.remove(&entity)
+    }
+
+    /// Remove a listener by id, retiring its handle-table slot.
+    pub fn remove_event_listener(
+        &mut self,
+        registration: acacia_ui_api::UiCommandListenerId,
+    ) -> Result<bool, acacia_ui_api::UiCommandError> {
+        if let Some(slot) = self.listener_handles.get(registration.listener)
+            && slot.element == registration.element
+            && slot.host == registration.host
+        {
+            let removed = slot
+                .canvas
+                .and_then(|canvas| self.canvases.get_mut(&canvas))
+                .is_some_and(|state| state.remove_event_listener(registration));
+            if !removed {
+                self.listener_handles.remove(registration.listener);
+            }
+            return Ok(true);
+        }
+        let canvas = crate::presentation::element_owner(self, registration.element)?;
+        let _ = self
+            .canvases
+            .get(&canvas)
+            .ok_or(acacia_ui_api::UiCommandError::UnknownElement)?;
+        Ok(false)
     }
 
     pub fn contains(&self, entity: Entity) -> bool {

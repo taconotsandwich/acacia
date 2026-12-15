@@ -8,25 +8,29 @@ use acacia_ui_api::{
 
 use super::*;
 
-type Calls = Arc<Mutex<Vec<(u64, UiDispatchPhase, bool)>>>;
+type Calls = Arc<Mutex<Vec<(UiListenerId, UiDispatchPhase, bool)>>>;
 
-struct Host(Calls);
+struct Host {
+    calls: Calls,
+    stop: Option<UiListenerId>,
+    immediate_stop: Option<UiListenerId>,
+}
 
 impl UiListenerHost for Host {
     fn dispatch(&self, _world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
         for call in calls {
-            let id = call.listener.get();
-            self.0
+            let id = call.listener;
+            self.calls
                 .lock()
                 .unwrap()
                 .push((id, call.action.dispatch_phase, outcome.default_prevented));
             if !call.options.passive.get() {
                 outcome.default_prevented = true;
             }
-            if id == 6 {
+            if self.stop == Some(id) {
                 outcome.propagation_stopped = true;
             }
-            if id == 8 {
+            if self.immediate_stop == Some(id) {
                 outcome.propagation_stopped = true;
                 outcome.immediate_propagation_stopped = true;
                 break;
@@ -37,10 +41,14 @@ impl UiListenerHost for Host {
     fn remove(&self, _world: &mut World, _listener: UiListenerId) {}
 }
 
-fn world(options: &[(u64, usize, bool, bool, bool)]) -> (World, u32, Calls) {
+fn world(
+    options: &[(usize, bool, bool, bool)],
+    stop_index: Option<usize>,
+    immediate_stop_index: Option<usize>,
+) -> (World, u32, Vec<UiListenerId>, Calls) {
     let mut world = World::new();
     let canvas = canvas_entity();
-    let mut state = mounted(concat!(
+    let state = mounted(concat!(
         r#"<html><body><div id="outer" acacia-on="click" acacia-on-capture="click">"#,
         r#"<div id="middle" acacia-on="click"><div id="inner"></div></div></div></body></html>"#,
     ));
@@ -52,32 +60,44 @@ fn world(options: &[(u64, usize, bool, bool, bool)]) -> (World, u32, Calls) {
             .position(|node| node.id.as_deref() == Some(id))
             .unwrap() as u32
     });
-    for &(id, node, capture, passive, once) in options {
-        state
-            .add_event_listener(UiCommandListener {
-                command: UiCommandId::new(id),
-                element: state.identify(nodes[node]),
-                listener: UiListenerId::new(id),
-                event: UiEventId::Click,
-                phase: UiEventPhase::End,
-                host: UiListenerHostKind::Rust,
-                options: UiListenerOptions {
-                    capture: UiBool::new(capture),
-                    passive: UiBool::new(passive),
-                    once: UiBool::new(once),
-                },
-            })
-            .unwrap();
-    }
     let mut store = crate::UiDocumentStore::new();
     store.insert(canvas, state);
+    let mut ids = Vec::with_capacity(options.len());
+    {
+        let state = store.get_mut(canvas).unwrap();
+        for (index, &(node, capture, passive, once)) in options.iter().enumerate() {
+            let minted = state
+                .add_event_listener(UiCommandListener {
+                    command: UiCommandId::new(index as u64 + 1),
+                    element: state.identify(nodes[node]),
+                    listener: UiListenerId::ZERO,
+                    event: UiEventId::Click,
+                    phase: UiEventPhase::End,
+                    host: UiListenerHostKind::Rust,
+                    options: UiListenerOptions {
+                        capture: UiBool::new(capture),
+                        passive: UiBool::new(passive),
+                        once: UiBool::new(once),
+                    },
+                })
+                .unwrap();
+            ids.push(minted);
+        }
+    }
     world.insert_resource(store);
     world.insert_resource(EngineEventQueue::new());
     let calls = Calls::default();
     let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, Host(Arc::clone(&calls)));
+    hosts.set(
+        UiListenerHostKind::Rust,
+        Host {
+            calls: Arc::clone(&calls),
+            stop: stop_index.map(|index| ids[index]),
+            immediate_stop: immediate_stop_index.map(|index| ids[index]),
+        },
+    );
     world.insert_resource(hosts);
-    (world, nodes[2], calls)
+    (world, nodes[2], ids, calls)
 }
 
 fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
@@ -101,22 +121,26 @@ fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
 #[test]
 fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
     use UiDispatchPhase::{Bubble, Capture, Target};
-    let (mut world, node, calls) = world(&[
-        (1, 0, true, true, true),
-        (2, 1, true, true, false),
-        (3, 2, true, false, false),
-        (4, 2, false, true, false),
-        (5, 0, false, true, false),
-    ]);
+    let (mut world, node, ids, calls) = world(
+        &[
+            (0, true, true, true),
+            (1, true, true, false),
+            (2, true, false, false),
+            (2, false, true, false),
+            (0, false, true, false),
+        ],
+        None,
+        None,
+    );
     assert!(dispatch(&mut world, node).default_prevented);
     assert_eq!(
         *calls.lock().unwrap(),
         [
-            (1, Capture, false),
-            (2, Capture, false),
-            (3, Target, false),
-            (4, Target, true),
-            (5, Bubble, true),
+            (ids[0], Capture, false),
+            (ids[1], Capture, false),
+            (ids[2], Target, false),
+            (ids[3], Target, true),
+            (ids[4], Bubble, true),
         ]
     );
     let records: Vec<_> = world
@@ -131,29 +155,161 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
     assert_eq!(
         *calls.lock().unwrap(),
         [
-            (2, Capture, false),
-            (3, Target, false),
-            (4, Target, true),
-            (5, Bubble, true),
+            (ids[1], Capture, false),
+            (ids[2], Target, false),
+            (ids[3], Target, true),
+            (ids[4], Bubble, true),
         ]
     );
+
+    // Firing the once listener released its handle-table slot: a new listener reuses
+    // that slot at the next generation and removing the consumed id returns false.
+    let store = world.resource_mut::<crate::UiDocumentStore>();
+    let outer = store.get(canvas_entity()).unwrap().element_handle("outer").unwrap();
+    assert!(
+        !store
+            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
+                command: UiCommandId::new(99),
+                element: outer,
+                listener: ids[0],
+                host: UiListenerHostKind::Rust,
+            })
+            .unwrap()
+    );
+    let reused = store
+        .get_mut(canvas_entity())
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(100),
+            element: outer,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Rust,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::TRUE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    assert_eq!(reused.get() as u32, ids[0].get() as u32);
+    assert_eq!((reused.get() >> 32) as u32, ((ids[0].get() >> 32) as u32) + 1);
 }
 
 #[test]
 fn a_stop_finishes_the_node_and_an_immediate_stop_skips_its_later_listeners() {
-    for (stop, expected) in [(6, &[6, 7][..]), (8, &[8][..])] {
-        let (mut world, node, calls) = world(&[
-            (stop, 1, true, true, false),
-            (7, 1, true, true, false),
-            (4, 2, false, true, false),
-        ]);
+    for (stop_index, immediate_stop_index, expected_indices) in
+        [(Some(0), None, &[0, 1][..]), (None, Some(0), &[0][..])]
+    {
+        let (mut world, node, ids, calls) = world(
+            &[(1, true, true, false), (1, true, true, false), (2, false, true, false)],
+            stop_index,
+            immediate_stop_index,
+        );
         let outcome = dispatch(&mut world, node);
         assert!(outcome.propagation_stopped);
         assert!(!outcome.default_prevented);
+        let expected: Vec<_> = expected_indices.iter().map(|&index| ids[index]).collect();
         assert_eq!(
             calls.lock().unwrap().iter().map(|call| call.0).collect::<Vec<_>>(),
             expected
         );
         assert_eq!(world.resource::<EngineEventQueue>().current_frame_ui_actions().len(), 1);
     }
+}
+
+#[test]
+fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation() {
+    let mut store = crate::UiDocumentStore::new();
+    let canvas = canvas_entity();
+    store.insert(
+        canvas,
+        mounted(r#"<html><body><div id="a"></div><div id="b"></div></body></html>"#),
+    );
+    let (a, b) = {
+        let state = store.get(canvas).unwrap();
+        (state.element_handle("a").unwrap(), state.element_handle("b").unwrap())
+    };
+    let first = store
+        .get_mut(canvas)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(1),
+            element: a,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Rust,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    assert!(!first.is_zero());
+    // Wrong element and wrong host cannot remove the listener.
+    assert!(
+        !store
+            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
+                command: UiCommandId::new(2),
+                element: b,
+                listener: first,
+                host: UiListenerHostKind::Rust,
+            })
+            .unwrap()
+    );
+    assert!(
+        !store
+            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
+                command: UiCommandId::new(3),
+                element: a,
+                listener: first,
+                host: UiListenerHostKind::Managed,
+            })
+            .unwrap()
+    );
+    // Exact match removes once; a second remove is rejected as stale.
+    assert!(
+        store
+            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
+                command: UiCommandId::new(4),
+                element: a,
+                listener: first,
+                host: UiListenerHostKind::Rust,
+            })
+            .unwrap()
+    );
+    assert!(
+        !store
+            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
+                command: UiCommandId::new(5),
+                element: a,
+                listener: first,
+                host: UiListenerHostKind::Rust,
+            })
+            .unwrap()
+    );
+    // The next add reuses the retired slot with an incremented generation.
+    let second = store
+        .get_mut(canvas)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(6),
+            element: a,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Managed,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    assert_ne!(first, second);
+    assert_eq!(second.get() as u32, first.get() as u32);
+    assert_eq!((second.get() >> 32) as u32, ((first.get() >> 32) as u32) + 1);
 }

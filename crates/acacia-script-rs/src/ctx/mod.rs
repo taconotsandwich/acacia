@@ -225,6 +225,11 @@ impl<'w> ScriptCtx<'w> {
         self.world_access().resources().borrow::<crate::ui::ListenerTable>()
     }
 
+    #[cfg(feature = "ui")]
+    pub(crate) fn ui_world_ref(&self) -> &'w World {
+        self.world_ref()
+    }
+
     pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {
         self.self_cid = Some(cid);
         self.behavior_owner = Some(cid);

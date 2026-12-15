@@ -51,8 +51,9 @@ Package: none. Zone: runtime.
   facts and the unit of their signed deltas. `UiEventSet` addresses `(id, phase)` pairs by bit.
 - `UiPresentationCommand` and `UiCommandResult`: control, class, state,
   binding, collection and query operations and their answers.
-  Listener commands carry the element, event, options
-  and identity of a callable owned by a language host.
+  Listener commands register and remove callables owned by a language
+  host; `AddEventListener` answers with the engine-minted `UiListenerId`
+  in `UiCommandResultValueData::Listener`.
 - `UiValue`, `UiPropertyValue`: runtime binding/collection values and
   wire control-property payloads.
 - `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:

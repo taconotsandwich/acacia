@@ -3,15 +3,16 @@
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::any::Any;
-use core::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
-    UiDispatchOutcome, UiElementId, UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind,
-    UiListenerHosts, UiListenerId, UiListenerOptions,
+    UiCommandId, UiCommandListener, UiCommandResultValueData, UiDirectResult, UiDispatchOutcome, UiElementId,
+    UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind, UiListenerHosts, UiListenerId,
+    UiListenerOptions, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommands as UiCommandBatch,
 };
-use acacia_ui_script::{UiEvent, UiPresentationCommands, ui_script_command_system};
+use acacia_ui_script::{UiEvent, UiPresentationCommands, execute_presentation_message, ui_script_command_system};
 
 use crate::lifecycle::NativeScriptStates;
 use crate::methods::invoke_instance_callback;
@@ -19,7 +20,6 @@ use crate::registry::records::CallbackStatus;
 use crate::{NativeScriptRegistry, ScriptCtx};
 
 type Callback = dyn Fn(&mut dyn Any, &mut UiEvent<'_>, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
-static NEXT_LISTENER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ListenerInstance {
@@ -61,7 +61,7 @@ impl UiListener {
         }
     }
 
-    /// Register this callback and queue its attachment to `element`.
+    /// Register this callback and attach it to `element` through the command wire.
     pub fn register(
         self,
         ctx: &mut ScriptCtx<'_>,
@@ -73,12 +73,48 @@ impl UiListener {
         if self.instance != ctx.ui_listener_instance() {
             return None;
         }
+        drop(ctx.resource_mut::<UiPresentationCommands>()?);
         let table = Arc::clone(&ctx.ui_listener_table()?.0);
-        let mut commands = ctx.resource_mut::<UiPresentationCommands>()?;
-        let listener = UiListenerId::new(NEXT_LISTENER.fetch_add(1, Ordering::Relaxed));
+        let listener = execute_add_listener(ctx.ui_world_ref(), element, event, phase, options)?;
         table.lock().insert(listener, self);
-        commands.add_event_listener(element, event, phase, options, UiListenerHostKind::Rust, listener);
         Some(listener)
+    }
+}
+
+fn execute_add_listener(
+    world: &World,
+    element: UiElementId,
+    event: UiEventId,
+    phase: UiEventPhase,
+    options: UiListenerOptions,
+) -> Option<UiListenerId> {
+    let command = UiPresentationCommand::new(UiPresentationCommandData::AddEventListener(UiCommandListener {
+        command: UiCommandId::new(1),
+        element,
+        listener: UiListenerId::ZERO,
+        event,
+        phase,
+        host: UiListenerHostKind::Rust,
+        options,
+    }));
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let commands = writer.push_list(&[command]).ok()?;
+    let request = writer
+        .finish(&UiCommandBatch {
+            producing_frame: 0,
+            commands,
+        })
+        .ok()?;
+    let response = execute_presentation_message(world, &request).ok()?;
+    let message = UiMessage::parse(&response).ok()?;
+    let root: UiDirectResult = message.root().ok()?;
+    let result = message.element(root.results, 0).ok()?;
+    if result.error.is_present() {
+        return None;
+    }
+    match result.value.data().ok()? {
+        UiCommandResultValueData::Listener(id) if !id.is_zero() => Some(id),
+        _ => None,
     }
 }
 

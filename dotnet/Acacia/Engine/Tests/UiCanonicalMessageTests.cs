@@ -218,6 +218,21 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
+    public void DirectResultDecodesEngineMintedListenerIdAndRejectsDirtyTail()
+    {
+        byte[] message = ResultMessage(UiAbi.UiCommandResultValue.Listener);
+        int payload = 40 + UiAbi.UiCommandResult.value + UiAbi.UiCommandResultValue.Payload;
+        ulong generational = (2UL << 32) | 5UL;
+        UiMessageBuilder.U64(message, payload, generational);
+        UiWire.Result answer = UiWire.DecodeResult(message);
+        Assert.True(answer.Success);
+        Assert.Equal(new UiListenerId(generational), answer.Listener);
+
+        message[payload + 8] = 1;
+        Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
+    }
+
+    [Fact]
     public void DirectResultReadsAnElementListInDocumentOrder()
     {
         byte[] message = ElementsMessage(new UiElementId(9, 2), new UiElementId(5, 1));

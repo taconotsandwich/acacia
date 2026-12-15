@@ -6,7 +6,8 @@ use acacia_ui_api::{
 use super::UiPresentationCommands;
 
 impl UiPresentationCommands {
-    /// Register a callable owned by a language host.
+    /// Register a callable owned by a language host. The engine mints and
+    /// returns its generational `UiListenerId` in the command result.
     pub fn add_event_listener(
         &mut self,
         element: UiElementId,
@@ -14,7 +15,6 @@ impl UiPresentationCommands {
         phase: UiEventPhase,
         options: UiListenerOptions,
         host: UiListenerHostKind,
-        listener: UiListenerId,
     ) -> UiCommandId {
         let command = self.claim();
         self.push(
@@ -22,7 +22,7 @@ impl UiPresentationCommands {
             UiPresentationCommandData::AddEventListener(UiCommandListener {
                 command,
                 element,
-                listener,
+                listener: UiListenerId::ZERO,
                 event,
                 phase,
                 host,

@@ -688,7 +688,7 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
             .add_event_listener(UiCommandListener {
                 command: UiCommandId::new(id),
                 element: state.element_handle(element).unwrap(),
-                listener: UiListenerId::new(id),
+                listener: UiListenerId::ZERO,
                 event,
                 phase,
                 host: UiListenerHostKind::Rust,

@@ -82,6 +82,8 @@ crate::abi_union! {
             Property = 8 (value: UiPropertyValue),
             /// Element identities in document order.
             Elements = 9 (elements: UiSliceRef<UiElementId>),
+            /// A listener identity minted by the engine.
+            Listener = 10 (listener: crate::UiListenerId),
         }
     }
 }

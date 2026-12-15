@@ -176,15 +176,11 @@ fn apply_one(
             apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
         }
         Command::AddEventListener(args) => write(store, args.element, |state| {
-            state.add_event_listener(args).map(|()| UiCommandResultValue::none())
+            state
+                .add_event_listener(args)
+                .map(|listener| UiCommandResultValue::new(UiCommandResultValueData::Listener(listener)))
         }),
-        Command::RemoveEventListener(args) => {
-            boolean_value(write(
-                store,
-                args.element,
-                |state| Ok(state.remove_event_listener(args)),
-            ))
-        }
+        Command::RemoveEventListener(args) => boolean_value(store.remove_event_listener(args)),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;

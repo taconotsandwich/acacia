@@ -128,9 +128,11 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     public void DispatchUiEventContinuesAfterAnExceptionAndReturnsTheOutcome()
     {
         int received = 0;
-        var faulting = UI.UiPresentation.RegisterListener(
-            _ => throw new InvalidOperationException("listener fixture"), _ => true)!.Value;
-        var next = UI.UiPresentation.RegisterListener(evt =>
+        var faulting = new UI.UiListenerId(1);
+        var next = new UI.UiListenerId(2);
+        UI.UiPresentation.RegisterListenerForTests(
+            faulting, _ => throw new InvalidOperationException("listener fixture"));
+        UI.UiPresentation.RegisterListenerForTests(next, evt =>
         {
             Assert.True(evt.Cancelable);
             Assert.False(evt.DefaultPrevented);
@@ -138,7 +140,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             evt.PreventDefault();
             evt.StopImmediatePropagation();
             received++;
-        }, _ => true)!.Value;
+        });
         byte[] packet = UiDispatchRequest(faulting, next);
         Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
         var response = ScriptPacketWire.ReadHeader(packet);

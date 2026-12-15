@@ -16,6 +16,7 @@ internal static partial class UiWire
         internal ulong Document { get; init; }
         internal UiPropertyValue? Property { get; init; }
         internal ImmutableArray<UiElementId> Elements { get; init; } = ImmutableArray<UiElementId>.Empty;
+        internal UiListenerId? Listener { get; init; }
     }
 
     internal static Result DecodeResult(ReadOnlySpan<byte> message)
@@ -27,7 +28,7 @@ internal static partial class UiWire
         if (ReadU64(result, UiAbi.UiCommandResult.command) != 1) throw Malformed("result names another command");
         var error = result.Slice(UiAbi.UiCommandResult.error, UiAbi.UiOptionCommandError.Size);
         var value = result.Slice(UiAbi.UiCommandResult.value, UiAbi.UiCommandResultValue.Size);
-        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.Elements, "result kind");
+        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.Listener, "result kind");
         RequireZero(value[4..UiAbi.UiCommandResultValue.Payload], "result reserved bytes");
         var data = value[UiAbi.UiCommandResultValue.Payload..];
         int activeBytes = kind switch
@@ -42,6 +43,7 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.DocumentInstance => 8,
             UiAbi.UiCommandResultValue.Property => UiAbi.UiPropertyValue.Size,
             UiAbi.UiCommandResultValue.Elements => UiAbi.UiSliceRef.Size,
+            UiAbi.UiCommandResultValue.Listener => 8,
             _ => throw Malformed("unknown result kind"),
         };
         RequireZero(data[activeBytes..], "result payload");
@@ -64,6 +66,7 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.DocumentInstance => new() { Document = ReadU64(data, 0) },
             UiAbi.UiCommandResultValue.Property => new() { Property = ReadPropertyValue(message, envelope, data[..UiAbi.UiPropertyValue.Size]) },
             UiAbi.UiCommandResultValue.Elements => new() { Elements = ReadElementIds(message, envelope, data[..UiAbi.UiSliceRef.Size]) },
+            UiAbi.UiCommandResultValue.Listener => new() { Listener = new UiListenerId(ReadU64(data, 0)) },
             _ => throw Malformed("unknown result kind"),
         };
     }
