@@ -153,7 +153,7 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    public void SetImpulseResponse(AudioAsset clip)
+    public void SetImpulseResponse(AudioClipAsset clip)
     {
         ArgumentNullException.ThrowIfNull(clip);
         AudioInterop.Check(NativeMethods.acacia_audio_effect_set_impulse_response(RequireHandle(), clip.Handle), "Audio impulse response change failed");

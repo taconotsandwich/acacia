@@ -20,7 +20,7 @@ public static partial class Audio
     }
 
     /// <summary>Play a loaded sound and return a lightweight voice handle.</summary>
-    public static AudioVoice Play(AudioAsset sound, in AudioPlayOptions options = default)
+    public static AudioVoice Play(AudioClipAsset sound, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -116,7 +116,7 @@ public static partial class Audio
     }
 
     /// <summary>Create or attach a 3D audio source.</summary>
-    public static AudioSource3D Spawn3D(AudioAsset sound, in AudioSpawnOptions options = default)
+    public static AudioSource3D Spawn3D(AudioClipAsset sound, in AudioSpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -158,7 +158,7 @@ public static partial class Audio
     }
 
     /// <summary>Create or attach a 2D audio source.</summary>
-    public static AudioSource2D Spawn2D(AudioAsset sound, in AudioSpawnOptions options = default)
+    public static AudioSource2D Spawn2D(AudioClipAsset sound, in AudioSpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -269,7 +269,7 @@ public static partial class Audio
         }
     }
 
-    private static AudioSource3D CreateRuntimeSource3D(AudioAsset sound)
+    private static AudioSource3D CreateRuntimeSource3D(AudioClipAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -284,7 +284,7 @@ public static partial class Audio
         return source;
     }
 
-    private static AudioSource2D CreateRuntimeSource2D(AudioAsset sound)
+    private static AudioSource2D CreateRuntimeSource2D(AudioClipAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -301,7 +301,7 @@ public static partial class Audio
 
     private static void PlaySpawned(
         AudioSource3D source,
-        AudioAsset sound,
+        AudioClipAsset sound,
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
@@ -316,7 +316,7 @@ public static partial class Audio
 
     private static void PlaySpawned(
         AudioSource2D source,
-        AudioAsset sound,
+        AudioClipAsset sound,
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
@@ -343,7 +343,7 @@ public static partial class Audio
             throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D add failed", status));
     }
 
-    private static void EnsureUsableAsset(AudioAsset sound)
+    private static void EnsureUsableAsset(AudioClipAsset sound)
     {
         if (sound.Id.IsEmpty)
             throw new InvalidOperationException("Audio asset has no stable ID.");

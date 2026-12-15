@@ -255,7 +255,7 @@ public class AudioApiTests
     [Fact]
     public void AudioStaticPlayback_RejectsInvalidPositionsAndOptionsBeforeNativeCall()
     {
-        var sound = new TestAudioAsset();
+        var sound = new AudioClipAsset(AssetId.FromStableName("audio:test"), 1);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN }));
@@ -404,7 +404,8 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.MoveTo(0));
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
-        Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
+        Assert.Throws<InvalidOperationException>(() =>
+            empty.SetImpulseResponse(new AudioClipAsset(AssetId.FromStableName("audio:test"), 1)));
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.MoveTo(-1));
         Assert.Throws<InvalidOperationException>(() => effect.MoveTo(0));
@@ -549,23 +550,5 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote);
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = 480);
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = ushort.MaxValue);
-    }
-
-    private sealed class TestAudioAsset : AudioAsset
-    {
-        internal TestAudioAsset()
-        {
-            Id = AssetId.FromStableName("audio:test");
-        }
-
-        public override ulong Handle => 1;
-
-        public override double Duration => 1.0;
-
-        public override int Channels => 2;
-
-        public override int SampleRate => 48000;
-
-        public override AudioClipLoadType LoadType => AudioClipLoadType.Buffer;
     }
 }

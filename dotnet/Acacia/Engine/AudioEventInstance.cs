@@ -437,7 +437,7 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioInterop.Check(NativeMethods.acacia_audio_event_set_placement(Id, (IntPtr)(&ffi)), "Audio event placement change failed");
     }
 
-    public void SetProgrammerClip(AudioAsset clip)
+    public void SetProgrammerClip(AudioClipAsset clip)
     {
         ArgumentNullException.ThrowIfNull(clip);
         RuntimeReferenceGuards.RequireAssetId(clip.Id, nameof(clip));
