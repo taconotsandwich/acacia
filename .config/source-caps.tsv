@@ -1758,10 +1758,10 @@ dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.FieldPlans.cs	-	2
 dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.FieldRewrite.cs	-	2
 dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.ListRewrite.cs	-	1
 dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.ManifestValidation.cs	-	1
+dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.PacketLayoutRegistration.cs	-	1
 dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.Properties.cs	-	5
+dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.ReferenceObjectWeave.cs	-	1
 dotnet/Acacia/Weaver/Passes/Tier1FieldWeavePass.cs	-	1
-dotnet/Acacia/Weaver/Passes/Tier1PacketMetadata.LayoutRegistration.cs	-	1
-dotnet/Acacia/Weaver/Passes/Tier1ReferenceObjectWeave.cs	-	1
 dotnet/Acacia/Weaver/ShippedMetadata/ShippedMetadataCanonicalizer.Network.cs	-	1
 dotnet/Acacia/Weaver/Tests/ImportSafetyTests.FacadesAndData.cs	-	1
 dotnet/Acacia/Weaver/Tests/ShippedMetadataTests.BehaviorTasks.cs	-	5

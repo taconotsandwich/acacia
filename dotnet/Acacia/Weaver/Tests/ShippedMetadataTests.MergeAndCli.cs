@@ -300,7 +300,7 @@ public sealed partial class ShippedMetadataTests
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
-        int exitCode = global::WeaverCli.Run([
+        int exitCode = WeaverCli.Run([
             "--metadata",
             "--assembly", assembly,
             "--rust-output-dir", rust,
@@ -327,7 +327,7 @@ public sealed partial class ShippedMetadataTests
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
-        int exitCode = global::WeaverCli.Run([
+        int exitCode = WeaverCli.Run([
             "--metadata",
             "--assembly", assembly,
             "--rust-output-dir", rust,

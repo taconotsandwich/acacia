@@ -4016,10 +4016,11 @@ requirements = []
 files = [
   "ImportSafetyTests.FacadesAndData.cs",
   "ImportSafetyTests.cs",
+  "EmittedLifecycleDescriptor.cs",
   "LifecycleDescriptorFixtureBuilder.cs",
-  "LifecycleDescriptorFixtureScenarios.cs",
+  "LifecycleDescriptorFixtureBuilder.Scenarios.cs",
   "LifecycleDescriptorPassTests.cs",
-  "ManagedTypeResolutionTests.cs",
+  "WeaverTests.ManagedTypeResolution.cs",
   "ScratchDirectory.cs",
   "ShippedMetadataTests.BehaviorTasks.cs",
   "ShippedMetadataTests.ContractsAndIdentity.cs",
