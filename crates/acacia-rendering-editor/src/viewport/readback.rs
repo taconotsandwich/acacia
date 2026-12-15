@@ -254,7 +254,7 @@ world_view_visibility!(pub);
 #[cfg(not(feature = "test-support"))]
 world_view_visibility!(pub(crate));
 
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 pub(super) fn is_debug_magenta_frame(bytes: &[u8]) -> bool {
     let mut total = 0usize;
     let mut magenta = 0usize;

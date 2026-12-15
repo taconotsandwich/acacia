@@ -36,10 +36,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
-        "session::tests::architecture::ffi_handle_owns_the_explicit_host_session_pair",
-    ),
-    (
-        "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
@@ -49,10 +45,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_import_features_are_declared_and_editor_app_forwarded",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_runtime_features_are_declared_and_forwarded_to_scripting",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",

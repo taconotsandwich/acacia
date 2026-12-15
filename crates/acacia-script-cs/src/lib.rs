@@ -12,7 +12,7 @@ pub use acacia_scripting_core::script_commands;
 pub use acacia_scripting_core::status;
 pub use acacia_scripting_core::types;
 
-// Key type re-exports (these were in the old lib.rs)
+// --- Core type and error FFI re-exports ---
 pub use acacia_scripting_core::ScriptDispatcher;
 pub use acacia_scripting_core::StatusCode;
 pub use acacia_scripting_core::acacia_ffi_main_program_marker;

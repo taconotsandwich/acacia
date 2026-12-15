@@ -26,17 +26,19 @@ fn read_and_free_response(buffer: AcaciaEditorHostBuffer) -> EditorHostResponse 
 
 #[test]
 fn ffi_handle_owns_the_explicit_host_session_pair() {
-    let source = include_str!("../lib.rs");
-    let body = source
-        .split_once("pub struct AcaciaEditorHostHandle {")
-        .unwrap()
-        .1
-        .split_once("\n}\n")
-        .unwrap()
-        .0;
-    let fields: Vec<_> = body.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-    assert_eq!(fields, ["host: EditorHost,", "session: EditorSession,"]);
-    assert!(source.contains("handle.host.dispatch_json(&mut handle.session, request_json)"));
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
+    let mut handle = crate::AcaciaEditorHostHandle {
+        host: acacia_editor::host::EditorHost::new(),
+        session: acacia_editor::session::EditorSession::new(),
+    };
+    let crate::AcaciaEditorHostHandle { host, session } = &mut handle;
+    let host: &acacia_editor::host::EditorHost = host;
+    let session: &mut acacia_editor::session::EditorSession = session;
+    let request =
+        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
+    let response_json = host.dispatch_json(session, &request);
+    let response = acacia_editor_protocol::decode_response(&response_json).unwrap();
+    assert_eq!(response.value, Some("Edit".into()));
 }
 
 #[test]

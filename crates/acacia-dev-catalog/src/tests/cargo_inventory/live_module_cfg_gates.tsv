@@ -125,7 +125,8 @@ acacia-post	integration	ssr_temporal_reproject	+post3d
 acacia-process-supervisor	integration	trace	+trace
 acacia-render	integration	shader_registry	+shader-authoring
 acacia-render-integration	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
-acacia-render-integration	integration	capture_outputs	+acacia-environment3d
+acacia-render-integration	integration	capture_outputs	all(+acacia-environment3d,+acacia-tilemap)
+acacia-render-integration	integration	hdr_readback	+acacia-environment3d
 acacia-render-integration	integration	lighting	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	package_shaders	+acacia-rendering
 acacia-render-integration	integration	particle_dimensions	all(+acacia-particles2d,+acacia-particles3d)

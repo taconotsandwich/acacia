@@ -51,6 +51,63 @@ pub(super) fn macho(filetype: u32, id: Option<&str>, deps: &[&str], rpaths: &[&s
     out
 }
 
+/// A minimal 64-bit little-endian ELF image holding only the `DT_NEEDED`
+/// entries `needed_libraries` and `check` read.
+pub(super) fn elf64_with_needed(needed: &[&str]) -> Vec<u8> {
+    let mut strtab = vec![0_u8];
+    let mut offsets = Vec::with_capacity(needed.len());
+    for name in needed {
+        offsets.push(strtab.len() as u64);
+        strtab.extend_from_slice(name.as_bytes());
+        strtab.push(0);
+    }
+    let dyn_off = 64_usize + 56 * 2;
+    let dyn_len = 16 * (3 + offsets.len());
+    let strtab_off = dyn_off + dyn_len;
+    let total_len = strtab_off + strtab.len();
+    let mut buf = vec![0_u8; total_len];
+
+    buf[0..4].copy_from_slice(b"\x7fELF");
+    buf[4] = 2;
+    buf[5] = 1;
+    buf[6] = 1;
+    buf[16..18].copy_from_slice(&3_u16.to_le_bytes());
+    buf[18..20].copy_from_slice(&62_u16.to_le_bytes());
+    buf[20..24].copy_from_slice(&1_u32.to_le_bytes());
+    buf[32..40].copy_from_slice(&(64_u64).to_le_bytes());
+    buf[52..54].copy_from_slice(&64_u16.to_le_bytes());
+    buf[54..56].copy_from_slice(&56_u16.to_le_bytes());
+    buf[56..58].copy_from_slice(&2_u16.to_le_bytes());
+
+    let mut write_phdr = |off: usize, p_type: u32, p_flags: u32, offset: usize, size: usize, align: u64| {
+        buf[off..off + 4].copy_from_slice(&p_type.to_le_bytes());
+        buf[off + 4..off + 8].copy_from_slice(&p_flags.to_le_bytes());
+        buf[off + 8..off + 16].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 16..off + 24].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 24..off + 32].copy_from_slice(&(offset as u64).to_le_bytes());
+        buf[off + 32..off + 40].copy_from_slice(&(size as u64).to_le_bytes());
+        buf[off + 40..off + 48].copy_from_slice(&(size as u64).to_le_bytes());
+        buf[off + 48..off + 56].copy_from_slice(&align.to_le_bytes());
+    };
+    write_phdr(64, 1, 5, 0, total_len, 0x1000);
+    write_phdr(64 + 56, 2, 6, dyn_off, dyn_len, 8);
+
+    let mut entries = Vec::with_capacity(3 + offsets.len());
+    entries.push((5_i64, strtab_off as u64));
+    entries.push((10_i64, strtab.len() as u64));
+    for offset in offsets {
+        entries.push((1_i64, offset));
+    }
+    entries.push((0_i64, 0_u64));
+    for (idx, (tag, val)) in entries.into_iter().enumerate() {
+        let off = dyn_off + idx * 16;
+        buf[off..off + 8].copy_from_slice(&tag.to_le_bytes());
+        buf[off + 8..off + 16].copy_from_slice(&val.to_le_bytes());
+    }
+    buf[strtab_off..].copy_from_slice(&strtab);
+    buf
+}
+
 pub(super) fn write(path: &Path, bytes: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
@@ -332,15 +389,19 @@ fn a_linked_tool_is_never_edited_in_place() {
 fn a_linux_copy_takes_the_shared_objects_the_prefix_holds_and_leaves_the_rest() {
     let temp = tempfile::tempdir().unwrap();
     let native = prefix(temp.path(), "native");
-    let exe = env::current_exe().unwrap();
-    let bytes = fs::read(&exe).unwrap();
-    let elf = goblin::elf::Elf::parse(&bytes).unwrap();
-    let needed: Vec<String> = elf.libraries.into_iter().map(str::to_owned).collect();
-    let (held, system) = needed.split_first().unwrap();
-    fs::copy(&exe, native.join("lib").join(held)).unwrap();
+    let held = "libacacia_fixture.so.1";
+    let transitive = "libacacia_fixture_dep.so.1";
+    let system = ["libc.so.6", "libm.so.6"];
+    write(
+        &native.join("lib").join(held),
+        &elf64_with_needed(&[transitive, "libc.so.6"]),
+    );
+    write(&native.join("lib").join(transitive), &elf64_with_needed(&["libc.so.6"]));
     let bundle = Bundle::prefix(temp.path().join("copy/tree"));
-    fs::create_dir_all(bundle.tool(Tool::Cli).parent().unwrap()).unwrap();
-    fs::copy(&exe, bundle.tool(Tool::Cli)).unwrap();
+    write(
+        &bundle.tool(Tool::Cli),
+        &elf64_with_needed(&[held, system[0], system[1]]),
+    );
 
     finish_native_libs_with(&bundle, &[native.join("lib")], |_| {
         panic!("an ELF tool is never edited")
@@ -348,6 +409,7 @@ fn a_linux_copy_takes_the_shared_objects_the_prefix_holds_and_leaves_the_rest() 
     .unwrap();
 
     assert!(bundle.native_libs_dir().join(held).is_file());
+    assert!(bundle.native_libs_dir().join(transitive).is_file());
     for name in system {
         assert!(!bundle.native_libs_dir().join(name).exists(), "{name}");
     }

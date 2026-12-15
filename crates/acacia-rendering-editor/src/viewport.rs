@@ -124,7 +124,7 @@ pub(crate) mod startup;
 #[path = "viewport/surfaces.rs"]
 #[doc(hidden)]
 pub(crate) mod surfaces;
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
 #[path = "tests/viewport/mod.rs"]
 #[doc(hidden)]
 pub mod test_support;
@@ -147,15 +147,15 @@ pub(crate) mod world_loading;
 #[doc(hidden)]
 pub(crate) mod world_view;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 use acacia_ecs::Transform2D;
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 use drawing::OverlayMarks;
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 use drawing::restore_rgba_rect;
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 use readback::contain_rgba_nearest;
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
 
 macro_rules! world_view_visibility {
@@ -167,7 +167,7 @@ use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 use acacia_editor_host::world_view::view2d::WorldView2d;
 use acacia_editor_host::world_view::view3d::WorldView3d;
 use acacia_core::{Entity, GizmoPivotMode, GizmoTool, TransformSpace};
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
 use acacia_core::NodePose3D;
 use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
 #[cfg(any(test, feature = "test-support"))]

@@ -117,7 +117,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 let frame = Frame::new(capture.read(&scene.app, gpu), 24);
                 let pixels = {
                     let textures = scene.app.world.resource::<TextureStore>();
-                    crate::capture_outputs::read_hdr(gpu, textures.texture(texture).unwrap(), 32, 24)
+                    crate::hdr_readback::read_hdr(gpu, textures.texture(texture).unwrap(), 32, 24)
                 };
                 assert_eq!(pixels.len(), 32 * 24);
                 if let Some(previous) = &previous {

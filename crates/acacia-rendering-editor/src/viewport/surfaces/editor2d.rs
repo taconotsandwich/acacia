@@ -15,14 +15,14 @@ impl ViewportRenderer {
     }
 
     /// The entity of the editor's 2D camera, when a linked package draws 2D.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(feature = "test-support")]
     #[doc(hidden)]
     $test_visibility fn editor_camera_2d(&self) -> Option<acacia_core::Entity> {
         self.view_2d.as_ref().map(|view| view.camera())
     }
 
     /// Where the editor's 2D camera looks on the z = 0 plane.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(feature = "test-support")]
     #[doc(hidden)]
     $test_visibility fn editor_camera_2d_position(&self) -> Vec2 {
         self.view_2d
@@ -31,7 +31,7 @@ impl ViewportRenderer {
     }
 
     /// The world height the editor's 2D camera shows, once it moved.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(feature = "test-support")]
     #[doc(hidden)]
     $test_visibility fn editor_camera_2d_world_height(&self) -> Option<f32> {
         self.view_2d.as_ref().and_then(|view| view.world_height())

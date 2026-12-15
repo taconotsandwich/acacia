@@ -150,6 +150,6 @@ fn finish_import_reads(error: RefCell<Option<acacia_asset::AssetRegistryError>>)
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 #[path = "../tests/viewport/world_hydration.rs"]
 mod tests;

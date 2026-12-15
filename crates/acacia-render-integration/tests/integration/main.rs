@@ -1,9 +1,12 @@
 //! Cross-package rendering, post-processing, UI overlay, particle dimension,
 //! and shader scene integration suites.
 
-#[cfg(feature = "acacia-environment3d")]
+#[cfg(all(feature = "acacia-environment3d", feature = "acacia-tilemap"))]
 #[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
 mod capture_outputs;
+#[cfg(feature = "acacia-environment3d")]
+#[path = "../../../acacia-shader-test-support/src/fixtures/hdr_readback.rs"]
+mod hdr_readback;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-rendering3d"))]
 #[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
 mod lighting;

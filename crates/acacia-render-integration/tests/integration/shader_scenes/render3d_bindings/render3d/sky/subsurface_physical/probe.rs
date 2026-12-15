@@ -429,5 +429,5 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
         pass.draw(0..3, 0..1);
     }
     gpu.submit(encoder.finish()).unwrap();
-    crate::capture_outputs::read_hdr(gpu, &target, width, height)
+    crate::hdr_readback::read_hdr(gpu, &target, width, height)
 }

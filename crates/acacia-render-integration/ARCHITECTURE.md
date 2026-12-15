@@ -22,7 +22,7 @@ and shader scene integration suites.
   (`authored_merge`, `package_shaders`, `particle_dimensions`, `post2d_chain`,
   `post3d_chain`, `shader_library`, `shader_scenes`, `shader_selection`) and
   referencing external fixture modules from `acacia-shader-test-support`
-  (`capture_outputs`, `lighting`, `uniform_sky`).
+  (`capture_outputs`, `hdr_readback`, `lighting`, `uniform_sky`).
 - `tests/integration/authored_merge/`: authored feature merge ordering tests.
 - `tests/integration/package_shaders.rs`: generated `ShaderRegistry` builder
   registering each enabled engine package's `*-shader-aot` crate
@@ -50,9 +50,9 @@ and shader scene integration suites.
 ## Invariants and decisions
 
 - `default = []`: no optional package features activate by default.
-- External shader test fixture modules (`capture_outputs`, `lighting`,
-  `uniform_sky`) remain owned by `acacia-shader-test-support` and are included
-  via `#[path]` in `tests/integration/main.rs`.
+- External shader test fixture modules (`capture_outputs`, `hdr_readback`,
+  `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
+  are included via `#[path]` in `tests/integration/main.rs`.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
 - `tests/integration/shader_scenes/render_pass_scenes.rs` and
   `benches/render_pass_costs.rs` share the single scene harness at

@@ -99,6 +99,7 @@ mod ui {
 
     #[test]
     fn css_source_preview_returns_none_for_non_stylesheet_asset() {
+        crate::initialize_editor_registry();
         let mut snapshot = acacia_editor::session::EditorSession::default().snapshot();
         let temp = tempfile::tempdir().unwrap();
         snapshot.project_path = temp.path().to_string_lossy().into_owned();
