@@ -17,7 +17,8 @@ use acacia_physics2d_ffi::ffi_types::{
 };
 use acacia_physics2d_ffi::gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
 use acacia_physics2d_ffi::queries::{
-    acacia_physics2d_depenetration, acacia_physics2d_point_inside, acacia_physics2d_raycast, acacia_physics2d_shapecast,
+    acacia_physics2d_boxcast, acacia_physics2d_depenetration, acacia_physics2d_point_inside, acacia_physics2d_raycast,
+    acacia_physics2d_shapecast,
 };
 use acacia_physics2d_rapier::RapierBackend2D;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -231,6 +232,85 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
                 Out::from(&mut push),
             ),
             StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn query_2d_boxcast_orders_half_extents_before_angle() {
+    let mut world = setup_world();
+    let wall = Entity::new(30, 1);
+    {
+        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        let pw = worlds.get_or_default(WorldId2D(0));
+        let static_rb = Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        };
+        pw.sync_entity(
+            wall,
+            &static_rb,
+            Vec2::new(5.0, 0.0),
+            0.0,
+            Some(&Collider2D::rect(Vec2::new(1.0, 2.0))),
+            None,
+        );
+        pw.step(1.0 / 60.0);
+    }
+
+    enter_world(&mut world, |_| {
+        let query = FfiPhysicsQuery2D {
+            layer_mask: u32::MAX,
+            trigger_mode: 1,
+            has_ignore: 0,
+            reserved0: 0,
+            reserved1: 0,
+            ignore_entity: 0,
+        };
+        let mut unrotated_hit = FfiRaycastHit2D {
+            point: Vec2::ZERO,
+            normal: Vec2::ZERO,
+            distance: 0.0,
+            _padding: 0,
+            entity: 0,
+        };
+        let did_hit_unrotated = acacia_physics2d_boxcast(
+            0,
+            FfiVec2 { x: 0.0, y: 0.0 },
+            FfiVec2 { x: 1.0, y: 0.25 },
+            0.0,
+            FfiVec2 { x: 1.0, y: 0.0 },
+            10.0,
+            query,
+            Out::from(&mut unrotated_hit),
+        );
+        assert_eq!(did_hit_unrotated, FfiBool::TRUE);
+        assert_eq!(Entity::from(FfiEntity(unrotated_hit.entity)), wall);
+
+        let mut rotated_hit = FfiRaycastHit2D {
+            point: Vec2::ZERO,
+            normal: Vec2::ZERO,
+            distance: 0.0,
+            _padding: 0,
+            entity: 0,
+        };
+        let did_hit_rotated = acacia_physics2d_boxcast(
+            0,
+            FfiVec2 { x: 0.0, y: 0.0 },
+            FfiVec2 { x: 1.0, y: 0.25 },
+            std::f32::consts::FRAC_PI_2,
+            FfiVec2 { x: 1.0, y: 0.0 },
+            10.0,
+            query,
+            Out::from(&mut rotated_hit),
+        );
+        assert_eq!(did_hit_rotated, FfiBool::TRUE);
+        assert_eq!(Entity::from(FfiEntity(rotated_hit.entity)), wall);
+        let delta = rotated_hit.distance - unrotated_hit.distance;
+        assert!(
+            (delta - 0.75).abs() < 1e-3,
+            "rotating (1.0, 0.25) half-extents by pi/2 should lengthen hit distance by 0.75, got {delta}"
         );
     })
     .expect("no world is bound");

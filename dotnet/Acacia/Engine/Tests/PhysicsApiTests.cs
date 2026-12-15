@@ -590,6 +590,10 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
         Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.BoxCast(Vector2.Zero, new Vector2(-1f, 1f), 0f, Vector2.UnitX, out PhysicsHit2D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.BoxCast(1u, Vector2.Zero, Vector2.One, float.NaN, Vector2.UnitX, out PhysicsHit2D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.OverlapBox(Vector2.Zero, new Vector2(1f, float.PositiveInfinity), Span<PhysicsOverlap2D>.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CheckPoint(new Vector2(float.NaN, 0f)));

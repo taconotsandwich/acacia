@@ -4532,7 +4532,7 @@ acacia_status_code acacia_physics2d_set_gravity(uint32_t world_id, const acacia_
 uint8_t acacia_physics2d_raycast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
 int32_t acacia_physics2d_raycast_all(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_buf, int32_t buf_len);
 uint8_t acacia_physics2d_circlecast(uint32_t world_id, acacia_vec2 origin, float radius, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
-uint8_t acacia_physics2d_boxcast(uint32_t world_id, acacia_vec2 origin, float angle, acacia_vec2 half_extents, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
+uint8_t acacia_physics2d_boxcast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 half_extents, float angle, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);
 int32_t acacia_physics2d_overlap_circle(uint32_t world_id, acacia_vec2 center, float radius, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_overlap_box(uint32_t world_id, acacia_vec2 center, float angle, acacia_vec2 half_extents, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics2d_point_inside(uint32_t world_id, acacia_vec2 point, acacia_physics_query2_d_ffi query, acacia_entity* out_buf, int32_t buf_len);

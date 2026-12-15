@@ -37,7 +37,7 @@ Package: `acacia-physics`. Zone: runtime.
 - `PhysicsVector`: the vector operations the shared code needs. Sealed,
   so the generic components exist only as their 2D and 3D instances.
 - `CharacterWorldQuery<V>`: the two queries the character solver asks of
-  a physics world, depenetration and shapecast. Each dimension crate
+  a physics world, `depenetration` and `shape_cast`. Each dimension crate
   implements it over its world; `resolve_character_motion` holds the
   solver once.
 - `PhysicsInspectionState`: the world resource holding per-dimension

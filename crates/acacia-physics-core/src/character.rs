@@ -164,7 +164,7 @@ pub trait CharacterWorldQuery<V: PhysicsVector> {
         ignore: Option<Entity>,
     ) -> V;
 
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: &CharacterShape<V>,
         origin: V,
@@ -211,7 +211,7 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
         let dir = remaining.normalize_or_zero();
         let dist = remaining.length();
 
-        if let Some(hit) = world.shapecast(
+        if let Some(hit) = world.shape_cast(
             &controller.shape,
             position,
             dir,
@@ -244,7 +244,7 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
 
             if flags.contains(CollisionFlags::SIDES) && controller.step_height > 0.0 {
                 let step_up = V::UP * controller.step_height;
-                let step_hit = world.shapecast(
+                let step_hit = world.shape_cast(
                     &controller.shape,
                     position + step_up,
                     dir,
@@ -254,7 +254,7 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
                 );
                 if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
                     let step_forward = position + step_up + dir * dist.min(0.5);
-                    let ground_check = world.shapecast(
+                    let ground_check = world.shape_cast(
                         &controller.shape,
                         step_forward,
                         -V::UP,
@@ -285,7 +285,7 @@ pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?S
     if controller.snap_to_ground > 0.0
         && motion.y() <= 0.0
         && !flags.contains(CollisionFlags::BELOW)
-        && let Some(ground_hit) = world.shapecast(
+        && let Some(ground_hit) = world.shape_cast(
             &controller.shape,
             position,
             -V::UP,

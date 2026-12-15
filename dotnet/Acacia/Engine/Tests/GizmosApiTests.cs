@@ -249,6 +249,34 @@ public class GizmosApiTests
     }
 
     [Fact]
+    public void GizmoAsset3D_BoxFilledCenterOverload_MatchesIdentityPoseOverload()
+    {
+        var center = new Vector3(1f, 2f, 3f);
+        var size = new Vector3(4f, 5f, 6f);
+        Color color = Color.Green;
+
+        var byCenter = new GizmoAsset3D();
+        byCenter.BoxFilled(center, size, color);
+        Assert.False(byCenter.IsEmpty);
+
+        var byPose = new GizmoAsset3D();
+        byPose.BoxFilled(new NodePose3D(center, Quaternion.Identity, Vector3.One), size, color);
+
+        ReadOnlySpan<byte> body = byCenter.GetBodySpan();
+        Assert.True(body.SequenceEqual(byPose.GetBodySpan()));
+        // 0x38 Box3D: pos(12) + rot(16) + size(12) + color(16)
+        Assert.Equal(1 + 12 + 16 + 12 + 16, body.Length);
+        Assert.Equal(0x38, body[0]);
+        Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(1, 4)));
+        Assert.Equal(2f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(5, 4)));
+        Assert.Equal(3f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(9, 4)));
+        Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(25, 4)));
+        Assert.Equal(4f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(29, 4)));
+        Assert.Equal(5f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(33, 4)));
+        Assert.Equal(6f, BinaryPrimitives.ReadSingleLittleEndian(body.Slice(37, 4)));
+    }
+
+    [Fact]
     public void ValidationGuards_RejectInvalidInputsBeforeBufferMutation()
     {
         Gizmos2D.ResetForTests();

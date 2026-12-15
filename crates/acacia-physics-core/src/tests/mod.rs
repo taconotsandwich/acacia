@@ -165,7 +165,7 @@ impl CharacterWorldQuery<Vec2> for MockFloorWorld {
         Vec2::ZERO
     }
 
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: &CharacterShape<Vec2>,
         origin: Vec2,

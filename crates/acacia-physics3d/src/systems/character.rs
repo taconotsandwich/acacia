@@ -58,7 +58,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         )
     }
 
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: &CharacterShape3D,
         origin: Vec3,
