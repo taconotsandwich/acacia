@@ -9,26 +9,26 @@ namespace Acacia.Engine.Tests;
 public partial class ProjectSettingsTests
 {
     [Theory]
-    [InlineData("AcaciaUiWorldSpaceFeature", false)]
-    [InlineData("AcaciaUiScreenCameraFeature", true)]
-    public void AcaciaRendererAsset2D_ValidateUiDepthRequirements(string featureType, bool requiresDepth)
+    [InlineData("AcaciaUIWorldSpaceFeature", false)]
+    [InlineData("AcaciaUIScreenCameraFeature", true)]
+    public void AcaciaRendererAsset2D_ValidateUIDepthRequirements(string featureType, bool requiresDepth)
     {
         DataBridge.ClearCache();
         var spritesId = AssetId.New();
-        var worldUiId = AssetId.New();
+        var worldUIId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(
             spritesId.ToString(),
             "type = \"AcaciaSpritesFeature\"");
         LoadDataAsset(
-            worldUiId.ToString(),
+            worldUIId.ToString(),
             $"type = \"{featureType}\"\norder = 1");
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
         var s = new AcaciaRendererAsset2D
         {
-            feature_assets = new[] { spritesId.ToString(), worldUiId.ToString(), compositeId.ToString() },
+            feature_assets = new[] { spritesId.ToString(), worldUIId.ToString(), compositeId.ToString() },
         };
 
         var diagnostics = s.Validate();

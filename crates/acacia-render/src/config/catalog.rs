@@ -186,20 +186,20 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
-        "AcaciaUiWorldSpaceFeature",
+        "AcaciaUIWorldSpaceFeature",
         "acacia::ui_world_space",
         SHARED,
         PKG_UI,
         true,
     ),
     descriptor(
-        "AcaciaUiScreenCameraFeature",
+        "AcaciaUIScreenCameraFeature",
         "acacia::ui_screen_camera",
         SHARED,
         PKG_UI,
         true,
     ),
-    descriptor("AcaciaUiOverlayFeature", "acacia::ui_overlay", SHARED, PKG_UI, true),
+    descriptor("AcaciaUIOverlayFeature", "acacia::ui_overlay", SHARED, PKG_UI, true),
     descriptor("AcaciaCompositeFeature", "acacia::composite", SHARED, PKG_POST, true),
     descriptor(
         "AcaciaIndirectDrawFeature",

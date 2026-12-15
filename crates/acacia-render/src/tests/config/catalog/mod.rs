@@ -30,9 +30,9 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
     ("AcaciaSpritesFeature", "acacia::sprites"),
     ("AcaciaWorldSpritesFeature", "acacia::world_sprites"),
-    ("AcaciaUiWorldSpaceFeature", "acacia::ui_world_space"),
-    ("AcaciaUiScreenCameraFeature", "acacia::ui_screen_camera"),
-    ("AcaciaUiOverlayFeature", "acacia::ui_overlay"),
+    ("AcaciaUIWorldSpaceFeature", "acacia::ui_world_space"),
+    ("AcaciaUIScreenCameraFeature", "acacia::ui_screen_camera"),
+    ("AcaciaUIOverlayFeature", "acacia::ui_overlay"),
     ("AcaciaCompositeFeature", "acacia::composite"),
     ("AcaciaIndirectDrawFeature", "acacia::indirect_draw"),
 ];

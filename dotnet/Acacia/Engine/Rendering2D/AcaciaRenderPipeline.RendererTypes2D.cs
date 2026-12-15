@@ -43,7 +43,7 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
         config["isometric_angle"] = isometric_angle;
     }
 
-    internal static byte[] CreateDefaultConfigPayload(bool includeUi = true)
+    internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
     {
         var renderer = new AcaciaRendererAsset2D();
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -53,11 +53,11 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);
-        if (includeUi)
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);
+        if (includeUI)
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIWorldSpace);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
-        if (includeUi)
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiOverlay);
+        if (includeUI)
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIOverlay);
         config["features"] = features;
         return BinaryValueWriter.EncodeTable(config);
     }

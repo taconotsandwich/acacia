@@ -233,9 +233,9 @@ public partial class ProjectSettingsTests
             new AcaciaTonemapFeature(),
             new AcaciaSpritesFeature(),
             new AcaciaWorldSpritesFeature(),
-            new AcaciaUiOverlayFeature(),
-            new AcaciaUiScreenCameraFeature(),
-            new AcaciaUiWorldSpaceFeature(),
+            new AcaciaUIOverlayFeature(),
+            new AcaciaUIScreenCameraFeature(),
+            new AcaciaUIWorldSpaceFeature(),
             new AcaciaCompositeFeature(),
             new AcaciaGpuCullFeature(),
             new AcaciaIndirectDrawFeature(),
@@ -271,9 +271,9 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Sprites,
                 AcaciaRenderFeatureIds.WorldSprites,
-                AcaciaRenderFeatureIds.UiOverlay,
-                AcaciaRenderFeatureIds.UiScreenCamera,
-                AcaciaRenderFeatureIds.UiWorldSpace,
+                AcaciaRenderFeatureIds.UIOverlay,
+                AcaciaRenderFeatureIds.UIScreenCamera,
+                AcaciaRenderFeatureIds.UIWorldSpace,
                 AcaciaRenderFeatureIds.Composite,
                 AcaciaRenderFeatureIds.GpuCull,
                 AcaciaRenderFeatureIds.IndirectDraw,
@@ -303,9 +303,9 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
         Assert.True(new AcaciaSpritesFeature().IsNativeBacked);
         Assert.True(new AcaciaWorldSpritesFeature().IsNativeBacked);
-        Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
-        Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
-        Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);
+        Assert.True(new AcaciaUIOverlayFeature().IsNativeBacked);
+        Assert.True(new AcaciaUIScreenCameraFeature().IsNativeBacked);
+        Assert.True(new AcaciaUIWorldSpaceFeature().IsNativeBacked);
         Assert.True(new AcaciaCompositeFeature().IsNativeBacked);
         Assert.False(new AcaciaGpuCullFeature().IsNativeBacked);
         Assert.True(new AcaciaIndirectDrawFeature().IsNativeBacked);
@@ -357,9 +357,9 @@ public partial class ProjectSettingsTests
             AcaciaRenderFeatureIdValues.Tonemap,
             AcaciaRenderFeatureIdValues.Sprites,
             AcaciaRenderFeatureIdValues.WorldSprites,
-            AcaciaRenderFeatureIdValues.UiOverlay,
-            AcaciaRenderFeatureIdValues.UiScreenCamera,
-            AcaciaRenderFeatureIdValues.UiWorldSpace,
+            AcaciaRenderFeatureIdValues.UIOverlay,
+            AcaciaRenderFeatureIdValues.UIScreenCamera,
+            AcaciaRenderFeatureIdValues.UIWorldSpace,
             AcaciaRenderFeatureIdValues.Composite,
             AcaciaRenderFeatureIdValues.IndirectDraw,
         }.OrderBy(value => value, StringComparer.Ordinal).ToArray();
