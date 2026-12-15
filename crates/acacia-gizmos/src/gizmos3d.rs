@@ -40,17 +40,6 @@ impl Gizmos3D {
         }
     }
 
-    /// Enable or disable recording into `Gizmos3D`.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.recorder.enabled = enabled;
-    }
-
-    /// Returns `true` when `Gizmos3D` is recording draws.
-    #[must_use]
-    pub fn is_enabled(&self) -> bool {
-        self.recorder.enabled
-    }
-
     /// Push `style` onto the stack and restore the previous style when the guard drops.
     pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope3D<'_, Self> {
         GizmoScope3D::style(self, style)
@@ -356,41 +345,8 @@ impl Gizmos3D {
     }
 
     /// Remove all immediate and timed primitives.
-    pub fn clear_all(&mut self) {
+    pub fn clear(&mut self) {
         self.recorder.clear_all();
-    }
-
-    /// Number of active timed primitive buckets.
-    #[must_use]
-    pub fn timed_bucket_count(&self) -> usize {
-        self.recorder.timed_count()
-    }
-
-    /// Number of queued segments (immediate + active timed).
-    #[must_use]
-    pub fn segment_count(&self) -> usize {
-        self.recorder.total_segments()
-    }
-
-    /// Number of queued triangles (immediate + active timed).
-    #[must_use]
-    pub fn triangle_count(&self) -> usize {
-        self.recorder.total_triangles()
-    }
-
-    /// Number of queued markers (immediate + active timed).
-    #[must_use]
-    pub fn marker_count(&self) -> usize {
-        self.recorder.total_markers()
-    }
-
-    /// Returns `true` when no primitives (immediate or timed) are queued.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.recorder.total_segments() == 0
-            && self.recorder.total_triangles() == 0
-            && self.recorder.total_markers() == 0
-            && self.recorder.timed_count() == 0
     }
 }
 

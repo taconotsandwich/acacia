@@ -1,6 +1,8 @@
 use acacia_core::Color;
 use acacia_ecs::World;
-use acacia_gizmos::{GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_gizmos::{
+    GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoPrimitiveBatch, Gizmos2D, Gizmos3D,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -27,8 +29,32 @@ fn submit_batch_decodes_2d_and_3d_streams_into_world() {
         assert_eq!(s2, StatusCode::Ok);
 
         scope.with_mut(|world| {
-            assert_eq!(world.resource::<Gizmos3D>().segment_count(), 1);
-            assert!(world.resource::<Gizmos2D>().segment_count() >= 16);
+            let cfg = GizmoConfigStore::new();
+            let mut batch3 = GizmoPrimitiveBatch::default();
+            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            assert_eq!(batch3.segments.len(), 1);
+            let mut batch2 = GizmoPrimitiveBatch::default();
+            world.resource::<Gizmos2D>().collect_into(&cfg, &mut batch2);
+            assert!(batch2.segments.len() >= 16);
+        });
+
+        assert_eq!(acacia_gizmos2d_clear(), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let cfg = GizmoConfigStore::new();
+            let mut batch2 = GizmoPrimitiveBatch::default();
+            world.resource::<Gizmos2D>().collect_into(&cfg, &mut batch2);
+            assert!(batch2.is_empty());
+            let mut batch3 = GizmoPrimitiveBatch::default();
+            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            assert_eq!(batch3.segments.len(), 1);
+        });
+
+        assert_eq!(acacia_gizmos3d_clear(), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let cfg = GizmoConfigStore::new();
+            let mut batch3 = GizmoPrimitiveBatch::default();
+            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            assert!(batch3.is_empty());
         });
     })
     .expect("world scope");

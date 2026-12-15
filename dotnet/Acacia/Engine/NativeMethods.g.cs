@@ -23134,6 +23134,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Clear all immediate and timed gizmos in Gizmos2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos2d_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos2d_clear_native();
+
+    internal static StatusCode acacia_gizmos2d_clear()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos2d_clear_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos2d_clear_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos2d_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Clear all immediate and timed gizmos in Gizmos3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos3d_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_gizmos3d_clear_native();
+
+    internal static StatusCode acacia_gizmos3d_clear()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_gizmos3d_clear_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_gizmos3d_clear_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_gizmos3d_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Clear all immediate and timed gizmos in both Gizmos2D and Gizmos3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_gizmos_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

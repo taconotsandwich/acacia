@@ -204,6 +204,36 @@ pub extern "C" fn acacia_gizmos_set_group_style(
     })
 }
 
+/// Clear all immediate and timed gizmo batches in [`Gizmos2D`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_gizmos2d_clear() -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        write_world(|world| {
+            if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
+                g2.clear();
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(no_world)
+    })
+}
+
+/// Clear all immediate and timed gizmo batches in [`Gizmos3D`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_gizmos3d_clear() -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        write_world(|world| {
+            if let Some(g3) = world.get_resource_mut::<Gizmos3D>() {
+                g3.clear();
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(no_world)
+    })
+}
+
 /// Clear all immediate and timed gizmo batches in [`Gizmos2D`] and [`Gizmos3D`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -211,10 +241,10 @@ pub extern "C" fn acacia_gizmos_clear() -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         write_world(|world| {
             if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
-                g2.clear_all();
+                g2.clear();
             }
             if let Some(g3) = world.get_resource_mut::<Gizmos3D>() {
-                g3.clear_all();
+                g3.clear();
             }
             StatusCode::Ok
         })
@@ -232,6 +262,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_gizmos_set_group_enabled,
         acacia_gizmos_get_group_enabled,
         acacia_gizmos_set_group_style,
+        acacia_gizmos2d_clear,
+        acacia_gizmos3d_clear,
         acacia_gizmos_clear,
     ],
 }

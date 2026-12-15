@@ -214,13 +214,18 @@ public static class Gizmos3D
         Writer.AppendRawBody(body);
     }
 
-    /// <summary>Submit buffered 3D gizmos to the native runtime immediately.</summary>
-    public static void Flush() => t_writer?.FlushToNative();
+    /// <summary>Clear all buffered, immediate, and timed 3D gizmos.</summary>
+    public static void Clear()
+    {
+        t_writer?.Clear();
+        NativeErrors.ThrowIfFailed(NativeMethods.acacia_gizmos3d_clear(), "Gizmos3D.Clear failed");
+    }
 
-    /// <summary>Discard buffered 3D gizmos on the current thread without submitting to native.</summary>
-    public static void Clear() => t_writer?.Clear();
+    internal static void Flush() => t_writer?.FlushToNative();
 
     private static void Discard() => t_writer?.Clear();
+
+    internal static void ResetForTests() => t_writer?.Clear();
 
     internal static byte[] CaptureAndResetForTests() => Writer.CopyStreamAndReset();
 }

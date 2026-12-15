@@ -3995,6 +3995,8 @@ acacia_status_code acacia_gizmos_get_enabled(uint8_t* out_enabled);
 acacia_status_code acacia_gizmos_set_group_enabled(uint16_t group, uint8_t enabled);
 acacia_status_code acacia_gizmos_get_group_enabled(uint16_t group, uint8_t* out_enabled);
 acacia_status_code acacia_gizmos_set_group_style(uint16_t group, float line_width_scale, float opacity, int32_t depth_override, float occluded_alpha);
+acacia_status_code acacia_gizmos2d_clear(void);
+acacia_status_code acacia_gizmos3d_clear(void);
 acacia_status_code acacia_gizmos_clear(void);
 int32_t acacia_graphics_snapshot(uint8_t* out_buf, int32_t buf_len);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);

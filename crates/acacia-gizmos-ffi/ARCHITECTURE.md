@@ -10,7 +10,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Exports batch submission (`acacia_gizmos2d_submit_batch`,
   `acacia_gizmos3d_submit_batch`), global and per-group switches and
-  styles, and `acacia_gizmos_clear`. Holds no drawing or decoding of its
+  styles, and clearing (`acacia_gizmos2d_clear`, `acacia_gizmos3d_clear`,
+  `acacia_gizmos_clear`). Holds no drawing or decoding of its
   own: `GizmoCommandDecoder` in `acacia-gizmos` reads every stream.
 - Owns the descriptor `api/gizmos.toml`, from which `acacia-bindgen`
   writes the C header, the managed P/Invokes and the retention table.

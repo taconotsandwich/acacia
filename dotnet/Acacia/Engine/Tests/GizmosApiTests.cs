@@ -3,6 +3,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Reflection;
 using System.Text;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -16,7 +17,7 @@ public class GizmosApiTests
     [Fact]
     public void Gizmos2D_EncodesHeaderPolygonIconAndLabelWithExpectedWireLayout()
     {
-        Gizmos2D.Clear();
+        Gizmos2D.ResetForTests();
         try
         {
             var iconGuid = new Guid("12345678-9abc-def0-1234-56789abcdef0");
@@ -76,14 +77,14 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos2D.Clear();
+            Gizmos2D.ResetForTests();
         }
     }
 
     [Fact]
     public void Gizmos3D_EncodesWireBoxFrustumAndPlaneCorrectly()
     {
-        Gizmos3D.Clear();
+        Gizmos3D.ResetForTests();
         try
         {
             var pose = new NodePose3D(
@@ -146,15 +147,15 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos3D.Clear();
+            Gizmos3D.ResetForTests();
         }
     }
 
     [Fact]
     public void Scopes_AreBalancedAndDisposeIsIdempotent()
     {
-        Gizmos2D.Clear();
-        Gizmos3D.Clear();
+        Gizmos2D.ResetForTests();
+        Gizmos3D.ResetForTests();
         try
         {
             GizmoScope2D empty2 = default;
@@ -189,16 +190,16 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos2D.Clear();
-            Gizmos3D.Clear();
+            Gizmos2D.ResetForTests();
+            Gizmos3D.ResetForTests();
         }
     }
 
     [Fact]
     public void AssetsAndRenderers_StampCleanlyWithoutNestedHeaders()
     {
-        Gizmos2D.Clear();
-        Gizmos3D.Clear();
+        Gizmos2D.ResetForTests();
+        Gizmos3D.ResetForTests();
         try
         {
             var asset2 = new GizmoAsset2D();
@@ -242,16 +243,16 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos2D.Clear();
-            Gizmos3D.Clear();
+            Gizmos2D.ResetForTests();
+            Gizmos3D.ResetForTests();
         }
     }
 
     [Fact]
     public void ValidationGuards_RejectInvalidInputsBeforeBufferMutation()
     {
-        Gizmos2D.Clear();
-        Gizmos3D.Clear();
+        Gizmos2D.ResetForTests();
+        Gizmos3D.ResetForTests();
         try
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => Gizmos2D.Circle(Vector2.Zero, -1f, Color.White));
@@ -274,16 +275,16 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos2D.Clear();
-            Gizmos3D.Clear();
+            Gizmos2D.ResetForTests();
+            Gizmos3D.ResetForTests();
         }
     }
 
     [Fact]
     public void Triangles2DAnd3D_EncodeExpectedOpcodesAndVertices()
     {
-        Gizmos2D.Clear();
-        Gizmos3D.Clear();
+        Gizmos2D.ResetForTests();
+        Gizmos3D.ResetForTests();
         try
         {
             Gizmos2D.Triangle(new Vector2(1f, 2f), new Vector2(3f, 4f), new Vector2(5f, 6f), Color.Red);
@@ -308,9 +309,23 @@ public class GizmosApiTests
         }
         finally
         {
-            Gizmos2D.Clear();
-            Gizmos3D.Clear();
+            Gizmos2D.ResetForTests();
+            Gizmos3D.ResetForTests();
         }
+    }
+
+    [Fact]
+    public void LifecycleSurface_ExposesClearAndHidesInternalFlush()
+    {
+        var clear2 = typeof(Gizmos2D).GetMethod(nameof(Gizmos2D.Clear), BindingFlags.Public | BindingFlags.Static);
+        var clear3 = typeof(Gizmos3D).GetMethod(nameof(Gizmos3D.Clear), BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(clear2);
+        Assert.Empty(clear2!.GetParameters());
+        Assert.NotNull(clear3);
+        Assert.Empty(clear3!.GetParameters());
+
+        Assert.Null(typeof(Gizmos2D).GetMethod("Flush", BindingFlags.Public | BindingFlags.Static));
+        Assert.Null(typeof(Gizmos3D).GetMethod("Flush", BindingFlags.Public | BindingFlags.Static));
     }
 
     private static void AssertHeader(byte[] bytes, bool expectedIs2D)

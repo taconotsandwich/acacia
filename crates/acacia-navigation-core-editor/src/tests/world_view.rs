@@ -32,10 +32,10 @@ fn adapter_submits_every_navigation_primitive() {
     let mut gizmos = Gizmos3D::new();
     append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
-    assert_eq!(gizmos.triangle_count(), 1);
-    assert_eq!(gizmos.segment_count(), 24);
     let mut frame = GizmoRenderFrame::default();
     gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    assert_eq!(frame.batch_3d.triangles.len(), 1);
+    assert_eq!(frame.batch_3d.segments.len(), 24);
     assert_eq!(frame.batch_3d.triangles[0].p0[1], SURFACE_LIFT);
     assert_eq!(
         frame.batch_3d.triangles[0].color,
@@ -61,7 +61,9 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
     let mut gizmos = Gizmos3D::new();
     append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
-    assert!(gizmos.is_empty());
+    let mut frame = GizmoRenderFrame::default();
+    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    assert!(frame.batch_3d.is_empty());
 }
 
 #[test]

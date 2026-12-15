@@ -1,6 +1,6 @@
 use acacia_editor_test_support::world_view::node_3d;
 use acacia_editor_test_support::world_view::test_world;
-use acacia_gizmos::{GizmoRenderFrame, Gizmos3D};
+use acacia_gizmos::{GizmoConfigStore, GizmoPrimitiveBatch, GizmoRenderFrame, Gizmos3D};
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use uuid::Uuid;
 
@@ -21,10 +21,13 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
     renderer.set_world(&before).unwrap();
     renderer.set_selection(&[id.to_string()]);
     renderer.update_gizmo();
-    assert!(
-        !renderer.app.world.resource::<Gizmos3D>().is_empty(),
-        "gizmo should be visible for the initial selection"
-    );
+    let mut initial = GizmoPrimitiveBatch::default();
+    renderer
+        .app
+        .world
+        .resource::<Gizmos3D>()
+        .collect_into(&GizmoConfigStore::new(), &mut initial);
+    assert!(!initial.is_empty(), "gizmo should be visible for the initial selection");
 
     // Simulate the inspector committing a transform edit: clear previous frame's
     // immediate draw, reload the world, and draw again with no engine tick.

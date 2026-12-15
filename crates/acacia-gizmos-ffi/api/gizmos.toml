@@ -65,6 +65,18 @@ params = [
 doc = "Configure per-group line width scale, opacity, and depth override (-1 clears override, 0..=2 selects depth mode)."
 
 [[functions]]
+name = "acacia_gizmos2d_clear"
+returns = "StatusCode"
+params = []
+doc = "Clear all immediate and timed gizmos in Gizmos2D."
+
+[[functions]]
+name = "acacia_gizmos3d_clear"
+returns = "StatusCode"
+params = []
+doc = "Clear all immediate and timed gizmos in Gizmos3D."
+
+[[functions]]
 name = "acacia_gizmos_clear"
 returns = "StatusCode"
 params = []

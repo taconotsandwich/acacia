@@ -1,5 +1,5 @@
 use acacia_ecs::{Res, ResMut, Resource};
-use acacia_gizmos::Gizmos3D;
+use acacia_gizmos::{GizmoConfigStore, GizmoPrimitiveBatch, Gizmos3D};
 use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon3D};
 use glam::Vec3;
 
@@ -14,8 +14,10 @@ pub struct CapturedNavigationQueue {
 impl Resource for CapturedNavigationQueue {}
 
 pub fn capture_navigation_queue(gizmos: Res<Gizmos3D>, mut captured: ResMut<CapturedNavigationQueue>) {
-    captured.lines = gizmos.segment_count();
-    captured.triangles = gizmos.triangle_count();
+    let mut batch = GizmoPrimitiveBatch::default();
+    gizmos.collect_into(&GizmoConfigStore::new(), &mut batch);
+    captured.lines = batch.segments.len();
+    captured.triangles = batch.triangles.len();
 }
 
 pub fn square_nav_mesh() -> NavMesh3D {

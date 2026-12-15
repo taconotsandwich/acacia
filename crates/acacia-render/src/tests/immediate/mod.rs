@@ -252,7 +252,7 @@ fn render_core_clears_immediate_primitives_after_frame() {
 
     app.update();
 
-    assert!(app.world.resource::<Gizmos3D>().is_empty());
-    assert!(app.world.resource::<Gizmos2D>().is_empty());
+    let collected = collect_frame(&app.world.resource::<Gizmos2D>(), &app.world.resource::<Gizmos3D>());
+    assert!(collected.is_empty());
     assert!(app.world.resource::<GizmoRenderFrame>().is_empty());
 }

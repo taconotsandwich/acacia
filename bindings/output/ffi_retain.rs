@@ -1872,7 +1872,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_error_get_last();
         fn acacia_events_drain();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos2d_clear();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos2d_submit_batch();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_gizmos3d_clear();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos3d_submit_batch();
         #[cfg(feature = "acacia-rendering")]
@@ -5714,7 +5718,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_error_get_last as *const () as usize);
     black_box(acacia_events_drain as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos2d_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos2d_submit_batch as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_gizmos3d_clear as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos3d_submit_batch as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

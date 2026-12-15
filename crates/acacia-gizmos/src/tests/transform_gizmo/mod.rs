@@ -79,8 +79,8 @@ fn transform_gizmo_hits_and_draws_all_tools() {
         }
         draw_transform_gizmo_3d(&mut g, &state, &cam, &TransformGizmoPalette::default());
     }
-    assert!(g.segment_count() > 20);
-    assert!(g.triangle_count() > 0);
+    assert!(g.recorder.total_segments() > 20);
+    assert!(g.recorder.total_triangles() > 0);
 }
 
 #[test]
@@ -296,8 +296,8 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
         ..Default::default()
     };
     draw_transform_gizmo_3d(&mut g_rect, &rect_state, &cam, &TransformGizmoPalette::default());
-    assert_eq!(g_rect.segment_count(), 4);
-    assert_eq!(g_rect.marker_count(), 4);
+    assert_eq!(g_rect.recorder.total_segments(), 4);
+    assert_eq!(g_rect.recorder.total_markers(), 4);
 
     let cam2 = GizmoCameraView::orthographic_2d(Vec2::new(3.0, 4.0), 10.0, Vec2::new(800.0, 600.0));
     let pose2 = NodePose2D::new(Vec2::new(3.0, 4.0), 0.0, Vec2::ONE);
@@ -678,7 +678,7 @@ fn transform_gizmo_2d_rotate_draws_delta_sector_only_above_threshold() {
     };
     let mut g_active = Gizmos2D::new();
     draw_transform_gizmo_2d(&mut g_active, &active_state, Vec2::ONE, &cam, &palette);
-    assert!(g_active.triangle_count() > 0);
+    assert!(g_active.recorder.total_triangles() > 0);
 
     let zero_state = TransformGizmoState {
         tool: GizmoTool::Rotate,
@@ -688,5 +688,5 @@ fn transform_gizmo_2d_rotate_draws_delta_sector_only_above_threshold() {
     };
     let mut g_zero = Gizmos2D::new();
     draw_transform_gizmo_2d(&mut g_zero, &zero_state, Vec2::ONE, &cam, &palette);
-    assert_eq!(g_zero.triangle_count(), 0);
+    assert_eq!(g_zero.recorder.total_triangles(), 0);
 }
