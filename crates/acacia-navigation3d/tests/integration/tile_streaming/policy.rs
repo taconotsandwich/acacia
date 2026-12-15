@@ -219,8 +219,13 @@ fn arc_dyn_tile_source_dispatches_through_trait_object() {
 fn filesystem_source_path_resolves_under_tempdir() {
     let dir = write_grid_tiles_to_tempdir();
     let src = FilesystemTileSource::new(dir.path());
-    let p: PathBuf = src.path_for(TileCoord::new(0, 0));
-    assert!(p.exists(), "tile file should exist at {:?}", p);
+    assert_eq!(src.tile_directory(), dir.path());
+    assert_eq!(src.name_pattern(), None);
+    let rt = build_runtime();
+    let bytes = rt
+        .block_on(src.load_tile_bytes(TileCoord::new(0, 0)))
+        .expect("tile file should load from tempdir");
+    assert!(!bytes.is_empty());
 }
 
 // ---------------------------------------------------------------------------

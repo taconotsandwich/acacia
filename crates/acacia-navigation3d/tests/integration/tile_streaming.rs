@@ -15,7 +15,6 @@
 //! The sleeps are short (10-50ms) but large enough to be robust against
 //! macOS / CI scheduler jitter.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 

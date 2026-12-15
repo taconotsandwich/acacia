@@ -28,7 +28,7 @@
 
 use std::future::Future;
 #[cfg(not(target_arch = "wasm32"))]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use glam::Vec3;
@@ -76,6 +76,9 @@ pub enum TileSourceError {
     Decode(String),
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+const DEFAULT_TILE_NAME_PATTERN: &str = "tile_{x}_{z}.atil";
+
 /// Filesystem-backed [`TileSource`]. Looks up tiles on disk under a fixed
 /// directory using a configurable filename pattern. The default pattern is
 /// `"tile_{x}_{z}.atil"` -- with `{x}` and `{z}` substituted for the
@@ -88,7 +91,7 @@ pub enum TileSourceError {
 #[derive(Debug, Clone)]
 pub struct FilesystemTileSource {
     tile_dir: PathBuf,
-    name_pattern: String,
+    name_pattern: Option<String>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -98,7 +101,7 @@ impl FilesystemTileSource {
     pub fn new(tile_dir: impl Into<PathBuf>) -> Self {
         Self {
             tile_dir: tile_dir.into(),
-            name_pattern: "tile_{x}_{z}.atil".to_string(),
+            name_pattern: None,
         }
     }
 
@@ -109,14 +112,25 @@ impl FilesystemTileSource {
     pub fn with_pattern(tile_dir: impl Into<PathBuf>, pattern: impl Into<String>) -> Self {
         Self {
             tile_dir: tile_dir.into(),
-            name_pattern: pattern.into(),
+            name_pattern: Some(pattern.into()),
         }
     }
 
+    /// Root directory containing the ATIL tile files.
+    pub fn tile_directory(&self) -> &Path {
+        &self.tile_dir
+    }
+
+    /// Optional custom filename pattern, or `None` when using the default
+    /// `"tile_{x}_{z}.atil"` layout.
+    pub fn name_pattern(&self) -> Option<&str> {
+        self.name_pattern.as_deref()
+    }
+
     /// Resolved on-disk path for tile `coord`.
-    pub fn path_for(&self, coord: TileCoord) -> PathBuf {
-        let filename = self
-            .name_pattern
+    pub(crate) fn path_for(&self, coord: TileCoord) -> PathBuf {
+        let pattern = self.name_pattern.as_deref().unwrap_or(DEFAULT_TILE_NAME_PATTERN);
+        let filename = pattern
             .replace("{x}", &coord.x.to_string())
             .replace("{z}", &coord.z.to_string());
         self.tile_dir.join(filename)
