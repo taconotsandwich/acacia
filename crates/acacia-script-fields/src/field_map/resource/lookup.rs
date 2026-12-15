@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::field_map::field_ids::DeterministicFieldIds;
+use crate::field_map::reflection::FieldMapLayoutError;
 use crate::reference_table::schema_types::ReferenceSchema;
 
 use super::super::types::{
@@ -12,8 +13,30 @@ use super::super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
 
 use super::FieldMapResource;
 
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum FieldMapLookupError {
+    #[error(
+        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({previous:#018x} to {next:#018x})"
+    )]
+    ReferenceLayoutFingerprintChanged { type_id: u64, previous: u64, next: u64 },
+    #[error("reference schema changed during live reload while existing reference tables retain the active schema")]
+    ReferenceSchemaChangedDuringReload,
+    #[error("unknown script type {type_id:#018x}")]
+    UnknownScriptType { type_id: u64 },
+    #[error("unknown reference type {type_id:#018x}")]
+    UnknownReferenceType { type_id: u64 },
+    #[error("canonical script type {type_id:#018x} has no packet layout")]
+    MissingScriptPacketLayout { type_id: u64 },
+    #[error("canonical script type {type_id:#018x} has no packet field IDs")]
+    MissingScriptPacketFieldIds { type_id: u64 },
+    #[error("canonical reference type {type_id:#018x} has no packet field IDs")]
+    MissingReferencePacketFieldIds { type_id: u64 },
+    #[error("{0}")]
+    InvalidMetadata(String),
+}
+
 impl FieldMapResource {
-    pub fn validate_reference_reload_compatibility(&self, next: &Self) -> Result<(), String> {
+    pub fn validate_reference_reload_compatibility(&self, next: &Self) -> Result<(), FieldMapLookupError> {
         if self.reference_contracts == next.reference_contracts
             && self.reference_bindings == next.reference_bindings
             && self.reference_types == next.reference_types
@@ -25,17 +48,15 @@ impl FieldMapResource {
             if let Some(reloaded) = next.reference_types.get(type_id)
                 && active.field_blob.layout_fingerprint != reloaded.field_blob.layout_fingerprint
             {
-                return Err(format!(
-                    "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
-                    active.field_blob.layout_fingerprint, reloaded.field_blob.layout_fingerprint
-                ));
+                return Err(FieldMapLookupError::ReferenceLayoutFingerprintChanged {
+                    type_id: *type_id,
+                    previous: active.field_blob.layout_fingerprint,
+                    next: reloaded.field_blob.layout_fingerprint,
+                });
             }
         }
 
-        Err(
-            "reference schema changed during live reload while existing reference tables retain the active schema"
-                .to_owned(),
-        )
+        Err(FieldMapLookupError::ReferenceSchemaChangedDuringReload)
     }
 
     /// Look up field blob entry by type ID.
@@ -43,42 +64,42 @@ impl FieldMapResource {
         self.entries.get(&type_id)
     }
 
-    pub fn script_packet_layout_id(&self, type_id: u64) -> Result<u64, String> {
+    pub fn script_packet_layout_id(&self, type_id: u64) -> Result<u64, FieldMapLookupError> {
         let entry = self
             .get_by_id(type_id)
-            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+            .ok_or(FieldMapLookupError::UnknownScriptType { type_id })?;
         if let Some(error) = &self.script_packet_metadata_error {
-            return Err(error.clone());
+            return Err(FieldMapLookupError::InvalidMetadata(error.clone()));
         }
         self.script_packet_layout_ids
             .get(&entry.type_id)
             .copied()
-            .ok_or_else(|| format!("canonical script type {:#018x} has no packet layout", entry.type_id))
+            .ok_or(FieldMapLookupError::MissingScriptPacketLayout { type_id: entry.type_id })
     }
 
-    pub fn script_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, String> {
+    pub fn script_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, FieldMapLookupError> {
         let entry = self
             .get_by_id(type_id)
-            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+            .ok_or(FieldMapLookupError::UnknownScriptType { type_id })?;
         if let Some(error) = &self.script_packet_metadata_error {
-            return Err(error.clone());
+            return Err(FieldMapLookupError::InvalidMetadata(error.clone()));
         }
         self.script_packet_fields
             .get(&entry.type_id)
-            .ok_or_else(|| format!("canonical script type {:#018x} has no packet field IDs", entry.type_id))
+            .ok_or(FieldMapLookupError::MissingScriptPacketFieldIds { type_id: entry.type_id })
     }
 
-    pub fn script_network_schema_id(&self, type_id: u64) -> Result<u64, String> {
+    pub fn script_network_schema_id(&self, type_id: u64) -> Result<u64, FieldMapLookupError> {
         let entry = self
             .get_by_id(type_id)
-            .ok_or_else(|| format!("unknown script type {type_id:#018x}"))?;
+            .ok_or(FieldMapLookupError::UnknownScriptType { type_id })?;
         if let Some(error) = &self.script_packet_metadata_error {
-            return Err(error.clone());
+            return Err(FieldMapLookupError::InvalidMetadata(error.clone()));
         }
         Ok(entry.network_schema_id)
     }
 
-    pub fn network_schema_for_fields(&self, entry: &FieldBlobEntry) -> Result<u64, String> {
+    pub fn network_schema_for_fields(&self, entry: &FieldBlobEntry) -> Result<u64, FieldMapLayoutError> {
         crate::field_map::reflection::canonical_network_schema_id_with_contracts(
             entry,
             &self.reference_contracts,
@@ -86,21 +107,18 @@ impl FieldMapResource {
         )
     }
 
-    pub fn reference_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, String> {
+    pub fn reference_packet_field_ids(&self, type_id: u64) -> Result<&DeterministicFieldIds, FieldMapLookupError> {
         let entry = self
             .reference_type_by_id(type_id)
-            .ok_or_else(|| format!("unknown reference type {type_id:#018x}"))?;
+            .ok_or(FieldMapLookupError::UnknownReferenceType { type_id })?;
         if let Some(error) = &self.script_packet_metadata_error {
-            return Err(error.clone());
+            return Err(FieldMapLookupError::InvalidMetadata(error.clone()));
         }
-        self.reference_packet_fields
-            .get(&entry.field_blob.type_id)
-            .ok_or_else(|| {
-                format!(
-                    "canonical reference type {:#018x} has no packet field IDs",
-                    entry.field_blob.type_id
-                )
-            })
+        self.reference_packet_fields.get(&entry.field_blob.type_id).ok_or(
+            FieldMapLookupError::MissingReferencePacketFieldIds {
+                type_id: entry.field_blob.type_id,
+            },
+        )
     }
 
     #[cfg(test)]

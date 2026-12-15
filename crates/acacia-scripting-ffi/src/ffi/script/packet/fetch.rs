@@ -139,11 +139,11 @@ fn collect_script(world: &mut World, query: FetchQuery, requested_ids: &[u32]) -
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is unknown"))?;
         let field_ids = fields
             .script_packet_field_ids(query.owner.concrete_type_id)
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
+            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?
             .clone();
         let layout = fields
             .script_packet_layout_id(query.owner.concrete_type_id)
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?;
+            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
         (blob, field_ids, layout)
     };
     if query.owner.layout_id != expected_layout {
@@ -302,7 +302,7 @@ fn collect_reference(world: &mut World, query: FetchQuery, requested_ids: &[u32]
         let fields = world.resource::<FieldMapResource>();
         let field_ids = fields
             .reference_packet_field_ids(entry.concrete_type_id())
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
+            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?
             .clone();
         let blob = fields
             .reference_type_by_id(entry.concrete_type_id())

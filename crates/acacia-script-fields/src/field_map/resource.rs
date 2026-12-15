@@ -2,7 +2,7 @@
 //! both by type id and by script type name for the script-attach path.
 
 pub(super) mod loading;
-mod lookup;
+pub(super) mod lookup;
 mod metadata;
 mod registration;
 

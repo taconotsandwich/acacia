@@ -7,6 +7,7 @@ use crate::reference_table::{fingerprints::script_packet_layout_fingerprint, sch
 
 use super::super::types::{FieldBlobEntry, FieldMapMetadata};
 use super::loading::invalid_registration;
+use super::lookup::FieldMapLookupError;
 use super::{FieldMapResource, mint_field_map_instance_id};
 
 impl FieldMapResource {
@@ -44,7 +45,8 @@ impl FieldMapResource {
                         entry.type_id
                     ));
                 }
-                let (computed_layout_id, signature) = script_packet_layout_fingerprint(entry)?;
+                let (computed_layout_id, signature) =
+                    script_packet_layout_fingerprint(entry).map_err(|error| error.to_string())?;
                 if computed_layout_id != entry.layout_fingerprint {
                     return Err(format!(
                         "script type {:#018x} ships packet layout fingerprint {:#018x}, computed {computed_layout_id:#018x}",
@@ -55,7 +57,8 @@ impl FieldMapResource {
                     entry,
                     &self.reference_contracts,
                     &self.reference_bindings,
-                )?;
+                )
+                .map_err(|error| error.to_string())?;
                 if computed_network_schema_id != entry.network_schema_id {
                     return Err(format!(
                         "script type {:#018x} ships network schema ID {:#018x}, computed {computed_network_schema_id:#018x}",
@@ -153,14 +156,17 @@ impl FieldMapResource {
         res
     }
 
-    pub fn with_script_types(&self, entries: impl IntoIterator<Item = FieldBlobEntry>) -> Result<Self, String> {
+    pub fn with_script_types(
+        &self,
+        entries: impl IntoIterator<Item = FieldBlobEntry>,
+    ) -> Result<Self, FieldMapLookupError> {
         if let Some(error) = self
             .script_metadata_error
             .as_ref()
             .or(self.reference_metadata_error.as_ref())
             .or(self.script_packet_metadata_error.as_ref())
         {
-            return Err(error.clone());
+            return Err(FieldMapLookupError::InvalidMetadata(error.clone()));
         }
         let mut scripts = self.script_types().cloned().collect::<Vec<_>>();
         scripts.extend(entries);

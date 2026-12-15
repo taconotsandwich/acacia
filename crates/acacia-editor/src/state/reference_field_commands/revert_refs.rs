@@ -144,7 +144,7 @@ impl EditorState {
                 .get(&type_id)
                 .ok_or_else(|| "field-map owner layout is unavailable".to_string())?;
             let table = owner_table(before, owner).map_err(|error| error.to_string())?;
-            let payload = encode_owner_payload(layout, table)?;
+            let payload = encode_owner_payload(layout, table).map_err(|error| error.to_string())?;
             let mapped = schema
                 .remap_owner_payload_references(SerializedTypeOwnerKind::Script, type_id, &payload, |id| {
                     ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()))

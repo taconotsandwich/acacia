@@ -61,13 +61,27 @@ pub fn re_resolve_callbacks(runtime: &CoreClrRuntime, engine_dll: &Path) -> Resu
     ReloadCallbacks::resolve(runtime, engine_dll)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ManagedReloadError {
+    #[error("prepare_for_reload failed with code {code}")]
+    PrepareForReload { code: i32 },
+    #[error("serialize_all failed with code {code}")]
+    SerializeAll { code: i32 },
+    #[error("complete_reload failed with code {code}")]
+    CompleteReload { code: i32 },
+    #[error("deserialize_all failed with code {code}")]
+    DeserializeAll { code: i32 },
+    #[error("apply_patch failed with code {code}")]
+    ApplyPatch { code: i32 },
+}
+
 /// Perform a full reload cycle.
-/// Returns Ok(()) on success or an error description.
-pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
+/// Returns Ok(()) on success or a typed reload failure.
+pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), ManagedReloadError> {
     // Step 1: Prepare (tells managed side to snapshot state)
     let rc = (callbacks.prepare_for_reload)();
     if rc != 0 {
-        return Err(format!("prepare_for_reload failed with code {}", rc));
+        return Err(ManagedReloadError::PrepareForReload { code: rc });
     }
 
     // Step 2: Serialize all dirty instances
@@ -76,13 +90,13 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
     // SAFETY: both out-parameters point to live locals.
     let rc = unsafe { (callbacks.serialize_all)(&mut buffer_ptr, &mut buffer_len) };
     if rc != 0 {
-        return Err(format!("serialize_all failed with code {}", rc));
+        return Err(ManagedReloadError::SerializeAll { code: rc });
     }
 
     // Step 3: Complete reload (managed side unloads old ALC, loads new assembly)
     let rc = (callbacks.complete_reload)();
     if rc != 0 {
-        return Err(format!("complete_reload failed with code {}", rc));
+        return Err(ManagedReloadError::CompleteReload { code: rc });
     }
 
     // Step 3b: After ALC reload, function pointers to managed callbacks
@@ -99,7 +113,7 @@ pub fn full_reload(callbacks: &ReloadCallbacks) -> Result<(), String> {
         // assembly keeps it pinned until `DeserializeAll` releases it.
         let rc = unsafe { (callbacks.deserialize_all)(buffer_ptr, buffer_len) };
         if rc != 0 {
-            return Err(format!("deserialize_all failed with code {}", rc));
+            return Err(ManagedReloadError::DeserializeAll { code: rc });
         }
     } else {
         tracing::warn!(
@@ -117,7 +131,7 @@ pub fn patch_reload(
     assembly_name: &str,
     metadata_delta: &[u8],
     il_delta: &[u8],
-) -> Result<(), String> {
+) -> Result<(), ManagedReloadError> {
     // SAFETY: each pointer and length pair describes a live borrowed slice.
     let rc = unsafe {
         (callbacks.apply_patch)(
@@ -130,7 +144,7 @@ pub fn patch_reload(
         )
     };
     if rc != 0 {
-        return Err(format!("apply_patch failed with code {}", rc));
+        return Err(ManagedReloadError::ApplyPatch { code: rc });
     }
     Ok(())
 }

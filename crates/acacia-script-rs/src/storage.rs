@@ -9,7 +9,9 @@ use alloc::vec::Vec;
 use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
-use acacia_script_fields::native_script_fields::{NativeScriptFieldReader, NativeScriptFieldReaders};
+use acacia_script_fields::native_script_fields::{
+    NativeScriptFieldReader, NativeScriptFieldReaders, NativeScriptReadError,
+};
 
 use crate::ScriptTypeId;
 use crate::mask::Callback;
@@ -122,10 +124,11 @@ pub fn register_script_components(
                 name: name.to_owned(),
                 former_names: item.former_names,
                 capture: Arc::new(move |world, entity, component| match item.field_access {
-                    Some(access) => (access.capture)(world, entity, component)
-                        .map_err(|error| format!("native field capture failed: {error:?}")),
+                    Some(access) => (access.capture)(world, entity, component).map_err(|error| {
+                        NativeScriptReadError::CaptureFailed(format!("native field capture failed: {error:?}"))
+                    }),
                     None if !item.has_fields => Ok(Vec::new()),
-                    None => Err("native script has no generated field capture".into()),
+                    None => Err(NativeScriptReadError::MissingCapture),
                 }),
             },
         );

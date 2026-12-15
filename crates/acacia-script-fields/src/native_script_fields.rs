@@ -1,12 +1,30 @@
 use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
+use core::fmt;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
 use acacia_binary::{Table, Value};
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NativeScriptReadError {
+    CaptureFailed(String),
+    MissingCapture,
+}
+
+impl fmt::Display for NativeScriptReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CaptureFailed(message) => f.write_str(message),
+            Self::MissingCapture => f.write_str("native script has no generated field capture"),
+        }
+    }
+}
+
+impl core::error::Error for NativeScriptReadError {}
+
 // Internal storage bridge: node persistence cannot depend on a script backend.
 pub type NativeScriptReadFn =
-    dyn Fn(&World, Entity, ComponentTypeId) -> Result<Vec<(String, Value)>, String> + Send + Sync;
+    dyn Fn(&World, Entity, ComponentTypeId) -> Result<Vec<(String, Value)>, NativeScriptReadError> + Send + Sync;
 
 #[derive(Clone)]
 pub struct NativeScriptFieldReader {

@@ -161,7 +161,7 @@ pub(super) fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResul
             }
             let field_ids = fields
                 .reference_packet_field_ids(node.wire.concrete_type_id)
-                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?;
+                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
             let mut dynamic = BTreeMap::new();
             for field in &node.fields {
                 let assignment = field_ids

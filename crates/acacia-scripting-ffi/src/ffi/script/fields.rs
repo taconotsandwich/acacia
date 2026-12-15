@@ -277,7 +277,7 @@ pub(super) fn resolve_pending_script_fields(
                 StatusCode::InvalidArgument
             })?;
             let table = canonicalize_authored_script_table(&table, entry).map_err(|error| {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             })?;
             PendingLayer::Authored(table)
@@ -301,7 +301,7 @@ pub(super) fn resolve_pending_script_fields(
                 let mut resolved = entry.default_blob.clone();
                 acacia_script_fields::field_map::try_apply_value_table_to_blob(table, &entry.fields, &mut resolved)
                     .map_err(|error| {
-                        set_last_error(&error);
+                        set_last_error(&error.to_string());
                         StatusCode::InvalidArgument
                     })?;
                 Some(resolved)

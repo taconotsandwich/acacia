@@ -224,10 +224,10 @@ pub fn discover_script_replication_catalog(
             })?;
         let canonical_layout = field_map
             .script_packet_layout_id(entry.type_id)
-            .map_err(ScriptReplicationError::InvalidMetadata)?;
+            .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
         let canonical_network_schema = field_map
             .script_network_schema_id(entry.type_id)
-            .map_err(ScriptReplicationError::InvalidMetadata)?;
+            .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
         if runtime.layout_fingerprint != canonical_layout {
             return Err(ScriptReplicationError::LayoutMismatch {
                 script_type_id: entry.type_id,
@@ -296,7 +296,7 @@ pub fn discover_script_replication_catalog(
         let network_schema_id = nonzero_u64(effective_network_schema, "script network schema ID")?;
         let deterministic_ids = field_map
             .script_packet_field_ids(entry.type_id)
-            .map_err(ScriptReplicationError::InvalidMetadata)?;
+            .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
         let fields = discover_fields(entry, deterministic_ids)?;
         records.insert(
             entry.type_id,

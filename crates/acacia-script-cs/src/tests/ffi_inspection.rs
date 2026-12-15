@@ -10,7 +10,7 @@ struct MockBackend {
 }
 
 impl FfiMetricsBackend for MockBackend {
-    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, String> {
+    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, FfiMetricsError> {
         let enabled = *self.enabled.lock().unwrap();
         let mut metrics = self.metrics.lock().unwrap();
         let captured = metrics.clone();
@@ -24,12 +24,12 @@ impl FfiMetricsBackend for MockBackend {
         })
     }
 
-    fn set_enabled(&self, enabled: bool) -> Result<(), String> {
+    fn set_enabled(&self, enabled: bool) -> Result<(), FfiMetricsError> {
         *self.enabled.lock().unwrap() = enabled;
         Ok(())
     }
 
-    fn reset(&self) -> Result<(), String> {
+    fn reset(&self) -> Result<(), FfiMetricsError> {
         self.metrics.lock().unwrap().clear();
         Ok(())
     }

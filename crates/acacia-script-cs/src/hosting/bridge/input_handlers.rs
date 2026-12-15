@@ -16,11 +16,23 @@ pub struct InputHandlerInfo {
     pub enabled: bool,
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum InputHandlerInspectionError {
+    #[error("resolve input handler inspection: {0}")]
+    Resolve(#[source] crate::hosting::runtime::ScriptingError),
+    #[error("invalid input handler snapshot length {length}")]
+    InvalidSnapshotLength { length: i32 },
+    #[error("input handler snapshot length changed from {expected} to {actual}")]
+    SnapshotLengthChanged { expected: i32, actual: i32 },
+    #[error("invalid input handler snapshot: {0}")]
+    InvalidSnapshot(#[source] serde_json::Error),
+}
+
 type ReadInputHandlers = unsafe extern "C" fn(*mut u8, i32) -> i32;
 const MAX_RESPONSE_BYTES: i32 = 16 * 1024 * 1024;
 
 impl CoreClrHost {
-    pub fn input_handlers(&self, engine_dll: &Path) -> Result<Vec<InputHandlerInfo>, String> {
+    pub fn input_handlers(&self, engine_dll: &Path) -> Result<Vec<InputHandlerInfo>, InputHandlerInspectionError> {
         let play_type = managed_types::PLAY_MODE_RUNTIME;
         // SAFETY: `PlayModeRuntime.ReadInputHandlers` is an
         // `UnmanagedCallersOnly` method taking a byte buffer and its capacity
@@ -30,28 +42,29 @@ impl CoreClrHost {
                 .get_function_pointer(engine_dll, play_type, "ReadInputHandlers")
         }
         .map_err(callback_error(play_type, "ReadInputHandlers"))
-        .map_err(|error| format!("resolve input handler inspection: {error}"))?;
+        .map_err(InputHandlerInspectionError::Resolve)?;
         read_snapshot(read)
     }
 }
 
-fn read_snapshot(read: ReadInputHandlers) -> Result<Vec<InputHandlerInfo>, String> {
+fn read_snapshot(read: ReadInputHandlers) -> Result<Vec<InputHandlerInfo>, InputHandlerInspectionError> {
     // Both calls run synchronously on the play owner's thread. The first
     // captures only values; the second copies that snapshot and releases it.
     // SAFETY: with a null buffer and no capacity the reader writes nothing.
     let required = unsafe { read(std::ptr::null_mut(), 0) };
     if !(1..=MAX_RESPONSE_BYTES).contains(&required) {
-        return Err(format!("invalid input handler snapshot length {required}"));
+        return Err(InputHandlerInspectionError::InvalidSnapshotLength { length: required });
     }
     let mut bytes = vec![0; required as usize];
     // SAFETY: `bytes` holds `required` writable bytes, the capacity passed.
     let copied = unsafe { read(bytes.as_mut_ptr(), required) };
     if copied != required {
-        return Err(format!(
-            "input handler snapshot length changed from {required} to {copied}"
-        ));
+        return Err(InputHandlerInspectionError::SnapshotLengthChanged {
+            expected: required,
+            actual: copied,
+        });
     }
-    serde_json::from_slice(&bytes).map_err(|error| format!("invalid input handler snapshot: {error}"))
+    serde_json::from_slice(&bytes).map_err(InputHandlerInspectionError::InvalidSnapshot)
 }
 
 #[cfg(test)]

@@ -45,7 +45,7 @@ fn encoded(state: &EditorState, node_id: &str, field: &str, type_tag: u8, size: 
     }];
     let mut blob = vec![0; size];
     let table = attached_script_table(state, node_id, MOVER);
-    try_apply_value_table_to_blob(&table, &fields, &mut blob)?;
+    try_apply_value_table_to_blob(&table, &fields, &mut blob).map_err(|error| error.to_string())?;
     Ok(blob)
 }
 

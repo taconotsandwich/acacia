@@ -55,9 +55,9 @@ impl EditorState {
             .clone()
             .ok_or_else(|| owner.invalid(field, "", "field-map reference schema is unavailable"))?;
         let current_payload = encode_owner_payload(&layout, owner_table(&current, owner)?)
-            .map_err(|message| owner.invalid(field, "", message))?;
+            .map_err(|error| owner.invalid(field, "", error.to_string()))?;
         let baseline_payload = encode_owner_payload(&layout, owner_table(&baseline, owner)?)
-            .map_err(|message| owner.invalid(field, "", message))?;
+            .map_err(|error| owner.invalid(field, "", error.to_string()))?;
         let current_roles = schema
             .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, owner_type_id, &current_payload)
             .map_err(|error| owner.invalid(field, "", error.to_string()))?;
@@ -97,7 +97,7 @@ impl EditorState {
             .restore_instance_reference_roots(&mut next, &baseline.refs, &[baseline_role.target().get()])
             .map_err(|message| owner.invalid(field, "", message))?;
         let current_payload = encode_owner_payload(&layout, owner_table(&next, owner)?)
-            .map_err(|message| owner.invalid(field, "", message))?;
+            .map_err(|error| owner.invalid(field, "", error.to_string()))?;
         let slot =
             super::revert_refs::remapped_role_slot(&schema, owner_type_id, &current_payload, current_role, &mapping)
                 .map_err(|message| owner.invalid(field, "", message))?;

@@ -307,24 +307,41 @@ impl ReferencePayload {
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum OwnerPayloadEncodeError {
+    #[error(transparent)]
+    Normalization(#[from] crate::field_map::AuthoredNormalizationError),
+    #[error(transparent)]
+    FixedBlob(#[from] crate::field_map::FixedBlobApplyError),
+    #[error("field {field:?} has invalid dynamic payload")]
+    InvalidDynamicPayload { field: String },
+    #[error("field {field:?} has no declaration default")]
+    MissingDynamicDefault { field: String },
+}
+
 pub fn encode_owner_payload_from_value(
     layout: &FieldBlobEntry,
     table: &acacia_binary::Table,
-) -> Result<ReferencePayload, String> {
+) -> Result<ReferencePayload, OwnerPayloadEncodeError> {
     let table = &canonicalize_authored_script_table(table, layout)?;
     let mut fixed = layout.default_blob.clone();
     try_apply_value_table_to_blob(table, &layout.fields, &mut fixed)?;
     let mut dynamic = BTreeMap::new();
     for field in &layout.dynamic_fields {
         let bytes = match owner_table_value(table, &field.name) {
-            Some(value) => dynamic_value_to_binary(value, field)
-                .ok_or_else(|| format!("field {:?} has invalid dynamic payload", field.name))?,
+            Some(value) => {
+                dynamic_value_to_binary(value, field).ok_or_else(|| OwnerPayloadEncodeError::InvalidDynamicPayload {
+                    field: field.name.clone(),
+                })?
+            }
             None => layout
                 .dynamic_defaults
                 .iter()
                 .find(|default| default.name == field.name)
                 .map(|default| default.bytes.clone())
-                .ok_or_else(|| format!("field {:?} has no declaration default", field.name))?,
+                .ok_or_else(|| OwnerPayloadEncodeError::MissingDynamicDefault {
+                    field: field.name.clone(),
+                })?,
         };
         dynamic.insert(field.name.clone(), bytes);
     }

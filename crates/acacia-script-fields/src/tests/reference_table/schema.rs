@@ -9,28 +9,20 @@ fn layout_fingerprint_tracks_shape_and_declared_contract() {
     let mut reordered = original.clone();
     reordered.reference_contracts[0].implementers.reverse();
     let reordered_schema = FieldMapResource::from_metadata(reordered).reference_schema();
-    assert_eq!(
-        reordered_schema.reference_layout_id(TYPE_A),
-        Some(original_id)
-    );
+    assert_eq!(reordered_schema.reference_layout_id(TYPE_A), Some(original_id));
     assert!(reordered_schema.reference_type_name(0xdead).is_none());
 
     let mut contract_changed = original.clone();
     contract_changed.reference_contracts[0].declared_type = "Game.IOther".to_owned();
     let contract_schema = FieldMapResource::from_metadata(contract_changed).reference_schema();
-    assert_ne!(
-        contract_schema.reference_layout_id(TYPE_A),
-        Some(original_id)
-    );
+    assert_ne!(contract_schema.reference_layout_id(TYPE_A), Some(original_id));
 
     let mut shape_changed = original;
     shape_changed.reference_types[0].field_blob.fields[0].name = "OtherNext".to_owned();
     let binding = shape_changed
         .reference_bindings
         .iter_mut()
-        .find(|binding| {
-            binding.owner_kind == SerializedTypeOwnerKind::Reference && binding.field_name == "Next"
-        })
+        .find(|binding| binding.owner_kind == SerializedTypeOwnerKind::Reference && binding.field_name == "Next")
         .unwrap();
     binding.field_name = "OtherNext".to_owned();
     let shape_schema = FieldMapResource::from_metadata(shape_changed).reference_schema();
@@ -210,25 +202,22 @@ fn dictionary_rid_keys_poison_the_schema() {
 #[test]
 fn owner_payload_role_surface_rejects_rid_dictionary_keys() {
     let mut metadata = fixture_metadata();
-    metadata.script_types[0]
-        .dynamic_fields
-        .push(DynamicFieldEntry { former_names: Vec::new(),
-            replication: Default::default(),
-            kind: DynamicFieldKind::Dictionary,
-            element_tag: 0,
-            key_tag: FIELD_TAG_REFERENCE_RID,
-            value_tag: DYNAMIC_TAG_I32,
-            name: "BadKeys".to_owned(),
-            element_layout: Vec::new(),
-            key_layout: Vec::new(),
-            value_layout: Vec::new(),
-        });
-    metadata.script_types[0]
-        .dynamic_defaults
-        .push(DynamicFieldDefault {
-            name: "BadKeys".to_owned(),
-            bytes: 0i32.to_le_bytes().to_vec(),
-        });
+    metadata.script_types[0].dynamic_fields.push(DynamicFieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: FIELD_TAG_REFERENCE_RID,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "BadKeys".to_owned(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+    });
+    metadata.script_types[0].dynamic_defaults.push(DynamicFieldDefault {
+        name: "BadKeys".to_owned(),
+        bytes: 0i32.to_le_bytes().to_vec(),
+    });
     let schema = FieldMapResource::from_metadata(metadata).reference_schema();
     let payload = ReferencePayload::new(
         vec![0; 8],
@@ -250,15 +239,10 @@ fn owner_payload_role_surface_rejects_rid_dictionary_keys() {
 #[test]
 fn layout_signature_registry_rejects_zero_and_distinct_collisions() {
     let mut signatures = HashMap::new();
-    assert!(
-        record_layout_signature(&mut signatures, ReferenceLayoutId(0), vec![1], "Zero").is_err()
-    );
+    assert!(record_layout_signature(&mut signatures, ReferenceLayoutId(0), vec![1], "Zero").is_err());
     record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![1], "First").unwrap();
     record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![1], "Same").unwrap();
-    assert!(
-        record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![2], "Collision")
-            .is_err()
-    );
+    assert!(record_layout_signature(&mut signatures, ReferenceLayoutId(7), vec![2], "Collision").is_err());
 }
 
 #[test]
@@ -291,9 +275,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
     let original = fixture_metadata();
     let baseline = FieldMapResource::from_metadata(original.clone())
         .reference_schema()
-        .replicated_network_digest(|owner, field| {
-            (owner == SCRIPT && field == "Root").then_some(u64::MAX)
-        })
+        .replicated_network_digest(|owner, field| (owner == SCRIPT && field == "Root").then_some(u64::MAX))
         .unwrap();
 
     let mut client = original.clone();
@@ -315,7 +297,8 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
             type_id: u64::MAX,
         }],
     });
-    client.script_types[0].fields.push(FieldEntry { former_names: Vec::new(),
+    client.script_types[0].fields.push(FieldEntry {
+        former_names: Vec::new(),
         name: "Cache".into(),
         type_tag: FIELD_TAG_REFERENCE_RID,
         ecs_offset: 8,
@@ -335,9 +318,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
     assert_eq!(
         baseline,
         client
-            .replicated_network_digest(
-                |owner, field| (owner == SCRIPT + 1 && field == "Root").then_some(u64::MAX)
-            )
+            .replicated_network_digest(|owner, field| (owner == SCRIPT + 1 && field == "Root").then_some(u64::MAX))
             .unwrap()
     );
 
@@ -348,9 +329,7 @@ fn replicated_digest_maps_script_owners_and_excludes_unreachable_private_types()
         baseline,
         FieldMapResource::from_metadata(changed)
             .reference_schema()
-            .replicated_network_digest(
-                |owner, field| (owner == SCRIPT && field == "Root").then_some(u64::MAX)
-            )
+            .replicated_network_digest(|owner, field| (owner == SCRIPT && field == "Root").then_some(u64::MAX))
             .unwrap()
     );
 
@@ -383,17 +362,13 @@ fn canonical_payload_moves_a_former_dynamic_key_to_the_renamed_field() {
     let mut former = current.clone();
     let list = former.dynamic.remove("List").unwrap();
     former.dynamic.insert("Items".to_owned(), list);
-    let (_, canonical) = schema
-        .canonicalize_reference_payload(TYPE_A, &former)
-        .unwrap();
+    let (_, canonical) = schema.canonicalize_reference_payload(TYPE_A, &former).unwrap();
     assert_eq!(canonical, current);
 
     let mut both = current.clone();
     both.dynamic.insert("Entries".to_owned(), collection(&[]));
     both.dynamic.insert("Items".to_owned(), vec![0xff]);
-    let (_, canonical) = schema
-        .canonicalize_reference_payload(TYPE_A, &both)
-        .unwrap();
+    let (_, canonical) = schema.canonicalize_reference_payload(TYPE_A, &both).unwrap();
     assert_eq!(canonical, current, "the current key wins and former ones are dropped");
 }
 
@@ -547,11 +522,12 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         }],
         value_layout: Vec::new(),
     });
-    assert!(
-        reference_layout_fingerprint(&empty_resource, &ref_rid_agg_dict)
-            .unwrap_err()
-            .contains("RID dictionary key")
-    );
+    let error = reference_layout_fingerprint(&empty_resource, &ref_rid_agg_dict).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::FieldMapLayoutError::ReferenceRidDictionaryKey { .. }
+    ));
+    assert!(error.to_string().contains("RID dictionary key"));
 
     let direct_rid_dict_script = field_blob(
         SCRIPT,
@@ -571,11 +547,12 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         }],
         Vec::new(),
     );
-    assert!(
-        script_packet_layout_signature(&direct_rid_dict_script)
-            .unwrap_err()
-            .contains("RID dictionary key")
-    );
+    let error = script_packet_layout_signature(&direct_rid_dict_script).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::FieldMapLayoutError::ScriptRidDictionaryKey { .. }
+    ));
+    assert!(error.to_string().contains("RID dictionary key"));
 
     let mut agg_rid_dict_script = direct_rid_dict_script;
     agg_rid_dict_script.dynamic_fields[0].key_tag = DYNAMIC_TAG_AGGREGATE;
@@ -584,28 +561,32 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         tag: FIELD_TAG_REFERENCE_RID,
         former_names: Vec::new(),
     }];
-    assert!(
-        script_packet_layout_signature(&agg_rid_dict_script)
-            .unwrap_err()
-            .contains("RID dictionary key")
-    );
+    let error = script_packet_layout_signature(&agg_rid_dict_script).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::FieldMapLayoutError::ScriptRidDictionaryKey { .. }
+    ));
+    assert!(error.to_string().contains("RID dictionary key"));
 }
 
 #[test]
 fn schema_api_and_graph_validate_contracts_bindings_and_dictionary_keys() {
     let mut metadata = fixture_metadata();
-    metadata.reference_types[0].field_blob.dynamic_fields.push(DynamicFieldEntry {
-        former_names: Vec::new(),
-        replication: Default::default(),
-        kind: DynamicFieldKind::List,
-        element_tag: DYNAMIC_TAG_I32,
-        key_tag: 0,
-        value_tag: 0,
-        name: "Scores".to_owned(),
-        element_layout: Vec::new(),
-        key_layout: Vec::new(),
-        value_layout: Vec::new(),
-    });
+    metadata.reference_types[0]
+        .field_blob
+        .dynamic_fields
+        .push(DynamicFieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Scores".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
+        });
     metadata.reference_types[0]
         .field_blob
         .dynamic_defaults
@@ -613,22 +594,25 @@ fn schema_api_and_graph_validate_contracts_bindings_and_dictionary_keys() {
             name: "Scores".to_owned(),
             bytes: 0i32.to_le_bytes().to_vec(),
         });
-    metadata.reference_types[0].field_blob.dynamic_fields.push(DynamicFieldEntry {
-        former_names: Vec::new(),
-        replication: Default::default(),
-        kind: DynamicFieldKind::Dictionary,
-        element_tag: 0,
-        key_tag: DYNAMIC_TAG_AGGREGATE,
-        value_tag: DYNAMIC_TAG_I32,
-        name: "KeyAgg".to_owned(),
-        element_layout: Vec::new(),
-        key_layout: vec![AggregateLeaf {
-            path: "Key".to_owned(),
-            tag: DYNAMIC_TAG_I32,
+    metadata.reference_types[0]
+        .field_blob
+        .dynamic_fields
+        .push(DynamicFieldEntry {
             former_names: Vec::new(),
-        }],
-        value_layout: Vec::new(),
-    });
+            replication: Default::default(),
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: 0,
+            key_tag: DYNAMIC_TAG_AGGREGATE,
+            value_tag: DYNAMIC_TAG_I32,
+            name: "KeyAgg".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: vec![AggregateLeaf {
+                path: "Key".to_owned(),
+                tag: DYNAMIC_TAG_I32,
+                former_names: Vec::new(),
+            }],
+            value_layout: Vec::new(),
+        });
     metadata.reference_types[0]
         .field_blob
         .dynamic_defaults

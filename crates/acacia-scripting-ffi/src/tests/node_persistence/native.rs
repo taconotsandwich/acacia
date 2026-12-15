@@ -161,7 +161,11 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
                     ("count".into(), acacia_binary::Value::Integer(2)),
                 ])
             } else {
-                Err("capture fault".into())
+                Err(
+                    acacia_script_fields::native_script_fields::NativeScriptReadError::CaptureFailed(
+                        "capture fault".into(),
+                    ),
+                )
             }
         });
         let error = save_node(

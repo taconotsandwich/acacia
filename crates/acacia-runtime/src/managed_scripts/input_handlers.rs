@@ -12,5 +12,8 @@ pub fn managed_input_handlers(world: &World) -> Result<Vec<InputHandlerInfo>, St
         return Ok(Vec::new());
     };
     super::play::validate_managed_play_owner(world, "inspect input handlers")?;
-    runtime.host.input_handlers(&runtime.engine_dll)
+    runtime
+        .host
+        .input_handlers(&runtime.engine_dll)
+        .map_err(|error| error.to_string())
 }

@@ -52,7 +52,7 @@ impl NativeScriptReplication {
         for entry in registry.iter() {
             field_map
                 .script_packet_layout_id(entry.type_id().value())
-                .map_err(NativeScriptReplicationError::LayoutLookup)?;
+                .map_err(|error| NativeScriptReplicationError::LayoutLookup(error.to_string()))?;
             if entry.component_type_id().is_none() {
                 return Err(NativeScriptReplicationError::MissingColumn {
                     script: entry.name().as_str().to_string(),

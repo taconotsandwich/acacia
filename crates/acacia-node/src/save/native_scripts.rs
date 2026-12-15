@@ -25,7 +25,7 @@ pub(super) fn collect_native_script_tables(
             script: reader.name.clone(),
             message,
         };
-        let captured = (reader.capture)(world, entity, *component).map_err(error)?;
+        let captured = (reader.capture)(world, entity, *component).map_err(|err| error(err.to_string()))?;
         let count = captured.len();
         let mut fields: Table = captured.into_iter().collect();
         if fields.len() != count {

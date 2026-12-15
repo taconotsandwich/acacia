@@ -107,10 +107,10 @@ pub(super) fn collect_script_tables(
                 .as_ref()
                 .and_then(|field_map| field_map.get_by_name(script_name));
             if let (Some(entry), Some(table)) = (entry, value.as_table()) {
-                let normalized = canonicalize_authored_script_table(table, entry).map_err(|message| {
+                let normalized = canonicalize_authored_script_table(table, entry).map_err(|error| {
                     NodeError::ScriptFieldNormalization {
                         script: script_name.to_owned(),
-                        message,
+                        message: error.to_string(),
                     }
                 })?;
                 value = acacia_binary::Value::Table(normalized);

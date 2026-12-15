@@ -70,13 +70,13 @@ impl ReferenceSchema {
                             signature.clone(),
                             &entry.full_name,
                         ) {
-                            schema.build_error.get_or_insert(error);
+                            schema.build_error.get_or_insert_with(|| error.to_string());
                         }
                         (shipped_layout_id, signature)
                     }
                 }
                 Err(error) => {
-                    schema.build_error.get_or_insert(error);
+                    schema.build_error.get_or_insert_with(|| error.to_string());
                     (ReferenceLayoutId(0), Vec::new())
                 }
             };

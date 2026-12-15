@@ -41,11 +41,11 @@ pub(super) fn prepare_script(
                 .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script source type is unknown"))?,
             fields
                 .script_packet_field_ids(request.owner.concrete_type_id)
-                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
+                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?
                 .clone(),
             fields
                 .script_packet_layout_id(request.owner.concrete_type_id)
-                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?,
+                .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?,
         )
     };
     if request.owner.layout_id != expected_layout {

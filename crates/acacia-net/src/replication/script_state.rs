@@ -44,7 +44,10 @@ impl ScriptState {
             let owner = OwnerKey::script(
                 ((entity.generation() as u64) << 32) | u64::from(entity.index()),
                 script,
-                native.field_map.script_packet_layout_id(script)?,
+                native
+                    .field_map
+                    .script_packet_layout_id(script)
+                    .map_err(|error| error.to_string())?,
                 attachment,
             )
             .map_err(|_| "invalid script storage owner")?;
@@ -70,7 +73,7 @@ impl ScriptState {
         let owner = OwnerKey::script(
             ((entity.generation() as u64) << 32) | u64::from(entity.index()),
             script,
-            map.script_packet_layout_id(script)?,
+            map.script_packet_layout_id(script).map_err(|error| error.to_string())?,
             if entry.attachment_identity() == 0 {
                 entry.insertion_sequence()
             } else {

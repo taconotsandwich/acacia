@@ -72,11 +72,12 @@ fn rejects_equal_duplicate_occurrences_within_one_layer() {
             acacia_binary::Value::Integer(3),
         )])),
     );
-    assert!(
-        canonicalize_authored_script_table(&table, &entry())
-            .unwrap_err()
-            .contains("literal and dotted-table")
-    );
+    let error = canonicalize_authored_script_table(&table, &entry()).unwrap_err();
+    assert!(matches!(
+        error,
+        AuthoredNormalizationError::DuplicatePhysicalForm { .. }
+    ));
+    assert!(error.to_string().contains("literal and dotted-table"));
 }
 
 #[test]

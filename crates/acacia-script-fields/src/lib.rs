@@ -42,7 +42,10 @@ pub use authored_fields::{AuthoredElement, AuthoredFieldError, AuthoredScriptFie
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 pub use field_map::QuarantinedScript;
 #[cfg(feature = "managed-data")]
-pub use field_map::{DictionaryUpsertOutcome, HashCollectionError};
+pub use field_map::{
+    AuthoredNormalizationError, DictionaryUpsertOutcome, FieldMapLayoutError, FieldMapLookupError, FixedBlobApplyError,
+    HashCollectionError,
+};
 #[cfg(feature = "managed-data")]
 pub use pending_script_fields::PendingScriptFieldOrigin;
 pub use pending_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields};
@@ -61,14 +64,16 @@ pub use reference_table::table_tail::ReferenceTableError;
 pub use reference_table::table_types::{ReferenceTableTransaction, ScriptReferenceTable};
 #[cfg(feature = "managed-data")]
 pub use reference_table::types::{
-    CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot,
-    ReferenceEdgeStorage, ReferenceId, ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark,
-    ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadRole, ReferenceRoleReplacement,
-    ReferenceRoot, ReferenceSchemaDigest, encode_owner_payload_from_value,
+    CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DrainedReferenceHandle, MAX_REFERENCE_ID,
+    OwnerPayloadEncodeError, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferenceImplementation,
+    ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload,
+    ReferencePayloadRole, ReferenceRoleReplacement, ReferenceRoot, ReferenceSchemaDigest,
+    encode_owner_payload_from_value,
 };
 pub use replication_policy::ReplicationPolicy;
 #[cfg(feature = "managed-data")]
 pub use script_field_snapshot::ScriptFieldSnapshot;
 pub use script_reference_fields::{
-    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceValueShape,
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceRegistryError,
+    ScriptReferenceValueShape,
 };
