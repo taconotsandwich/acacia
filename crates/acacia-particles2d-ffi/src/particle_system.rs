@@ -186,7 +186,9 @@ pub unsafe extern "C" fn acacia_particle_system2d_reset_parameter(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system2d_clear_parameters(entity: FfiEntity, backend: u8) -> StatusCode {
-    particle_system_clear_parameters::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
+    acacia_scripting_core::abi::guard(|| {
+        particle_system_clear_parameters::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
+    })
 }
 
 /// Copy up to `capacity` live particles (world space) into `out_particles`;
