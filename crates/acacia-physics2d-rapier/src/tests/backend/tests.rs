@@ -77,7 +77,7 @@
         w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None, None);
         assert_eq!(w.body_count(), 2);
 
-        let mut live = PhysicsLiveEntities2D::default();
+        let mut live = PhysicsLiveEntities::default();
         live.bodies.insert(alive);
         w.cleanup_dead(&live);
         assert_eq!(w.body_count(), 1);

@@ -1,8 +1,9 @@
 use std::any::Any;
 
 use acacia_core::{Entity, PhysicsEventPhase};
+use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier};
-use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
+use acacia_physics2d::backend::PhysicsBackend2D;
 use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
@@ -139,7 +140,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         );
     }
 
-    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities2D) {
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
         let pending_collisions = &mut self.pending_collision_events;
         let pending_triggers = &mut self.pending_trigger_events;
         self.core.cleanup_dead_live(
