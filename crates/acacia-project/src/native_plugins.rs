@@ -127,7 +127,7 @@ pub enum NativePluginError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("select engine Rust toolchain: {0}")]
-    Toolchain(String),
+    Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(

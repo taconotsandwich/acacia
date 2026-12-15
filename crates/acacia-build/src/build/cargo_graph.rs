@@ -122,7 +122,8 @@ fn cargo_metadata_command(
 
 fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     Ok(command)
 }
 

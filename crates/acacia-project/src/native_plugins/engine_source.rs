@@ -86,8 +86,8 @@ impl EngineSource {
     }
 
     fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), String> {
-        capture::require_unchanged(&self.root, &self.identity)?;
-        let editor = capture::from_source(editor_root)?;
+        capture::require_unchanged(&self.root, &self.identity).map_err(|e| e.to_string())?;
+        let editor = capture::from_source(editor_root).map_err(|e| e.to_string())?;
         if &editor != compiled {
             return Err(format!(
                 "the editor was built from {compiled}, but its engine source at {} is now {editor}; rebuild the editor before building or loading native scripts",

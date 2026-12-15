@@ -166,6 +166,11 @@ mod tests;
 fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePluginError {
     match error {
         super::play_image::PlayImageBuildError::Process(error) => process_failure("project-play", error),
+        super::play_image::PlayImageBuildError::Toolchain(error) => NativePluginError::Toolchain(error),
+        super::play_image::PlayImageBuildError::Capture(error) => NativePluginError::BuildFailed {
+            plugin: "project-play".to_owned(),
+            message: error.to_string(),
+        },
         super::play_image::PlayImageBuildError::Other(message) => NativePluginError::BuildFailed {
             plugin: "project-play".to_owned(),
             message,

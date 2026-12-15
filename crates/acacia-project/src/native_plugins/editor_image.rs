@@ -87,12 +87,12 @@ pub fn build(
     reject_game_dependencies(&project, manifest, &graph)?;
     let engine_source = super::EngineSource {
         root: engine.clone(),
-        identity: acacia_engine_identity::capture::from_source(&engine)?,
+        identity: acacia_engine_identity::capture::from_source(&engine).map_err(|e| e.to_string())?,
     };
     let build_dir = super::shared_build::directory(&engine_source, &source, None, None, should_cancel)
         .map_err(|error| error.to_string())?;
     let mut cargo = command(&source, &engine)?;
-    acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
+    acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity).map_err(|e| e.to_string())?;
     cargo
         .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .arg("build")
@@ -197,7 +197,7 @@ fn command(source: &Path, engine: &Path) -> Result<Command, String> {
         .current_dir(source)
         .env_remove("CARGO_BUILD_TARGET")
         .env_remove("ACACIA_SERVER");
-    acacia_engine_identity::toolchain::configure(&mut command, engine)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine).map_err(|e| e.to_string())?;
     Ok(command)
 }
 

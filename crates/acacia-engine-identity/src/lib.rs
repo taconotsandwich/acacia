@@ -6,7 +6,7 @@ extern crate alloc;
 extern crate std;
 
 mod identity;
-pub use identity::EngineBuildIdentity;
+pub use identity::{EngineBuildIdentity, EngineIdentityError};
 
 #[cfg(feature = "capture")]
 pub mod capture;

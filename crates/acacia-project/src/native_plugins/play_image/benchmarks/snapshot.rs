@@ -53,7 +53,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         .env("CARGO_BUILD_BUILD_DIR", build.join("intermediates"))
         .env_remove("CARGO_BUILD_TARGET")
         .env_remove(ENGINE_IDENTITY_ENV);
-    acacia_engine_identity::toolchain::configure(&mut command, &engine)?;
+    acacia_engine_identity::toolchain::configure(&mut command, &engine).map_err(|e| e.to_string())?;
     let output = command.output().map_err(|e| e.to_string())?;
     fs::write(destination.join("host-build.stdout.jsonl"), &output.stdout).map_err(|e| e.to_string())?;
     fs::write(destination.join("host-build.stderr.txt"), &output.stderr).map_err(|e| e.to_string())?;
@@ -93,7 +93,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
 
 fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf, String>), String> {
     fs::create_dir(engine).map_err(|e| format!("create retained source {}: {e}", engine.display()))?;
-    let identity = capture::from_source(root)?;
+    let identity = capture::from_source(root).map_err(|e| e.to_string())?;
     let before = inventory(root)?;
     for (relative, digest) in &before {
         let output = engine.join(relative);
@@ -103,10 +103,10 @@ fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf,
             return Err(format!("source changed while retaining {}", relative.display()));
         }
     }
-    if inventory(root)? != before || capture::from_source(root)? != identity {
+    if inventory(root)? != before || capture::from_source(root).map_err(|e| e.to_string())? != identity {
         return Err("engine source changed while preparing its retained benchmark".into());
     }
-    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &identity)?;
+    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &identity).map_err(|e| e.to_string())?;
     let files = inventory(engine)?;
     Ok((
         EngineSource {
@@ -132,7 +132,7 @@ pub fn retained_host(destination: &Path) -> Result<PathBuf, String> {
     {
         return Err("retained benchmark host or engine source changed".into());
     }
-    capture::require_unchanged(&engine, &snapshot.engine.identity)?;
+    capture::require_unchanged(&engine, &snapshot.engine.identity).map_err(|e| e.to_string())?;
     Ok(executable)
 }
 

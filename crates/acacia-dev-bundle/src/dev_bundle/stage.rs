@@ -131,7 +131,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
-    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity).map_err(|e| e.to_string())?;
     stage_sample_templates(root, &resources_dir)?;
     write_text_file(
         &editor_helper_app.join("Contents/Info.plist"),
@@ -190,7 +190,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
-    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity).map_err(|e| e.to_string())?;
     stage_sample_templates(root, &resources_dir)
 }
 
@@ -217,7 +217,7 @@ pub(super) fn stage_cli_bundle(
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_sample_templates(root, &resources_dir)?;
-    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)
+    capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity).map_err(|e| e.to_string())
 }
 
 /// The product marketing version, the single source of truth shared by the

@@ -210,7 +210,7 @@ impl BuildContext {
             import_cache_retry: None,
             codesign_identity: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
-                .map_err(CliError::Other)?,
+                .map_err(|e| CliError::Other(e.to_string()))?,
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,

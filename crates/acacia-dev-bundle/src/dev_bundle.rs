@@ -207,7 +207,7 @@ fn build_bundle_with_options(
         }
     }
 
-    let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
+    let engine_identity = acacia_engine_identity::capture::from_source(&root).map_err(|e| e.to_string())?;
     println!("engine: {engine_identity}");
     build_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
     build_bundle_bins(
@@ -219,7 +219,7 @@ fn build_bundle_with_options(
         &plan.artifacts,
         &engine_identity,
     )?;
-    acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
+    acacia_engine_identity::capture::require_unchanged(&root, &engine_identity).map_err(|e| e.to_string())?;
 
     let cargo_output = InstallLayout::Flat(cargo_target_dir(&root).join(profile));
     let cli_bin = cargo_output.tool(Tool::Cli);
@@ -255,7 +255,7 @@ fn build_bundle_with_options(
                 ..Default::default()
             },
         )?;
-        acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
+        acacia_engine_identity::capture::require_unchanged(&root, &engine_identity).map_err(|e| e.to_string())?;
         let play_child_bin = cargo_output.tool(Tool::PlayChild);
         let stage = AcaciaBundleStage {
             identity: &engine_identity,

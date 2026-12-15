@@ -282,7 +282,8 @@ fn host_command(
 ) -> Result<std::process::Command, CliError> {
     let triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity).map_err(CliError::Other)?;
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     command
         .arg("build")
         .arg("--locked")
@@ -314,7 +315,8 @@ fn host_command(
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     Ok(command)
 }
 

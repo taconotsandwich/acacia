@@ -527,7 +527,8 @@ fn plugin_command(
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
     plugin.configure_build(&mut command, ctx.is_server());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     Ok(command)
 }
 

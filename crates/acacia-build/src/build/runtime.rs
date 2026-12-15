@@ -72,7 +72,7 @@ pub(super) fn write_runtime_build_receipt(
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
     acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)
-        .map_err(CliError::Other)?;
+        .map_err(|e| CliError::Other(e.to_string()))?;
     let build_dir = &ctx.build_dir;
     let receipt = RuntimeBuildReceipt {
         engine_identity: ctx.engine_identity.clone(),

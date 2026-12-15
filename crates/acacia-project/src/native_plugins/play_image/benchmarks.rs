@@ -17,7 +17,7 @@ pub fn use_source(root: &Path) -> Result<(), String> {
 pub fn source() -> Result<EngineSource, String> {
     let root = EngineSource::editor_root()?;
     let source = EngineSource {
-        identity: capture::from_source(&root)?,
+        identity: capture::from_source(&root).map_err(|e| e.to_string())?,
         root,
     };
     source.require_current()?;

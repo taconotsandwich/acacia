@@ -124,6 +124,8 @@ impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for B
         use acacia_project::native_plugins::play_image::PlayImageBuildError;
         match error {
             PlayImageBuildError::Process(error) => Self::Process(error),
+            PlayImageBuildError::Capture(error) => Self::Other(error.to_string()),
+            PlayImageBuildError::Toolchain(error) => Self::Other(error.to_string()),
             PlayImageBuildError::Other(message) => Self::Other(message),
         }
     }

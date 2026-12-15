@@ -281,7 +281,8 @@ fn install_command(engine_root: &Path, root: &Path, version: &str) -> Result<std
         .arg(root)
         .arg("--locked");
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     Ok(command)
 }
 

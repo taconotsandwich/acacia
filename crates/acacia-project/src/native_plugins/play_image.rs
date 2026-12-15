@@ -69,6 +69,10 @@ impl ProjectTestImage {
 pub enum PlayImageBuildError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
+    #[error(transparent)]
+    Capture(#[from] acacia_engine_identity::capture::CaptureError),
+    #[error(transparent)]
+    Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
     #[error("{0}")]
     Other(String),
 }

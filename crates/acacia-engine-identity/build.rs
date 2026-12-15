@@ -2,7 +2,7 @@ extern crate alloc;
 
 #[path = "src/identity.rs"]
 mod identity;
-use identity::EngineBuildIdentity;
+use identity::{EngineBuildIdentity, EngineIdentityError};
 #[path = "src/capture.rs"]
 #[allow(dead_code)]
 mod capture;
