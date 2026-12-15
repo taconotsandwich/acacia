@@ -6,6 +6,32 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioEffectParams.cs" Link="AudioEffectParams.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioEffectKind.cs" Link="AudioEffectKind.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioBandPassParam.cs" Link="AudioBandPassParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioBitcrusherParam.cs" Link="AudioBitcrusherParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioChorusParam.cs" Link="AudioChorusParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioCompressorParam.cs" Link="AudioCompressorParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioConvolutionReverbParam.cs" Link="AudioConvolutionReverbParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioDelayParam.cs" Link="AudioDelayParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioDistortionParam.cs" Link="AudioDistortionParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioEqParam.cs" Link="AudioEqParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioFlangerParam.cs" Link="AudioFlangerParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioGainParam.cs" Link="AudioGainParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioGateParam.cs" Link="AudioGateParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioHarmonizerParam.cs" Link="AudioHarmonizerParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioHighPassParam.cs" Link="AudioHighPassParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioHighShelfParam.cs" Link="AudioHighShelfParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioLimiterParam.cs" Link="AudioLimiterParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioLowPassParam.cs" Link="AudioLowPassParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioLowShelfParam.cs" Link="AudioLowShelfParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioMultibandDynamicsParam.cs" Link="AudioMultibandDynamicsParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioNormalizeParam.cs" Link="AudioNormalizeParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioNotchParam.cs" Link="AudioNotchParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioPanParam.cs" Link="AudioPanParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioPeakingParam.cs" Link="AudioPeakingParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioPhaserParam.cs" Link="AudioPhaserParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioPitchShiftParam.cs" Link="AudioPitchShiftParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioReverbParam.cs" Link="AudioReverbParam.cs" />
+    <Compile Include="../../../../../dotnet/Acacia/Engine/AudioTremoloParam.cs" Link="AudioTremoloParam.cs" />
   </ItemGroup>
 </Project>

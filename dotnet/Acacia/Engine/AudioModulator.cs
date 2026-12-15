@@ -1,52 +1,5 @@
 namespace Acacia.Engine;
 
-public enum AudioLfoWaveform : byte { Sine, Triangle, Saw, Square }
-public enum AudioModulationCombination : byte { Multiply, Add, Replace }
-public readonly record struct AudioModulationTarget
-{
-    private AudioModulationTarget(byte kind, AudioBusId bus = default, bool preFader = false,
-        int slot = 0, AudioEffectKind effect = default, int parameter = 0, float amount = 0)
-        => (Kind, Bus, PreFader, Slot, Effect, Parameter, Amount) = (kind, bus, preFader, slot, effect, parameter, amount);
-    internal byte Kind { get; }
-    public AudioBusId Bus { get; }
-    public bool PreFader { get; }
-    public int Slot { get; }
-    public AudioEffectKind Effect { get; }
-    public int Parameter { get; }
-    public float Amount { get; }
-    public static AudioModulationTarget Volume => default;
-    public static AudioModulationTarget PlaybackRate => new(1);
-    /// <summary>Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.</summary>
-    public static AudioModulationTarget Pan => new(4);
-    /// <summary>Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or PCM stream and retains the pitch processor's analysis window/lookahead.</summary>
-    public static AudioModulationTarget Transposition(float amount = 1)
-    {
-        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
-        return new(5, amount: amount);
-    }
-    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
-    /// <summary>Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding.</summary>
-    public static AudioModulationTarget EffectParameter(int slot, AudioEffectKind effect, int parameter, float amount)
-    {
-        AudioModulator.ValidateSlot(slot);
-        if (!EnumGuards.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
-        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectKind.Limiter && parameter == 1)
-            || (effect == AudioEffectKind.Custom && parameter >= 64))
-            throw new ArgumentOutOfRangeException(nameof(parameter));
-        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
-        return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
-    }
-    internal static AudioModulationTarget FromNative(FfiAudioModulator value) => value.Target switch {
-        0 => Volume,
-        1 => PlaybackRate,
-        4 => Pan,
-        5 => Transposition(value.Amount),
-        2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
-        3 => EffectParameter(value.TargetSlot, (AudioEffectKind)value.TargetEffect, value.TargetParameter, value.Amount),
-        _ => throw new InvalidOperationException("Invalid native audio modulation target."),
-    };
-}
-
 /// <summary>A control signal evaluated once per output sample, combined in ascending slot order after base values and clock automation. Effect parameters and transposition scale the signal by Amount. Each operation saturates to finite float range; the target range is applied after all slots. Voice and bus pause freeze phase; seeking does not reset it.</summary>
 public abstract record AudioModulator
 {
@@ -144,16 +97,3 @@ public abstract record AudioModulator
         if (slot is < 0 or >= 8) throw new ArgumentOutOfRangeException(nameof(slot));
     }
 }
-
-/// <summary>A periodic signal between Min and Max (0..16, or -16..16 for addition, pan, transposition or effect parameters). Phase is in cycles [0,1); frequency is (0,1000] Hz.</summary>
-public sealed record AudioLfoModulator(AudioLfoWaveform Waveform, float FrequencyHz, float Min = 0, float Max = 1, float Phase = 0) : AudioModulator;
-
-/// <summary>Linear envelope with times in seconds and Sustain in [0,1]. KeyOff begins release from the current level; completion holds zero output without stopping the voice.</summary>
-public sealed record AudioAhdsrModulator(float Attack, float Hold, float Decay, float Sustain, float Release) : AudioModulator;
-
-/// <summary>Seeded sample-and-hold signal between Min and Max (0..16, or -16..16 for addition, pan, transposition or effect parameters). RateHz zero selects one value for the slot's lifetime.</summary>
-public sealed record AudioRandomModulator(float Min, float Max, float RateHz = 0, ulong Seed = 0) : AudioModulator;
-
-/// <summary>Post-fader bus level with attack/release in seconds and decibel mapping to Min/Max. Inversion maps louder keys toward Min. Key delay is Audio.ModulationLatencyFrames; missing keys behave as silence.</summary>
-public sealed record AudioSidechainModulator(AudioBusId KeyBus, float FloorDb = -60, float CeilingDb = 0,
-    float Attack = 0.01f, float Release = 0.1f, float Min = 0, float Max = 1, bool Inverted = false) : AudioModulator;

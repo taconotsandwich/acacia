@@ -2,6 +2,7 @@ using System.Numerics;
 using System.ComponentModel;
 
 namespace Acacia.Engine;
+
 public partial class Node
 {
     /// <summary>Advanced ECS reference for low-level systems.</summary>
@@ -488,29 +489,4 @@ public partial class Node
             return action((IntPtr)ptr, bytes.Length);
         }
     }
-}
-
-/// <summary>A live 2D node. Only 2D nodes expose a 2D transform.</summary>
-
-public sealed class Node2D : Node
-{
-    internal Node2D(Entity entity)
-        : base(entity)
-    {
-    }
-
-    /// <summary>The 2D transform attached to this node.</summary>
-    public Transform2D Transform2D => Require<Transform2D>();
-}
-
-/// <summary>A live 3D node. Only 3D nodes expose a 3D transform.</summary>
-public sealed class Node3D : Node
-{
-    internal Node3D(Entity entity)
-        : base(entity)
-    {
-    }
-
-    /// <summary>The 3D transform attached to this node.</summary>
-    public Transform3D Transform3D => Require<Transform3D>();
 }

@@ -1,17 +1,5 @@
 namespace Acacia.Engine;
 
-public enum ColliderShapeType3D : byte
-{
-    Sphere = 0,
-    Box = 1,
-    Capsule = 2,
-    Cylinder = 3,
-    Cone = 4,
-    ConvexHull = 5,
-    Mesh = 6,
-    Heightfield = 7,
-}
-
 public abstract partial class Collider3D : Component3D
 {
     internal Collider3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }

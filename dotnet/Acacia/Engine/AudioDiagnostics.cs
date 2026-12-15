@@ -26,9 +26,3 @@ public readonly record struct AudioDiagnostics(
     ulong RenderMeasurements,
     ulong StreamWindow,
     ulong StreamMeasurements);
-
-public readonly record struct AudioCpuCost(
-    ulong AvgMicros, ulong MaxMicros, ulong Window, ulong Measurements);
-
-/// <summary>Bus processing cost; inclusive cost adds upstream voices, buses and sidechains, counting each shared dependency once.</summary>
-public readonly record struct AudioBusCpuCost(AudioCpuCost Exclusive, AudioCpuCost Inclusive);

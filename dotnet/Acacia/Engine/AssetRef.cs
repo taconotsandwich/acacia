@@ -2,11 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
-internal interface IAssetRef
-{
-    AssetId Id { get; }
-}
-
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct AssetRef<T>(AssetId Id) : IAssetRef where T : Asset
 {

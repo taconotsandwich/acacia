@@ -1,9 +1,5 @@
 namespace Acacia.Engine;
 
-public enum ActivityPolicy : byte { Active, IncludeInactive }
-public enum TagMatch : byte { Exact, Descendants }
-public enum TagQueryMode : byte { Any, All, None }
-
 public sealed class TagQuery
 {
     private readonly string[] _names;

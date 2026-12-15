@@ -89,7 +89,7 @@ can tell an inspector how it ended. Animators report their tables as
    and `AssetId::from_stable_name` (SHA-256 of the name, shaped as a
    version 5 UUID) name stored data: imported subassets and staged project
    settings. Neither derivation may change. `from_stable_name` must match
-   the managed `AssetId.FromStableName` in `dotnet/Acacia/Engine/Asset.cs`
+   the managed `AssetId.FromStableName` in `dotnet/Acacia/Engine/AssetId.cs`
    byte for byte; a golden test pins it.
 2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed
    from `set_fresh_id_seed` (zero by default) with a counter: v4-shaped,

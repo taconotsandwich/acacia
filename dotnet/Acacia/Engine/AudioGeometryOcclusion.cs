@@ -1,19 +1,5 @@
 namespace Acacia.Engine;
 
-public enum AudioGeometryDimension : byte
-{
-    TwoD = 2,
-    ThreeD = 3,
-}
-
-public enum AudioGeometryOcclusionStatus : byte
-{
-    Pending,
-    Ready,
-    WorldUnavailable,
-    NoPosition,
-}
-
 public readonly record struct AudioGeometryOcclusion
 {
     public AudioGeometryDimension Dimension { get; init; } = AudioGeometryDimension.ThreeD;
@@ -51,9 +37,3 @@ public readonly record struct AudioGeometryOcclusion
         QueryIntervalSeconds = value.QueryIntervalSeconds,
     };
 }
-
-public readonly record struct AudioGeometryOcclusionState(
-    AudioGeometryOcclusion Options,
-    AudioGeometryOcclusionStatus Status,
-    byte CheckedListeners,
-    byte BlockedListeners);

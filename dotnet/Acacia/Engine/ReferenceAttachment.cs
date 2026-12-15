@@ -1,15 +1,6 @@
 using System.ComponentModel;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public enum ReferenceAttachmentState : byte
-{
-    Detached = 0,
-    Attached = 1,
-    Collected = 2,
-}
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
@@ -129,32 +120,4 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
 
     public static bool operator !=(ReferenceAttachment left, ReferenceAttachment right) =>
         !left.Equals(right);
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public interface IAcaciaReferenceObject
-{
-    ulong AcaciaReferenceTypeId { get; }
-
-    ulong AcaciaReferenceLayoutId { get; }
-
-    ReferenceAttachment AcaciaReferenceAttachment { get; }
-
-    void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer);
-
-    void ClearAcaciaReferenceScratch();
-
-    void BindAcaciaReference(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId);
-
-    void InvalidateAcaciaReference(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId);
 }

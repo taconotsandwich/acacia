@@ -26,6 +26,3 @@ public abstract record AudioFileRecordingEvent
         JsonSerializer.Deserialize(line, Context.AudioFileRecordingEvent)
             ?? throw new JsonException("Missing file recording event.");
 }
-
-[JsonSerializable(typeof(AudioFileRecordingEvent))]
-internal partial class AudioFileRecordingJsonContext : JsonSerializerContext;

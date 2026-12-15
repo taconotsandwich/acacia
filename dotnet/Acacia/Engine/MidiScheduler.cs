@@ -1,31 +1,5 @@
 namespace Acacia.Engine;
 
-public readonly record struct MidiQueueOptions
-{
-    public MidiQueueOptions() { }
-    public uint Capacity { get; init; } = 1024;
-    public uint MaxBytes { get; init; } = 1_048_576;
-    internal void Validate()
-    {
-        if (Capacity is 0 or > 65_536) throw new ArgumentOutOfRangeException(nameof(Capacity));
-        if (MaxBytes is 0 or > 67_108_864) throw new ArgumentOutOfRangeException(nameof(MaxBytes));
-    }
-}
-
-public readonly record struct MidiScheduleId(ulong Value);
-public readonly record struct MidiQueueStatus(uint Pending, ulong PendingBytes, ulong Accepted,
-    ulong Dispatched, ulong Cancelled, ulong Rejected, ulong Late, bool Active)
-{
-    internal static MidiQueueStatus FromNative(FfiMidiQueueStatus value) => new(value.Pending, value.PendingBytes,
-        value.Accepted, value.Dispatched, value.Cancelled, value.Rejected, value.Late, value.Active != 0);
-}
-public readonly record struct MidiDispatchInfo(MidiScheduleId Id, ulong ScheduledSample, ulong ActualSample, uint ByteCount)
-{
-    internal static MidiDispatchInfo FromNative(FfiMidiDispatchInfo value) =>
-        new(new(value.Id), value.ScheduledSample, value.ActualSample, value.ByteCount);
-}
-public sealed record MidiDispatch(MidiScheduleId Id, ulong ScheduledSample, ulong ActualSample, MidiMessage Message);
-
 /// <summary>A bounded control-thread queue on the current audio runtime's
 /// clock. Polling lateness is reported; this is not sample-accurate device I/O.</summary>
 public sealed unsafe class MidiScheduler : IDisposable

@@ -1,13 +1,5 @@
 namespace Acacia.Engine;
 
-public enum AudioSpeaker : byte
-{
-    FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight,
-    FrontLeftOfCenter, FrontRightOfCenter, BackCenter, SideLeft, SideRight,
-    TopCenter, TopFrontLeft, TopFrontCenter, TopFrontRight, TopBackLeft,
-    TopBackCenter, TopBackRight,
-}
-
 public sealed class AudioSpeakerLayout
 {
     public const int MaxChannels = 64;

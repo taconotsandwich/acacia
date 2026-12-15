@@ -1,28 +1,5 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioRecordingOptions
-{
-    public AudioRecordingOptions() { }
-    public uint MaxFrames { get; init; } = 2_880_000;
-
-    internal void Validate()
-    {
-        if (MaxFrames is 0 or > 67_108_864)
-            throw new ArgumentOutOfRangeException(nameof(MaxFrames), "Recording must fit a positive 256 MiB PCM buffer at the source channel count.");
-    }
-}
-
-public readonly record struct AudioRecordingStatus(
-    ulong Frames, ulong MaxFrames, ulong DroppedFrames, ulong Discontinuities,
-    bool Paused, bool Finished, bool LimitReached)
-{
-    internal static AudioRecordingStatus FromNative(FfiAudioRecordingStatus value) =>
-        new(value.Frames, value.MaxFrames, value.DroppedFrames, value.Discontinuities,
-            value.Paused != 0, value.Finished != 0, value.LimitReached != 0);
-}
-
-public readonly record struct AudioRecordedClip(AssetHandle<AudioClipAsset> Clip, AudioRecordingStatus Status);
-
 /// <summary>A bounded take recorded without per-frame reads. Dispose discards it; Finish returns an owned clip.</summary>
 public sealed unsafe class AudioRecording : IDisposable
 {
@@ -85,18 +62,5 @@ public sealed unsafe class AudioRecording : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
             AudioInterop.Check(NativeMethods.acacia_audio_recording_release(_handle), "Recording release failed");
-    }
-}
-
-public static partial class AudioMixer
-{
-    /// <summary>Record post-fader bus PCM into a bounded take.</summary>
-    public static unsafe AudioRecording StartRecording(AudioBusId bus, AudioRecordingOptions? options = null)
-    {
-        AudioRecordingOptions resolved = options ?? new AudioRecordingOptions();
-        resolved.Validate();
-        ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_recording(bus.Value, resolved.MaxFrames, (IntPtr)(&handle)), "Bus recording failed");
-        return new AudioRecording(handle);
     }
 }

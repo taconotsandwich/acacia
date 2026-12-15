@@ -14,9 +14,3 @@ public abstract class InputDeviceProvider
     protected internal virtual void ActiveMapsChanged(InputUser user, IReadOnlyList<InputActionMap> maps) { }
     protected internal virtual bool OpenBindingPanel(InputUser user) => false;
 }
-
-public enum InputResolution : byte { Bindings, Actions }
-
-public readonly record struct InputDeviceDescription(
-    InputDeviceLayout Layout, string Name, PlatformUserId PlatformUser = default);
-public readonly record struct RumbleEffect(float LowFrequency, float HighFrequency, TimeSpan Duration);

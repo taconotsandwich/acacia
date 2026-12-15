@@ -2,9 +2,6 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public readonly record struct AudioGraphNodePin(string Name, AudioGraphSignal Signal, bool Required);
-public readonly record struct AudioGraphInterfacePin(string Name, AudioGraphSignal Signal, AudioGraphPin Source);
-public sealed record AudioGraphNodeLayout(uint Id, IReadOnlyList<AudioGraphNodePin> Inputs, IReadOnlyList<AudioGraphNodePin> Outputs);
 public sealed record AudioGraphLayout(
     IReadOnlyList<uint> ExecutionOrder,
     IReadOnlyList<AudioGraphInterfacePin> Inputs,

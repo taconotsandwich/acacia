@@ -1,8 +1,5 @@
 namespace Acacia.Engine;
 
-public readonly record struct MidiOutputStatus(MidiQueueStatus Queue, ulong Sent, ulong Failed,
-    bool Closed, bool Connected, string? LastError);
-
 /// <summary>A MIDI output owned by the current world. Device sends run outside
 /// the audio callback. Status.Connected confirms asynchronous open completion.</summary>
 public sealed unsafe class MidiOutput : IDisposable

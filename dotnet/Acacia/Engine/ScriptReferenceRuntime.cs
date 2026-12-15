@@ -4,43 +4,6 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
-public enum ReferenceFactoryStatus : byte
-{
-    MissingFactory = 0,
-    Created = 1,
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public readonly struct ReferenceFactoryResult
-{
-    public ReferenceFactoryStatus Status { get; }
-    public IAcaciaReferenceObject? Reference { get; }
-    public bool Found => Status == ReferenceFactoryStatus.Created;
-
-    private ReferenceFactoryResult(
-        ReferenceFactoryStatus status,
-        IAcaciaReferenceObject? reference)
-    {
-        Status = status;
-        Reference = reference;
-    }
-
-    internal static ReferenceFactoryResult Created(IAcaciaReferenceObject reference) =>
-        new(ReferenceFactoryStatus.Created, reference);
-
-    internal static ReferenceFactoryResult Missing() =>
-        new(ReferenceFactoryStatus.MissingFactory, null);
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public enum ReferenceFieldRole : byte
-{
-    Fixed = 0,
-    DynamicElement = 1,
-    DynamicValue = 2,
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class ScriptReferenceRuntime
 {
     [EditorBrowsable(EditorBrowsableState.Never)]

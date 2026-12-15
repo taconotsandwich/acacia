@@ -4,67 +4,6 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Result of a 2D raycast or shapecast.
-/// </summary>
-public readonly struct PhysicsHit2D
-{
-    public EntityRef Entity { get; }
-    public Node? Node { get; }
-    public Vector2 Point { get; }
-    public Vector2 Normal { get; }
-    public float Distance { get; }
-
-    internal PhysicsHit2D(Vector2 point, Vector2 normal, float distance, EntityRef entity)
-    {
-        Entity = entity;
-        Node = entity.Node;
-        Point = point;
-        Normal = normal;
-        Distance = distance;
-    }
-}
-
-/// <summary>Result of a 2D overlap or point-inside query.</summary>
-public readonly struct PhysicsOverlap2D
-{
-    public EntityRef Entity { get; }
-    public Node? Node { get; }
-
-    internal PhysicsOverlap2D(EntityRef entity)
-    {
-        Entity = entity;
-        Node = entity.Node;
-    }
-}
-
-/// <summary>Controls whether 2D physics queries include trigger colliders.</summary>
-public enum QueryTriggerMode2D : byte
-{
-    /// <summary>Use the global physics setting.</summary>
-    UseGlobal = 0,
-    /// <summary>Ignore trigger colliders.</summary>
-    Ignore = 1,
-    /// <summary>Include trigger and non-trigger colliders.</summary>
-    Collide = 2,
-    /// <summary>Hit only trigger colliders.</summary>
-    Only = 3,
-}
-
-/// <summary>
-/// Filter for 2D physics queries.
-/// </summary>
-/// <param name="Layers">Layers the query can hit. <c>null</c> means all layers.</param>
-/// <param name="TriggerMode">Controls whether trigger colliders are included.</param>
-/// <param name="Ignore">A node to exclude from the query.</param>
-public readonly record struct PhysicsQueryFilter2D(
-    PhysicsLayerMask? Layers = null,
-    QueryTriggerMode2D TriggerMode = QueryTriggerMode2D.UseGlobal,
-    Node? Ignore = null)
-{
-    internal uint LayerMaskValue => Layers?.Value ?? uint.MaxValue;
-}
-
-/// <summary>
 /// Static API for 2D physics queries (raycast / shapecast / overlap / point inside)
 /// and gravity. Per-world overloads accept an explicit <c>worldId</c>; the
 /// parameterless variants target the default world <c>0</c>.

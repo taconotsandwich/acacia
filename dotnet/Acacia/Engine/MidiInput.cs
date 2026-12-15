@@ -1,30 +1,5 @@
 namespace Acacia.Engine;
 
-public readonly record struct MidiInputOptions
-{
-    public MidiInputOptions() { }
-    public uint Capacity { get; init; } = 256;
-    public uint MaxMessageBytes { get; init; } = 4096;
-    internal void Validate()
-    {
-        if (Capacity is 0 or > 65_536) throw new ArgumentOutOfRangeException(nameof(Capacity));
-        if (MaxMessageBytes is < 3 or > MidiMessage.MaxBytes) throw new ArgumentOutOfRangeException(nameof(MaxMessageBytes));
-        if ((ulong)Capacity * MaxMessageBytes > 67_108_864)
-            throw new ArgumentOutOfRangeException(nameof(Capacity), "MIDI input slot storage may not exceed 64 MiB.");
-    }
-}
-
-/// <summary>TimestampMicros has a backend-specific epoch. DspSample is observed
-/// when the complete message arrives, at render-block resolution.</summary>
-public readonly record struct MidiInputEventInfo(ulong TimestampMicros, ulong DspSample, uint ByteCount, bool ClockPaused)
-{
-    internal static MidiInputEventInfo FromNative(FfiMidiInputInfo value) =>
-        new(value.TimestampMicros, value.DspSample, value.ByteCount, value.ClockPaused != 0);
-}
-public sealed record MidiInputEvent(MidiInputEventInfo Info, MidiMessage Message);
-public readonly record struct MidiInputStatus(MidiDecoderStatus Decoder, ulong Dropped, uint Buffered,
-    ulong BufferedBytes, bool Closed, bool RuntimeActive, bool Connected, string? LastError);
-
 /// <summary>A bounded input owned by the current audio world. Open can be
 /// asynchronous; Status.Connected confirms readiness. Dispose releases the
 /// handle, and world teardown closes any remaining ports.</summary>

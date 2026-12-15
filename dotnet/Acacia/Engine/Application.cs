@@ -1,22 +1,6 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
-
-/// <summary>Controls when gameplay update phases execute.</summary>
-public enum FrameUpdateMode : byte
-{
-    Continuous = 0,
-    OnDemand = 1,
-}
-
-/// <summary>Controls when rendering phases execute and a frame is presented.</summary>
-public enum FrameRenderMode : byte
-{
-    Continuous = 0,
-    OnDemand = 1,
-}
 
 /// <summary>Provides global application state and lifecycle control.</summary>
 public static class Application

@@ -140,10 +140,22 @@ fn networking_sources_are_selected_only_with_the_networking_package() {
         .iter()
         .find(|project| project.project == PROJECTS[0])
         .unwrap();
+    const NETWORKING_ROOT_FILES: &[&str] = &[
+        "ClientAttribute.cs",
+        "ClientOnlyAttribute.cs",
+        "ClientRpcAttribute.cs",
+        "NetMessageAttribute.cs",
+        "NetworkContractAttribute.cs",
+        "ReplicatedAttribute.cs",
+        "RpcTarget.cs",
+        "ServerAttribute.cs",
+        "ServerOnlyAttribute.cs",
+        "ServerRpcAttribute.cs",
+    ];
     let networking = engine
         .all_files()
         .into_iter()
-        .filter(|file| file.starts_with("Networking/") || file.as_str() == "NetworkingAttributes.cs")
+        .filter(|file| file.starts_with("Networking/") || NETWORKING_ROOT_FILES.contains(&file.as_str()))
         .collect::<BTreeSet<_>>();
     assert!(!networking.is_empty());
 
