@@ -1,6 +1,4 @@
 fn register_test_packages() {
-    #[cfg(feature = "acacia-physics3d")]
-    acacia_physics3d_ffi::register();
     #[cfg(feature = "acacia-networking")]
     acacia_net::ffi::register();
 }

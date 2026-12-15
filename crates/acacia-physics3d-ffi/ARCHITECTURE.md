@@ -42,8 +42,11 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `tests/integration/`, a module per domain; `live_rigidbody`, `plugin_joint` and
   `physics_query` run on Rapier, and
   `domain_table_registers_every_no_mangle_export` holds invariant 1.
-- Steps: `breadth.acacia-physics3d-ffi`, `isolation.physics3d-ffi-build`,
-  `fast.bindgen-consistency`.
+- `tests/rigidbody_lookup.rs` hosts CoreCLR via `acacia-script-cs::test_harness`
+  to verify managed lookup resolves the registered native `Rigidbody3D`.
+- Steps: `breadth.acacia-physics3d-ffi`,
+  `breadth.acacia-physics3d-ffi.rigidbody-lookup`,
+  `isolation.physics3d-ffi-build`, `fast.bindgen-consistency`.
 
 ## Entry points
 

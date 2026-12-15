@@ -13,12 +13,10 @@ profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
-acacia-physics3d = ["acacia-core", "dimension-3d", "dep:acacia-physics3d-ffi"]
 acacia-networking = ["acacia-core", "dep:acacia-net", "acacia-net/script-bridge"]
 # What this crate's own tests need from the package crates its
 # test features link. Off in shipped builds.
 test-support = [
-    "acacia-physics3d-ffi?/test-support",
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]
@@ -33,7 +31,6 @@ acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-physics3d-ffi = { path = "../acacia-physics3d-ffi", default-features = false, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 serde = { workspace = true }
