@@ -28,6 +28,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `spatial_map` | `SpatialMap`, `SpatialMapConfig`; the octree storage in `src/spatial_map/octree.rs` and the traversals in `src/spatial_map/query.rs` |
 | `kd_tree` | `KdTree`, `NearestResult`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -90,3 +91,4 @@ Package: `acacia-collections`. Zone: runtime.
 ## Entry points
 
 - `SpatialMap::new`, `KdTree::build`, `BvhTree::build`.
+- `script`: opt-in script surface re-exporting the spatial containers, handles and query hits.

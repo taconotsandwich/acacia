@@ -20,3 +20,5 @@ pub use bvh_tree::{BvhTree, RayHit};
 pub use handle::{BvhHandle, SpatialHandle};
 pub use kd_tree::{KdTree, NearestResult};
 pub use spatial_map::{SpatialMap, SpatialMapConfig};
+
+pub mod script;

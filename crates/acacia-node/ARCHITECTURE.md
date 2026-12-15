@@ -41,6 +41,7 @@ Package: `acacia-core`. Zone: runtime.
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -137,14 +138,10 @@ decodes each component through the registry, and runs the
   `dimension-2d`.
 - `quality.node-component-diagnostics` runs `node_component_diagnostics.rs`
   against `tests/fixtures/node_component/` with `trybuild`.
-- `breadth.acacia-node` runs with `authoring`. Feature isolation:
-  `isolation.node-featureless-tests`, `isolation.node-scripting-only-tests`,
-  `isolation.node-file-users-unified-check`. `net.node-spawn` and
-  `net.native-node-spawn` run the load and native script tests.
+- `breadth.acacia-node` (`authoring`); `isolation.{node-featureless-tests,node-scripting-only-tests,node-file-users-unified-check}`; `net.{node-spawn,native-node-spawn}`.
 
 ## Entry points
 
-- `NodePlugin`, `load_registered_node_file`, `load_node_async`, `unload_node`.
-- `load_node_file_into_world` and `instantiate_node_file`.
-- `#[derive(NodeComponent)]` and `NodeComponentRegistry`.
-- With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`.
+- `NodePlugin`, `load_registered_node_file`, `load_node_async`, `unload_node`, `load_node_file_into_world`, `instantiate_node_file`.
+- `#[derive(NodeComponent)]`, `NodeComponentRegistry`; with `authoring`: `parse_node_file`, `save_node`, `three_way_merge`.
+- `script`: opt-in script surface re-exporting `NodeAsset` and `NodeDimension`.

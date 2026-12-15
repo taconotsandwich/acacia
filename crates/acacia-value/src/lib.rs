@@ -21,6 +21,8 @@ pub use interpolate::{
 pub use shape::{Length, LengthUnit, ValueShape};
 pub use value::Value;
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

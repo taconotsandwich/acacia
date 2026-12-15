@@ -39,6 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -136,15 +137,10 @@ runs `enforce_memory_budget` every 30 frames.
   `eviction_contract` with `std`.
 - `breadth.acacia-loader` runs the tests with `authoring`;
   `isolation.loader-no-default-lint` lints without default features.
-- `formal.reachability.loader-eviction` and
-  `formal.reachability.loader-eviction-allocations` compile the benches
-  in `benches/eviction.rs` and `benches/eviction_allocations.rs`.
-- The feature-coverage rows check it bare without default features, and
-  on desktop each feature plus a powerset of the defaults, `hot-reload`
-  and, off Windows, `authoring`.
+- `formal.reachability.{loader-eviction,loader-eviction-allocations}` compile `benches/eviction.rs` and `benches/eviction_allocations.rs`.
+- Feature-coverage rows check bare no-default and desktop powersets (`hot-reload`, `authoring`).
 
 ## Entry points
 
-- `AssetLoaderPlugin`; `AssetServer::add_catalog`, `add_provider`,
-  `register_loader`, `load` and `load_key`.
-- `Handle::get`, `Handle::state`, and `AssetEvent` readers.
+- `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
+- `script`: opt-in script surface re-exporting `Bytes` and `Text` asset types.

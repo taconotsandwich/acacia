@@ -30,5 +30,7 @@ pub use curve::{
 pub use ease::{Ease, EaseDirection, EaseWire, StepPosition};
 pub use error::CurveError;
 
+pub mod script;
+
 #[cfg(test)]
 mod tests;

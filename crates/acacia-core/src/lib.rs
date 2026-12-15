@@ -79,6 +79,8 @@ pub use slot_map::SlotTable;
 
 pub use __private::set_fresh_id_seed;
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
