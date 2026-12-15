@@ -259,3 +259,20 @@ fn decoded_pcm_has_a_fixed_three_region_working_set() {
     assert_eq!(pcm_working_set_bytes(1), 69_120);
     assert_eq!(pcm_working_set_bytes(2), 138_240);
 }
+
+#[test]
+fn seeking_into_audible_media_decodes_non_silent_samples() {
+    const TARGET: f64 = 0.05;
+    const RENDER_FRAMES: usize = 1_024;
+
+    let clip = clip();
+    let mut stream = open_stream(&clip, TARGET);
+    let mut mixer = play(&mut stream, VoiceId(6));
+    let mut output = [0.0; RENDER_FRAMES];
+    mixer.render(&mut output, RENDER_FRAMES, 1, OUTPUT_SAMPLE_RATE);
+
+    assert!(
+        output.iter().any(|sample| sample.abs() > f32::EPSILON),
+        "seeking to {TARGET}s produced silence"
+    );
+}

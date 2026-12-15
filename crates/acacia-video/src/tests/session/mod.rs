@@ -503,3 +503,29 @@ fn a_clip_wrapping_round_is_not_a_stall() {
     session.note_picture(Picture::seeking(true), &mut events);
     assert!(events.is_empty(), "the gap is the wrap");
 }
+
+#[test]
+fn progress_tracks_normalized_position_over_positive_duration() {
+    const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
+
+    let clip = VideoClip::from_bytes(WEBM).expect("fixture loads");
+    let duration = clip.duration;
+    assert!(duration > 0.0);
+
+    let handle = Handle::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(clip));
+    let mut session = PlaybackSession::new(
+        handle,
+        "clip.webm".into(),
+        Arc::new(crate::decode::budget::DecodeBudget::for_host()),
+    );
+    session.play();
+    session.step_clock(None, duration * 0.5, duration);
+
+    assert!(
+        (session.progress() - 0.5).abs() < 1e-9,
+        "expected half progress for duration {duration}, got {}",
+        session.progress()
+    );
+}
