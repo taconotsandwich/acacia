@@ -8,6 +8,7 @@ publish = false
 [features]
 authoring = ["acacia-scripting-ffi/authoring"]
 dotnet = ["dep:acacia-dylib", "acacia-dylib/library", "dep:libloading"]
+test-harness = ["dotnet", "acacia-script-fields/managed", "dep:acacia-core", "dep:xxhash-rust"]
 profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
 dimension-2d = [
@@ -49,6 +50,7 @@ acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core", optional = true }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
@@ -63,6 +65,7 @@ thiserror.workspace = true
 tracing.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true }
+xxhash-rust = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }

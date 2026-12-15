@@ -5,29 +5,88 @@
 use acacia_ecs::world::World;
 use acacia_runtime::retain_managed_pinvoke_exports;
 use acacia_script_cs::dispatch::ScriptDispatcher;
-use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_script_cs::systems::script_update;
-use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
-use std::path::Path;
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use {
-    acacia_script_fields::reference_table::GCHandle,
-    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+use acacia_script_cs::test_harness::{
+    CoreClrTestHost, attach_script_field_blob as add_script_field_blob, attach_script_slot as add_script_slot,
+    install_fixture_world, managed_script_type_id, register_script_type,
 };
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
+use acacia_scripting_build::script_test_assembly::{
+    ScriptTestAssemblyPaths, build_script_test_assembly, emit_script_test_metadata,
+};
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{MutexGuard, OnceLock};
 
-fn register_test_packages() {
-    acacia_runtime::package_ffi::register();
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-include!("../../../acacia-script-cs/tests/fixtures/managed_host.rs");
-include!("../../../acacia-script-cs/tests/fixtures/managed_storage.rs");
-include!("../../../acacia-script-cs/tests/fixtures/managed_fields.rs");
+fn staged_paths() -> &'static ScriptTestAssemblyPaths {
+    static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
+    PATHS.get_or_init(|| {
+        retain_managed_pinvoke_exports();
+        build_script_test_assembly(&workspace_root()).expect("stage ScriptTestAssembly")
+    })
+}
+
+fn build_and_get_paths() -> (PathBuf, PathBuf) {
+    let paths = staged_paths();
+    (paths.assembly_dll.clone(), paths.runtime_config.clone())
+}
+
+fn woven_metadata_dir(_assembly_dll: &Path) -> PathBuf {
+    static BIN_OUTPUT: OnceLock<PathBuf> = OnceLock::new();
+    BIN_OUTPUT
+        .get_or_init(|| {
+            emit_script_test_metadata(
+                &workspace_root(),
+                staged_paths(),
+                "aggregate-lifecycle-field-map",
+                true,
+            )
+            .expect("Weaver metadata extraction must accept the exact woven fixture")
+        })
+        .clone()
+}
+
+fn woven_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
+    static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
+    ENTRIES
+        .get_or_init(|| {
+            acacia_script_fields::field_map::load_field_map(&woven_metadata_dir(assembly_dll).join("field_map.bin"))
+                .expect("field_map.bin emitted for the woven fixture must load")
+                .script_types
+        })
+        .clone()
+}
+
+fn test_host() -> &'static CoreClrTestHost {
+    let (_, config) = build_and_get_paths();
+    CoreClrTestHost::shared(&config).expect("CoreCLR host init should succeed")
+}
+
+fn shared_host() -> &'static CoreClrHost {
+    test_host().host()
+}
+
+fn serial() -> MutexGuard<'static, ()> {
+    test_host().serial()
+}
+
+fn proxy_dispatcher(_runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {
+    test_host()
+        .proxy_dispatcher(assembly_dll)
+        .expect("ProxyDispatchPacket must be resolvable")
+}
+
+fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
+    acacia_runtime::package_ffi::register();
+    install_fixture_world(world, dispatcher);
+}
 
 #[path = "../../../acacia-script-cs/tests/fixtures/behavior.rs"]
 pub mod fixture;

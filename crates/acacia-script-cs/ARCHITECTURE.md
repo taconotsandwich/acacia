@@ -30,6 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/hosting/reload.rs` | `ReloadCallbacks`, `ManagedReloadError`, `full_reload` and `patch_reload` |
 | `src/hosting/managed_fn.rs` | The sealed `ManagedFn` trait and `resolve` |
 | `ffi_inspection` | `FfiMetricsInspectionProvider`, `FfiMetricsError`, and its query, command and snapshot types |
+| `test_harness` | Feature-gated (`test-harness`) `CoreClrTestHost`, core FFI export retention, and fixture-world script helpers for package tests |
 
 ## Key types
 
@@ -98,6 +99,9 @@ pointers with `re_resolve_callbacks`, and restores the state.
 ## Features
 
 - `dotnet`: turns on every `hosting` module (not on wasm32).
+- `test-harness`: enables `dotnet`, `acacia-script-fields/managed`,
+  `acacia-core`, `xxhash-rust`, and `pub mod test_harness` for package
+  `-ffi` CoreCLR runtime tests.
 - `authoring` and `profiler` forward to `acacia-scripting-ffi`. Dimension
   features forward to `acacia-scripting-ffi` and optional test FFI crates.
 - `test-support` and optional package test features: what this crate's

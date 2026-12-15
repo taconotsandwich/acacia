@@ -465,7 +465,7 @@ acacia-native-libs = { path = "../acacia-native-libs" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
-acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
 acacia-script-time = { path = "../acacia-script-time" }

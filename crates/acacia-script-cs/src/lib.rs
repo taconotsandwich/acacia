@@ -1,3 +1,5 @@
+extern crate self as acacia_script_cs;
+
 // --- Core re-exports (explicit to avoid module name conflicts) ---
 pub use acacia_script_time::time;
 pub use acacia_scripting_core::bootstrap_error;
@@ -56,6 +58,12 @@ pub mod ffi {
 pub mod ffi_inspection;
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
+#[cfg(all(not(target_arch = "wasm32"), feature = "test-harness"))]
+pub mod test_harness;
+
+#[cfg(all(test, not(target_arch = "wasm32"), feature = "test-harness"))]
+#[path = "tests/test_harness.rs"]
+mod test_harness_tests;
 
 pub struct ScriptingPlugin;
 
