@@ -46,7 +46,7 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
         }
 
         if agent.avoidance_enabled
-            && let Some(velocity) = rvo.get_velocity(entity)
+            && let Some(velocity) = rvo.velocity(entity)
         {
             agent.state.velocity = velocity;
         }

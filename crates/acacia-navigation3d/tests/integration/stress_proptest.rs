@@ -490,7 +490,7 @@ proptest! {
         }
         sim.step(0.016);
         for &e in &entities {
-            let v = sim.get_velocity(e).expect("agent has velocity");
+            let v = sim.velocity(e).expect("agent has velocity");
             prop_assert!(v.x.is_finite(), "vx non-finite: {}", v.x);
             prop_assert!(v.y.is_finite(), "vy non-finite: {}", v.y);
         }

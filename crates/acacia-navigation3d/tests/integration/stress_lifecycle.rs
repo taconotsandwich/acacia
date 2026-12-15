@@ -318,7 +318,7 @@ fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     // Either the rvo entry was reaped or it remains; both are acceptable
     // contracts. We only require no panic and finite velocities.
     let rvo = &app.world.resource::<Avoidance3D>().simulation;
-    let _ = rvo.get_velocity(entity);
+    let _ = rvo.velocity(entity);
 }
 
 #[test]

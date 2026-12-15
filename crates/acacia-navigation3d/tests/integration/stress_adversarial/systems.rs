@@ -67,8 +67,8 @@ fn rvo_two_agents_at_identical_positions_does_not_panic_or_nan() {
     sim.set_preferred_velocity(a, Vec2::new(1.0, 0.0));
     sim.set_preferred_velocity(b, Vec2::new(-1.0, 0.0));
     sim.step(0.1);
-    let va = sim.get_velocity(a).unwrap();
-    let vb = sim.get_velocity(b).unwrap();
+    let va = sim.velocity(a).unwrap();
+    let vb = sim.velocity(b).unwrap();
     assert!(va.x.is_finite() && va.y.is_finite(), "agent A velocity NaN/Inf: {va:?}");
     assert!(vb.x.is_finite() && vb.y.is_finite(), "agent B velocity NaN/Inf: {vb:?}");
 }
@@ -85,7 +85,7 @@ fn rvo_agent_with_zero_radius_still_steers_toward_preferred() {
     sim.set_position(a, Vec2::ZERO);
     sim.set_preferred_velocity(a, Vec2::new(2.0, 0.0));
     sim.step(0.1);
-    let v = sim.get_velocity(a).unwrap();
+    let v = sim.velocity(a).unwrap();
     // No neighbors, no obstacles: the LP should return the preferred velocity
     // clamped to max_speed. The default max_speed=3.5 leaves (2,0) unchanged.
     assert!((v.x - 2.0).abs() < 1e-3, "expected vx ~ 2, got {}", v.x);
@@ -104,7 +104,7 @@ fn rvo_agent_with_max_speed_zero_outputs_zero_velocity() {
     sim.set_position(a, Vec2::ZERO);
     sim.set_preferred_velocity(a, Vec2::new(5.0, 0.0));
     sim.step(0.1);
-    let v = sim.get_velocity(a).unwrap();
+    let v = sim.velocity(a).unwrap();
     assert!(v.length() < 1e-3, "max_speed=0 should zero the velocity, got {v:?}");
 }
 
@@ -120,7 +120,7 @@ fn rvo_agent_with_no_neighbors_returns_preferred_velocity_clamped_to_max_speed()
     sim.set_position(a, Vec2::ZERO);
     sim.set_preferred_velocity(a, Vec2::new(10.0, 0.0));
     sim.step(0.1);
-    let v = sim.get_velocity(a).unwrap();
+    let v = sim.velocity(a).unwrap();
     assert!(
         (v.length() - 1.0).abs() < 1e-3,
         "velocity should clamp to max_speed=1; got length {}",
@@ -135,7 +135,7 @@ fn rvo_step_with_zero_dt_does_not_panic() {
     sim.add_agent(a, RvoAgentParams::default());
     sim.set_preferred_velocity(a, Vec2::new(1.0, 0.0));
     sim.step(0.0);
-    let v = sim.get_velocity(a).unwrap();
+    let v = sim.velocity(a).unwrap();
     assert!(v.x.is_finite() && v.y.is_finite());
 }
 

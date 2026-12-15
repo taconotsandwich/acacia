@@ -57,7 +57,7 @@ fn four_agents_in_symmetric_square_velocity_snapshot() {
         // Integrate positions using the computed velocities so the
         // simulation actually progresses tick by tick.
         for (i, &e) in entities.iter().enumerate() {
-            let v = sim.get_velocity(e).unwrap_or(Vec2::ZERO);
+            let v = sim.velocity(e).unwrap_or(Vec2::ZERO);
             positions[i] += v * dt;
             sim.set_position(e, positions[i]);
         }
@@ -66,7 +66,7 @@ fn four_agents_in_symmetric_square_velocity_snapshot() {
     let snapshot: Vec<AgentVelocity> = entities
         .iter()
         .map(|&e| {
-            let v = sim.get_velocity(e).unwrap_or(Vec2::ZERO);
+            let v = sim.velocity(e).unwrap_or(Vec2::ZERO);
             // Quantize to 4 decimals so float noise doesn't generate
             // spurious snapshot diffs.
             AgentVelocity {

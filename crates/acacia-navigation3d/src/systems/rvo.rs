@@ -41,7 +41,7 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
         }
 
         if agent.avoidance_enabled
-            && let Some(v) = rvo.get_velocity(entity)
+            && let Some(v) = rvo.velocity(entity)
         {
             agent.state.velocity = Vec3::new(v.x, agent.state.velocity.y, v.y);
         }

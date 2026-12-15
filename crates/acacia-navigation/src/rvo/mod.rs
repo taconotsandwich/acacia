@@ -97,7 +97,7 @@ impl Default for RvoAgentParams {
 /// One call to [`Self::step`] computes new velocities for every registered
 /// agent, taking neighbors and registered static obstacles into account.
 /// `step` does not integrate positions — the ECS systems branch reads the
-/// computed velocities via [`Self::get_velocity`] and updates transforms.
+/// computed velocities via [`Self::velocity`] and updates transforms.
 #[derive(Clone, Debug)]
 pub struct RvoSimulation {
     pub(crate) agents: Vec<RvoAgent>,
@@ -257,7 +257,7 @@ impl RvoSimulation {
 
     /// Return the most recently computed avoidance velocity for an agent.
     /// Returns `None` if the entity is not registered.
-    pub fn get_velocity(&self, entity: Entity) -> Option<Vec2> {
+    pub fn velocity(&self, entity: Entity) -> Option<Vec2> {
         self.agent_index
             .get(&entity)
             .and_then(|&i| self.agents.get(i).map(|a| a.velocity))

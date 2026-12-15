@@ -186,7 +186,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
 
     let rvo = &app.world.resource::<Avoidance3D>().simulation;
     assert!(
-        rvo.get_velocity(entity).is_none(),
+        rvo.velocity(entity).is_none(),
         "agent with avoidance disabled should not be registered in RVO"
     );
 }
@@ -310,7 +310,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     {
         let rvo = &app.world.resource::<Avoidance3D>().simulation;
         assert!(
-            rvo.get_velocity(disabled).is_none(),
+            rvo.velocity(disabled).is_none(),
             "a disabled agent should leave the avoidance simulation"
         );
         assert_eq!(
@@ -326,7 +326,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
         app.world
             .resource::<Avoidance3D>()
             .simulation
-            .get_velocity(disabled)
+            .velocity(disabled)
             .is_some(),
         "a re-enabled agent should rejoin the avoidance simulation"
     );
@@ -343,7 +343,7 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
         app.world
             .resource::<Avoidance3D>()
             .simulation
-            .get_velocity(entity)
+            .velocity(entity)
             .is_some()
     );
 
@@ -356,7 +356,7 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
         app.world
             .resource::<Avoidance3D>()
             .simulation
-            .get_velocity(entity)
+            .velocity(entity)
             .is_none(),
         "an agent with avoidance disabled should leave the simulation"
     );

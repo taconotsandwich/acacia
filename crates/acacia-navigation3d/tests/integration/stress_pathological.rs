@@ -171,7 +171,7 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
         }
         sim.step(dt);
         for (i, &e) in entities.iter().enumerate() {
-            let v = sim.get_velocity(e).unwrap_or(Vec2::ZERO);
+            let v = sim.velocity(e).unwrap_or(Vec2::ZERO);
             positions[i] += v * dt;
             sim.set_position(e, positions[i]);
             assert!(
@@ -372,7 +372,7 @@ fn rvo_isolated_agent_does_not_increment_stuck_counter() {
         // Constant preferred velocity along +x.
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
         assert!(
@@ -423,7 +423,7 @@ fn rvo_blocked_agent_stuck_then_escapes_when_path_clears() {
     for _ in 0..200 {
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
         if sim.is_stuck(agent) {
@@ -445,7 +445,7 @@ fn rvo_blocked_agent_stuck_then_escapes_when_path_clears() {
     for _ in 0..200 {
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
     }

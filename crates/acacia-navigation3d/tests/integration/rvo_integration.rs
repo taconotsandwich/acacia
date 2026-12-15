@@ -35,14 +35,14 @@ fn rvo_add_remove_agent_preserves_other_agents() {
 
     sim.remove_agent(b);
     assert_eq!(sim.agent_count(), 2);
-    assert!(sim.get_velocity(b).is_none());
+    assert!(sim.velocity(b).is_none());
 
     sim.step(0.1);
 
     // A and C are far apart (20 m) with neighbor_distance 5, so they
     // shouldn't see each other; preferred velocities should pass through.
-    let va = sim.get_velocity(a).expect("A velocity");
-    let vc = sim.get_velocity(c).expect("C velocity");
+    let va = sim.velocity(a).expect("A velocity");
+    let vc = sim.velocity(c).expect("C velocity");
     assert!((va - Vec2::new(1.0, 0.0)).length() < 1e-3);
     assert!((vc - Vec2::new(-1.0, 0.0)).length() < 1e-3);
 }
@@ -70,8 +70,8 @@ fn rvo_priority_higher_priority_deviates_less() {
 
     sim.step(0.1);
 
-    let va = sim.get_velocity(a).unwrap();
-    let vb = sim.get_velocity(b).unwrap();
+    let va = sim.velocity(a).unwrap();
+    let vb = sim.velocity(b).unwrap();
     let dev_a = (va - preferred_a).length();
     let dev_b = (vb - preferred_b).length();
     assert!(
@@ -100,7 +100,7 @@ fn rvo_static_obstacle_blocks_agent() {
 
     sim.step(0.1);
 
-    let v = sim.get_velocity(a).expect("agent velocity");
+    let v = sim.velocity(a).expect("agent velocity");
     assert!(
         v.x < 10.0,
         "expected obstacle to reduce x-component of velocity, got {v:?}"
@@ -127,8 +127,8 @@ fn rvo_neighbor_distance_cutoff_ignores_distant_agents() {
 
     sim.step(0.1);
 
-    let va = sim.get_velocity(a).unwrap();
-    let vb = sim.get_velocity(b).unwrap();
+    let va = sim.velocity(a).unwrap();
+    let vb = sim.velocity(b).unwrap();
     assert!(
         (va - preferred_a).length() < 1e-4,
         "expected A to use preferred velocity unchanged, got {va:?}"
