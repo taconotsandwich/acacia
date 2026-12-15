@@ -67,9 +67,19 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
             "managed editor",
             "Rust editor",
         )
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("'shared'"), "{error}");
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            acacia_script_manifest::editor::DeclarationError::DuplicateIdentity {
+                kind: "command",
+                id,
+                first_producer,
+                second_producer,
+            } if id == "shared" && first_producer == "managed editor" && second_producer == "Rust editor"
+        ),
+        "{error}"
+    );
     services
         .install_extensions(LoadedEditorDeclarations::default())
         .unwrap();

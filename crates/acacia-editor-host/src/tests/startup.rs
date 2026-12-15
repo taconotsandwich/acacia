@@ -7,7 +7,20 @@ fn recovery_has_no_project_declarations_or_project_worker() {
     let temp = tempfile::tempdir().unwrap();
     let missing = temp.path().join("missing");
     let mut prepared = prepare_editor(&missing, false, None, &|_| {}).unwrap();
-    assert!(prepared.failure.as_ref().unwrap().to_string().contains("missing"));
+    assert!(
+        matches!(
+            prepared.failure.as_ref(),
+            Some(EditorStartupError::Open(ProjectOpenError::OpenProject { path, source }))
+                if *path == missing
+                    && matches!(
+                        source.as_ref(),
+                        acacia_editor::project::EditorProjectError::InvalidPath(dir)
+                            if dir == &missing.display().to_string()
+                    )
+        ),
+        "{:?}",
+        prepared.failure
+    );
     assert!(prepared.session.project_path().is_empty());
     assert!(!prepared.session.has_world());
     assert!(crate::import_watcher::build_import_watcher(&prepared.session).is_none());
@@ -360,7 +373,11 @@ fn initialize_renderers_sets_project_root_when_project_omits_rendering() {
     ] {
         let error = view.reload_world(&instanced).unwrap_err();
         assert!(
-            !error.to_string().contains("project root is required"),
+            matches!(
+                error,
+                crate::world_view::WorldViewError::ImportStoreLoad(_)
+                    | crate::world_view::WorldViewError::NodeInstanceExpansion(_)
+            ),
             "{name} stayed rootless for project {}: {error}",
             expected.display()
         );

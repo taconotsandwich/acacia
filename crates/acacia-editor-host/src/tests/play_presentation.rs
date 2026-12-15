@@ -165,11 +165,13 @@ fn failed_enter_and_backend_death_leave_no_active_backend() {
         fail_enter: true,
         ..Default::default()
     });
+    let error = play.enter(None).unwrap_err();
     assert!(
-        play.enter(None)
-            .unwrap_err()
-            .to_string()
-            .contains("entry callback failed")
+        matches!(
+            error.play_error(),
+            acacia_editor::play::PlayError::Backend(message) if message.contains("entry callback failed")
+        ),
+        "{error}"
     );
     assert!(!play.status().backend_active);
     assert!(play.status().state.can_enter());

@@ -168,8 +168,22 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             Ok(())
         })
         .unwrap_err();
-    assert!(error.to_string().contains("managed editor"));
-    assert!(error.to_string().contains("Rust editor"));
+    assert!(
+        matches!(
+            &error,
+            crate::managed_editor::ManagedEditorLoadError::Declaration(
+                acacia_script_manifest::editor::DeclarationError::DuplicateIdentity {
+                    kind: "command",
+                    id,
+                    first_producer,
+                    second_producer,
+                }
+            ) if id == "menu:Fixture/Reload"
+                && first_producer == "managed editor"
+                && second_producer == "Rust editor"
+        ),
+        "{error}"
+    );
     std::fs::remove_file(&marker).unwrap();
     services.execute_extension_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
