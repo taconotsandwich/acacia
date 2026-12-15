@@ -267,7 +267,7 @@ impl SurfaceGestures {
         env: &dyn SurfaceEnv,
     ) -> UiGestureOutput {
         for input in new_contacts {
-            let ptr = input.pointer.get();
+            let ptr = input.pointer.value();
             if input.spent_by_drag {
                 self.commit(ptr, ContactRole::Spent);
             }
@@ -558,7 +558,7 @@ impl GestureRecognizer {
         let samples: Vec<PointerSample> = pointers
             .iter()
             .map(|p| PointerSample {
-                pointer: p.pointer.get(),
+                pointer: p.pointer.value(),
                 pointer_type: p.pointer_type,
                 position: (!p.away).then_some(p.position),
                 delta: p.delta,
@@ -577,7 +577,7 @@ impl GestureRecognizer {
 
     pub fn release_to_drag(&mut self, canvas_key: u64, pointer: UiPointerId) {
         if let Some(surface) = self.surfaces.get_mut(&canvas_key) {
-            surface.commit(pointer.get(), ContactRole::Spent);
+            surface.commit(pointer.value(), ContactRole::Spent);
         }
     }
 
@@ -662,14 +662,14 @@ impl GestureRecognizer {
             match event {
                 UiGestureEvent::Tap { facts, .. } => {
                     frame.taps.push(GameplayTap {
-                        pointer: facts.pointer.get(),
+                        pointer: facts.pointer.value(),
                         position: [facts.window_x, facts.window_y],
                     });
                 }
                 UiGestureEvent::Pan { phase, facts, .. } => {
                     frame.pans.push(GameplayPan {
                         phase: phase.into(),
-                        pointer: facts.pointer.get(),
+                        pointer: facts.pointer.value(),
                         position: [facts.window_x, facts.window_y],
                         delta: [facts.delta_x, facts.delta_y],
                     });
@@ -679,7 +679,7 @@ impl GestureRecognizer {
                 } => {
                     frame.pinches.push(GameplayPinch {
                         phase: phase.into(),
-                        pointers: pointers.map(UiPointerId::get),
+                        pointers: pointers.map(UiPointerId::value),
                         center: [pinch.center_x, pinch.center_y],
                         scale: pinch.scale,
                         rotation_radians: pinch.rotation_radians,

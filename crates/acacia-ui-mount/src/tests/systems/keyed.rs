@@ -108,7 +108,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     // one change published.
     assert_eq!(
         events[0].0.event.subject,
-        acacia_ui_api::UiPropertyId::SELECTED_KEYS.get()
+        acacia_ui_api::UiPropertyId::SELECTED_KEYS.value()
     );
     let acacia_ui_api::UiActionPayloadData::Value(value) = events[0].0.event.payload.data().unwrap() else {
         panic!("selection event");

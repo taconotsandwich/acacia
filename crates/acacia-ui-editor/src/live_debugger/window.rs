@@ -208,7 +208,8 @@ fn is_click(action: &UiActionEvent<'_>) -> bool {
 }
 
 fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
-    if action.event.what() != (UiEventId::Input, UiEventPhase::End) || action.event.subject != UiPropertyId::TEXT.get()
+    if action.event.what() != (UiEventId::Input, UiEventPhase::End)
+        || action.event.subject != UiPropertyId::TEXT.value()
     {
         return Ok(None);
     }

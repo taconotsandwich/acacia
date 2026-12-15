@@ -3,7 +3,7 @@ use acacia_ui_core::compiled::{CompiledElement, CompiledNodeId, CompiledNodeKind
 
 impl DocumentBuilder<'_> {
     pub(crate) fn validate_panel(&mut self, id: CompiledNodeId, range: UiSourceRange) {
-        let CompiledNodeKind::Element(element) = &self.nodes[id.index() as usize].kind else {
+        let CompiledNodeKind::Element(element) = &self.nodes[id.value() as usize].kind else {
             return;
         };
         let tag = self.strings.get(element.tag).unwrap_or_default();
@@ -13,7 +13,7 @@ impl DocumentBuilder<'_> {
                 let mut panes = 0;
                 let mut stray_text = false;
                 for child in &element.children {
-                    match &self.nodes[child.index() as usize].kind {
+                    match &self.nodes[child.value() as usize].kind {
                         CompiledNodeKind::Element(_) => panes += 1,
                         CompiledNodeKind::Text(text) => {
                             stray_text |= !self.strings.get(*text).unwrap_or_default().trim().is_empty()
@@ -40,7 +40,7 @@ impl DocumentBuilder<'_> {
         let children = element
             .children
             .iter()
-            .filter_map(|id| match &self.nodes[id.index() as usize].kind {
+            .filter_map(|id| match &self.nodes[id.value() as usize].kind {
                 CompiledNodeKind::Element(child) => Some(child),
                 _ => None,
             })

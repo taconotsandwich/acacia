@@ -212,7 +212,7 @@ impl CompiledUiDocument {
 
     /// The node `id` names.
     pub fn node(&self, id: CompiledNodeId) -> Option<&CompiledNode> {
-        self.parts.nodes.get(id.index() as usize)
+        self.parts.nodes.get(id.value() as usize)
     }
 
     /// The document's root element.
@@ -227,7 +227,7 @@ impl CompiledUiDocument {
 
     /// The component instance `id` names.
     pub fn instance(&self, id: CompiledInstanceId) -> Option<&CompiledComponentInstance> {
-        self.parts.instances.get(id.index() as usize)
+        self.parts.instances.get(id.value() as usize)
     }
 
     /// The projection path of `node`, outermost instance first.

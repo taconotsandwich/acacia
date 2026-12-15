@@ -500,7 +500,7 @@ pub(super) fn handle(
     }
     if matches!(id, "picker-filter" | "component-filter")
         && event.what() == (UiEventId::Input, UiEventPhase::End)
-        && event.subject() == UiPropertyId::TEXT.get()
+        && event.subject() == UiPropertyId::TEXT.value()
     {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));

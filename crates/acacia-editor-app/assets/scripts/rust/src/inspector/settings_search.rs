@@ -32,7 +32,7 @@ pub(super) fn handle(
         return None;
     }
     match event.what() {
-        (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.get() => {
+        (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
             let text = event.text()?.to_owned();
             session.with_session(move |session| session.presentation_mut().inspector.settings_search = text)?;
         }

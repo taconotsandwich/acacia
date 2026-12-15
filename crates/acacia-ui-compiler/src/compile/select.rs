@@ -71,7 +71,7 @@ impl DocumentBuilder<'_> {
         }
         let mut keys = Vec::new();
         for &child in &children {
-            let tag = match &self.nodes[child.index() as usize].kind {
+            let tag = match &self.nodes[child.value() as usize].kind {
                 CompiledNodeKind::Element(element) => self.strings.get(element.tag),
                 CompiledNodeKind::Text(_) => continue,
             };
@@ -86,7 +86,7 @@ impl DocumentBuilder<'_> {
                 ),
             }
         }
-        if let CompiledNodeKind::Element(element) = &mut self.nodes[popup.index() as usize].kind {
+        if let CompiledNodeKind::Element(element) = &mut self.nodes[popup.value() as usize].kind {
             element.children = children;
         }
         let mut compiled = vec![popup];
@@ -102,12 +102,12 @@ impl DocumentBuilder<'_> {
         range: UiSourceRange,
         keys: &mut Vec<String>,
     ) {
-        let children = match &self.nodes[optgroup.index() as usize].kind {
+        let children = match &self.nodes[optgroup.value() as usize].kind {
             CompiledNodeKind::Element(element) => element.children.clone(),
             CompiledNodeKind::Text(_) => return,
         };
         for child in children {
-            let tag = match &self.nodes[child.index() as usize].kind {
+            let tag = match &self.nodes[child.value() as usize].kind {
                 CompiledNodeKind::Element(element) => self.strings.get(element.tag),
                 CompiledNodeKind::Text(_) => continue,
             };
@@ -125,7 +125,7 @@ impl DocumentBuilder<'_> {
     }
 
     fn register_static_option(&mut self, child: CompiledNodeId, range: UiSourceRange, keys: &mut Vec<String>) {
-        let CompiledNodeKind::Element(option) = &self.nodes[child.index() as usize].kind else {
+        let CompiledNodeKind::Element(option) = &self.nodes[child.value() as usize].kind else {
             return;
         };
         let authored_key = option.attributes.iter().find_map(|attribute| {
@@ -136,7 +136,7 @@ impl DocumentBuilder<'_> {
             option
                 .children
                 .iter()
-                .filter_map(|child| match self.nodes[child.index() as usize].kind {
+                .filter_map(|child| match self.nodes[child.value() as usize].kind {
                     CompiledNodeKind::Text(text) => self.strings.get(text),
                     _ => None,
                 })
@@ -145,7 +145,7 @@ impl DocumentBuilder<'_> {
         if authored_key.is_none() {
             let name = self.strings.intern("value");
             let value = self.strings.intern(&key);
-            if let CompiledNodeKind::Element(option) = &mut self.nodes[child.index() as usize].kind {
+            if let CompiledNodeKind::Element(option) = &mut self.nodes[child.value() as usize].kind {
                 option.attributes.push(CompiledAttribute { name, value });
             }
         }

@@ -177,7 +177,8 @@ pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {
 
 /// The text an action carries, when it is a field's live text edit.
 pub fn action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, PanelError> {
-    if action.event.what() != (UiEventId::Input, UiEventPhase::End) || action.event.subject != UiPropertyId::TEXT.get()
+    if action.event.what() != (UiEventId::Input, UiEventPhase::End)
+        || action.event.subject != UiPropertyId::TEXT.value()
     {
         return Ok(None);
     }

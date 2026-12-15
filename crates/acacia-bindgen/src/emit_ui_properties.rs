@@ -50,11 +50,11 @@ pub(crate) fn property_members() -> Vec<(u32, String)> {
     let style = longhands()
         .iter()
         .filter(|row| row.access().allows(UiPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
-        .map(|row| (row.id().get(), pascal_case(row.name())));
+        .map(|row| (row.id().value(), pascal_case(row.name())));
     let state = STATE_PROPERTIES
         .iter()
         .filter(|row| is_event_control_subject(row.id))
-        .map(|row| (row.id.get(), pascal_case(row.name)));
+        .map(|row| (row.id.value(), pascal_case(row.name)));
     style.chain(state).collect()
 }
 

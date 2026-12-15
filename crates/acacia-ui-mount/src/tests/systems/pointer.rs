@@ -33,7 +33,7 @@ fn canvas_state_layout_root_follows_dom_root() {
         .layout_tree
         .root()
         .expect("canvas layout tree should have a root");
-    assert_eq!(document.root().index(), 1);
+    assert_eq!(document.root().value(), 1);
     assert_eq!(state.layout_tree.node_data(root).dom_index, state.root());
     assert_eq!(state.dom().node(state.root()).tag, "body");
 }

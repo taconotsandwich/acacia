@@ -265,13 +265,13 @@ fn a_closed_layer_hands_its_parent_what_it_spread() {
 /// will take is held for it before anything carries it.
 #[test]
 fn effect_ids_are_fixed() {
-    assert_eq!(UiEffectId::BLUR.get(), 0);
-    assert_eq!(UiEffectId::COLOR_MATRIX.get(), 1);
-    assert_eq!(UiEffectId::MASK.get(), 2);
-    assert_eq!(UiEffectId::BACKDROP.get(), 3);
-    assert_eq!(UiEffectId::SHADER.get(), 4);
-    assert_eq!(UiEffectId::DROP_SHADOW.get(), 5);
-    assert_eq!(UiEffectId::BLEND.get(), 6);
+    assert_eq!(UiEffectId::BLUR.value(), 0);
+    assert_eq!(UiEffectId::COLOR_MATRIX.value(), 1);
+    assert_eq!(UiEffectId::MASK.value(), 2);
+    assert_eq!(UiEffectId::BACKDROP.value(), 3);
+    assert_eq!(UiEffectId::SHADER.value(), 4);
+    assert_eq!(UiEffectId::DROP_SHADOW.value(), 5);
+    assert_eq!(UiEffectId::BLEND.value(), 6);
 
     assert_eq!(UiEffect::Blur(1.0).id(), UiEffectId::BLUR);
     assert_eq!(

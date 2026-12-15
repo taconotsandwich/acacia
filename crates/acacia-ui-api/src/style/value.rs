@@ -174,7 +174,7 @@ impl UiPropertyValue {
     pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
         use UiPropertyValueData as P;
         match self.data().ok()? {
-            P::Keyword(keyword) => Some(Value::Id(u64::from(keyword.get()))),
+            P::Keyword(keyword) => Some(Value::Id(u64::from(keyword.value()))),
             P::Boolean(flag) => Some(Value::Bool(flag.get())),
             P::Integer(integer) => Some(Value::Int(integer)),
             P::Number(number) => Some(Value::Float(number)),
@@ -185,7 +185,7 @@ impl UiPropertyValue {
             P::AssetId(bytes) => Some(Value::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes)))),
             P::String(text) => resolve_str(arena, text).map(|s| Value::String(s.to_owned())),
             P::PropertyIdList(ids) => resolve_slice(arena, ids)
-                .map(|items| Value::List(items.into_iter().map(|id| Value::Id(u64::from(id.get()))).collect())),
+                .map(|items| Value::List(items.into_iter().map(|id| Value::Id(u64::from(id.value()))).collect())),
             P::AnimationNameList(names) => resolve_slice(arena, names)?
                 .into_iter()
                 .map(|name| resolve_str(arena, name).map(|s| Value::String(s.to_owned())))

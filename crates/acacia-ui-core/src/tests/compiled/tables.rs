@@ -80,11 +80,11 @@ fn table_parts() -> CompiledUiDocumentParts {
 }
 
 fn invalid_table() -> CompiledUiDocumentError {
-    CompiledUiDocumentError::InvalidTable { node: TABLE.index() }
+    CompiledUiDocumentError::InvalidTable { node: TABLE.value() }
 }
 
 fn tag_of(parts: &CompiledUiDocumentParts, node: CompiledNodeId) -> CompiledStringId {
-    match &parts.nodes[node.index() as usize].kind {
+    match &parts.nodes[node.value() as usize].kind {
         CompiledNodeKind::Element(element) => element.tag,
         CompiledNodeKind::Text(_) => unreachable!("the fixture's table nodes are elements"),
     }
@@ -115,7 +115,7 @@ fn a_table_needs_columns_and_a_row_layout() {
 fn a_column_header_is_a_th_and_its_cell_a_td() {
     let mut header_cell = table_parts();
     let td = tag_of(&header_cell, TITLE_TD);
-    let CompiledNodeKind::Element(header) = &mut header_cell.nodes[TITLE_TH.index() as usize].kind else {
+    let CompiledNodeKind::Element(header) = &mut header_cell.nodes[TITLE_TH.value() as usize].kind else {
         unreachable!()
     };
     header.tag = td;
@@ -123,7 +123,7 @@ fn a_column_header_is_a_th_and_its_cell_a_td() {
 
     let mut row_header = table_parts();
     let th = tag_of(&row_header, TITLE_TH);
-    let CompiledNodeKind::Element(cell) = &mut row_header.nodes[TITLE_TD.index() as usize].kind else {
+    let CompiledNodeKind::Element(cell) = &mut row_header.nodes[TITLE_TD.value() as usize].kind else {
         unreachable!()
     };
     cell.tag = th;

@@ -42,7 +42,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
          into one is skipped rather than attempted"
     );
     assert_eq!(
-        world.resource::<UiScriptActionCursor>().cursor().get(),
+        world.resource::<UiScriptActionCursor>().cursor().value(),
         0,
         "and the cursor is left where it was, so a host that registers the \
          event later still reads what the stream retained"
@@ -75,7 +75,7 @@ fn an_action_is_published_once_in_the_frame_that_produced_it() {
         "an action carries the frame that produced it"
     );
     assert_eq!(
-        world.resource::<UiScriptActionCursor>().cursor().get(),
+        world.resource::<UiScriptActionCursor>().cursor().value(),
         events[0].sequence() + 1,
         "the cursor moves past what was published"
     );
@@ -173,8 +173,8 @@ fn script_action_event_exposes_subject_and_copied_text_payload() {
 
     let events = published(&world);
     assert_eq!(events.len(), 1);
-    assert_ne!(UiPropertyId::TEXT.get(), 0);
-    assert_eq!(events[0].subject(), UiPropertyId::TEXT.get());
+    assert_ne!(UiPropertyId::TEXT.value(), 0);
+    assert_eq!(events[0].subject(), UiPropertyId::TEXT.value());
     assert_eq!(events[0].text(), Some("updated"));
 }
 

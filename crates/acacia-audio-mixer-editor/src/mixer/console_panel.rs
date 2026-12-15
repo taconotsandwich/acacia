@@ -291,7 +291,7 @@ impl AudioPanel for ConsolePanel {
             .to_string();
         let subject = action.event.subject;
         match action.event.what() {
-            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.get() => {
+            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.value() => {
                 let text = action_text(&action)?.unwrap_or_default();
                 match id.as_str() {
                     BUS => self.bus = text,
@@ -300,7 +300,7 @@ impl AudioPanel for ConsolePanel {
                 }
                 self.present(host)
             }
-            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::VALUE.get() => {
+            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::VALUE.value() => {
                 let strip = match id.as_str() {
                     BUS_FADER => self.bus_strip(),
                     VCA_FADER => self.vca_strip(),

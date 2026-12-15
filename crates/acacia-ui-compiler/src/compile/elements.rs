@@ -147,7 +147,7 @@ impl DocumentBuilder<'_> {
         let picker = select_children.as_ref().and_then(|children| children.first().copied());
         let children = select_children.unwrap_or_else(|| self.compile_children(source, index, id));
         let slot = text_slot(&children, &self.nodes);
-        if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
+        if let CompiledNodeKind::Element(node) = &mut self.nodes[id.value() as usize].kind {
             node.dom_id = compiled.dom_id;
             node.classes = compiled.classes;
             node.local_id = compiled.local_id;
@@ -234,7 +234,7 @@ impl DocumentBuilder<'_> {
                     // record is projected as and nowhere else. The template's
                     // own root is checked for it; anywhere else the attribute
                     // would say nothing, so it is refused rather than dropped.
-                    let root = self.nodes[id.index() as usize].parent.is_none();
+                    let root = self.nodes[id.value() as usize].parent.is_none();
                     if self.template.is_none() || !root {
                         self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
                     }
@@ -390,7 +390,7 @@ fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Opti
     writable_text_slot(children.iter().map(|child| {
         (
             *child,
-            matches!(nodes[child.index() as usize].kind, CompiledNodeKind::Text(_)),
+            matches!(nodes[child.value() as usize].kind, CompiledNodeKind::Text(_)),
         )
     }))
 }

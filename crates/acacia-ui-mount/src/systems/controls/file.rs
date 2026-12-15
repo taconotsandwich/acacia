@@ -216,7 +216,7 @@ pub fn push_cancel(
     let key = UiEventKey {
         id: UiEventId::Input,
         phase: UiEventPhase::Cancel,
-        subject: UiPropertyId::VALUE.get(),
+        subject: UiPropertyId::VALUE.value(),
     };
     push_value_event(stream, state, canvas, input, key, UiActionModifiers::EMPTY);
 }

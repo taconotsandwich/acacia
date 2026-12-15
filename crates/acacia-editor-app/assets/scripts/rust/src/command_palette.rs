@@ -128,7 +128,7 @@ impl CommandPalette {
         }
         if id == "command-palette-input"
             && event.what() == (UiEventId::Input, UiEventPhase::End)
-            && event.subject() == UiPropertyId::TEXT.get()
+            && event.subject() == UiPropertyId::TEXT.value()
         {
             if let Some(text) = event.text() {
                 self.query = text.to_owned();

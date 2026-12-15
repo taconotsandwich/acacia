@@ -144,7 +144,7 @@ fn a_document_lists_its_nodes_its_elements_and_its_linked_stylesheets() {
     let document = CompiledUiDocument::new(parts).expect("the parts describe a document");
 
     assert_eq!(document.nodes().len(), 3);
-    assert_eq!(document.nodes()[TEXT.index() as usize].parent, Some(LABEL));
+    assert_eq!(document.nodes()[TEXT.value() as usize].parent, Some(LABEL));
     let label = document.element(LABEL).expect("the label is an element");
     assert_eq!(document.string(label.tag), "label");
     assert_eq!(label.children, [TEXT]);

@@ -131,7 +131,7 @@ pub(crate) fn handle_tree_panel_action(
         (id, UiActionPayloadData::Value(_))
             if id == filter_id
                 && event.what() == (UiEventId::Input, UiEventPhase::End)
-                && event.subject() == UiPropertyId::TEXT.get() =>
+                && event.subject() == UiPropertyId::TEXT.value() =>
         {
             let text = event.text()?.to_owned();
             session.with_session(move |session| set_filter(session, text))?;

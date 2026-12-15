@@ -170,7 +170,7 @@ impl DocumentBuilder<'_> {
     /// The authored lines a compiled node covers, falling back to `whole` for
     /// a node the source table does not reach.
     fn range_of(&self, node: CompiledNodeId, whole: UiSourceRange) -> UiSourceRange {
-        self.source_ranges.get(node.index() as usize).copied().unwrap_or(whole)
+        self.source_ranges.get(node.value() as usize).copied().unwrap_or(whole)
     }
 
     /// Record the collection `element` projects, when it projects one.
@@ -224,7 +224,7 @@ impl DocumentBuilder<'_> {
         let collection = UiCollectionId::from_name(items);
         if element.tag == "select" {
             let root_tag = self.item_templates.get(position as usize).and_then(|template| {
-                match &self.nodes[template.root.index() as usize].kind {
+                match &self.nodes[template.root.value() as usize].kind {
                     CompiledNodeKind::Element(node) => Some((template.root, self.strings.get(node.tag))),
                     CompiledNodeKind::Text(_) => None,
                 }
@@ -247,7 +247,7 @@ impl DocumentBuilder<'_> {
             }
         } else if element.tag == "optgroup" {
             let is_option = self.item_templates.get(position as usize).is_some_and(|template| {
-                matches!(&self.nodes[template.root.index() as usize].kind,
+                matches!(&self.nodes[template.root.value() as usize].kind,
                 CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some("option"))
             });
             if !is_option {

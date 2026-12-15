@@ -39,7 +39,7 @@ impl UiEffectId {
     pub const DROP_SHADOW: Self = Self(5);
     pub const BLEND: Self = Self(6);
 
-    pub const fn get(self) -> u16 {
+    pub const fn value(self) -> u16 {
         self.0
     }
 }

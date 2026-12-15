@@ -161,7 +161,7 @@ macro_rules! abi_id {
                 Self(value)
             }
 
-            pub const fn get(self) -> $repr {
+            pub const fn value(self) -> $repr {
                 self.0
             }
 

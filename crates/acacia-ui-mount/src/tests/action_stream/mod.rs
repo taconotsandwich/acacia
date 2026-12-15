@@ -78,7 +78,7 @@ fn batch(bytes: &[u8]) -> (Option<UiActionReadErrorData>, Vec<UiActionEvent>, u6
         .get()
         .map(|error| error.data().expect("the read error decodes"));
     let events = message.list(batch.events).expect("the events decode");
-    (error, events, batch.next_cursor.get())
+    (error, events, batch.next_cursor.value())
 }
 
 #[test]
@@ -142,10 +142,10 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
     );
     match error {
         Some(UiActionReadErrorData::CursorOverrun(overrun)) => {
-            assert_eq!(overrun.oldest_available.get(), stream.ui_oldest_cursor());
+            assert_eq!(overrun.oldest_available.value(), stream.ui_oldest_cursor());
             assert_eq!(overrun.oldest_frame, stream.ui_oldest_frame());
             assert!(
-                overrun.oldest_available.get() > 0,
+                overrun.oldest_available.value() > 0,
                 "the overrun names a cursor ahead of the one that was asked for"
             );
         }
@@ -449,7 +449,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
         "point-overlay"
     );
 
-    let cursor = batch_start.next_cursor.get();
+    let cursor = batch_start.next_cursor.value();
     world.despawn(entity);
     crate::systems::ui_canvas_sync_system(&mut world);
     world.resource_mut::<EngineEventQueue>().begin_frame();

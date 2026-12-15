@@ -39,7 +39,7 @@ struct Checker<'a> {
 
 impl Checker<'_> {
     fn element_tag(&self, id: CompiledNodeId) -> Option<&str> {
-        match &self.parts.nodes[id.index() as usize].kind {
+        match &self.parts.nodes[id.value() as usize].kind {
             CompiledNodeKind::Element(element) => self.strings().get(element.tag),
             CompiledNodeKind::Text(_) => None,
         }
@@ -48,11 +48,11 @@ impl Checker<'_> {
     fn tables(&self) -> Checked {
         for (index, table) in self.parts.tables.iter().enumerate() {
             let invalid = || CompiledUiDocumentError::InvalidTable {
-                node: table.view.index(),
+                node: table.view.value(),
             };
             self.element(table.view)?;
             self.element(table.header)?;
-            let thead = self.parts.nodes[table.header.index() as usize]
+            let thead = self.parts.nodes[table.header.value() as usize]
                 .parent
                 .ok_or_else(invalid)?;
             self.element(thead)?;
@@ -66,7 +66,7 @@ impl Checker<'_> {
             if table.columns.is_empty()
                 || view.overscan.is_none()
                 || self.element_tag(table.view) != Some("table")
-                || self.parts.nodes[thead.index() as usize].parent != Some(table.view)
+                || self.parts.nodes[thead.value() as usize].parent != Some(table.view)
                 || self.element_tag(thead) != Some("thead")
                 || self.element_tag(table.header) != Some("tr")
                 || self.element_tag(root) != Some("tr")
@@ -80,9 +80,9 @@ impl Checker<'_> {
                 self.string(column.name)?;
                 self.element(column.header)?;
                 self.element(column.cell)?;
-                if self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                if self.parts.nodes[column.header.value() as usize].parent != Some(table.header)
                     || self.element_tag(column.header) != Some("th")
-                    || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
+                    || self.parts.nodes[column.cell.value() as usize].parent != Some(root)
                     || self.element_tag(column.cell) != Some("td")
                     || !self
                         .parts
@@ -107,29 +107,29 @@ impl Checker<'_> {
         if self.strings().contains(id) {
             return Ok(());
         }
-        Err(CompiledUiDocumentError::StringOutOfRange { id: id.index() })
+        Err(CompiledUiDocumentError::StringOutOfRange { id: id.value() })
     }
 
     fn node(&self, id: CompiledNodeId) -> Checked {
-        if (id.index() as usize) < self.parts.nodes.len() {
+        if (id.value() as usize) < self.parts.nodes.len() {
             return Ok(());
         }
-        Err(CompiledUiDocumentError::NodeOutOfRange { id: id.index() })
+        Err(CompiledUiDocumentError::NodeOutOfRange { id: id.value() })
     }
 
     fn element(&self, id: CompiledNodeId) -> Checked {
         self.node(id)?;
-        match self.parts.nodes[id.index() as usize].kind {
+        match self.parts.nodes[id.value() as usize].kind {
             CompiledNodeKind::Element(_) => Ok(()),
-            CompiledNodeKind::Text(_) => Err(CompiledUiDocumentError::NotAnElement { node: id.index() }),
+            CompiledNodeKind::Text(_) => Err(CompiledUiDocumentError::NotAnElement { node: id.value() }),
         }
     }
 
     fn instance(&self, id: CompiledInstanceId) -> Checked {
-        if (id.index() as usize) < self.parts.instances.len() {
+        if (id.value() as usize) < self.parts.instances.len() {
             return Ok(());
         }
-        Err(CompiledUiDocumentError::InstanceOutOfRange { id: id.index() })
+        Err(CompiledUiDocumentError::InstanceOutOfRange { id: id.value() })
     }
 
     /// Every instance nests inside an earlier one, so a projection path is
@@ -142,7 +142,7 @@ impl Checker<'_> {
                 continue;
             };
             self.instance(parent)?;
-            if parent.index() as usize >= index {
+            if parent.value() as usize >= index {
                 return Err(CompiledUiDocumentError::InstanceNotNested { id: index as u32 });
             }
         }
@@ -152,12 +152,12 @@ impl Checker<'_> {
     fn root(&self) -> Checked {
         let root = self.parts.root;
         self.node(root)?;
-        let node = &self.parts.nodes[root.index() as usize];
+        let node = &self.parts.nodes[root.value() as usize];
         if node.parent.is_some() {
-            return Err(CompiledUiDocumentError::RootHasParent { node: root.index() });
+            return Err(CompiledUiDocumentError::RootHasParent { node: root.value() });
         }
         if !matches!(node.kind, CompiledNodeKind::Element(_)) {
-            return Err(CompiledUiDocumentError::RootNotAnElement { node: root.index() });
+            return Err(CompiledUiDocumentError::RootNotAnElement { node: root.value() });
         }
         Ok(())
     }
@@ -190,8 +190,8 @@ impl Checker<'_> {
                     }
                     for child in &element.children {
                         self.node(*child)?;
-                        if self.parts.nodes[child.index() as usize].parent != Some(id) {
-                            return Err(CompiledUiDocumentError::ParentMismatch { node: child.index() });
+                        if self.parts.nodes[child.value() as usize].parent != Some(id) {
+                            return Err(CompiledUiDocumentError::ParentMismatch { node: child.value() });
                         }
                     }
                 }
@@ -216,12 +216,12 @@ impl Checker<'_> {
             stack.push(template.root);
         }
         while let Some(id) = stack.pop() {
-            let slot = &mut visited[id.index() as usize];
+            let slot = &mut visited[id.value() as usize];
             if *slot {
-                return Err(CompiledUiDocumentError::ParentMismatch { node: id.index() });
+                return Err(CompiledUiDocumentError::ParentMismatch { node: id.value() });
             }
             *slot = true;
-            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.index() as usize].kind {
+            if let CompiledNodeKind::Element(element) = &self.parts.nodes[id.value() as usize].kind {
                 stack.extend(element.children.iter().copied());
             }
         }
@@ -242,7 +242,7 @@ impl Checker<'_> {
         for local_id in &self.parts.local_ids {
             self.string(local_id.name)?;
             self.element(local_id.element)?;
-            let scope = self.parts.nodes[local_id.element.index() as usize].instance;
+            let scope = self.parts.nodes[local_id.element.value() as usize].instance;
             let root = self.tree_root(local_id.element);
             if seen.contains(&(local_id.name, scope, root)) {
                 let name = self.strings().get(local_id.name).unwrap_or_default().to_owned();
@@ -254,7 +254,7 @@ impl Checker<'_> {
     }
 
     fn tree_root(&self, mut node: CompiledNodeId) -> CompiledNodeId {
-        while let Some(parent) = self.parts.nodes[node.index() as usize].parent {
+        while let Some(parent) = self.parts.nodes[node.value() as usize].parent {
             node = parent;
         }
         node
@@ -266,9 +266,9 @@ impl Checker<'_> {
         for template in &self.parts.item_templates {
             self.string(template.name)?;
             self.element(template.root)?;
-            if self.parts.nodes[template.root.index() as usize].parent.is_some() {
+            if self.parts.nodes[template.root.value() as usize].parent.is_some() {
                 return Err(CompiledUiDocumentError::ItemTemplateRootHasParent {
-                    node: template.root.index(),
+                    node: template.root.value(),
                 });
             }
         }
@@ -295,7 +295,7 @@ impl Checker<'_> {
                         .collection_fields
                         .iter()
                         .find(|field| field.id == id)
-                        .ok_or(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.get() })?
+                        .ok_or(CompiledUiDocumentError::CollectionFieldOutOfRange { id: id.value() })?
                         .kind
                         == kind
                 }
@@ -348,7 +348,7 @@ impl Checker<'_> {
             self.element(slot.element)?;
             if seen.contains(&slot.element) {
                 return Err(CompiledUiDocumentError::DuplicateTextSlot {
-                    element: slot.element.index(),
+                    element: slot.element.value(),
                 });
             }
             seen.push(slot.element);
@@ -356,12 +356,12 @@ impl Checker<'_> {
                 continue;
             };
             self.node(text)?;
-            let is_text_child = matches!(self.parts.nodes[text.index() as usize].kind, CompiledNodeKind::Text(_))
-                && self.parts.nodes[text.index() as usize].parent == Some(slot.element);
+            let is_text_child = matches!(self.parts.nodes[text.value() as usize].kind, CompiledNodeKind::Text(_))
+                && self.parts.nodes[text.value() as usize].parent == Some(slot.element);
             if !is_text_child {
                 return Err(CompiledUiDocumentError::TextSlotNotAChild {
-                    element: slot.element.index(),
-                    text: text.index(),
+                    element: slot.element.value(),
+                    text: text.value(),
                 });
             }
         }
@@ -413,12 +413,12 @@ impl Checker<'_> {
         let label = match target {
             CompiledBindingTarget::Property(property) => {
                 // A property no binding may drive has no attribute to name it by.
-                binding_attribute(property).map_or_else(|| format!("property {}", property.get()), str::to_owned)
+                binding_attribute(property).map_or_else(|| format!("property {}", property.value()), str::to_owned)
             }
             CompiledBindingTarget::CustomProperty { declaration } => self
                 .parts
                 .nodes
-                .get(node.index() as usize)
+                .get(node.value() as usize)
                 .and_then(|entry| match &entry.kind {
                     CompiledNodeKind::Element(element) => element
                         .inline_style
@@ -430,7 +430,7 @@ impl Checker<'_> {
                 .unwrap_or_else(|| format!("style declaration {declaration}")),
         };
         CompiledUiDocumentError::InvalidBindingTarget {
-            node: node.index(),
+            node: node.value(),
             target: label,
         }
     }
@@ -440,8 +440,8 @@ impl Checker<'_> {
         node: CompiledNodeId,
         target: CompiledBindingTarget,
     ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
-        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind else {
-            return Err(CompiledUiDocumentError::NotAnElement { node: node.index() });
+        let CompiledNodeKind::Element(element) = &self.parts.nodes[node.value() as usize].kind else {
+            return Err(CompiledUiDocumentError::NotAnElement { node: node.value() });
         };
         match target {
             CompiledBindingTarget::CustomProperty { declaration } => {

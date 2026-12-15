@@ -251,7 +251,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
 fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
     let declared: Vec<(u32, &str)> = longhands()
         .iter()
-        .map(|descriptor| (descriptor.id().get(), descriptor.name()))
+        .map(|descriptor| (descriptor.id().value(), descriptor.name()))
         .collect();
     let pinned: Vec<(u32, &str)> = PINNED.iter().map(|(id, name, _)| (*id, *name)).collect();
     assert_eq!(declared, pinned);
@@ -263,7 +263,7 @@ fn longhand_ids_and_names_are_unique_and_never_zero() {
         16, 42, 43, 189, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298,
         299, 300, 301, 302,
     ];
-    let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
+    let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().value()).collect();
     let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();
     assert_eq!(ids.len(), longhands().len(), "duplicate property id");
     assert_eq!(names.len(), longhands().len(), "duplicate property name");
@@ -286,10 +286,10 @@ fn longhand_ids_are_explicit_not_declaration_positions() {
     let positional = longhands()
         .iter()
         .enumerate()
-        .all(|(index, d)| d.id().get() as usize == index || d.id().get() as usize == index + 1);
+        .all(|(index, d)| d.id().value() as usize == index || d.id().value() as usize == index + 1);
     assert!(!positional, "identifiers must not follow declaration order");
 
-    let highest = longhands().last().expect("table is not empty").id().get() as usize;
+    let highest = longhands().last().expect("table is not empty").id().value() as usize;
     assert!(
         highest > longhands().len(),
         "reserved ranges must leave room for future longhands"
@@ -299,7 +299,7 @@ fn longhand_ids_are_explicit_not_declaration_positions() {
 #[test]
 fn descriptors_are_ordered_by_id_so_lookup_can_binary_search() {
     assert!(
-        longhands().windows(2).all(|w| w[0].id().get() < w[1].id().get()),
+        longhands().windows(2).all(|w| w[0].id().value() < w[1].id().value()),
         "the table must be sorted by identifier"
     );
     for row in longhands() {
@@ -322,7 +322,7 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
             "`{name}: {value}` must produce exactly one longhand"
         );
         assert_eq!(
-            declarations[0].longhand().expect("a longhand").get(),
+            declarations[0].longhand().expect("a longhand").value(),
             *id,
             "`{name}` parsed into the wrong identifier"
         );
@@ -337,7 +337,7 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
                     .value
             )
             .id()
-            .get(),
+            .value(),
             *id,
             "`{name}` resolved to the wrong descriptor"
         );

@@ -55,7 +55,7 @@ option:active { background-color: red; }
                     .ui_actions_with_arena().into_iter()
                     .find(|(record, _)| {
                         matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
-                            && record.event.subject == subject.get()
+                            && record.event.subject == subject.value()
                     })
                     .unwrap();
                 let acacia_ui_api::UiActionPayloadData::Value(value) =

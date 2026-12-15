@@ -54,7 +54,7 @@ impl Update for MountedDriver {
                     return;
                 };
                 self.instance = Some(document.document_instance);
-                INSTANCE.store(document.document_instance.get(), Ordering::SeqCst);
+                INSTANCE.store(document.document_instance.value(), Ordering::SeqCst);
             }
             1 => {
                 self.title = Some(element(answers[0].1));

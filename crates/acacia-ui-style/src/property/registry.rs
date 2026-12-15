@@ -386,7 +386,7 @@ pub fn longhands() -> &'static [UiPropertyDescriptor] {
 /// The descriptor `id` names, or `None` when no longhand carries it.
 pub fn descriptor(id: UiPropertyId) -> Option<&'static UiPropertyDescriptor> {
     table::DESCRIPTORS
-        .binary_search_by_key(&id.get(), |descriptor| descriptor.id.get())
+        .binary_search_by_key(&id.value(), |descriptor| descriptor.id.value())
         .ok()
         .map(|index| &table::DESCRIPTORS[index])
 }

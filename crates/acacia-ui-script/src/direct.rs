@@ -58,7 +58,7 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
                 for result in results {
                     if let Some(error) = result.error.get() {
                         tracing::warn!(
-                            command = result.command.get(),
+                            command = result.command.value(),
                             ?error,
                             "a presentation command recorded on another thread was refused"
                         );

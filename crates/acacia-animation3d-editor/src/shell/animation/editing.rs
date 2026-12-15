@@ -140,7 +140,7 @@ impl Editing {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
         if event.what() == (UiEventId::Focus, UiEventPhase::Start)
-            || (event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get())
+            || (event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value())
         {
             if !field.editable {
                 return Some(Ok(()));

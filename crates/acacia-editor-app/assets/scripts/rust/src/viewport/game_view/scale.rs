@@ -55,7 +55,7 @@ impl ScaleControl {
                 );
             }
             ("game-scale", (UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
-                if event.subject() == UiPropertyId::VALUE.get() =>
+                if event.subject() == UiPropertyId::VALUE.value() =>
             {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;

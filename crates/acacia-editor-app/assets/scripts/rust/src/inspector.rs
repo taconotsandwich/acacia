@@ -389,7 +389,7 @@ impl Inspector {
         let text_field =
             matches!(id, "inspector-name" | "inspector-labels" | "field-value") || id.starts_with("field-channel-");
         if event.what() == (UiEventId::Input, UiEventPhase::End)
-            && event.subject() == UiPropertyId::TEXT.get()
+            && event.subject() == UiPropertyId::TEXT.value()
             && text_field
         {
             let edit = if id == "inspector-name" {

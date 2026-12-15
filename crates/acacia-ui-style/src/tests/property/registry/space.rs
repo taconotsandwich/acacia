@@ -36,16 +36,16 @@ const PINNED_STATE: &[(u32, &str)] = &[
 
 #[test]
 fn element_state_keeps_its_identifiers_and_names() {
-    let rows: Vec<(u32, &str)> = STATE_PROPERTIES.iter().map(|row| (row.id.get(), row.name)).collect();
+    let rows: Vec<(u32, &str)> = STATE_PROPERTIES.iter().map(|row| (row.id.value(), row.name)).collect();
     assert_eq!(rows, PINNED_STATE);
 }
 
 #[test]
 fn element_state_sits_in_its_own_block_above_every_longhand() {
-    let highest_longhand = longhands().last().unwrap().id().get();
+    let highest_longhand = longhands().last().unwrap().id().value();
     assert!(highest_longhand < 1000);
     for row in STATE_PROPERTIES {
-        assert!((1000..1100).contains(&row.id.get()), "{}", row.name);
+        assert!((1000..1100).contains(&row.id.value()), "{}", row.name);
     }
 }
 
@@ -74,7 +74,7 @@ fn no_name_or_identifier_is_carried_by_two_properties() {
     let style = longhands().iter().map(|row| (row.id(), row.name()));
     let state = STATE_PROPERTIES.iter().map(|row| (row.id, row.name));
     for (id, name) in style.chain(state) {
-        assert!(ids.insert(id.get()), "{name} repeats identifier {id:?}");
+        assert!(ids.insert(id.value()), "{name} repeats identifier {id:?}");
         assert!(names.insert(name), "{name} is declared twice");
     }
 }

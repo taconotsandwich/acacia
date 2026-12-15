@@ -499,18 +499,18 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
     let projected = mount(&document(parts));
 
     assert_eq!(projected.dom.nodes.len(), 3);
-    assert_eq!(projected.dom.nodes[BODY.index() as usize].tag, "body");
-    assert_eq!(projected.dom.nodes[PANEL.index() as usize].id.as_deref(), Some("panel"));
-    assert_eq!(projected.dom.nodes[TEXT.index() as usize].text(), Some("hi"));
+    assert_eq!(projected.dom.nodes[BODY.value() as usize].tag, "body");
+    assert_eq!(projected.dom.nodes[PANEL.value() as usize].id.as_deref(), Some("panel"));
+    assert_eq!(projected.dom.nodes[TEXT.value() as usize].text(), Some("hi"));
 
     let slot = UiTextSlot {
-        element: PANEL.index(),
-        text: Some(TEXT.index()),
+        element: PANEL.value(),
+        text: Some(TEXT.value()),
     };
     assert_eq!(projected.text_slots, vec![slot]);
-    assert_eq!(projected.text_slot(PANEL.index()), Some(slot));
+    assert_eq!(projected.text_slot(PANEL.value()), Some(slot));
     assert_eq!(
-        projected.text_slot(BODY.index()),
+        projected.text_slot(BODY.value()),
         None,
         "an element the compiler wrote no slot for has none here either"
     );
@@ -551,7 +551,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UiBinding {
-            element: PANEL.index(),
+            element: PANEL.value(),
             target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
             slot: 0,
             inverted: false,

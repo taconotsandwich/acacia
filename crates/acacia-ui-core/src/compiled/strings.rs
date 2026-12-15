@@ -16,7 +16,7 @@ impl CompiledStringId {
     }
 
     /// This id's index into the table.
-    pub const fn index(self) -> u32 {
+    pub const fn value(self) -> u32 {
         self.0
     }
 }
@@ -35,7 +35,7 @@ pub struct CompiledStrings {
 impl CompiledStrings {
     /// The string `id` names, or `None` when the id is out of range.
     pub fn get(&self, id: CompiledStringId) -> Option<&str> {
-        self.entries.get(id.index() as usize).map(String::as_str)
+        self.entries.get(id.value() as usize).map(String::as_str)
     }
 
     /// How many strings the table holds.
@@ -50,7 +50,7 @@ impl CompiledStrings {
 
     /// Whether `id` names a string in this table.
     pub fn contains(&self, id: CompiledStringId) -> bool {
-        (id.index() as usize) < self.entries.len()
+        (id.value() as usize) < self.entries.len()
     }
 }
 
@@ -80,7 +80,7 @@ impl CompiledStringsBuilder {
 
     /// The string `id` names, or `None` when it is not from this table.
     pub fn get(&self, id: CompiledStringId) -> Option<&str> {
-        self.entries.get(id.index() as usize).map(String::as_str)
+        self.entries.get(id.value() as usize).map(String::as_str)
     }
 
     /// The finished table.
