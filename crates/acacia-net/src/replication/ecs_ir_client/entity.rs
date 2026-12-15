@@ -379,7 +379,7 @@ pub(super) fn prepare_entity(
             let attachment_identity = existing_entity
                 .and_then(|entity| {
                     if let Some(component) = metadata.scripts[&script_type_id].native_component {
-                        return world.component_added_at(entity, component).map(|cursor| cursor.get());
+                        return world.component_added_at(entity, component).map(|cursor| cursor.value());
                     }
                     let store = world.resource::<ManagedScriptStore>();
                     store

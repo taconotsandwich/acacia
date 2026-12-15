@@ -40,7 +40,7 @@ impl ScriptState {
             let attachment = world
                 .component_added_at(entity, component)
                 .ok_or("script is detached")?
-                .get();
+                .value();
             let owner = OwnerKey::script(
                 ((entity.generation() as u64) << 32) | u64::from(entity.index()),
                 script,

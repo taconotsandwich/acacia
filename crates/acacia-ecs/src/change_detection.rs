@@ -14,7 +14,7 @@ pub struct ChangeCursor(u64);
 impl ChangeCursor {
     pub const START: Self = Self(0);
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }

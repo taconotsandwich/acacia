@@ -144,7 +144,7 @@ pub(super) fn collect_current_scripts(
                     let identity = world
                         .component_added_at(change.entity, component)
                         .expect("present native column")
-                        .get();
+                        .value();
                     attached.push((change.entity, entry.type_id().value(), identity));
                 }
             }

@@ -234,7 +234,7 @@ fn active_script_storage_on_entity(world: &World, entity: Entity) -> Result<Vec<
             active.push(TouchedScript {
                 script_type_id,
                 packet_layout_id,
-                attachment_identity: Some(attachment.get()),
+                attachment_identity: Some(attachment.value()),
                 removed: true,
             });
         }
