@@ -10,8 +10,8 @@ pub use loader::{MaterialInstanceLoader, MaterialShaderLoader};
 pub use sampler::TextureSampler;
 pub use shader::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
-    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialSampler,
-    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
+    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialPropertyValueError,
+    MaterialSampler, MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
     material_binding_signature, material_property_key,
 };
 

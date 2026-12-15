@@ -117,7 +117,11 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     acacia_render::config::merge_pipeline_config_into(
         &config,
         &mut merged,
-        |id, settings, context| registry.construct(id, settings, context),
+        |id, settings, context| {
+            registry
+                .construct(id, settings, context)
+                .map_err(|error| error.to_string())
+        },
     )
     .unwrap_or_else(|error| panic!("{error}"));
 

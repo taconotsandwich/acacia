@@ -95,7 +95,7 @@ impl RenderFeature for SsaoFeature {
         vec![PipelineSlot::Color("ao_blurred".into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.is_active() || !self.draws_in_output(world) {
             return Ok(());
         }
@@ -107,15 +107,19 @@ impl RenderFeature for SsaoFeature {
         let temporal = packages
             .temporal
             .as_ref()
-            .ok_or_else(|| "baked SSAO temporal shader package is missing".to_string())?;
-        ssao_temporal_pipeline(&self.temporal_pipeline, &gpu, temporal).map_err(|error| error.to_string())?;
-        let history_copy = packages
-            .history_copy
-            .as_ref()
-            .ok_or_else(|| "baked SSAO history-copy shader package is missing".to_string())?;
-        ssao_history_copy_pipeline(&self.history_copy_pipeline, &gpu, history_copy)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "baked SSAO temporal shader package is missing",
+            ))?;
+        ssao_temporal_pipeline(&self.temporal_pipeline, &gpu, temporal)?;
+        let history_copy =
+            packages
+                .history_copy
+                .as_ref()
+                .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                    "baked SSAO history-copy shader package is missing",
+                ))?;
+        ssao_history_copy_pipeline(&self.history_copy_pipeline, &gpu, history_copy)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

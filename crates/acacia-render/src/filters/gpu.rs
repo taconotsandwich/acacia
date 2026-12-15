@@ -24,6 +24,69 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use super::types::{COLOR_MATRIX_SHADER, SEPARABLE_BLUR_SHADER, SHADOW_SHADER};
 
+/// Error creating, resolving, or recording shared GPU image-filter passes.
+#[derive(Debug, thiserror::Error)]
+pub enum FilterGpuError {
+    #[error("missing baked filter shader `{shader}`: {source}")]
+    MissingShader {
+        shader: &'static str,
+        #[source]
+        source: acacia_shader::ShaderError,
+    },
+    #[error("create filter shader module `{shader}`: {source}")]
+    CreateShaderModule {
+        shader: &'static str,
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create default filter mask texture: {source}")]
+    CreateDefaultMask {
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("upload default filter mask texture: {source}")]
+    UploadDefaultMask {
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create filter linear sampler: {source}")]
+    CreateLinearSampler {
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create filter bind group layout `{label}`: {source}")]
+    CreateBindGroupLayout {
+        label: &'static str,
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create filter pipeline layout `{label}`: {source}")]
+    CreatePipelineLayout {
+        label: &'static str,
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create filter pipeline {label}_{format:?}_msaa{samples}: {source}")]
+    CreatePipeline {
+        label: &'static str,
+        format: TextureFormat,
+        samples: u32,
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("upload filter uniforms: {source}")]
+    UploadUniforms {
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+    #[error("create {label} bind group: {source}")]
+    CreateBindGroup {
+        label: &'static str,
+        #[source]
+        source: acacia_gpu::GpuError,
+    },
+}
+
 /// Which shared filter kernel a cached pipeline executes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FilterKind {
@@ -124,7 +187,7 @@ impl FilterGpuCell {
 impl FilterGpu {
     /// Builds shared filter GPU state when the workspace shader library includes
     /// the three shared filter shaders.
-    pub fn new(gpu: &GpuDevice, shaders: &ShaderVariantCache) -> Result<Self, String> {
+    pub fn new(gpu: &GpuDevice, shaders: &ShaderVariantCache) -> Result<Self, FilterGpuError> {
         let blur_shader = load_shader_module(gpu, shaders, SEPARABLE_BLUR_SHADER)?;
         let color_matrix_shader = load_shader_module(gpu, shaders, COLOR_MATRIX_SHADER)?;
         let shadow_shader = load_shader_module(gpu, shaders, SHADOW_SHADER)?;
@@ -140,7 +203,7 @@ impl FilterGpu {
                 mipmap_filter: FilterMode::Nearest,
                 ..Default::default()
             })
-            .map_err(|error| format!("create filter linear sampler: {error}"))?;
+            .map_err(|source| FilterGpuError::CreateLinearSampler { source })?;
 
         let two_tex_layout = create_filter_bgl(gpu, "acacia_filter_two_tex_bgl", false)?;
         let two_tex_pipeline_layout = gpu
@@ -149,7 +212,10 @@ impl FilterGpu {
                 bind_group_layouts: &[Some(&two_tex_layout)],
                 immediate_size: 0,
             })
-            .map_err(|error| format!("create filter two-texture pipeline layout: {error}"))?;
+            .map_err(|source| FilterGpuError::CreatePipelineLayout {
+                label: "two-texture",
+                source,
+            })?;
 
         let shadow_layout = create_filter_bgl(gpu, "acacia_filter_shadow_bgl", true)?;
         let shadow_pipeline_layout = gpu
@@ -158,7 +224,10 @@ impl FilterGpu {
                 bind_group_layouts: &[Some(&shadow_layout)],
                 immediate_size: 0,
             })
-            .map_err(|error| format!("create filter shadow pipeline layout: {error}"))?;
+            .map_err(|source| FilterGpuError::CreatePipelineLayout {
+                label: "shadow",
+                source,
+            })?;
 
         Ok(Self {
             inner: Arc::new(FilterGpuInner {
@@ -206,7 +275,7 @@ impl FilterGpu {
         cell: &FilterGpuCell,
         gpu: &GpuDevice,
         shaders: &ShaderVariantCache,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, FilterGpuError> {
         if let Some(world) = world
             && let Some(shared) = world.get_resource::<Self>()
             && shared.device_id() == gpu.id()
@@ -225,7 +294,7 @@ impl FilterGpu {
     }
 
     /// Pre-warms pipelines for all three shared filters for `(format, sample_count)`.
-    pub fn warm(&self, gpu: &GpuDevice, format: TextureFormat, sample_count: u32) -> Result<(), String> {
+    pub fn warm(&self, gpu: &GpuDevice, format: TextureFormat, sample_count: u32) -> Result<(), FilterGpuError> {
         for kind in [FilterKind::SeparableBlur, FilterKind::ColorMatrix, FilterKind::Shadow] {
             let _ = self.pipeline(gpu, kind, format, sample_count)?;
         }
@@ -239,7 +308,7 @@ impl FilterGpu {
         kind: FilterKind,
         format: TextureFormat,
         sample_count: u32,
-    ) -> Result<RenderPipeline, String> {
+    ) -> Result<RenderPipeline, FilterGpuError> {
         let samples = sample_count.max(1);
         let fast = &self.inner.fast_pipelines[kind as usize];
         if let Some((cached_format, cached_samples, pipeline)) = fast.get()
@@ -290,7 +359,12 @@ impl FilterGpu {
                 multiview_mask: None,
                 cache: None,
             })
-            .map_err(|error| format!("create filter pipeline {label}: {error}"))?;
+            .map_err(|source| FilterGpuError::CreatePipeline {
+                label: kind.label(),
+                format,
+                samples,
+                source,
+            })?;
         let mut cache = self.inner.pipelines.write().unwrap_or_else(PoisonError::into_inner);
         let pipeline = cache.entry(key).or_insert(pipeline).clone();
         let _ = fast.set((format, samples, pipeline.clone()));
@@ -329,19 +403,23 @@ pub fn prepare_filter_gpu(world: &mut World) {
     }
 }
 
-fn load_shader_module(gpu: &GpuDevice, shaders: &ShaderVariantCache, name: &str) -> Result<ShaderModule, String> {
+fn load_shader_module(
+    gpu: &GpuDevice,
+    shaders: &ShaderVariantCache,
+    name: &'static str,
+) -> Result<ShaderModule, FilterGpuError> {
     let library = shaders.library();
     let package = library
         .package(&VariantKey::new(name, BTreeSet::new()))
-        .map_err(|error| format!("missing baked filter shader `{name}`: {error}"))?;
+        .map_err(|source| FilterGpuError::MissingShader { shader: name, source })?;
     gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some(name),
         package,
     })
-    .map_err(|error| format!("create filter shader module `{name}`: {error}"))
+    .map_err(|source| FilterGpuError::CreateShaderModule { shader: name, source })
 }
 
-fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), String> {
+fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), FilterGpuError> {
     let texture = gpu
         .create_texture(
             &TextureDescriptor::new(
@@ -356,7 +434,7 @@ fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), String
             )
             .with_label("acacia_filter_default_mask"),
         )
-        .map_err(|error| format!("create default filter mask texture: {error}"))?;
+        .map_err(|source| FilterGpuError::CreateDefaultMask { source })?;
     gpu.write_texture(
         TexelCopyTextureInfo {
             texture: &texture,
@@ -376,12 +454,16 @@ fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), String
             depth_or_array_layers: 1,
         },
     )
-    .map_err(|error| format!("upload default filter mask texture: {error}"))?;
+    .map_err(|source| FilterGpuError::UploadDefaultMask { source })?;
     let view = texture.create_view(&TextureViewDescriptor::default());
     Ok((texture, view))
 }
 
-fn create_filter_bgl(gpu: &GpuDevice, label: &str, with_shadow_tex: bool) -> Result<BindGroupLayout, String> {
+fn create_filter_bgl(
+    gpu: &GpuDevice,
+    label: &'static str,
+    with_shadow_tex: bool,
+) -> Result<BindGroupLayout, FilterGpuError> {
     let tex_entry = |binding| BindGroupLayoutEntry {
         binding,
         visibility: ShaderStages::FRAGMENT,
@@ -414,5 +496,5 @@ fn create_filter_bgl(gpu: &GpuDevice, label: &str, with_shadow_tex: bool) -> Res
         count: None,
     });
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(label))
-        .map_err(|error| format!("create filter bind group layout `{label}`: {error}"))
+        .map_err(|source| FilterGpuError::CreateBindGroupLayout { label, source })
 }

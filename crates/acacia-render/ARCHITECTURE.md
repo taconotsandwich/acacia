@@ -29,14 +29,14 @@ Package: `acacia-rendering`. Zone: runtime.
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
-| `feature`, `pipeline` | `RenderFeature`, `PipelineSlot`, `RenderingPath`; `RenderPipeline`, `CameraRenderers`, pipeline warm-up |
-| `config` | `PipelineConfig`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` with `authoring` |
-| `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `RenderPipelineFrame`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`; `FrameRenderViews` |
+| `feature`, `pipeline` | `RenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `RenderPipeline`, `CameraRenderers`, pipeline warm-up |
+| `config` | `PipelineConfig`, `RenderConfigError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `RenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
-| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature`; `SelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
-| `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records and loaders; `RenderTextureAsset`; mip-chain uploads |
+| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature`; `SelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
+| `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `RenderTextureAsset`; mip-chain uploads |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 

@@ -32,19 +32,55 @@ impl Default for SkyFeature {
     }
 }
 
+/// Error parsing authored settings for [`SkyFeature`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum SkyFeatureSettingsError {
+    UnknownSetting(String),
+    Setting(acacia_render::RenderSettingError),
+    InvalidEnvironmentUpdate(&'static str),
+    InvalidCloudQuality(&'static str),
+}
+
+impl std::fmt::Display for SkyFeatureSettingsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownSetting(key) => write!(f, "unknown sky setting '{key}'"),
+            Self::Setting(error) => error.fmt(f),
+            Self::InvalidEnvironmentUpdate(message) | Self::InvalidCloudQuality(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for SkyFeatureSettingsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Setting(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<acacia_render::RenderSettingError> for SkyFeatureSettingsError {
+    fn from(error: acacia_render::RenderSettingError) -> Self {
+        Self::Setting(error)
+    }
+}
+
 impl SkyFeature {
-    pub fn from_settings(settings: &acacia_binary::Table) -> Result<Self, String> {
+    pub fn from_settings(settings: &acacia_binary::Table) -> Result<Self, SkyFeatureSettingsError> {
         use acacia_render::config::settings::{setting_u32, setting_u32_in_range};
 
         for key in settings.keys() {
             if !["aerial_slices", "environment_update", "clouds_quality"].contains(&key.as_str()) {
-                return Err(format!("unknown sky setting '{key}'"));
+                return Err(SkyFeatureSettingsError::UnknownSetting(key.clone()));
             }
         }
         Ok(Self {
             aerial_slices: setting_u32_in_range(settings, "aerial_slices", 32, 1, 128)?,
-            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(settings, "environment_update", 0)?)?,
-            clouds_quality: CloudQuality::try_from(setting_u32(settings, "clouds_quality", 0)?)?,
+            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(settings, "environment_update", 0)?)
+                .map_err(SkyFeatureSettingsError::InvalidEnvironmentUpdate)?,
+            clouds_quality: CloudQuality::try_from(setting_u32(settings, "clouds_quality", 0)?)
+                .map_err(SkyFeatureSettingsError::InvalidCloudQuality)?,
         })
     }
 }
@@ -82,7 +118,11 @@ impl RenderFeature for SkyFeature {
         }
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
     }
 

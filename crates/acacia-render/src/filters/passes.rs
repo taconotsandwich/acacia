@@ -13,7 +13,7 @@ use crate::context::{RenderPassContext, RenderResources};
 use crate::graph::RenderGraph;
 use crate::resource::VirtualResourceId;
 
-use super::gpu::{FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot};
+use super::gpu::{FilterGpu, FilterGpuCell, FilterGpuError, FilterKind, FilterUniformSlot};
 use super::types::{
     ColorMatrixSpec, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, SeparableBlurSpec,
     ShadowSpec,
@@ -31,7 +31,7 @@ pub fn record_separable_blur(
     source: &TextureView,
     mask: Option<FilterMask<'_>>,
     spec: &SeparableBlurSpec,
-) -> Result<(), String> {
+) -> Result<(), FilterGpuError> {
     let (mask_view, mask_uv, mask_mode) = resolve_mask(filters, mask);
     let payload = spec.to_uniform(mask_uv, mask_mode);
     record_two_tex_filter(
@@ -61,7 +61,7 @@ pub fn record_color_matrix(
     source: &TextureView,
     mask: Option<FilterMask<'_>>,
     spec: &ColorMatrixSpec,
-) -> Result<(), String> {
+) -> Result<(), FilterGpuError> {
     let (mask_view, mask_uv, mask_mode) = resolve_mask(filters, mask);
     let payload = spec.to_uniform(mask_uv, mask_mode);
     record_two_tex_filter(
@@ -92,7 +92,7 @@ pub fn record_shadow(
     shadow: &TextureView,
     mask: Option<FilterMask<'_>>,
     spec: &ShadowSpec,
-) -> Result<(), String> {
+) -> Result<(), FilterGpuError> {
     if is_empty_scissor(&spec.region) {
         return Ok(());
     }
@@ -135,7 +135,10 @@ pub fn record_shadow(
                 },
             ],
         })
-        .map_err(|error| format!("create shadow filter bind group: {error}"))?;
+        .map_err(|source| FilterGpuError::CreateBindGroup {
+            label: "shadow filter",
+            source,
+        })?;
     draw_filter_quad(ctx, &pipeline, &bind_group, &spec.region);
     Ok(())
 }
@@ -202,7 +205,7 @@ fn add_two_tex_filter_pass(
         TextureFormat,
         &TextureView,
         Option<FilterMask<'_>>,
-    ) -> Result<(), String>
+    ) -> Result<(), FilterGpuError>
     + Send
     + Sync
     + 'static,
@@ -313,7 +316,7 @@ fn record_two_tex_filter(
     mask: &TextureView,
     region: &FilterRegion,
     bytes: &[u8],
-) -> Result<(), String> {
+) -> Result<(), FilterGpuError> {
     if is_empty_scissor(region) {
         return Ok(());
     }
@@ -349,7 +352,10 @@ fn record_two_tex_filter(
                 },
             ],
         })
-        .map_err(|error| format!("create {} bind group: {error}", kind.label()))?;
+        .map_err(|source| FilterGpuError::CreateBindGroup {
+            label: kind.label(),
+            source,
+        })?;
     draw_filter_quad(ctx, &pipeline, &bind_group, region);
     Ok(())
 }
@@ -391,11 +397,11 @@ fn upload_slot(
     gpu: &GpuDevice,
     uniform: &FilterUniformSlot,
     bytes: &[u8],
-) -> Result<acacia_gpu::api::Buffer, String> {
+) -> Result<acacia_gpu::api::Buffer, FilterGpuError> {
     uniform
         .slot_buffer()
         .write(gpu, bytes, |buffer, slice| ctx.write_buffer(buffer, 0, slice))
-        .map_err(|error: GpuError| format!("upload filter uniforms: {error}"))
+        .map_err(|source: GpuError| FilterGpuError::UploadUniforms { source })
 }
 
 fn declare_filter_target(b: &mut PassBuilder<'_>, target: &FilterTarget) -> VirtualResourceId {

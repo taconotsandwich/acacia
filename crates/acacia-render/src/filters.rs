@@ -4,7 +4,9 @@ mod gpu;
 mod passes;
 mod types;
 
-pub use gpu::{FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, FilterUniforms, prepare_filter_gpu};
+pub use gpu::{
+    FilterGpu, FilterGpuCell, FilterGpuError, FilterKind, FilterUniformSlot, FilterUniforms, prepare_filter_gpu,
+};
 pub use passes::{
     add_color_matrix_pass, add_separable_blur_pass, add_shadow_pass, record_color_matrix, record_separable_blur,
     record_shadow,

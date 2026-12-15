@@ -193,7 +193,7 @@ impl RenderFeature for DepthOfFieldFeature {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if current_lens_params(world, self.config.max_blur_radius).is_none() {
             return Ok(());
         }
@@ -204,8 +204,9 @@ impl RenderFeature for DepthOfFieldFeature {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
-        let package = crate::shader_package::fixed(world, "depth_of_field")
-            .ok_or_else(|| "baked depth-of-field shader package is missing".to_string())?;
+        let package = crate::shader_package::fixed(world, "depth_of_field").ok_or(
+            acacia_render::PipelineWarmupError::MissingResource("baked depth-of-field shader package is missing"),
+        )?;
         let target = world
             .get_resource::<acacia_render::CurrentPipelineWarmTarget>()
             .map(|target| target.clone())
@@ -214,10 +215,9 @@ impl RenderFeature for DepthOfFieldFeature {
                 sample_count: settings.sample_count(),
                 passes: Vec::new(),
             });
-        half_pipelines(&self.half, &gpu, &package).map_err(|error| error.to_string())?;
-        composite_pipeline(&self.composite, &gpu, &package, target.format, target.sample_count)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        half_pipelines(&self.half, &gpu, &package)?;
+        composite_pipeline(&self.composite, &gpu, &package, target.format, target.sample_count)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

@@ -91,8 +91,11 @@ pub(super) fn prepare_scene_renderer(world: &World, config: &PipelineConfig) -> 
         .clone();
     let registry = world.resource::<RenderFeatureConstructorRegistry>();
     merge_pipeline_config_into(config, &mut pipeline, |id, settings, context| {
-        registry.construct(id, settings, context)
-    })?;
+        registry
+            .construct(id, settings, context)
+            .map_err(|error| error.to_string())
+    })
+    .map_err(|error| error.to_string())?;
     Ok(Some(pipeline))
 }
 

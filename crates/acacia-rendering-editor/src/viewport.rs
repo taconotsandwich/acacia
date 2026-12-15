@@ -387,7 +387,7 @@ pub(crate) fn apply_renderer_configuration(
         .into_iter()
         .map(|stage| (stage.prepare)(world, config).map(|pipeline| (stage, pipeline)))
         .collect::<Result<Vec<_>, String>>()?;
-    let dropped = apply_authored_pipeline(world, config)?;
+    let dropped = apply_authored_pipeline(world, config).map_err(|error| error.to_string())?;
     for (stage, pipeline) in prepared {
         (stage.finish)(world, config, pipeline);
     }

@@ -101,7 +101,11 @@ impl RenderFeature for VolumetricFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         self.warm_pipelines(world)
     }
 

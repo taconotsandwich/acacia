@@ -208,12 +208,10 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
     overrides
         .set_uniform(material, signature, roughness, MaterialPropertyKind::Vec2, &[0, 0])
         .unwrap();
-    assert!(
-        asset
-            .apply_overrides(overrides.get(material))
-            .unwrap_err()
-            .contains("not the override value kind")
-    );
+    assert!(matches!(
+        asset.apply_overrides(overrides.get(material)),
+        Err(AuthoredMaterialError::OverrideKindMismatch { .. })
+    ));
 
     let (mut asset, _, _) = override_asset();
     Arc::make_mut(&mut asset.instance).uniform_words.clear();
@@ -228,11 +226,9 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
             &[0.5f32.to_bits()],
         )
         .unwrap();
-    assert!(
-        asset
-            .apply_overrides(overrides.get(material))
-            .unwrap_err()
-            .contains("uniform payload is shorter")
+    assert_eq!(
+        asset.apply_overrides(overrides.get(material)),
+        Err(AuthoredMaterialError::ShortUniformPayload)
     );
 }
 

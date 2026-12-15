@@ -113,7 +113,7 @@ pub(crate) fn prepare_sun(world: &mut World) {
     }
 }
 
-pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
+pub(crate) fn prepare_frame(world: &mut World) -> Result<(), acacia_render3d::EnvironmentPrepareError> {
     world.remove_resource::<CloudShadowView>();
     let views = world
         .get_resource::<FrameRenderViews>()
@@ -128,7 +128,9 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
                 .iter()
                 .any(|view| view.environment_effects.contains(EnvironmentEffects::CLOUDS))
         {
-            Err("cloud shadow owner is unavailable".into())
+            Err(acacia_render3d::EnvironmentPrepareError::MissingResource(
+                "cloud shadow owner is unavailable",
+            ))
         } else {
             Ok(())
         };
@@ -223,7 +225,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         Ok(())
     })();
     world.insert_resource(state);
-    result.map_err(|error| error.to_string())
+    result.map_err(acacia_render3d::EnvironmentPrepareError::from)
 }
 
 /// The existing sky feature calls this once through its frame-pass hook. All

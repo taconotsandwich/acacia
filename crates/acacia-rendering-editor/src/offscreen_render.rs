@@ -44,7 +44,7 @@ pub(crate) fn settle(app: &mut App) -> Result<(), PlayError> {
                 .get_resource::<FrameTarget>()
                 .ok_or_else(|| PlayError::backend("the world has no frame target to read"))?
                 .render_result()
-                .map_err(PlayError::backend)?;
+                .map_err(|error| PlayError::backend(error.to_string()))?;
             return Ok(());
         }
         if Instant::now() >= deadline {
@@ -72,7 +72,9 @@ pub(crate) fn save_frame_target(world: &World, output: &Path) -> Result<Rendered
     ) else {
         return Err(PlayError::backend("the world has no frame target to read"));
     };
-    target.render_result().map_err(PlayError::backend)?;
+    target
+        .render_result()
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     let texture = textures
         .texture(target.texture)
         .map_err(|err| PlayError::backend(format!("render target texture missing: {err}")))?;

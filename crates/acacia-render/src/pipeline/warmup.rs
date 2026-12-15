@@ -61,7 +61,7 @@ pub(crate) type WarmPlans = Vec<(
 )>;
 
 impl RenderPipeline {
-    pub fn warm(&self, world: &mut World) -> Result<(), String> {
+    pub fn warm(&self, world: &mut World) -> Result<(), crate::PipelineWarmupError> {
         crate::depth_resolve::prepare_depth_resolve_gpu(world);
         crate::filters::prepare_filter_gpu(world);
         let history = world.remove_resource::<crate::CurrentViewHistory>();
@@ -72,7 +72,7 @@ impl RenderPipeline {
         result
     }
 
-    fn warm_plan(&self, world: &mut World) -> Result<(), String> {
+    fn warm_plan(&self, world: &mut World) -> Result<(), crate::PipelineWarmupError> {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|value| *value)
@@ -99,19 +99,22 @@ impl RenderPipeline {
         self.warm_built(world, &graph, plans)
     }
 
-    pub(crate) fn warm_built(&self, world: &mut World, graph: &RenderGraph, plans: WarmPlans) -> Result<(), String> {
+    pub(crate) fn warm_built(
+        &self,
+        world: &mut World,
+        graph: &RenderGraph,
+        plans: WarmPlans,
+    ) -> Result<(), crate::PipelineWarmupError> {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|value| *value)
             .unwrap_or_default();
-        let compiled = graph.compile().map_err(|error| error.to_string())?;
+        let compiled = graph.compile()?;
         if let (Some(gpu), Some(resolve)) = (
             world.get_resource::<acacia_gpu::GpuDevice>(),
             world.get_resource::<crate::depth_resolve::DepthResolveGpu>(),
         ) {
-            resolve
-                .warm(&gpu, graph, &compiled.pass_order)
-                .map_err(|error| error.to_string())?;
+            resolve.warm(&gpu, graph, &compiled.pass_order)?;
         }
 
         let previous = world.remove_resource::<CurrentPipelineWarmTarget>();

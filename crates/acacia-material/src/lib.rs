@@ -87,9 +87,9 @@ pub use pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, Forward
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
-    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialIdentity,
-    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
-    AuthoredMaterialPipelines, AuthoredMaterialStore,
+    AuthoredMaterialAsset, AuthoredMaterialError, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
+    AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet,
+    AuthoredMaterialOverrideStore, AuthoredMaterialPipelines, AuthoredMaterialStore,
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
@@ -98,7 +98,7 @@ pub use scene_color::{
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{ShadowDepthPipelineRes, ShadowFeature, point_cube_resolution, spot_array_resolution};
-pub use sky_feature::{CloudQuality, SkyFeature, SkyboxParams, SkyboxPipelineRes};
+pub use sky_feature::{CloudQuality, SkyFeature, SkyFeatureSettingsError, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
@@ -106,4 +106,4 @@ pub use systems::{collect_draw_lists, prepare_camera_uniforms, render_3d_pipelin
 pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture};
 
 mod warmup;
-pub use warmup::{ScenePipelineWarmup, warm_scene};
+pub use warmup::{ScenePipelineWarmup, SceneWarmupError, warm_scene};

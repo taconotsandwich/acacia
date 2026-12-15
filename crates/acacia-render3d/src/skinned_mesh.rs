@@ -18,7 +18,7 @@ mod topology;
 pub use feature::{SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation};
 pub use gpu::SkinnedMeshGpuStore;
 pub use morph::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight};
-pub use pipeline::SkinnedMeshDeformerGpu;
+pub use pipeline::{SkinnedMeshDeformerGpu, SkinnedMeshPipelineError};
 
 /// Marks an entity as a skinned mesh and carries deformation inputs.
 ///

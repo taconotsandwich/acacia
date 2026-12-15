@@ -228,7 +228,9 @@ fn qualify(gpu: &GpuDevice) {
             .render_result()
             .unwrap_err();
         assert!(
-            failure.contains("cloud shadow shader library is unavailable"),
+            failure
+                .to_string()
+                .contains("cloud shadow shader library is unavailable"),
             "{failure}"
         );
         scene.world_mut().insert_resource(shaders);

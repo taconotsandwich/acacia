@@ -152,7 +152,8 @@ pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, Pipeline
         .iter()
         .find(|feature| feature.id == "acacia::indirect_draw" && feature.enabled)
         .map(|feature| {
-            indirect_draw_config_from_settings(&feature.settings).map_err(PipelinePrepareError::InvalidSetting)
+            indirect_draw_config_from_settings(&feature.settings)
+                .map_err(|error| PipelinePrepareError::InvalidSetting(error.to_string()))
         })
         .transpose()?;
 
@@ -183,42 +184,46 @@ pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, Pipeline
 fn shadow_config_from_settings(settings: &Table) -> Result<ShadowConfig, String> {
     let quality = shadow_quality_from_settings(settings)?;
     let defaults = shadow_quality_defaults(quality);
-    Ok(ShadowConfig {
-        quality,
-        cascade_count: setting_u32_in_range(
-            settings,
-            "cascade_count",
-            defaults.cascade_count,
-            1,
-            acacia_light3d::shadow::MAX_CASCADES as u32,
-        )?,
-        atlas_size: setting_u32_at_least(settings, "atlas_size", defaults.atlas_size, 1)?,
-        max_distance: setting_positive_f32(settings, "max_distance", defaults.max_distance)?,
-        depth_bias: setting_non_negative_f32(settings, "depth_bias", defaults.depth_bias)?,
-        slope_bias: setting_non_negative_f32(settings, "slope_bias", defaults.slope_bias)?,
-        normal_bias: setting_non_negative_f32(settings, "normal_bias", defaults.normal_bias)?,
-        filter: match setting_u32(settings, "filter", defaults.filter as u32)? {
-            0 => ShadowFilter::Hard,
-            1 => ShadowFilter::Pcf,
-            2 => ShadowFilter::Pcss,
-            value => {
-                return Err(format!(
-                    "setting \"filter\" must be 0 (Hard), 1 (Pcf), or 2 (Pcss), got {value}"
-                ));
-            }
-        },
-        cascade_split_lambda: setting_f32_in_range(
-            settings,
-            "cascade_split_lambda",
-            defaults.cascade_split_lambda,
-            0.0,
-            1.0,
-        )?,
-    })
+    let filter = match setting_u32(settings, "filter", defaults.filter as u32).map_err(|error| error.to_string())? {
+        0 => ShadowFilter::Hard,
+        1 => ShadowFilter::Pcf,
+        2 => ShadowFilter::Pcss,
+        value => {
+            return Err(format!(
+                "setting \"filter\" must be 0 (Hard), 1 (Pcf), or 2 (Pcss), got {value}"
+            ));
+        }
+    };
+    (|| {
+        Ok::<_, acacia_render::RenderSettingError>(ShadowConfig {
+            quality,
+            cascade_count: setting_u32_in_range(
+                settings,
+                "cascade_count",
+                defaults.cascade_count,
+                1,
+                acacia_light3d::shadow::MAX_CASCADES as u32,
+            )?,
+            atlas_size: setting_u32_at_least(settings, "atlas_size", defaults.atlas_size, 1)?,
+            max_distance: setting_positive_f32(settings, "max_distance", defaults.max_distance)?,
+            depth_bias: setting_non_negative_f32(settings, "depth_bias", defaults.depth_bias)?,
+            slope_bias: setting_non_negative_f32(settings, "slope_bias", defaults.slope_bias)?,
+            normal_bias: setting_non_negative_f32(settings, "normal_bias", defaults.normal_bias)?,
+            filter,
+            cascade_split_lambda: setting_f32_in_range(
+                settings,
+                "cascade_split_lambda",
+                defaults.cascade_split_lambda,
+                0.0,
+                1.0,
+            )?,
+        })
+    })()
+    .map_err(|error| error.to_string())
 }
 
 fn shadow_quality_from_settings(settings: &Table) -> Result<ShadowQuality, String> {
-    match setting_u32(settings, "quality", 1)? {
+    match setting_u32(settings, "quality", 1).map_err(|error| error.to_string())? {
         0 => Ok(ShadowQuality::Low),
         1 => Ok(ShadowQuality::Medium),
         2 => Ok(ShadowQuality::High),

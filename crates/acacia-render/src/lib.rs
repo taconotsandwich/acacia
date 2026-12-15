@@ -60,27 +60,30 @@ pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
+#[cfg(feature = "authoring")]
+pub use config::ProjectRendererCompileError;
 pub use config::{
     DepthRenderTargetFormat, FeatureConfig, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig,
-    RenderTargetConfig,
+    RenderConfigError, RenderSettingError, RenderTargetConfig,
 };
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
-    InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers,
-    RenderPipelineFrame, drive_render_pipeline, output_render_extent, render_pipeline_system,
+    InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderGraphExecuteError, RenderOutputDescriptor,
+    RenderOutputPreparers, RenderPipelineFrame, drive_render_pipeline, output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
-pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+pub use feature::{PipelineSlot, PipelineWarmupError, RenderFeature, RenderingPath, RenderingPaths};
 pub use filters::{
-    BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterMask,
-    FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniformSlot, FilterUniforms,
-    SeparableBlurSpec, ShadowSpec, prepare_filter_gpu,
+    BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterGpuError,
+    FilterKind, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniformSlot,
+    FilterUniforms, SeparableBlurSpec, ShadowSpec, prepare_filter_gpu,
 };
 pub use frame_passes::frame_schedules_feature;
 pub use frame_target::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, graph_output_format,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetError, FrameTargetKind,
+    graph_output_format,
 };
 pub use frame_views::{
     FrameRenderViews, PlannedRenderView, WIRE_BOX_EDGES, aabb_corners, frustum_corners_world, hiz_mip_count_from_bytes,

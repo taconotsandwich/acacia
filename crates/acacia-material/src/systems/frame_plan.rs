@@ -88,7 +88,7 @@ pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String
         .get_resource::<acacia_render3d::EnvironmentPasses>()
         .map(|passes| passes.0.clone());
     if let Some(environment) = environment {
-        environment.prepare_frame(world)?;
+        environment.prepare_frame(world).map_err(|error| error.to_string())?;
     }
     Ok(FramePlan {
         interleaved,

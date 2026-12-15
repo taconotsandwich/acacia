@@ -24,6 +24,17 @@ mod warmup;
 pub use output::RenderOutputDescriptor;
 pub use warmup::warm_output_pipeline;
 
+/// Error executing a [`RenderGraph`] through [`RenderPipelineFrame::execute_graph`].
+#[derive(Debug, thiserror::Error)]
+pub enum RenderGraphExecuteError {
+    #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
+    MissingRenderResources,
+    #[error("{0}")]
+    Graph(#[from] crate::RenderGraphError),
+    #[error("the GPU frame was not submitted")]
+    NotSubmitted,
+}
+
 /// Prepares what an output draws, such as the buffers holding what its camera
 /// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
 /// Each output's graph is submitted before the next output is prepared, so
@@ -181,13 +192,13 @@ impl RenderPipelineFrame<'_> {
         &mut self,
         world: &mut World,
         build: impl FnOnce(&mut RenderGraph, &World),
-    ) -> Result<(), String> {
+    ) -> Result<(), RenderGraphExecuteError> {
         let frame_scoped = self.graph.frame_scoped;
         self.graph.frame_scoped = true;
         self.graph.clear();
         build(self.graph, world);
         let result = execute::graph(self.graph, world).inspect_err(|error| {
-            self.frame_target.record_render_failure(error.clone());
+            self.frame_target.record_render_failure(error.to_string());
         });
         self.graph.frame_scoped = frame_scoped;
         result
@@ -340,7 +351,7 @@ impl RenderPipelineFrame<'_> {
             Err(error) => {
                 succeeded = false;
                 tracing::error!("render graph execution failed: {error}");
-                self.frame_target.record_render_failure(error);
+                self.frame_target.record_render_failure(error.to_string());
             }
         }
         let kept = self.graph.take_kept_textures();

@@ -60,6 +60,8 @@ impl std::fmt::Display for PipelineValidationError {
     }
 }
 
+impl std::error::Error for PipelineValidationError {}
+
 /// A feature is shared, not copied, between a pipeline and its clones, so a
 /// camera renderer composed from the plugin baseline keeps the plugin
 /// instances it does not reconfigure.

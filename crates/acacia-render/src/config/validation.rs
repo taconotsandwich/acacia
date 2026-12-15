@@ -1,7 +1,8 @@
 use crate::RenderTargetSettings;
 
 use super::{
-    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig, RenderTargetConfig,
+    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig, RenderConfigError,
+    RenderTargetConfig,
 };
 
 const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRendererAsset3D";
@@ -12,18 +13,16 @@ fn short_asset_type(asset_type: &str) -> &str {
     asset_type.strip_prefix("Acacia.Engine.").unwrap_or(asset_type)
 }
 
-pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), String> {
+pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), RenderConfigError> {
     let Some(asset_type) = config.asset_type.as_deref() else {
         return Ok(());
     };
     match short_asset_type(asset_type) {
         RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
-        ABSTRACT_RENDERER_ASSET_TYPE => {
-            Err("AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D".to_string())
-        }
-        other => Err(format!(
-            "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-        )),
+        ABSTRACT_RENDERER_ASSET_TYPE => Err(RenderConfigError::AbstractRendererAssetType),
+        other => Err(RenderConfigError::UnsupportedRendererAssetType {
+            asset_type: other.to_owned(),
+        }),
     }
 }
 
@@ -32,7 +31,7 @@ pub fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
     config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
 }
 
-pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), String> {
+pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), RenderConfigError> {
     let is_2d_renderer = is_2d_renderer_config(config);
 
     for (before, after) in [
@@ -121,7 +120,11 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
     Ok(())
 }
 
-fn require_feature_before(config: &PipelineConfig, before: &str, after: &str) -> Result<(), String> {
+fn require_feature_before(
+    config: &PipelineConfig,
+    before: &'static str,
+    after: &'static str,
+) -> Result<(), RenderConfigError> {
     let before_index = config
         .features
         .iter()
@@ -134,16 +137,18 @@ fn require_feature_before(config: &PipelineConfig, before: &str, after: &str) ->
     if let (Some(before_index), Some(after_index)) = (before_index, after_index)
         && before_index > after_index
     {
-        return Err(format!("{before} must be enabled before {after}"));
+        return Err(RenderConfigError::FeatureOrderViolation { before, after });
     }
     Ok(())
 }
 
-pub fn render_target_settings_from_config(config: &RenderTargetConfig) -> Result<RenderTargetSettings, String> {
+pub fn render_target_settings_from_config(
+    config: &RenderTargetConfig,
+) -> Result<RenderTargetSettings, RenderConfigError> {
     let defaults = RenderTargetSettings::default();
     let render_scale = config.render_scale.unwrap_or(defaults.render_scale);
     if !render_scale.is_finite() || render_scale <= 0.0 {
-        return Err("render_target.render_scale must be greater than zero".to_string());
+        return Err(RenderConfigError::InvalidRenderScale);
     }
 
     Ok(RenderTargetSettings {
@@ -160,8 +165,8 @@ pub fn render_target_settings_from_config(config: &RenderTargetConfig) -> Result
         sample_count: match config.sample_count {
             Some(value @ (1 | 2 | 4 | 8)) => value,
             None => 1,
-            Some(value) => {
-                return Err(format!("render_target.sample_count must be 1, 2, 4, or 8, got {value}"));
+            Some(sample_count) => {
+                return Err(RenderConfigError::InvalidSampleCount { sample_count });
             }
         },
     })

@@ -283,7 +283,8 @@ pub(crate) fn apply_project_renderer_merge(
         {
             continue;
         }
-        let dropped = acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
+        let dropped = acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)
+            .map_err(|error| error.to_string())?;
         log_dropped_features(&dropped);
     }
     for (kind, renderer) in [
@@ -320,7 +321,9 @@ pub(crate) fn apply_project_renderer_merge(
         return Ok(());
     };
     let pipeline = decode_baked_renderer(payload)?;
-    log_dropped_features(&acacia_render::config::apply_authored_pipeline(world, &pipeline)?);
+    log_dropped_features(
+        &acacia_render::config::apply_authored_pipeline(world, &pipeline).map_err(|error| error.to_string())?,
+    );
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");

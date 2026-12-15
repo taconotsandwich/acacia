@@ -276,7 +276,9 @@ impl Default for IndirectDrawConfig {
 ///
 /// The generic setting readers stay in `acacia-render`; this feature-kind
 /// specific parser lives with the type it builds.
-pub fn indirect_draw_config_from_settings(settings: &acacia_binary::Table) -> Result<IndirectDrawConfig, String> {
+pub fn indirect_draw_config_from_settings(
+    settings: &acacia_binary::Table,
+) -> Result<IndirectDrawConfig, acacia_render::config::settings::RenderSettingError> {
     Ok(IndirectDrawConfig {
         max_draws: setting_u32_at_least(settings, "max_draws", IndirectDrawConfig::default().max_draws, 1)?,
         compact_draws: setting_bool(settings, "compact_draws", IndirectDrawConfig::default().compact_draws)?,

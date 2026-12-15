@@ -17,7 +17,7 @@ use acacia_ecs::{Resource, World};
 
 use crate::{CameraRenderers, RenderFeature, RenderPipeline};
 
-use super::{PipelineConfig, RendererContext, merge_pipeline_config_into};
+use super::{PipelineConfig, RenderConfigError, RendererContext, merge_pipeline_config_into};
 
 /// Constructs a concrete [`RenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
@@ -77,13 +77,15 @@ impl RenderFeatureConstructorRegistry {
         id: &str,
         settings: &Table,
         context: RendererContext,
-    ) -> Result<Box<dyn RenderFeature>, String> {
+    ) -> Result<Box<dyn RenderFeature>, RenderConfigError> {
         match self.constructors.get(id) {
-            Some(constructor) => constructor(settings, context),
-            None => Err(format!(
-                "unknown render feature ID: \"{id}\"; no constructor was registered for it by \
-                 this build's render packages"
-            )),
+            Some(constructor) => {
+                constructor(settings, context).map_err(|detail| RenderConfigError::FeatureConstructorFailed {
+                    id: id.to_owned(),
+                    detail,
+                })
+            }
+            None => Err(RenderConfigError::UnknownFeatureId { id: id.to_owned() }),
         }
     }
 }
@@ -98,9 +100,9 @@ impl RenderFeatureConstructorRegistry {
 /// it was. Errors if the world has no [`RenderPipeline`] or no registry resource.
 /// Returns what [`merge_pipeline_config_into`] reports of the features the
 /// renderer's rendering path draws without, for the caller to show once.
-pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<Vec<String>, String> {
+pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<Vec<String>, RenderConfigError> {
     let Some(mut pipeline) = world.remove_resource::<RenderPipeline>() else {
-        return Err(MISSING_PIPELINE.to_string());
+        return Err(RenderConfigError::MissingPipeline);
     };
     let outcome = merge_through_registry(world, config, &mut pipeline);
     world.insert_resource(pipeline);
@@ -121,7 +123,7 @@ pub fn compose_camera_renderer(
     renderer: AssetId,
     kind: crate::CameraSourceKind,
     config: &PipelineConfig,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, RenderConfigError> {
     let Some(mut pipeline) = world
         .get_resource::<CameraRenderers>()
         .and_then(|renderers| renderers.kind_pipeline(kind).cloned())
@@ -131,7 +133,7 @@ pub fn compose_camera_renderer(
                 .map(|live| RenderPipeline::clone(&live))
         })
     else {
-        return Err(MISSING_PIPELINE.to_string());
+        return Err(RenderConfigError::MissingPipeline);
     };
     let dropped = merge_through_registry(world, config, &mut pipeline)?;
     if world.get_resource::<CameraRenderers>().is_none() {
@@ -141,22 +143,18 @@ pub fn compose_camera_renderer(
     Ok(dropped)
 }
 
-const MISSING_PIPELINE: &str = "no RenderPipeline resource present to merge into";
-
 fn merge_through_registry(
     world: &World,
     config: &PipelineConfig,
     pipeline: &mut RenderPipeline,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, RenderConfigError> {
     match world.get_resource::<RenderFeatureConstructorRegistry>() {
         Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {
-            registry.construct(id, settings, context)
+            registry
+                .construct(id, settings, context)
+                .map_err(|error| error.to_string())
         }),
-        None => Err(
-            "no RenderFeatureConstructorRegistry resource present; render packages populate it \
-             during their plugin build before an authored pipeline can be applied"
-                .to_string(),
-        ),
+        None => Err(RenderConfigError::MissingConstructorRegistry),
     }
 }
 

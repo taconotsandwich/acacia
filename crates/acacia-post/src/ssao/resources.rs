@@ -103,18 +103,23 @@ pub(super) fn ssao_pipelines(
     cell: &PostPipelineCell<SsaoPipelines>,
     gpu: &GpuDevice,
     packages: &SsaoShaderPackages,
-) -> Result<Arc<SsaoPipelines>, String> {
+) -> Result<Arc<SsaoPipelines>, acacia_render::PipelineWarmupError> {
     let main = packages
         .main(gpu.supports_f16())
-        .ok_or_else(|| "baked SSAO shader package is missing".to_string())?;
+        .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+            "baked SSAO shader package is missing",
+        ))?;
     let blur = packages
         .blur
         .as_ref()
-        .ok_or_else(|| "baked SSAO blur shader package is missing".to_string())?;
-    cell.get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()), || {
-        SsaoPipelines::build(gpu, main, blur)
-    })
-    .map_err(|error| error.to_string())
+        .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+            "baked SSAO blur shader package is missing",
+        ))?;
+    Ok(
+        cell.get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()), || {
+            SsaoPipelines::build(gpu, main, blur)
+        })?,
+    )
 }
 
 pub(super) struct SsaoComputePipeline {

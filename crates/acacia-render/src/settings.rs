@@ -43,8 +43,8 @@ fn invalid_value(field: &str, message: impl Into<String>) -> SettingsError {
 }
 
 fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsError> {
-    let render_scale =
-        renderer_number(table, "render_scale", 1.0).map_err(|message| invalid_value("render_scale", message))?;
+    let render_scale = renderer_number(table, "render_scale", 1.0)
+        .map_err(|error| invalid_value("render_scale", error.to_string()))?;
     if !render_scale.is_finite() || render_scale <= 0.0 {
         return Err(invalid_value(
             "render_scale",
@@ -52,7 +52,7 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
         ));
     }
     let sample_count = u32::try_from(
-        renderer_integer(table, "sample_count", 1).map_err(|message| invalid_value("sample_count", message))?,
+        renderer_integer(table, "sample_count", 1).map_err(|error| invalid_value("sample_count", error.to_string()))?,
     )
     .map_err(|_| invalid_value("sample_count", "render pipeline sample_count must be 1, 2, 4, or 8"))?;
     if !matches!(sample_count, 1 | 2 | 4 | 8) {
@@ -70,9 +70,10 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
     })
 }
 
-fn enum_from_table<T: Copy>(table: &Table, key: &str, variants: &[T]) -> Result<T, SettingsError> {
-    let index = usize::try_from(renderer_integer(table, key, 0).map_err(|message| invalid_value(key, message))?)
-        .map_err(|_| invalid_value(key, format!("render pipeline {key} has an invalid negative value")))?;
+fn enum_from_table<T: Copy>(table: &Table, key: &'static str, variants: &[T]) -> Result<T, SettingsError> {
+    let index =
+        usize::try_from(renderer_integer(table, key, 0).map_err(|error| invalid_value(key, error.to_string()))?)
+            .map_err(|_| invalid_value(key, format!("render pipeline {key} has an invalid negative value")))?;
     variants
         .get(index)
         .copied()
@@ -82,8 +83,8 @@ fn enum_from_table<T: Copy>(table: &Table, key: &str, variants: &[T]) -> Result<
 /// The exposure mode a settings file stores as its index in
 /// [`ExposureMode::ALL`].
 fn exposure_mode(table: &Table) -> Result<ExposureMode, SettingsError> {
-    let ordinal =
-        renderer_integer(table, EXPOSURE_MODE_KEY, 0).map_err(|message| invalid_value(EXPOSURE_MODE_KEY, message))?;
+    let ordinal = renderer_integer(table, EXPOSURE_MODE_KEY, 0)
+        .map_err(|error| invalid_value(EXPOSURE_MODE_KEY, error.to_string()))?;
     usize::try_from(ordinal)
         .ok()
         .and_then(|index| ExposureMode::ALL.get(index).copied())
@@ -104,7 +105,7 @@ fn exposure_mode_ordinal(mode: ExposureMode) -> i64 {
 }
 
 fn resolved_render_target(config: &RenderTargetConfig) -> Result<RenderTargetSettings, SettingsError> {
-    render_target_settings_from_config(config).map_err(|message| invalid_value("render_target", message))
+    render_target_settings_from_config(config).map_err(|error| invalid_value("render_target", error.to_string()))
 }
 
 #[cfg(any(feature = "authoring", test))]

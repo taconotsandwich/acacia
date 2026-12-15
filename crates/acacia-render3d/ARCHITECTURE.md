@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources and PreRender systems |
-| `camera3d`, `camera_lens`, `camera_effects`, `camera_serde` | `Camera3D` and `Projection`, viewports, `CameraOverlayStack`, `CameraLens`, `CameraEffects`, the camera descriptor |
+| `camera3d`, `camera_lens`, `camera_effects`, `camera_serde` | `Camera3D` and `Projection`, viewports, `CameraOverlayStack`, `CameraLens`, `CameraEffects`, `InvalidCameraEffectsError`, the camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
@@ -37,8 +37,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
-| `skinned_mesh` | `SkinnedMeshRenderer`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
-| `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
+| `skinned_mesh` | `SkinnedMeshRenderer`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
+| `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
 
 ## Key types

@@ -94,7 +94,10 @@ fn compile_property(
         });
         return Ok(());
     }
-    let (packed, count) = property.kind.pack_uniform_words(value)?;
+    let (packed, count) = property
+        .kind
+        .pack_uniform_words(value)
+        .map_err(|error| error.to_string())?;
     write_words(words, property.offset, &packed[..count])
 }
 

@@ -4,10 +4,13 @@ use acacia_binary::{Table, Value};
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RendererContext};
+use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RenderConfigError, RendererContext};
 use crate::RenderingPath;
 
-pub fn compile_authored_renderer<F>(renderer: &Table, mut resolve_feature: F) -> Result<PipelineConfig, String>
+pub fn compile_authored_renderer<F>(
+    renderer: &Table,
+    mut resolve_feature: F,
+) -> Result<PipelineConfig, RenderConfigError>
 where
     F: FnMut(&str) -> Result<Table, String>,
 {
@@ -17,14 +20,12 @@ where
         "AcaciaRendererAsset3D" => RendererContext::Renderer3D,
         "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
         "AcaciaRendererAsset" => {
-            return Err(
-                "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D".to_string(),
-            );
+            return Err(RenderConfigError::AbstractRendererAssetType);
         }
         other => {
-            return Err(format!(
-                "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-            ));
+            return Err(RenderConfigError::UnsupportedRendererAssetType {
+                asset_type: other.to_owned(),
+            });
         }
     };
     reject_unknown_renderer_fields(renderer, context)?;
@@ -39,7 +40,7 @@ where
         None
     };
     if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
-        return Err("renderer rendering_path must be 0, 1, or 2".to_string());
+        return Err(RenderConfigError::InvalidCompilerRenderingPath);
     }
     let isometric_angle = if context == RendererContext::Renderer2D {
         Some(renderer_number(renderer, "isometric_angle", 45.0)?)
@@ -49,9 +50,7 @@ where
     if let Some(angle) = isometric_angle
         && (!angle.is_finite() || !(0.0..=90.0).contains(&angle))
     {
-        return Err(format!(
-            "renderer isometric_angle must be finite and within [0, 90] degrees; got {angle}"
-        ));
+        return Err(RenderConfigError::InvalidIsometricAngle { angle });
     }
 
     let feature_refs = feature_references(renderer)?;
@@ -60,38 +59,48 @@ where
     let mut compiled = Vec::with_capacity(feature_refs.len());
     for (source_index, feature_ref) in feature_refs.into_iter().enumerate() {
         if !seen_refs.insert(feature_ref.to_string()) {
-            return Err(format!(
-                "renderer feature asset \"{feature_ref}\" is listed more than once"
-            ));
+            return Err(RenderConfigError::DuplicateFeatureAsset {
+                reference: feature_ref.to_owned(),
+            });
         }
-        let feature = resolve_feature(feature_ref)
-            .map_err(|error| format!("renderer feature asset \"{feature_ref}\" failed to resolve: {error}"))?;
+        let feature =
+            resolve_feature(feature_ref).map_err(|detail| RenderConfigError::FeatureAssetResolutionFailed {
+                reference: feature_ref.to_owned(),
+                detail,
+            })?;
         let authored_type = required_string(&feature, "type")?;
-        let descriptor = authored_feature_descriptor(authored_type)
-            .ok_or_else(|| format!("renderer feature asset \"{feature_ref}\" has unknown type \"{authored_type}\""))?;
+        let descriptor =
+            authored_feature_descriptor(authored_type).ok_or_else(|| RenderConfigError::UnknownFeatureAssetType {
+                reference: feature_ref.to_owned(),
+                authored_type: authored_type.to_owned(),
+            })?;
         validate_feature_domain(context, descriptor.domain, feature_ref, authored_type)?;
         if !seen_ids.insert(descriptor.feature_id) {
-            return Err(format!(
-                "renderer feature ID \"{}\" is listed more than once",
-                descriptor.feature_id
-            ));
+            return Err(RenderConfigError::DuplicateFeatureId {
+                feature_id: descriptor.feature_id,
+            });
         }
 
         let enabled = optional_bool(&feature, "enabled", true)?;
         if enabled && !descriptor.replacement_supported {
-            return Err(format!(
-                "renderer feature asset \"{feature_ref}\" uses unsupported feature \"{}\"",
-                descriptor.feature_id
-            ));
+            return Err(RenderConfigError::UnsupportedFeature {
+                reference: feature_ref.to_owned(),
+                feature_id: descriptor.feature_id,
+            });
         }
         let order = renderer_integer(&feature, "order", 0)?;
         if order < 0 {
-            return Err(format!(
-                "renderer feature asset \"{feature_ref}\" has negative order {order}"
-            ));
+            return Err(RenderConfigError::NegativeFeatureOrder {
+                reference: feature_ref.to_owned(),
+                order,
+            });
         }
-        let settings = normalize_feature_settings(descriptor, &feature)
-            .map_err(|error| format!("renderer feature asset \"{feature_ref}\" is invalid: {error}"))?;
+        let settings = normalize_feature_settings(descriptor, &feature).map_err(|detail| {
+            RenderConfigError::InvalidFeatureSettings {
+                reference: feature_ref.to_owned(),
+                detail,
+            }
+        })?;
         compiled.push((
             order,
             source_index,
@@ -120,7 +129,7 @@ fn validate_feature_domain(
     domain: AuthoredFeatureDomain,
     feature_ref: &str,
     authored_type: &str,
-) -> Result<(), String> {
+) -> Result<(), RenderConfigError> {
     let valid = matches!(domain, AuthoredFeatureDomain::Shared)
         || matches!(
             (context, domain),
@@ -134,17 +143,19 @@ fn validate_feature_domain(
         RendererContext::Renderer3D => "AcaciaRendererAsset3D",
         RendererContext::Renderer2D => "AcaciaRendererAsset2D",
     };
-    Err(format!(
-        "renderer feature asset \"{feature_ref}\" of type \"{authored_type}\" cannot be used by {renderer}"
-    ))
+    Err(RenderConfigError::IncompatibleFeatureDomain {
+        reference: feature_ref.to_owned(),
+        authored_type: authored_type.to_owned(),
+        renderer,
+    })
 }
 
-fn feature_references(renderer: &Table) -> Result<Vec<&str>, String> {
+fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> {
     let Some(value) = renderer.get("feature_assets") else {
         return Ok(Vec::new());
     };
     let Value::Array(values) = value else {
-        return Err("renderer feature_assets must be an array".to_string());
+        return Err(RenderConfigError::InvalidFeatureAssetsField);
     };
     values
         .iter()
@@ -152,16 +163,16 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, String> {
         .map(|(index, value)| {
             let reference = value
                 .as_str()
-                .ok_or_else(|| format!("renderer feature_assets[{index}] must be a string asset reference"))?;
+                .ok_or(RenderConfigError::InvalidFeatureAssetReference { index })?;
             if reference.trim().is_empty() {
-                return Err(format!("renderer feature_assets[{index}] must not be empty"));
+                return Err(RenderConfigError::EmptyFeatureAssetReference { index });
             }
             Ok(reference)
         })
         .collect()
 }
 
-fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) -> Result<(), String> {
+fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) -> Result<(), RenderConfigError> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
     const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
@@ -174,54 +185,56 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) ->
             if context == RendererContext::Renderer3D {
                 continue;
             }
-            return Err("renderer field \"rendering_path\" is only valid on AcaciaRendererAsset3D".to_string());
+            return Err(RenderConfigError::RendererFieldWrongType {
+                field: key.clone(),
+                renderer: "AcaciaRendererAsset3D",
+            });
         }
         if RENDERER_2D_ONLY.contains(&key.as_str()) {
             if context == RendererContext::Renderer2D {
                 continue;
             }
-            return Err(format!(
-                "renderer field \"{key}\" is only valid on AcaciaRendererAsset2D"
-            ));
+            return Err(RenderConfigError::RendererFieldWrongType {
+                field: key.clone(),
+                renderer: "AcaciaRendererAsset2D",
+            });
         }
-        return Err(format!("renderer asset has unknown field \"{key}\""));
+        return Err(RenderConfigError::UnknownRendererField { field: key.clone() });
     }
     Ok(())
 }
 
-fn required_string<'a>(table: &'a Table, key: &str) -> Result<&'a str, String> {
+fn required_string<'a>(table: &'a Table, key: &'static str) -> Result<&'a str, RenderConfigError> {
     table
         .get(key)
         .and_then(Value::as_str)
         .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| format!("field \"{key}\" must be a non-empty string"))
+        .ok_or(RenderConfigError::ExpectedNonEmptyStringField { key })
 }
 
-fn optional_bool(table: &Table, key: &str, default: bool) -> Result<bool, String> {
+fn optional_bool(table: &Table, key: &'static str, default: bool) -> Result<bool, RenderConfigError> {
     match table.get(key) {
-        Some(value) => value
-            .as_bool()
-            .ok_or_else(|| format!("field \"{key}\" must be a boolean")),
+        Some(value) => value.as_bool().ok_or(RenderConfigError::ExpectedBoolField { key }),
         None => Ok(default),
     }
 }
 
-pub(crate) fn renderer_integer(table: &Table, key: &str, default: i64) -> Result<i64, String> {
+pub(crate) fn renderer_integer(table: &Table, key: &'static str, default: i64) -> Result<i64, RenderConfigError> {
     match table.get(key) {
         Some(value) => value
             .as_integer()
-            .ok_or_else(|| format!("field \"{key}\" must be an integer")),
+            .ok_or(RenderConfigError::ExpectedIntegerField { key }),
         None => Ok(default),
     }
 }
 
-pub(crate) fn renderer_number(table: &Table, key: &str, default: f32) -> Result<f32, String> {
+pub(crate) fn renderer_number(table: &Table, key: &'static str, default: f32) -> Result<f32, RenderConfigError> {
     match table.get(key) {
         Some(value) => value
             .as_float()
             .map(|value| value as f32)
             .or_else(|| value.as_integer().map(|value| value as f32))
-            .ok_or_else(|| format!("field \"{key}\" must be a number")),
+            .ok_or(RenderConfigError::ExpectedNumberField { key }),
         None => Ok(default),
     }
 }

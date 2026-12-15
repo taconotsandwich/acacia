@@ -208,7 +208,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let (failed_default, failed_generic, failed_records) = default_samples(&mut scene, gpu, &instances);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert!(
-            error.contains("li26_capture_orphan"),
+            error.to_string().contains("li26_capture_orphan"),
             "{config}: reached recoverable capture error: {error}"
         );
         unchanged(

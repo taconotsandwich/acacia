@@ -44,6 +44,15 @@ pub struct FrameTargetDescriptor {
     pub output_resource: &'static str,
 }
 
+/// Result error reported by [`FrameTarget::render_result`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FrameTargetError {
+    #[error("{0}")]
+    Failed(String),
+    #[error("the frame target received no rendered output")]
+    NoRenderedOutput,
+}
+
 #[derive(Debug, Default)]
 struct FrameRenderState {
     rendered: bool,
@@ -200,14 +209,14 @@ impl FrameTarget {
 
     /// The latest frame's result. Failures remain visible even if another
     /// output succeeds later in that frame; the next frame starts fresh.
-    pub fn render_result(&self) -> Result<(), String> {
+    pub fn render_result(&self) -> Result<(), FrameTargetError> {
         let state = self.render_state.lock().expect("frame render state poisoned");
         if let Some(error) = &state.failure {
-            Err(error.clone())
+            Err(FrameTargetError::Failed(error.clone()))
         } else if state.rendered {
             Ok(())
         } else {
-            Err("the frame target received no rendered output".to_string())
+            Err(FrameTargetError::NoRenderedOutput)
         }
     }
 

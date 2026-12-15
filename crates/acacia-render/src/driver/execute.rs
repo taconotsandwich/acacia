@@ -1,12 +1,12 @@
 use super::*;
 
-pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), String> {
+pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), RenderGraphExecuteError> {
     if world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<BufferPool>().is_none()
         || world.get_resource::<TexturePool>().is_none()
     {
-        return Err("rendering requires TextureStore, BufferStore, BufferPool and TexturePool".to_string());
+        return Err(RenderGraphExecuteError::MissingRenderResources);
     }
 
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
@@ -105,9 +105,7 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
     world.insert_resource(pipelines);
     world.insert_resource(bind_groups);
     world.insert_resource(samplers);
-    result
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "the GPU frame was not submitted".to_string())?;
+    result?.ok_or(RenderGraphExecuteError::NotSubmitted)?;
     Ok(())
 }
 

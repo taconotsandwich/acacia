@@ -39,7 +39,7 @@ impl RenderFeature for ObservedFeature {
         (self.declare)(graph);
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), crate::PipelineWarmupError> {
         let target = (*world.resource::<CurrentPipelineWarmTarget>()).clone();
         self.observations.warmed.lock().unwrap().push((self.id, target));
         Ok(())

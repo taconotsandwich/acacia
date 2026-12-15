@@ -44,7 +44,7 @@ struct ApplyCache {
     pipelines: Vec<Arc<ApplyGpu>>,
 }
 
-pub fn warm_atmosphere_apply(world: &World) -> Result<(), String> {
+pub fn warm_atmosphere_apply(world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
     let Some(plan) = world.get_resource::<acacia_render::CurrentPipelineWarmTarget>() else {
         return Ok(());
     };
@@ -64,9 +64,12 @@ pub fn warm_atmosphere_apply(world: &World) -> Result<(), String> {
     let Some(cache) = world.get_resource::<AtmosphereApplyPipelines>() else {
         return Ok(());
     };
-    let shaders = world
-        .get_resource::<ShaderVariantCache>()
-        .ok_or_else(|| "baked atmosphere-apply shader packages missing".to_string())?;
+    let shaders =
+        world
+            .get_resource::<ShaderVariantCache>()
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "baked atmosphere-apply shader packages missing",
+            ))?;
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
@@ -74,16 +77,16 @@ pub fn warm_atmosphere_apply(world: &World) -> Result<(), String> {
     let &(color, samples) = pass
         .colors
         .first()
-        .ok_or_else(|| "atmosphere-apply warm pass has no color target".to_string())?;
+        .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+            "atmosphere-apply warm pass has no color target",
+        ))?;
     let target = ApplyTarget {
         color,
         depth: pass.depth.map_or(settings.depth_format, |(format, _)| format),
         samples,
     };
-    cache
-        .get(&gpu, shaders.library(), target, media)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    cache.get(&gpu, shaders.library(), target, media)?;
+    Ok(())
 }
 
 /// Device-owned compositor pipelines, shared by sky and standalone fog.
