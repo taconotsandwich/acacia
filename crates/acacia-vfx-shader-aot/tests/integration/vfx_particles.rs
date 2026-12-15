@@ -14,11 +14,11 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
-use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
+use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleEmitParams3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
-    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, GravityModifier, ModifierDesc, ParticleBackend,
-    ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, ParticleBackend,
+    ParticleColor, ParticleEffect, ParticleSystemState, ParticleValue, SimulationSpace, SizeModifier,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -254,7 +254,7 @@ fn a_changed_cap_resizes_both_backends_alike() {
 }
 
 /// The state of the system of `backend` in a world from [`fixture`].
-fn state(app: &App, entity: Entity, backend: ParticleBackend) -> EmitterState {
+fn state(app: &App, entity: Entity, backend: ParticleBackend) -> ParticleSystemState {
     match backend {
         ParticleBackend::Gpu => app
             .world
@@ -284,7 +284,7 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
         let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
         acacia_vfx::unstable::set_gpu_particle_readback(&mut gpu_app.world, readback);
         // One particle outlives every lifetime the effect itself draws.
-        let long = EmitParams3D::new().with_lifetime(2.0);
+        let long = ParticleEmitParams3D::new().with_lifetime(2.0);
         cpu_app
             .world
             .get_component_mut::<CpuParticleSystem3D>(cpu)
@@ -299,10 +299,10 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
         for frame in 0..150 {
             step(&mut cpu_app);
             step(&mut gpu_app);
-            if state(&cpu_app, cpu, ParticleBackend::Cpu) == EmitterState::Stopped {
+            if state(&cpu_app, cpu, ParticleBackend::Cpu) == ParticleSystemState::Stopped {
                 cpu_done.get_or_insert(frame);
             }
-            if state(&gpu_app, on_gpu, ParticleBackend::Gpu) == EmitterState::Stopped {
+            if state(&gpu_app, on_gpu, ParticleBackend::Gpu) == ParticleSystemState::Stopped {
                 gpu_done.get_or_insert(frame);
             }
         }

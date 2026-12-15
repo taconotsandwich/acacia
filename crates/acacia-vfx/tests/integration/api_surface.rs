@@ -5,16 +5,16 @@
 
 use acacia_value::Value;
 use acacia_vfx::{
-    CAPABILITIES, Capability, Diagnostic, EffectReport, FinishedAction, ParameterDecl, ParameterId, ParameterOverrides,
-    ParticleBackend, ParticleDimension, ParticleEffect, SeedMode, StopBehavior, ValidationTarget, validate_effect,
-    validate_effect_for,
+    CAPABILITIES, Capability, Diagnostic, EffectReport, ParameterDecl, ParameterId, ParameterOverrides,
+    ParticleBackend, ParticleDimension, ParticleEffect, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior,
+    ValidationTarget, validate_effect, validate_effect_for,
 };
 
 #[test]
 fn the_lifecycle_enums_keep_their_defaults() {
-    assert_eq!(StopBehavior::default(), StopBehavior::StopEmitting);
-    assert_eq!(SeedMode::default(), SeedMode::Fixed);
-    assert_eq!(FinishedAction::default(), FinishedAction::None);
+    assert_eq!(ParticleStopBehavior::default(), ParticleStopBehavior::StopEmitting);
+    assert_eq!(ParticleSeedMode::default(), ParticleSeedMode::Fixed);
+    assert_eq!(ParticleFinishedAction::default(), ParticleFinishedAction::None);
     assert_eq!(ParticleBackend::default(), ParticleBackend::Cpu);
 }
 

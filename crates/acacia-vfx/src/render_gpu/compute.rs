@@ -11,7 +11,7 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
 use crate::compiled::ops::Op;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
-use crate::emitter::{EmitterState, ParticleBackend};
+use crate::emitter::{ParticleBackend, ParticleSystemState};
 use crate::events::ParticleDimension;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
@@ -289,7 +289,7 @@ fn emitter_frame<C: ParticleSystemComponent>(
     emitter: &C,
     drawn: bool,
 ) -> Option<EmitterFrame> {
-    if crate::emitter::system::state(emitter) == EmitterState::Stopped {
+    if crate::emitter::system::state(emitter) == ParticleSystemState::Stopped {
         return None;
     }
     let effect_ref = emitter.effect_ref();

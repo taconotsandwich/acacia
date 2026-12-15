@@ -2,7 +2,7 @@
 //! seeking.
 
 use super::*;
-use crate::emitter::control::{SeedMode, StopBehavior};
+use crate::emitter::control::{ParticleSeedMode, ParticleStopBehavior};
 use crate::emitter::runtime::ParticleSystemExt;
 use acacia_core::AssetId;
 
@@ -35,7 +35,7 @@ fn a_graceful_stop_lets_the_live_particles_finish() {
     assert_eq!(emitter.particle_count(), 5);
 
     emitter.stop();
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert!(!emitter.is_emitting());
     assert!(emitter.is_alive());
     step(&mut emitter, &effect, 0.25);
@@ -45,13 +45,13 @@ fn a_graceful_stop_lets_the_live_particles_finish() {
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(
         emitter.state(),
-        EmitterState::Finishing,
+        ParticleSystemState::Finishing,
         "the step that reported the deaths does not finish yet"
     );
     assert!(!emitter.take_finished());
 
     step(&mut emitter, &effect, 0.25);
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
     assert!(emitter.take_finished());
     assert!(!emitter.take_finished(), "reported once");
 }
@@ -61,8 +61,8 @@ fn an_immediate_stop_clears_without_finishing() {
     let effect = rate_effect(10.0, 1.0);
     let mut emitter = emitter();
     step(&mut emitter, &effect, 0.5);
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
     assert_eq!(emitter.particle_count(), 0);
     step(&mut emitter, &effect, 0.5);
     assert!(!emitter.take_finished());
@@ -76,11 +76,11 @@ fn a_non_looping_effect_finishes_on_its_own() {
     let mut emitter = emitter();
     step(&mut emitter, &effect, 0.5);
     assert_eq!(emitter.particle_count(), 5);
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     step(&mut emitter, &effect, 0.5);
     assert_eq!(emitter.particle_count(), 0);
     step(&mut emitter, &effect, 0.5);
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
     assert!(emitter.take_finished());
 }
 
@@ -89,7 +89,7 @@ fn emit_while_stopped_spawns_then_finishes() {
     let effect = rate_effect(10.0, 0.5);
     let mut emitter = stopped_emitter();
     emitter.emit(3);
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(
         emitter.particle_count(),
@@ -99,7 +99,7 @@ fn emit_while_stopped_spawns_then_finishes() {
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.particle_count(), 0);
     step(&mut emitter, &effect, 0.25);
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
     assert!(emitter.take_finished());
 }
 
@@ -110,7 +110,7 @@ fn play_while_finishing_emits_again_and_keeps_the_live_particles() {
     step(&mut emitter, &effect, 0.5);
     emitter.stop();
     emitter.play();
-    assert_eq!(emitter.state(), EmitterState::Playing);
+    assert_eq!(emitter.state(), ParticleSystemState::Playing);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.particle_count(), 7);
     let seeds: std::collections::HashSet<u32> = emitter.particles().seeds().iter().copied().collect();
@@ -124,11 +124,11 @@ fn a_paused_finishing_emitter_resumes_finishing() {
     step(&mut emitter, &effect, 0.5);
     emitter.stop();
     emitter.pause();
-    assert_eq!(emitter.state(), EmitterState::Paused);
+    assert_eq!(emitter.state(), ParticleSystemState::Paused);
     step(&mut emitter, &effect, 0.5);
     assert_eq!(emitter.particle_count(), 5);
     emitter.play();
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn a_fixed_seed_replays_and_a_random_seed_varies() {
     step(&mut emitter, &effect, 0.25);
     assert_eq!(lifetimes(&emitter), first, "a fixed seed replays");
 
-    emitter.seed_mode = SeedMode::Random;
+    emitter.seed_mode = ParticleSeedMode::Random;
     emitter.restart(false);
     step(&mut emitter, &effect, 0.25);
     let random = lifetimes(&emitter);
@@ -185,10 +185,10 @@ fn simulate_runs_the_queued_time_and_pauses() {
     let effect = rate_effect(10.0, 10.0);
     let mut emitter = stopped_emitter();
     emitter.simulate(1.0, true);
-    assert_eq!(emitter.state(), EmitterState::Playing);
+    assert_eq!(emitter.state(), ParticleSystemState::Playing);
     // Runs even on a frame that passes no time.
     step(&mut emitter, &effect, 0.0);
-    assert_eq!(emitter.state(), EmitterState::Paused);
+    assert_eq!(emitter.state(), ParticleSystemState::Paused);
     assert!((emitter.playback_time() - 1.0).abs() < 1e-4);
     assert!((9..=10).contains(&emitter.particle_count()));
 
@@ -215,7 +215,7 @@ fn a_stopped_emitter_seeks_from_the_start() {
     let mut emitter = stopped_emitter();
     emitter.simulate(0.5, false);
     step(&mut emitter, &effect, 0.25);
-    assert_eq!(emitter.state(), EmitterState::Paused);
+    assert_eq!(emitter.state(), ParticleSystemState::Paused);
     assert!((emitter.playback_time() - 0.5).abs() < 1e-4);
 }
 

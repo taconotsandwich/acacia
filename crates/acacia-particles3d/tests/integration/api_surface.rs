@@ -6,13 +6,13 @@
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_particles3d::{
-    CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
-    ParticleSystemFinishedEvent3D,
+    CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
+    ParticleEmitParams3D, ParticleSystemFinishedEvent3D,
 };
 use acacia_value::Value;
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
-    StopBehavior,
+    ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -28,7 +28,7 @@ macro_rules! lock_emitter {
         let _: fn(&mut $name) = <$name>::play;
         let _: fn(&mut $name) = <$name>::pause;
         let _: fn(&mut $name) = <$name>::stop;
-        let _: fn(&mut $name, StopBehavior) = <$name>::stop_with;
+        let _: fn(&mut $name, ParticleStopBehavior) = <$name>::stop_with;
         let _: fn(&mut $name, bool) = <$name>::restart;
         let _: fn(&mut $name) = <$name>::clear;
         let _: fn(&mut $name, f32, bool) = <$name>::simulate;
@@ -36,11 +36,11 @@ macro_rules! lock_emitter {
 
         // Emission.
         let _: fn(&mut $name, u32) = <$name>::emit;
-        let _: fn(&mut $name, u32, EmitParams<$vec>) = <$name>::emit_with;
+        let _: fn(&mut $name, u32, ParticleEmitParams<$vec>) = <$name>::emit_with;
         let _: fn(&$name) -> u32 = <$name>::pending_emit;
 
         // State.
-        let _: fn(&$name) -> EmitterState = <$name>::state;
+        let _: fn(&$name) -> ParticleSystemState = <$name>::state;
         let _: fn(&$name) -> bool = <$name>::is_playing;
         let _: fn(&$name) -> bool = <$name>::is_paused;
         let _: fn(&$name) -> bool = <$name>::is_stopped;
@@ -62,12 +62,12 @@ macro_rules! lock_emitter {
         let _: (
             &AssetRef<ParticleEffect>,
             &u64,
-            &SeedMode,
+            &ParticleSeedMode,
             &u32,
             &bool,
             &f32,
             &i32,
-            &FinishedAction,
+            &ParticleFinishedAction,
             &ParameterOverrides,
         ) = (
             &emitter.effect,
@@ -99,15 +99,21 @@ macro_rules! lock_cpu_emitter {
 /// type.
 macro_rules! lock_records {
     ($vec:ty) => {{
-        let _: fn() -> EmitParams<$vec> = EmitParams::<$vec>::new;
-        let _: fn(EmitParams<$vec>, $vec) -> EmitParams<$vec> = EmitParams::<$vec>::with_position;
-        let _: fn(EmitParams<$vec>, $vec) -> EmitParams<$vec> = EmitParams::<$vec>::with_velocity;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_lifetime;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_size;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_rotation;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_angular_velocity;
-        let _: fn(EmitParams<$vec>, glam::Vec4) -> EmitParams<$vec> = EmitParams::<$vec>::with_color;
-        let _: fn(EmitParams<$vec>) -> EmitParams<$vec> = EmitParams::<$vec>::with_shape_offset;
+        let _: fn() -> ParticleEmitParams<$vec> = ParticleEmitParams::<$vec>::new;
+        let _: fn(ParticleEmitParams<$vec>, $vec) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_position;
+        let _: fn(ParticleEmitParams<$vec>, $vec) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_velocity;
+        let _: fn(ParticleEmitParams<$vec>, f32) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_lifetime;
+        let _: fn(ParticleEmitParams<$vec>, f32) -> ParticleEmitParams<$vec> = ParticleEmitParams::<$vec>::with_size;
+        let _: fn(ParticleEmitParams<$vec>, f32) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_rotation;
+        let _: fn(ParticleEmitParams<$vec>, f32) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_angular_velocity;
+        let _: fn(ParticleEmitParams<$vec>, glam::Vec4) -> ParticleEmitParams<$vec> =
+            ParticleEmitParams::<$vec>::with_color;
+        let _: fn(ParticleEmitParams<$vec>) -> ParticleEmitParams<$vec> = ParticleEmitParams::<$vec>::with_shape_offset;
 
         let _: fn($vec, $vec, f32) -> Particle<$vec> = Particle::<$vec>::new;
         let particle = Particle::<$vec>::new(<$vec>::ZERO, <$vec>::ZERO, 1.0);
@@ -130,7 +136,7 @@ fn the_3d_emitter_api_is_locked() {
     lock_cpu_emitter!(CpuParticleSystem3D, glam::Vec3);
     lock_emitter!(GpuParticleSystem3D, glam::Vec3, glam::Quat, ParticleBackend::Gpu);
     lock_records!(glam::Vec3);
-    let _: EmitParams3D = EmitParams::<glam::Vec3>::new();
+    let _: ParticleEmitParams3D = ParticleEmitParams::<glam::Vec3>::new();
     let _: Particle3D = Particle::<glam::Vec3>::new(glam::Vec3::ZERO, glam::Vec3::ZERO, 1.0);
 }
 

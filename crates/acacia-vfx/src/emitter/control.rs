@@ -9,10 +9,10 @@ use serde::{Deserialize, Serialize};
 /// that are alive when the emitter stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
-pub enum StopBehavior {
+pub enum ParticleStopBehavior {
     /// Stop emitting and let the live particles finish their lifetimes. The
-    /// emitter is [`Finishing`](EmitterState::Finishing) until the last one
-    /// dies, then [`Stopped`](EmitterState::Stopped).
+    /// emitter is [`Finishing`](ParticleSystemState::Finishing) until the last one
+    /// dies, then [`Stopped`](ParticleSystemState::Stopped).
     #[default]
     StopEmitting,
     /// Stop emitting and remove every live particle at once.
@@ -22,24 +22,24 @@ pub enum StopBehavior {
 /// Where an emitter's random sequence comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
-pub enum SeedMode {
+pub enum ParticleSeedMode {
     /// Use the authored `seed` as is: every play replays the same particles.
     #[default]
     Fixed,
     /// Draw a fresh seed, derived from the authored one, each time playback
-    /// starts from [`Stopped`](EmitterState::Stopped) and on a restart that
+    /// starts from [`Stopped`](ParticleSystemState::Stopped) and on a restart that
     /// does not keep its seed, so repeated plays and copies of the same
     /// emitter differ.
     Random,
 }
 
 /// What happens to an emitter's node once the emitter finishes: it reached
-/// [`Stopped`](EmitterState::Stopped) on its own because its emission ended
-/// (or it was stopped with [`StopBehavior::StopEmitting`]) and its last
+/// [`Stopped`](ParticleSystemState::Stopped) on its own because its emission ended
+/// (or it was stopped with [`ParticleStopBehavior::StopEmitting`]) and its last
 /// particle died.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
-pub enum FinishedAction {
+pub enum ParticleFinishedAction {
     /// Nothing; the emitter stays on its node, stopped.
     #[default]
     None,
@@ -57,11 +57,11 @@ pub enum FinishedAction {
 /// with [`new`](Self::new) and the `with_*` methods:
 ///
 /// ```ignore
-/// emitter.emit_with(8, EmitParams3D::new().with_position(hit).with_lifetime(0.5));
+/// emitter.emit_with(8, ParticleEmitParams3D::new().with_position(hit).with_lifetime(0.5));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
-pub struct EmitParams<V> {
+pub struct ParticleEmitParams<V> {
     /// World-space spawn position. Replaces the shape's position unless
     /// [`apply_shape_to_position`](Self::apply_shape_to_position) is set.
     pub position: Option<V>,
@@ -84,13 +84,13 @@ pub struct EmitParams<V> {
     pub apply_shape_to_position: bool,
 }
 
-impl<V> Default for EmitParams<V> {
+impl<V> Default for ParticleEmitParams<V> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<V> EmitParams<V> {
+impl<V> ParticleEmitParams<V> {
     /// No overrides: the particles spawn exactly as the effect's own emission
     /// would spawn them.
     pub const fn new() -> Self {
@@ -160,15 +160,15 @@ impl<V> EmitParams<V> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct EmitRequest<V> {
     pub count: u32,
-    pub params: EmitParams<V>,
+    pub params: ParticleEmitParams<V>,
 }
 
-/// Seeds handed out to [`SeedMode::Random`] emitters. A counter rather than
+/// Seeds handed out to [`ParticleSeedMode::Random`] emitters. A counter rather than
 /// an entropy source, so a run that starts its emitters in the same order
 /// replays the same seeds.
 static RANDOM_SEEDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// A fresh seed for a [`SeedMode::Random`] emitter whose authored seed is
+/// A fresh seed for a [`ParticleSeedMode::Random`] emitter whose authored seed is
 /// `seed`.
 pub(crate) fn draw_random_seed(seed: u64) -> u64 {
     let draw = RANDOM_SEEDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

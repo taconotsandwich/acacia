@@ -1,7 +1,7 @@
 //! Emit overrides, instance parameters and per-particle read/write.
 
 use super::*;
-use crate::emitter::control::StopBehavior;
+use crate::emitter::control::ParticleStopBehavior;
 use crate::emitter::runtime::ParticleSystemExt;
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
@@ -57,7 +57,7 @@ fn emit_with_overrides_the_spawned_values() {
 fn emit_with_overrides_reach_packed_gpu_particles_for_a_default_effect() {
     let effect = ParticleEffect::default();
     let mut emitter = emitter();
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
@@ -76,7 +76,7 @@ fn emit_with_overrides_reach_packed_trail_samples_for_a_default_effect() {
     let mut effect = ParticleEffect::default();
     effect.render.mode = crate::effect::RenderMode::Trail;
     let mut emitter = emitter();
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
     emitter.emit_with(2, TestEmitParams::new().with_size(2.0).with_color(red));
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);

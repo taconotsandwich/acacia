@@ -18,13 +18,13 @@
 //!
 //! ## Lifecycle
 //!
-//! An emitter is [`Playing`](EmitterState::Playing) while its timeline emits,
-//! [`Finishing`](EmitterState::Finishing) once emission ended (its duration
-//! ran out, or it was stopped with [`StopBehavior::StopEmitting`]) and live
-//! particles remain, then [`Stopped`](EmitterState::Stopped). Reaching
+//! An emitter is [`Playing`](ParticleSystemState::Playing) while its timeline emits,
+//! [`Finishing`](ParticleSystemState::Finishing) once emission ended (its duration
+//! ran out, or it was stopped with [`ParticleStopBehavior::StopEmitting`]) and live
+//! particles remain, then [`Stopped`](ParticleSystemState::Stopped). Reaching
 //! `Stopped` that way is *finishing*: the simulate system sends a
 //! dimension-owned finished event
-//! and applies the emitter's [`FinishedAction`]. Emitting into a stopped
+//! and applies the emitter's [`ParticleFinishedAction`]. Emitting into a stopped
 //! emitter runs it without its own emission, so it finishes the same way.
 //!
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
@@ -46,13 +46,13 @@ pub(super) mod runtime;
 pub mod system;
 
 // ---------------------------------------------------------------------------
-// EmitterState / ParticleBackend
+// ParticleSystemState / ParticleBackend
 // ---------------------------------------------------------------------------
 
 /// Playback state of an emitter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
-pub enum EmitterState {
+pub enum ParticleSystemState {
     /// Simulating and emitting (the default for a freshly spawned emitter).
     #[default]
     Playing,
@@ -65,20 +65,20 @@ pub enum EmitterState {
     Finishing,
 }
 
-impl EmitterState {
+impl ParticleSystemState {
     /// The initial playback state implied by an emitter's `auto_play` field.
     ///
-    /// `auto_play = true` begins [`Playing`](EmitterState::Playing) (the
-    /// default); `auto_play = false` begins [`Stopped`](EmitterState::Stopped)
+    /// `auto_play = true` begins [`Playing`](ParticleSystemState::Playing) (the
+    /// default); `auto_play = false` begins [`Stopped`](ParticleSystemState::Stopped)
     /// so the emitter sits idle and emits nothing until `Play()` (or
     /// `restart()`) is called. Centralizing this mapping keeps every emitter
     /// construction path (Default, `from_ref`, FFI `into`, deserialized node
     /// data) from silently ignoring `auto_play`.
     pub const fn from_auto_play(auto_play: bool) -> Self {
         if auto_play {
-            EmitterState::Playing
+            ParticleSystemState::Playing
         } else {
-            EmitterState::Stopped
+            ParticleSystemState::Stopped
         }
     }
 }

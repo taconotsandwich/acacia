@@ -22,7 +22,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, `Particle3D`, `EmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
+| `components` | The two components, `Particle3D`, `ParticleEmitParams3D`, the GPU executor registration and the node descriptors (`register_particle_system_3d_descriptors`) |
 | `events` | `ParticleDeathEvent3D`, `ParticleCollisionEvent3D`, `ParticleSystemFinishedEvent3D` and the `ParticleEvents3D` bundle |
 | `simulate` | `particle_simulate_3d`, the `Update` system run once per component type |
 | `culling` | `CameraView3D` and `emitter_lod_inputs_3d`: distance and frustum test against one camera |

@@ -13,9 +13,9 @@ use crate::random::fold_seed;
 use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 
-use super::EmitterState;
+use super::ParticleSystemState;
 use super::access::Particle;
-use super::control::{EmitParams, StopBehavior, draw_random_seed};
+use super::control::{ParticleEmitParams, ParticleStopBehavior, draw_random_seed};
 use super::core::EmitterCore;
 use super::playback::RunState;
 use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
@@ -44,7 +44,7 @@ pub fn pause<C: ParticleSystemComponent>(system: &mut C) {
     system.core_mut().pause();
 }
 
-pub fn stop_with<C: ParticleSystemComponent>(system: &mut C, behavior: StopBehavior) {
+pub fn stop_with<C: ParticleSystemComponent>(system: &mut C, behavior: ParticleStopBehavior) {
     system.core_mut().stop(behavior);
 }
 
@@ -74,7 +74,7 @@ pub fn emit<C: ParticleSystemComponent>(system: &mut C, count: u32) {
     system.core_mut().emit(count);
 }
 
-pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: EmitParams<C::Vec>) {
+pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: ParticleEmitParams<C::Vec>) {
     reseed_if_stopped(system);
     system.core_mut().emit_with(count, params);
 }
@@ -83,7 +83,7 @@ pub fn pending_emit<C: ParticleSystemComponent>(system: &C) -> u32 {
     system.core().queued_emits()
 }
 
-pub fn state<C: ParticleSystemComponent>(system: &C) -> EmitterState {
+pub fn state<C: ParticleSystemComponent>(system: &C) -> ParticleSystemState {
     system.core().playback.state()
 }
 

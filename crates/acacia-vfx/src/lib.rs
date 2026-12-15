@@ -46,20 +46,20 @@
 //!   nothing.
 //! - `seed` (`0`): the random seed (see
 //!   [randomness and seeds](#randomness-and-seeds)).
-//! - `seed_mode` ([`Fixed`](SeedMode::Fixed)): whether every play replays
+//! - `seed_mode` ([`Fixed`](ParticleSeedMode::Fixed)): whether every play replays
 //!   `seed` or draws a new one.
 //! - `max_particles` (`0`): the most particles the system spawns up to; `0`
 //!   takes the effect's `lifecycle.max_particles`. Raising it while playing
 //!   keeps every live particle; lowering it kills none, and nothing spawns
 //!   until fewer are alive.
 //! - `auto_play` (`true`): whether a new system starts
-//!   [`Playing`](EmitterState::Playing) (otherwise
-//!   [`Stopped`](EmitterState::Stopped)).
+//!   [`Playing`](ParticleSystemState::Playing) (otherwise
+//!   [`Stopped`](ParticleSystemState::Stopped)).
 //! - `simulation_speed` (`1`): how fast the system's time runs relative to the
 //!   frame's. A negative or non-finite value counts as `0`.
 //! - `sorting_order` (`0`): draw order among systems (see
 //!   [drawing](#drawing)).
-//! - `finished_action` ([`None`](FinishedAction::None)): what happens to the
+//! - `finished_action` ([`None`](ParticleFinishedAction::None)): what happens to the
 //!   node when the system finishes.
 //! - `parameters` (empty): per-instance [parameter](#parameters) overrides.
 //!
@@ -113,7 +113,7 @@
 //!
 //! # Playback
 //!
-//! A system is in one of four [`EmitterState`]s:
+//! A system is in one of four [`ParticleSystemState`]s:
 //!
 //! | State | Simulates | Emits | Draws |
 //! |---|---|---|---|
@@ -130,12 +130,12 @@
 //!   live particles stay. From `Playing`, nothing.
 //! - `pause`: freeze a `Playing` or `Finishing` system, keeping its
 //!   particles.
-//! - `stop`, or `stop_with` and [`StopEmitting`](StopBehavior::StopEmitting):
+//! - `stop`, or `stop_with` and [`StopEmitting`](ParticleStopBehavior::StopEmitting):
 //!   stop emitting; the live particles finish their lifetimes (`Finishing`,
 //!   then `Stopped`). A paused system stays paused and finishes once resumed.
 //!   This is the default stop.
 //! - `stop_with` and
-//!   [`StopEmittingAndClear`](StopBehavior::StopEmittingAndClear): stop at
+//!   [`StopEmittingAndClear`](ParticleStopBehavior::StopEmittingAndClear): stop at
 //!   once and remove every particle (`Stopped`).
 //! - `restart(keep_seed)`: remove every particle and play from the beginning.
 //! - `clear`: remove every live particle (sub-emitters' included), queued
@@ -147,7 +147,7 @@
 //! stopped with `StopEmitting`), nothing is queued, and its last particle,
 //! its sub-emitters' included, has died. It becomes `Stopped`, raises
 //! `ParticleSystemFinishedEvent2D` or `ParticleSystemFinishedEvent3D`, and
-//! applies its [`FinishedAction`]. Stopping with `StopEmittingAndClear` is
+//! applies its [`ParticleFinishedAction`]. Stopping with `StopEmittingAndClear` is
 //! not finishing. A looping effect never finishes on its own.
 //!
 //! A disabled component (or inactive node) neither simulates nor draws.
@@ -161,7 +161,7 @@
 //!
 //! `emit(count)` queues `count` particles for the next update, spawned like
 //! the effect's own emission. `emit_with(count, params)` does the same with
-//! [`EmitParams`] replacing the spawn position, velocity, lifetime, size,
+//! [`ParticleEmitParams`] replacing the spawn position, velocity, lifetime, size,
 //! rotation, angular velocity or color; unset fields keep what the effect
 //! would give. Positions and velocities are world space.
 //!
@@ -175,8 +175,8 @@
 //!
 //! Every random draw is a counter-based hash of the seed, the spawn index and
 //! the channel, identical on both backends, so a system replays exactly from
-//! the same seed. With [`SeedMode::Fixed`] every play uses `seed` as is. With
-//! [`SeedMode::Random`] each play from `Stopped` and each `restart(false)`
+//! the same seed. With [`ParticleSeedMode::Fixed`] every play uses `seed` as is. With
+//! [`ParticleSeedMode::Random`] each play from `Stopped` and each `restart(false)`
 //! draws a fresh seed derived from `seed`, so repeated plays and copies
 //! differ. `restart(true)` keeps the current seed.
 //!
@@ -378,8 +378,8 @@ pub use effect::{
     SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
 pub use emitter::access::Particle;
-pub use emitter::control::{EmitParams, FinishedAction, SeedMode, StopBehavior};
-pub use emitter::{EmitterState, ParticleBackend};
+pub use emitter::control::{ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior};
+pub use emitter::{ParticleBackend, ParticleSystemState};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
 pub use parameters::{ParameterDecl, ParameterId, ParameterOverrides};

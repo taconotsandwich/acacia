@@ -55,7 +55,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
     use uuid::Uuid;
 
-    use acacia_vfx::EmitterState;
+    use acacia_vfx::ParticleSystemState;
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -94,5 +94,5 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     assert!(!parsed.auto_play);
     // auto_play = false -> runtime state rebuilt as Stopped, not Playing.
     assert!(!parsed.is_playing());
-    assert_eq!(parsed.state(), EmitterState::Stopped);
+    assert_eq!(parsed.state(), ParticleSystemState::Stopped);
 }

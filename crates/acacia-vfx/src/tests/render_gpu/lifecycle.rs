@@ -67,7 +67,7 @@ fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     replacement.simulate_compiled(&effect, 0.1, inputs());
     assert_eq!(
         replacement.state(),
-        EmitterState::Finishing,
+        ParticleSystemState::Finishing,
         "an old zero sample must not finish the replacement's live particle"
     );
 }

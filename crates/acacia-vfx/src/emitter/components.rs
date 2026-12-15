@@ -10,9 +10,9 @@
 /// `unstable::component_kit::system`, so its logic is written once.
 ///
 /// The invoking module imports what the component's fields and signatures
-/// name: `AssetRef`, `Handle`, `ParticleEffect`, `SeedMode`,
-/// `FinishedAction`, `ParameterOverrides`, `Value`, `EmitterCore`,
-/// `EmitterState`, `ParticleBackend`, `StopBehavior`, `EmitParams`,
+/// name: `AssetRef`, `Handle`, `ParticleEffect`, `ParticleSeedMode`,
+/// `ParticleFinishedAction`, `ParameterOverrides`, `Value`, `EmitterCore`,
+/// `ParticleSystemState`, `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
 /// `ParticleSystemComponent` and, for a CPU system, `Particle`,
 /// `ParticleDeathEvent` and `ParticleCollisionEvent`.
 #[doc(hidden)]
@@ -114,15 +114,15 @@ macro_rules! define_particle_system {
         pub struct $name {
             /// Reference to the effect asset describing this emitter's behavior.
             pub effect: AssetRef<ParticleEffect>,
-            /// Deterministic RNG seed. With [`SeedMode::Fixed`] a given seed
-            /// replays identically; [`SeedMode::Random`] derives each play's
+            /// Deterministic RNG seed. With [`ParticleSeedMode::Fixed`] a given seed
+            /// replays identically; [`ParticleSeedMode::Random`] derives each play's
             /// seed from it.
             #[serde(default)]
             pub seed: u64,
             /// Whether every play uses [`seed`](Self::seed) as is or draws a
             /// fresh one.
             #[serde(default)]
-            pub seed_mode: SeedMode,
+            pub seed_mode: ParticleSeedMode,
             /// The most particles this emitter spawns up to. `0` (the
             /// default) takes the cap from the effect's
             /// `lifecycle.max_particles`; any other value overrides it for this
@@ -146,7 +146,7 @@ macro_rules! define_particle_system {
             pub sorting_order: i32,
             /// What happens to the emitter's node when the emitter finishes.
             #[serde(default)]
-            pub finished_action: FinishedAction,
+            pub finished_action: ParticleFinishedAction,
             /// This instance's values for the parameters its effect declares.
             /// Set them with [`set_parameter`](Self::set_parameter).
             #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
@@ -180,7 +180,7 @@ macro_rules! define_particle_system {
                 self.seed
             }
 
-            fn seed_mode(&self) -> SeedMode {
+            fn seed_mode(&self) -> ParticleSeedMode {
                 self.seed_mode
             }
 
@@ -204,7 +204,7 @@ macro_rules! define_particle_system {
                 self.sorting_order
             }
 
-            fn finished_action(&self) -> FinishedAction {
+            fn finished_action(&self) -> ParticleFinishedAction {
                 self.finished_action
             }
 
@@ -246,8 +246,8 @@ macro_rules! define_particle_system {
 
             /// Build an emitter from its core authored fields; the rest take
             /// their defaults. With `auto_play` it starts
-            /// [`Playing`](EmitterState::Playing), otherwise
-            /// [`Stopped`](EmitterState::Stopped).
+            /// [`Playing`](ParticleSystemState::Playing), otherwise
+            /// [`Stopped`](ParticleSystemState::Stopped).
             ///
             /// The single construction chokepoint: `Default`, the serde path
             /// and the FFI conversion all funnel through here.
@@ -260,12 +260,12 @@ macro_rules! define_particle_system {
                 Self {
                     effect,
                     seed,
-                    seed_mode: SeedMode::Fixed,
+                    seed_mode: ParticleSeedMode::Fixed,
                     max_particles,
                     auto_play,
                     simulation_speed: 1.0,
                     sorting_order: 0,
-                    finished_action: FinishedAction::None,
+                    finished_action: ParticleFinishedAction::None,
                     parameters: ParameterOverrides::new(),
                     clock: $crate::unstable::component_kit::ClockId::GAME,
                     core: $crate::unstable::component_kit::system::new_core(seed, auto_play),
@@ -303,20 +303,20 @@ macro_rules! define_particle_system {
 
             /// Stop emitting and let the live particles finish their
             /// lifetimes: [`stop_with`](Self::stop_with) and
-            /// [`StopBehavior::StopEmitting`].
+            /// [`ParticleStopBehavior::StopEmitting`].
             pub fn stop(&mut self) {
-                self.stop_with(StopBehavior::StopEmitting);
+                self.stop_with(ParticleStopBehavior::StopEmitting);
             }
 
             /// Stop emitting, keeping or clearing the live particles as
             /// `behavior` says.
-            pub fn stop_with(&mut self, behavior: StopBehavior) {
+            pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {
                 $crate::unstable::component_kit::system::stop_with(self, behavior);
             }
 
             /// Clear every particle and play again from the beginning. With
             /// `keep_seed` the play replays the previous one's particles; without
-            /// it a [`SeedMode::Random`] emitter draws a new seed.
+            /// it a [`ParticleSeedMode::Random`] emitter draws a new seed.
             pub fn restart(&mut self, keep_seed: bool) {
                 $crate::unstable::component_kit::system::restart(self, keep_seed);
             }
@@ -345,7 +345,7 @@ macro_rules! define_particle_system {
             /// Queue `count` particles for the next simulation step, which
             /// spawns them with the same shape and start values as the
             /// effect's own emission (up to the particle cap). Repeated calls
-            /// in one frame add up. A [`Stopped`](EmitterState::Stopped)
+            /// in one frame add up. A [`Stopped`](ParticleSystemState::Stopped)
             /// emitter runs without emitting of its own and finishes once the
             /// particles die.
             pub fn emit(&mut self, count: u32) {
@@ -354,7 +354,7 @@ macro_rules! define_particle_system {
 
             /// [`emit`](Self::emit) with `params` overriding the particles'
             /// spawn position, velocity or start values.
-            pub fn emit_with(&mut self, count: u32, params: EmitParams<$vec>) {
+            pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<$vec>) {
                 $crate::unstable::component_kit::system::emit_with(self, count, params);
             }
 
@@ -366,23 +366,23 @@ macro_rules! define_particle_system {
 
             /// The current playback state. A non-looping effect finishes on
             /// its own once its emission ended and its last particle died.
-            pub fn state(&self) -> EmitterState {
+            pub fn state(&self) -> ParticleSystemState {
                 $crate::unstable::component_kit::system::state(self)
             }
 
-            /// Whether the emitter is [`Playing`](EmitterState::Playing).
+            /// Whether the emitter is [`Playing`](ParticleSystemState::Playing).
             pub fn is_playing(&self) -> bool {
-                self.state() == EmitterState::Playing
+                self.state() == ParticleSystemState::Playing
             }
 
-            /// Whether the emitter is [`Paused`](EmitterState::Paused).
+            /// Whether the emitter is [`Paused`](ParticleSystemState::Paused).
             pub fn is_paused(&self) -> bool {
-                self.state() == EmitterState::Paused
+                self.state() == ParticleSystemState::Paused
             }
 
-            /// Whether the emitter is [`Stopped`](EmitterState::Stopped).
+            /// Whether the emitter is [`Stopped`](ParticleSystemState::Stopped).
             pub fn is_stopped(&self) -> bool {
-                self.state() == EmitterState::Stopped
+                self.state() == ParticleSystemState::Stopped
             }
 
             /// Whether the emitter's timeline still releases particles (its
@@ -392,9 +392,9 @@ macro_rules! define_particle_system {
             }
 
             /// Whether the emitter has anything left: it is not
-            /// [`Stopped`](EmitterState::Stopped). A paused emitter is alive.
+            /// [`Stopped`](ParticleSystemState::Stopped). A paused emitter is alive.
             pub fn is_alive(&self) -> bool {
-                self.state() != EmitterState::Stopped
+                self.state() != ParticleSystemState::Stopped
             }
 
             /// Number of live particles (sub-emitters' excluded). On the GPU

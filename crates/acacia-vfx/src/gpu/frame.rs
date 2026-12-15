@@ -17,7 +17,7 @@ use crate::budget::VfxBudget;
 use crate::buffer::{ParticleVec, TrailTick};
 use crate::compiled::CompiledEffect;
 use crate::effect::SubEmitterEventDesc;
-use crate::emitter::control::EmitParams;
+use crate::emitter::control::ParticleEmitParams;
 use crate::emitter::core::EmitterCore;
 use crate::emitter::playback::PlanInputs;
 use crate::events::kit::ParticleEvents;
@@ -224,7 +224,7 @@ pub(crate) struct GpuRunner<'a> {
     pub released: bool,
 }
 
-fn emit_record<V: ParticleVec>(first: u32, count: u32, x: f32, params: Option<&EmitParams<V>>) -> SpawnRecord {
+fn emit_record<V: ParticleVec>(first: u32, count: u32, x: f32, params: Option<&ParticleEmitParams<V>>) -> SpawnRecord {
     let mut record = SpawnRecord {
         head: [first, count, 0, 0],
         values: [x, 0.0, 0.0, 0.0],

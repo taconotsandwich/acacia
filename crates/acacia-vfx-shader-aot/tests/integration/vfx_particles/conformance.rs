@@ -34,7 +34,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     }
     assert_eq!(
         app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
-        EmitterState::Finishing
+        ParticleSystemState::Finishing
     );
     assert_eq!(
         acacia_particles3d::unstable::read_gpu_particles(&app.world, entity)
@@ -47,7 +47,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     }
     assert_eq!(
         app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
-        EmitterState::Stopped
+        ParticleSystemState::Stopped
     );
 }
 
@@ -94,7 +94,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
     }
     assert_eq!(
         app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
-        EmitterState::Stopped
+        ParticleSystemState::Stopped
     );
 }
 
@@ -173,7 +173,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     );
     app.world.remove_component::<GpuParticleSystem3D>(entity);
     let mut replacement = GpuParticleSystem3D::from_ref(effect_ref);
-    replacement.emit_with(2, EmitParams3D::new().with_position(Vec3::splat(90.0)));
+    replacement.emit_with(2, ParticleEmitParams3D::new().with_position(Vec3::splat(90.0)));
     app.world.add_component(entity, replacement);
     step(&mut app);
     let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();

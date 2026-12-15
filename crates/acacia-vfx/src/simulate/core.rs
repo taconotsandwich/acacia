@@ -5,7 +5,7 @@ use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
 use crate::compiled::CompiledEffect;
 use crate::compiled::values::EvalContext;
-use crate::emitter::control::EmitParams;
+use crate::emitter::control::ParticleEmitParams;
 use crate::emitter::core::EmitterCore;
 use crate::emitter::playback::{PlanInputs, RunState};
 use crate::events::CollisionProvider;
@@ -402,7 +402,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
     ctx: StepContext<'_, V>,
     x: f32,
     count: u32,
-    params: Option<&EmitParams<V>>,
+    params: Option<&ParticleEmitParams<V>>,
 ) {
     let effect = ctx.effect;
     let eval = EvalContext {
@@ -444,7 +444,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
 /// local-space effect.
 fn apply_emit_params<V: SimVec>(
     init: &mut ParticleInit<V>,
-    params: &EmitParams<V>,
+    params: &ParticleEmitParams<V>,
     frame: SimFrame<V>,
     shape_position: V,
 ) {

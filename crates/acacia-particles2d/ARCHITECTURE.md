@@ -22,7 +22,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, `Particle2D`, `EmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
+| `components` | The two components, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
 | `events` | `ParticleDeathEvent2D`, `ParticleCollisionEvent2D`, `ParticleSystemFinishedEvent2D` and the `ParticleEvents2D` bundle |
 | `simulate` | `particle_simulate_2d`, the `Update` system run once per component type |
 | `culling` | `CameraView2D`, `emitter_lod_inputs_2d` and `circle_overlaps_rect`: distance and viewport tests against every admitted camera |

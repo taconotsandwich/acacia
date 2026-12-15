@@ -10,7 +10,7 @@ use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
 use crate::space::{EmitterTransform, SimVec};
 use crate::sub_emitter::{SubEmitterState, TriggerPoint};
 
-use super::control::{EmitParams, EmitRequest, StopBehavior};
+use super::control::{EmitRequest, ParticleEmitParams, ParticleStopBehavior};
 use super::playback::{Playback, RunState, SpawnBatch};
 
 // ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ pub struct EmitterCore<V: SimVec, E: ParticleEvents> {
     pub(crate) emit_requests: Vec<EmitRequest<V>>,
     /// Seconds queued by `simulate`, run at the next step.
     pub(crate) seek: Option<f32>,
-    /// The seed a [`SeedMode::Random`] emitter runs with this play.
+    /// The seed a [`ParticleSeedMode::Random`] emitter runs with this play.
     pub(crate) random_seed: u64,
     /// The effect's parameters as this instance resolves them.
     pub(crate) parameters: Vec<Vec4>,
@@ -150,12 +150,12 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
         self.playback.pause();
     }
 
-    /// Stop emitting; with [`StopBehavior::StopEmittingAndClear`] also stop
+    /// Stop emitting; with [`ParticleStopBehavior::StopEmittingAndClear`] also stop
     /// at once and drop every particle.
-    pub(crate) fn stop(&mut self, behavior: StopBehavior) {
+    pub(crate) fn stop(&mut self, behavior: ParticleStopBehavior) {
         match behavior {
-            StopBehavior::StopEmitting => self.playback.stop_emitting(),
-            StopBehavior::StopEmittingAndClear => {
+            ParticleStopBehavior::StopEmitting => self.playback.stop_emitting(),
+            ParticleStopBehavior::StopEmittingAndClear => {
                 self.playback.stop();
                 self.clear();
             }
@@ -164,7 +164,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
 
     /// Clear everything and play again from the start.
     pub(crate) fn restart(&mut self) {
-        self.stop(StopBehavior::StopEmittingAndClear);
+        self.stop(ParticleStopBehavior::StopEmittingAndClear);
         self.play();
     }
 
@@ -199,7 +199,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     }
 
     /// Queue `count` particles spawned with `params` for the next step.
-    pub(crate) fn emit_with(&mut self, count: u32, params: EmitParams<V>) {
+    pub(crate) fn emit_with(&mut self, count: u32, params: ParticleEmitParams<V>) {
         if count > 0 {
             self.restart_spawn_count();
             self.playback.run_without_emission();

@@ -7,8 +7,8 @@ use acacia_vfx::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
-    StopBehavior,
+    ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 use crate::events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleEvents2D};
@@ -16,8 +16,8 @@ use crate::events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleEven
 /// A [`Particle`] of a 2D particle system.
 pub type Particle2D = Particle<Vec2>;
 
-/// [`EmitParams`] for a 2D particle system.
-pub type EmitParams2D = EmitParams<Vec2>;
+/// [`ParticleEmitParams`] for a 2D particle system.
+pub type ParticleEmitParams2D = ParticleEmitParams<Vec2>;
 
 pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (glam::Vec3, glam::Quat) {
     world.get_component::<acacia_ecs::WorldTransform2D>(entity).map_or(

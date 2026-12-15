@@ -4,7 +4,7 @@ use crate::compiled::values::EvalContext;
 use crate::compiled::{CompiledBurst, CompiledEffect};
 use crate::random::{ParticleRandom, channel, event_seed};
 
-use super::EmitterState;
+use super::ParticleSystemState;
 
 // ---------------------------------------------------------------------------
 // Playback: the emitter lifecycle and its per-step spawn plan
@@ -161,12 +161,12 @@ impl Playback {
     }
 
     /// The public playback state.
-    pub(crate) fn state(&self) -> EmitterState {
+    pub(crate) fn state(&self) -> ParticleSystemState {
         match self.run {
-            RunState::Stopped => EmitterState::Stopped,
-            RunState::Running if self.emitting || self.start_pending => EmitterState::Playing,
-            RunState::Running => EmitterState::Finishing,
-            RunState::Paused => EmitterState::Paused,
+            RunState::Stopped => ParticleSystemState::Stopped,
+            RunState::Running if self.emitting || self.start_pending => ParticleSystemState::Playing,
+            RunState::Running => ParticleSystemState::Finishing,
+            RunState::Paused => ParticleSystemState::Paused,
         }
     }
 

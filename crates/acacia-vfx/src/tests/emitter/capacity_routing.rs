@@ -1,5 +1,5 @@
 use super::*;
-use crate::emitter::control::StopBehavior;
+use crate::emitter::control::ParticleStopBehavior;
 use crate::emitter::runtime::ParticleSystemExt;
 
 fn effect_with_cap(max_particles: u32) -> ParticleEffect {
@@ -61,7 +61,7 @@ fn every_clear_moves_the_clear_generation_on() {
     let start = emitter.clear_generation();
     emitter.clear();
     assert_eq!(emitter.clear_generation(), start.wrapping_add(1));
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.clear_generation(), start.wrapping_add(2));
     // A restart clears, then plays from a fresh spawn count.
     emitter.restart(false);

@@ -9,8 +9,8 @@ use acacia_scripting_core::{
 };
 use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterDecl, ParameterOverrides, Particle, ParticleBackend,
-    ParticleEffect, SeedMode, StopBehavior,
+    ParameterDecl, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams,
+    ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 use glam::{Quat, Vec3};
 
@@ -47,13 +47,13 @@ fn meta() -> ParticleSystemMeta {
 
 #[test]
 fn authored_state_and_parameter_helpers_preserve_discriminants() {
-    assert_eq!(seed_mode_code(SeedMode::Fixed), 0);
-    assert_eq!(seed_mode_code(SeedMode::Random), 1);
+    assert_eq!(seed_mode_code(ParticleSeedMode::Fixed), 0);
+    assert_eq!(seed_mode_code(ParticleSeedMode::Random), 1);
 
-    assert_eq!(state_code(EmitterState::Playing), 0);
-    assert_eq!(state_code(EmitterState::Paused), 1);
-    assert_eq!(state_code(EmitterState::Stopped), 2);
-    assert_eq!(state_code(EmitterState::Finishing), 3);
+    assert_eq!(state_code(ParticleSystemState::Playing), 0);
+    assert_eq!(state_code(ParticleSystemState::Paused), 1);
+    assert_eq!(state_code(ParticleSystemState::Stopped), 2);
+    assert_eq!(state_code(ParticleSystemState::Finishing), 3);
 
     let authored = FfiParticleSystem {
         effect: [0; 16],
