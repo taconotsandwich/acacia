@@ -1,14 +1,7 @@
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Serialization;
 using Acacia.Engine.Zones;
 
 namespace Acacia.Engine.Tests;
-
-public enum ParitySampleMode
-{
-    Off = 0,
-    Soft = 2,
-}
 
 [ZoneOverride(TypeName = "acacia.tests.ParityOverride", ResolveMode = ZoneResolveMode.Normalized)]
 public partial struct ParityZoneOverride

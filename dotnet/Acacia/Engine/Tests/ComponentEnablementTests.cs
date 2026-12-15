@@ -55,5 +55,3 @@ public class ComponentEnablementTests
         Assert.True(enabled.CanWrite);
     }
 }
-
-internal sealed partial class EnablementUserScript : AcaciaScript3D { }

@@ -4,25 +4,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-// Top-level AcaciaScript so the BehaviourRegistrationGenerator (which
-// the test csproj now wires up as an Analyzer; see csproj for rationale)
-// accepts it.
-internal partial class ManualScript : AcaciaScript
-{
-    public float Speed;
-}
-
-internal partial class PackageManualScript : AcaciaScript
-{
-}
-
-/// <summary>Tests that reset the process-wide script tracking and serializer modules.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ScriptReloadCollection
-{
-    public const string Name = "Script reload";
-}
-
 [Collection(ScriptReloadCollection.Name)]
 public class ReloadTests
 {

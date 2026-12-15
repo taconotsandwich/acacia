@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaBrowser=true" />
+    <Compile Include="../Tests/HangingCloseWebSocket.cs" Link="HangingCloseWebSocket.cs" />
     <Compile Include="../Tests/ManagedWebSocketCloseWorkload.cs" Link="ManagedWebSocketCloseWorkload.cs" />
   </ItemGroup>
 </Project>

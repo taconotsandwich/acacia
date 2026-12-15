@@ -245,26 +245,3 @@ public class AnimationPropertyGeneratorTests
     private static uint ExpectedTrackTypeId(string typeName) =>
         0x8000_0000u | unchecked((uint)System.IO.Hashing.XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(typeName)));
 }
-
-public class PropertyTestComponent : AcaciaScript
-{
-    private float _intensity;
-    public int Writes { get; private set; }
-    public float Intensity
-    {
-        get => _intensity;
-        set
-        {
-            if (value < 0f) throw new ArgumentOutOfRangeException(nameof(value));
-            _intensity = value;
-            Writes++;
-        }
-    }
-    public Color Tint { get; set; }
-}
-
-[AnimationProperty(typeof(PropertyTestComponent), nameof(PropertyTestComponent.Intensity))]
-public sealed partial class PropertyTestBinder { }
-
-[AnimationProperty(typeof(PropertyTestComponent), nameof(PropertyTestComponent.Tint))]
-public sealed partial class PropertyTintTestBinder { }

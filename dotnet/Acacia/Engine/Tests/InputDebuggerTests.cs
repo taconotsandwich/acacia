@@ -2,20 +2,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-[ExecutionOrder(-5)]
-internal sealed partial class InputDebuggerEarlyScript : AcaciaScript
-{
-    internal Action Visit { get; init; } = static () => { };
-    internal void Handle() => Visit();
-}
-
-[ExecutionOrder(5)]
-internal sealed partial class InputDebuggerLateScript : AcaciaScript
-{
-    internal Action Visit { get; init; } = static () => { };
-    internal void Handle() => Visit();
-}
-
 public sealed class InputDebuggerTests
 {
     [Fact]

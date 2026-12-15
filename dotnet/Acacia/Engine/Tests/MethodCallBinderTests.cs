@@ -3,18 +3,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-/// <summary>A script the generator lists a method table for; the tests use it as a table's type.</summary>
-internal sealed partial class MethodCallTargetScript : AcaciaScript
-{
-    public void Fire() { }
-}
-
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ScriptMethodTableCollection
-{
-    public const string Name = "Script method tables";
-}
-
 /// <summary>
 /// Tests for <see cref="MethodCallBinder"/> and the script method tables it resolves targets
 /// from. A live entity needs the native runtime, so the binder tests stop at the empty-target

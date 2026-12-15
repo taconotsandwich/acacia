@@ -72,5 +72,3 @@ public class DataValueReaderTests
         Assert.Equal("rarity: 5 is not a declared HarvestedRarity value.", error.Message);
     }
 }
-
-public enum AuthoredMode { Always = 0, OnDemand = 2 }

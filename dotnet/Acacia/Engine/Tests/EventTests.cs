@@ -7,48 +7,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public struct OtherEvent
-{
-    public string Name;
-}
-
-public sealed class ReferenceEvent
-{
-    public string Name { get; init; } = string.Empty;
-}
-
-public sealed class TestEventHandler : AcaciaScript, IHandle<TestEvent>
-{
-    public int Count { get; private set; }
-    public int LastValue { get; private set; }
-    public bool SawCurrent { get; private set; }
-
-    public void Handle(TestEvent e)
-    {
-        Count++;
-        LastValue = e.Value;
-        SawCurrent = ReferenceEquals(AcaciaScript.Current, this);
-    }
-}
-
-public sealed class ThrowingEventHandler : AcaciaScript, IHandle<TestEvent>
-{
-    public void Handle(TestEvent e) => throw new InvalidOperationException(e.Value.ToString());
-}
-
-public sealed class ReferenceEventHandler : AcaciaScript, IHandle<ReferenceEvent>
-{
-    public int Count { get; private set; }
-
-    public ReferenceEvent? LastEvent { get; private set; }
-
-    public void Handle(ReferenceEvent e)
-    {
-        Count++;
-        LastEvent = e;
-    }
-}
-
 [Collection("ContinuationScheduler")]
 public class EventTests : IDisposable
 {
