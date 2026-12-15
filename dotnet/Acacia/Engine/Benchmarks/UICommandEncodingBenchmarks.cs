@@ -1,6 +1,8 @@
 using Acacia.Engine.UI;
 using BenchmarkDotNet.Attributes;
 
+namespace Acacia.Engine.Benchmarks;
+
 [MemoryDiagnoser]
 public class UICommandEncodingBenchmarks
 {

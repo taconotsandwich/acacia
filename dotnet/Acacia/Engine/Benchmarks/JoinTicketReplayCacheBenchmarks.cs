@@ -1,6 +1,8 @@
 using Acacia.Engine.Networking;
 using BenchmarkDotNet.Attributes;
 
+namespace Acacia.Engine.Benchmarks;
+
 [MemoryDiagnoser]
 public class JoinTicketReplayCacheBenchmarks
 {
