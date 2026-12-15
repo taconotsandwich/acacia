@@ -2,12 +2,12 @@ use super::*;
 
 #[test]
 fn component_name_matches_3d_public_api() {
-    assert_eq!(LineRendererData::name(), "LineRenderer3D");
+    assert_eq!(LineRenderer::name(), "LineRenderer");
 }
 
 #[test]
 fn rebuild_ribbon_builds_points_and_clears_dirty() {
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::new(2.0, 0.0, 0.0)]);
     line.start_width = 0.5;
     line.end_width = 1.0;
@@ -24,7 +24,7 @@ fn rebuild_ribbon_builds_points_and_clears_dirty() {
 
 #[test]
 fn rebuild_ribbon_skips_when_clean() {
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
 
     assert!(line.rebuild_ribbon(None));
@@ -36,7 +36,7 @@ fn rebuild_ribbon_skips_when_clean() {
 
 #[test]
 fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     assert!(line.rebuild_ribbon(None));
     let first_revision = line.ribbon.revision();
@@ -56,7 +56,7 @@ fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
 
 #[test]
 fn rebuild_ribbon_clears_points_for_too_few_points() {
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     assert!(line.rebuild_ribbon(None));
 
@@ -70,7 +70,7 @@ fn rebuild_ribbon_clears_points_for_too_few_points() {
 
 #[test]
 fn rebuild_ribbon_transforms_local_points() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         use_world_space: false,
         ..Default::default()
     };
@@ -89,7 +89,7 @@ fn rebuild_ribbon_transforms_local_points() {
 
 #[test]
 fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         use_world_space: false,
         ..Default::default()
     };
@@ -115,7 +115,7 @@ fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
 
 #[test]
 fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         alignment: LineAlignment::TransformZ,
         ..Default::default()
     };
@@ -139,7 +139,7 @@ fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
 
 #[test]
 fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         alignment: LineAlignment::TransformZ,
         use_world_space: true,
         ..Default::default()
@@ -161,7 +161,7 @@ fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
 
 #[test]
 fn rebuild_ribbon_closes_loop() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         loop_line: true,
         ..Default::default()
     };
@@ -174,7 +174,7 @@ fn rebuild_ribbon_closes_loop() {
 
 #[test]
 fn rebuild_ribbon_honors_rounded_corners_and_caps() {
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         corner_vertices: 2,
         end_cap_vertices: 2,
         ..Default::default()
@@ -188,7 +188,7 @@ fn rebuild_ribbon_honors_rounded_corners_and_caps() {
 
 #[test]
 fn rebuild_ribbon_refreshes_after_rounding_edit() {
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
     assert!(line.rebuild_ribbon(None));
     let revision = line.ribbon.revision();

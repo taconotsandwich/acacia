@@ -139,7 +139,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             70,
-            new ComponentTypeRef("SpotLight3D", "SpotLight3D"));
+            new ComponentTypeRef("SpotLight", "SpotLight"));
         RegisterCreate(
             "acacia.create.ui.panel",
             "Create/UI/Panel",

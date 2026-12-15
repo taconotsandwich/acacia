@@ -85,7 +85,7 @@ pub fn texture_artifact_1x1(pixel: [u8; 4]) -> Vec<u8> {
     bytes
 }
 
-/// Author a one-node world whose `MeshRenderer3D` references `material_id`.
+/// Author a one-node world whose `MeshRenderer` references `material_id`.
 pub fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
     let mut renderer_fields = acacia_binary::Table::new();
     renderer_fields.insert(
@@ -93,10 +93,7 @@ pub fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
         acacia_binary::Value::String(material_id.to_string()),
     );
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshRenderer3D".to_string(),
-        acacia_binary::Value::Table(renderer_fields),
-    );
+    components.insert("MeshRenderer".to_string(), acacia_binary::Value::Table(renderer_fields));
     NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),

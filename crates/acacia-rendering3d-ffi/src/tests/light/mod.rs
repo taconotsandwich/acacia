@@ -15,7 +15,7 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-    world.register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
+    world.register_component::<acacia_light3d::SpotLight>("SpotLight");
     world
 }
 

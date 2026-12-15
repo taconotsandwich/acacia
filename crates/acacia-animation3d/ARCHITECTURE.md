@@ -97,7 +97,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 11. Morph sync never blends vertices on the CPU. Scripted weights override
     animated ones by name; active targets go to the renderer in target order
     with one shared `MorphTargetSet` per morph asset. Skinned meshes pass
-    them to `SkinnedMeshRenderer3D`; static meshes morph through
+    them to `SkinnedMeshRenderer`; static meshes morph through
     `SkinnedMeshGpuStore::prepare_static_morph` into one persistent buffer,
     published as a vertex override until weights clear.
 

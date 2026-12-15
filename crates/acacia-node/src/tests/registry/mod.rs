@@ -260,8 +260,8 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         "acacia.component.UnmappedComponent"
     );
     assert_eq!(
-        default_descriptor_key_for_component("LineRenderer3D").as_str(),
-        "acacia.render3d.LineRenderer3D"
+        default_descriptor_key_for_component("LineRenderer").as_str(),
+        "acacia.render3d.LineRenderer"
     );
     assert_eq!(
         default_descriptor_key_for_component("ParticleSystem2D").as_str(),

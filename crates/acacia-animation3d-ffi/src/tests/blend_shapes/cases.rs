@@ -6,7 +6,7 @@
             let native_entity = acacia_core::Entity::from(entity);
             let morph_id = AssetId::new();
             scope.with_mut(|world| {
-                world.add_component(native_entity, SkinnedMeshRenderer3D::default())
+                world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
             scope.with_mut(|world| {
                 world.add_component(
@@ -68,7 +68,7 @@
             let native_entity = acacia_core::Entity::from(entity);
             let morph_id = AssetId::new();
             scope.with_mut(|world| {
-                world.add_component(native_entity, SkinnedMeshRenderer3D::default())
+                world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
             scope.with_mut(|world| {
                 world.add_component(
@@ -132,7 +132,7 @@
             assert!(handle.set_loading());
             assert!(handle.set_loaded(morphs));
             scope.with_mut(|world| {
-                world.add_component(native_entity, SkinnedMeshRenderer3D::default())
+                world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
             scope.with_mut(|world| {
                 world.add_component(native_entity, MorphTargetRef { morphs: handle })
@@ -228,7 +228,7 @@
             let native_entity = acacia_core::Entity::from(entity);
             let handle = Handle::<MorphTargetData>::new(AssetId::new());
             scope.with_mut(|world| {
-                world.add_component(native_entity, SkinnedMeshRenderer3D::default())
+                world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
             scope.with_mut(|world| {
                 world.add_component(
@@ -303,7 +303,7 @@
             let entity = acacia_entity_create();
             let native_entity = acacia_core::Entity::from(entity);
             scope.with_mut(|world| {
-                world.add_component(native_entity, SkinnedMeshRenderer3D::default())
+                world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
             scope.with_mut(|world| {
                 world.add_component(
@@ -359,7 +359,7 @@
         let native_entity = acacia_core::Entity::from(entity);
         let handle = Handle::<MorphTargetData>::new(AssetId::new());
         assert!(handle.set_loading());
-        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
+        world.add_component(native_entity, SkinnedMeshRenderer::default());
         world.add_component(
             native_entity,
             MorphTargetRef {

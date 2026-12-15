@@ -87,14 +87,14 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     } else {
         app.world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
         );
         app.world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material: id,
                 casts_shadows: !matches!(kind, Caster::Disabled),
                 ..Default::default()
@@ -238,7 +238,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
         );
         let mut caster = None;
         app.world
-            .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer3D), acacia_ecs::Active, ()>(
+            .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer), acacia_ecs::Active, ()>(
                 |(entity, transform, _)| {
                     if transform.position.z > FACE.z + 10.0 {
                         caster = Some(entity);
@@ -252,7 +252,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
                 .test(caster.index())
         );
         app.world
-            .get_component_mut::<MeshRenderer3D>(caster)
+            .get_component_mut::<MeshRenderer>(caster)
             .unwrap()
             .casts_shadows = false;
         let unshadowed = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);

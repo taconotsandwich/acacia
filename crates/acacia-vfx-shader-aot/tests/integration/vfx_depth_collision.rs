@@ -8,7 +8,7 @@ use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{GpuParticleSystem3D, ParticleEmitParams3D};
 use acacia_render::{RenderGraph, RenderPipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader_test_support::loaded;
 use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};
 use glam::Vec3;
@@ -46,19 +46,19 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world
         .resource_mut::<MaterialStore>()
         .insert(material, PbrMaterial::default());
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let surface = app.world.spawn();
     app.world.add_component(
         surface,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         surface,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

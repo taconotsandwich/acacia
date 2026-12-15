@@ -312,7 +312,7 @@ expression: value
         "description": "Create an unlit material asset and import it as a loadable Material.",
         "kind": "command+value",
         "notes": [
-          "Set MeshRenderer3D.Material on a node to the returned id."
+          "Set MeshRenderer.Material on a node to the returned id."
         ],
         "refresh": [
           "assets"

@@ -156,9 +156,9 @@ fn lod_world() -> Option<LodScene> {
     let gpu = acacia_gpu_test_support::linked_gpu()?;
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -197,16 +197,16 @@ fn lod_world() -> Option<LodScene> {
         world.add_component(entity, at);
         world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded_mesh_handle(3),
                 lod_meshes,
             },
         );
         world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
-                ..MeshRenderer3D::default()
+                ..MeshRenderer::default()
             },
         );
         world.add_component(entity, LodIndex(level));

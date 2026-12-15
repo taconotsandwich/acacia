@@ -1,7 +1,7 @@
 use super::*;
 
 type ProjectedLightQueries<'w> = (
-    Query<'w, (Entity, &'static SpotLight3D, &'static WorldTransform3D), Active>,
+    Query<'w, (Entity, &'static SpotLight, &'static WorldTransform3D), Active>,
     Query<'w, (Entity, &'static RectLight, &'static WorldTransform3D), Active>,
     Query<'w, (Entity, &'static DiscLight, &'static WorldTransform3D), Active>,
 );

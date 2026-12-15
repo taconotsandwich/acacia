@@ -1,4 +1,4 @@
-//! Derived node descriptor and codec for `ShadowCaster2D`.
+//! Derived node descriptor and codec for `ShadowCaster`.
 //!
 //! `shape` is a `Vec<Vec2>` serialized as a TOML array of `[x, y]` sub-arrays.
 //! The field type uses `FieldType::Array { element: Box::new(FieldType::Vec2) }`
@@ -10,10 +10,10 @@ use acacia_node::node_component::field_error;
 use acacia_node::{DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
-use crate::components::ShadowCaster2D;
+use crate::components::ShadowCaster;
 
 #[cfg(test)]
-const SCHEMA_NAME: &str = "ShadowCaster2D";
+const SCHEMA_NAME: &str = "ShadowCaster";
 
 /// The authored `Shape` array stored in the shadow caster's `Vec<Vec2>` field.
 pub(crate) struct ShadowShapeKey;
@@ -76,10 +76,10 @@ fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, No
     Ok(Vec2::new(x, y))
 }
 
-pub fn register_shadow_caster_2d_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_custom(ShadowCaster2D::node_component_registration());
+pub fn register_shadow_caster_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(ShadowCaster::node_component_registration());
 }
 
 #[cfg(test)]
-#[path = "../tests/node_descriptors/shadowcaster2d/mod.rs"]
+#[path = "../tests/node_descriptors/shadow_caster/mod.rs"]
 mod tests;

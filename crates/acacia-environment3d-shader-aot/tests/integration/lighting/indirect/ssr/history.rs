@@ -12,7 +12,7 @@ use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialSto
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::BufferDescriptor;
 use acacia_rhi::{BufferDataLayout, BufferUsages, Extent3d, Origin3d, TextureAspect};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -176,7 +176,7 @@ impl HitScene {
             .resource_mut::<MaterialStore>()
             .insert(material, emissive(Vec3::Z));
         let source = scene.spawn(
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
@@ -188,7 +188,7 @@ impl HitScene {
         );
         scene.world_mut().add_component(
             source,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 casts_shadows: false,
                 ..Default::default()
@@ -256,7 +256,7 @@ impl HitScene {
         assert_eq!(
             self.scene
                 .world_mut()
-                .get_component::<MeshRenderer3D>(self.source)
+                .get_component::<MeshRenderer>(self.source)
                 .unwrap()
                 .material,
             self.material

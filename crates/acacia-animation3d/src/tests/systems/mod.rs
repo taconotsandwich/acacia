@@ -8,7 +8,7 @@ use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 #[cfg(feature = "runtime-render")]
-use acacia_render3d::{MeshFilter3D, MorphTargetSet, MorphWeight, SkinnedMeshRenderer3D};
+use acacia_render3d::{MeshFilter, MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 use glam::{Mat4, Vec3};
 
 use crate::clip::{AnimationClip, LoopMode};

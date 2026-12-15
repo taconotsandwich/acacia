@@ -35,8 +35,8 @@ impl EditorState {
         )
     }
 
-    /// Create a MeshFilter3D + MeshRenderer3D node in ONE undoable command,
-    /// pre-seeding `MeshFilter3D.Mesh` with `mesh_asset_id` (dogfood finding E9's
+    /// Create a MeshFilter + MeshRenderer node in ONE undoable command,
+    /// pre-seeding `MeshFilter.Mesh` with `mesh_asset_id` (dogfood finding E9's
     /// mesh-primitive track: Node > Create had camera and UI presets but no
     /// mesh-primitive node, though asset-only primitive-mesh creation already
     /// existed). `component_default_table` always defaults an AssetRef field to
@@ -53,22 +53,22 @@ impl EditorState {
     ) -> Result<String, EditorStateError> {
         self.create_node_with_preset_and_field(
             base_name,
-            &["MeshFilter3D", "MeshRenderer3D"],
+            &["MeshFilter", "MeshRenderer"],
             NodeDimension::D3,
-            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            Some(("MeshFilter", "Mesh", mesh_asset_id)),
             None,
             NewNodeParent::SelectionOrTopLevel,
         )
     }
 
-    /// Create a MeshFilter3D + MeshRenderer3D node referencing an ALREADY-EXISTING
-    /// mesh/model asset, seeding `MeshFilter3D.Mesh` with `mesh_asset_id`, as ONE
+    /// Create a MeshFilter + MeshRenderer node referencing an ALREADY-EXISTING
+    /// mesh/model asset, seeding `MeshFilter.Mesh` with `mesh_asset_id`, as ONE
     /// undoable command. Unlike [`Self::create_primitive_mesh_node`] this writes
     /// NO asset -- the dropped asset already lives on disk (drag-to-instantiate
     /// fallback for an imported model that emitted no `node.acacia` sibling, or a
     /// bare mesh asset). Otherwise identical to the primitive path: the same
     /// two-component preset with the mesh field pre-seeded so the node renders
-    /// instead of showing an empty MeshFilter3D.
+    /// instead of showing an empty MeshFilter.
     pub fn create_mesh_node_for_existing_asset(
         &mut self,
         base_name: &str,
@@ -77,9 +77,9 @@ impl EditorState {
     ) -> Result<String, EditorStateError> {
         self.create_node_with_preset_and_field(
             base_name,
-            &["MeshFilter3D", "MeshRenderer3D"],
+            &["MeshFilter", "MeshRenderer"],
             NodeDimension::D3,
-            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            Some(("MeshFilter", "Mesh", mesh_asset_id)),
             None,
             parent,
         )
@@ -96,9 +96,9 @@ impl EditorState {
     ) -> Result<String, EditorStateError> {
         self.create_node_with_preset_and_field(
             base_name,
-            &["MeshFilter3D", "MeshRenderer3D"],
+            &["MeshFilter", "MeshRenderer"],
             NodeDimension::D3,
-            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            Some(("MeshFilter", "Mesh", mesh_asset_id)),
             Some(position),
             NewNodeParent::TopLevel,
         )

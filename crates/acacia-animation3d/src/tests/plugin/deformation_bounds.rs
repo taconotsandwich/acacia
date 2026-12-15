@@ -4,7 +4,7 @@ use acacia_core::Aabb3D;
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, MeshVertexAttributes};
-use acacia_render3d::{Camera3D, MeshFilter3D, SkinnedMeshRenderer3D, VisibilityBitset3D};
+use acacia_render3d::{Camera3D, MeshFilter, SkinnedMeshRenderer, VisibilityBitset3D};
 
 fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
@@ -47,12 +47,12 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
-    app.world.insert(entity, SkinnedMeshRenderer3D::default());
+    app.world.insert(entity, SkinnedMeshRenderer::default());
     app.world.insert(entity, MorphTargetRef { morphs });
     app.world.insert(
         entity,

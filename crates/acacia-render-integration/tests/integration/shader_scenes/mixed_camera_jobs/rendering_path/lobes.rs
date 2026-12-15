@@ -13,7 +13,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{Anisotropy, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, ShadingPath, Sheen};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use super::super::NO_EXTRA;
@@ -203,14 +203,14 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     let sheet = app.world.spawn();
     app.world.add_component(
         sheet,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         sheet,
-        MeshRenderer3D {
+        MeshRenderer {
             material: id,
             ..Default::default()
         },

@@ -7,7 +7,7 @@ use acacia_light3d::PointLight3D;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_mesh::cube_mesh;
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::EditorCamera;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::gizmo::node_at;
@@ -41,7 +41,7 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     handle.set_loaded(cube_mesh());
     renderer.app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: handle,
             lod_meshes: Vec::new(),
         },

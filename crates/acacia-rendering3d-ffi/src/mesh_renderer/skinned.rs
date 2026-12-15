@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiSkinInfluence;
 use acacia_core::SkinInfluence;
-use acacia_render3d::SkinnedMeshRenderer3D;
+use acacia_render3d::SkinnedMeshRenderer;
 use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::ffi::access::{read_component_or_report, with_alive_entity_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -18,12 +18,12 @@ fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
     )
 }
 
-fn write_skinned_renderer(entity: FfiEntity, update: impl FnOnce(&mut SkinnedMeshRenderer3D)) -> StatusCode {
+fn write_skinned_renderer(entity: FfiEntity, update: impl FnOnce(&mut SkinnedMeshRenderer)) -> StatusCode {
     with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
+        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) {
             update(renderer);
         } else {
-            let mut renderer = SkinnedMeshRenderer3D::default();
+            let mut renderer = SkinnedMeshRenderer::default();
             update(&mut renderer);
             world.add_component(e, renderer);
         }
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer3D, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+    read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
         out_count.write(renderer.skin_matrices().len() as u32);
         StatusCode::Ok
     })
@@ -103,7 +103,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer3D, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+    read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
         out_count.write(renderer.influences().len() as u32);
         StatusCode::Ok
     })

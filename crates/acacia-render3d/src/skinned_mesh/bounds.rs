@@ -1,8 +1,8 @@
-use super::SkinnedMeshRenderer3D;
+use super::SkinnedMeshRenderer;
 use acacia_core::Aabb3D;
 use glam::{Mat4, Vec3};
 
-impl SkinnedMeshRenderer3D {
+impl SkinnedMeshRenderer {
     /// Conservative local bounds for the current GPU deformation inputs.
     /// Positive normalized skin weights form a convex combination of transformed
     /// points. The union over used joints therefore bounds every skinned vertex.

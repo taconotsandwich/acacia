@@ -27,7 +27,7 @@ fn light_upload_world() -> Option<World> {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight3D>("SpotLight3D");
+    world.register_component::<SpotLight>("SpotLight");
     world.register_component::<RectLight>("RectLight");
     world.register_component::<DiscLight>("DiscLight");
     world.insert_resource(gpu);
@@ -156,7 +156,7 @@ fn gpu_light_from_point() {
 
 #[test]
 fn gpu_light_from_spot() {
-    let light = SpotLight3D {
+    let light = SpotLight {
         color: Vec3::ONE,
         intensity: 800.0,
         range: 20.0,
@@ -226,10 +226,10 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
     let spot_30 = world.spawn();
     world.add_component(
         spot_30,
-        SpotLight3D {
+        SpotLight {
             inner_angle: 20.0_f32.to_radians(),
             outer_angle: outer_30,
-            ..SpotLight3D::default()
+            ..SpotLight::default()
         },
     );
     world.add_component(spot_30, WorldTransform3D::identity());
@@ -238,10 +238,10 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
     let spot_15 = world.spawn();
     world.add_component(
         spot_15,
-        SpotLight3D {
+        SpotLight {
             inner_angle: 10.0_f32.to_radians(),
             outer_angle: outer_15,
-            ..SpotLight3D::default()
+            ..SpotLight::default()
         },
     );
     world.add_component(spot_15, WorldTransform3D::identity());
@@ -330,10 +330,10 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
     let spot = world.spawn();
     world.add_component(
         spot,
-        SpotLight3D {
+        SpotLight {
             casts_shadows: true,
             contact_shadows: true,
-            ..SpotLight3D::default()
+            ..SpotLight::default()
         },
     );
     world.add_component(spot, WorldTransform3D::identity());
@@ -379,9 +379,9 @@ fn prepare_lights_uploads_source_sizes() {
     let spot = world.spawn();
     world.add_component(
         spot,
-        SpotLight3D {
+        SpotLight {
             source_radius: 0.1,
-            ..SpotLight3D::default()
+            ..SpotLight::default()
         },
     );
     world.add_component(spot, WorldTransform3D::identity());

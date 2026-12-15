@@ -64,11 +64,11 @@ fn overlay_light2d_begin_end_clears_and_isolates() {
 fn overlay_shadow_caster2d_record_get_round_trips() {
     begin_script_overlay();
     let entity = Entity::new(36, 1);
-    assert!(overlay_get_shadow_caster_2d(entity).is_none());
+    assert!(overlay_get_shadow_caster(entity).is_none());
     let shape = vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.5, 1.0)];
-    overlay_record_shadow_caster_2d(entity, shape.clone());
+    overlay_record_shadow_caster(entity, shape.clone());
 
-    assert_eq!(overlay_get_shadow_caster_2d(entity), Some(shape));
+    assert_eq!(overlay_get_shadow_caster(entity), Some(shape));
     end_script_overlay();
 }
 
@@ -78,24 +78,24 @@ fn overlay_shadow_caster2d_begin_end_clears_and_isolates() {
     let b = Entity::new(38, 1);
 
     begin_script_overlay();
-    overlay_record_shadow_caster_2d(a, vec![Vec2::ONE]);
-    assert!(overlay_get_shadow_caster_2d(a).is_some());
+    overlay_record_shadow_caster(a, vec![Vec2::ONE]);
+    assert!(overlay_get_shadow_caster(a).is_some());
     assert!(
-        overlay_get_shadow_caster_2d(b).is_none(),
+        overlay_get_shadow_caster(b).is_none(),
         "writing a shadow caster for A must not create a pending entry for B"
     );
     end_script_overlay();
 
     assert!(
-        overlay_get_shadow_caster_2d(a).is_none(),
+        overlay_get_shadow_caster(a).is_none(),
         "end_script_overlay must clear pending shadow caster writes"
     );
 
     begin_script_overlay();
-    overlay_record_shadow_caster_2d(a, vec![Vec2::ZERO]);
+    overlay_record_shadow_caster(a, vec![Vec2::ZERO]);
     begin_script_overlay();
     assert!(
-        overlay_get_shadow_caster_2d(a).is_none(),
+        overlay_get_shadow_caster(a).is_none(),
         "begin_script_overlay must clear any prior pending shadow caster writes"
     );
     end_script_overlay();

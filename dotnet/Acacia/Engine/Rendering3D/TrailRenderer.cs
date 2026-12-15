@@ -8,9 +8,9 @@ namespace Acacia.Engine.Rendering3D;
 /// Renders a fading trail behind a moving entity. Trail points are automatically
 /// recorded as the entity moves and evicted after a configurable lifetime.
 /// </summary>
-public sealed class TrailRenderer3D : Renderer3D
+public sealed class TrailRenderer : Renderer3D
 {
-    internal TrailRenderer3D(EntityRef entity) : base(entity) { }
+    internal TrailRenderer(EntityRef entity) : base(entity) { }
 
 
     /// <summary>Duration in seconds that each trail point persists. Default 5.0.</summary>
@@ -86,7 +86,7 @@ public sealed class TrailRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native TrailRenderer3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native TrailRenderer call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -94,6 +94,6 @@ public sealed class TrailRenderer3D : Renderer3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native TrailRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native TrailRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

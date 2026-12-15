@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn canonical_component_enable_overrides_round_trip_and_revert() {
-    let section = "MeshRenderer3D";
+    let section = "MeshRenderer";
     let path = "crate.glb#node.acacia";
     let root_id = Uuid::new_v4().to_string();
     let mut state = EditorState::default();
@@ -39,24 +39,24 @@ fn canonical_component_enable_overrides_round_trip_and_revert() {
             .snapshot()
             .inspector_sections
             .iter()
-            .find(|s| s.fold_key == "MeshRenderer3D")
+            .find(|s| s.fold_key == "MeshRenderer")
             .unwrap()
             .enabled
     );
     state
-        .set_section_enabled_on_node(&member, "MeshRenderer3D", true)
+        .set_section_enabled_on_node(&member, "MeshRenderer", true)
         .unwrap();
     assert!(state.nodes[0].overrides.is_none());
 }
 
 #[test]
 fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
-    let section = "MeshRenderer3D";
+    let section = "MeshRenderer";
     let path = "disabled.glb#node.acacia";
     let root_id = Uuid::new_v4().to_string();
     let mut source = imported_fragment_node_file();
     let knob = source.nodes.iter_mut().find(|node| &*node.name == "Knob").unwrap();
-    let key = DescriptorKey::new("acacia.render3d.MeshRenderer3D")
+    let key = DescriptorKey::new("acacia.render3d.MeshRenderer")
         .unwrap()
         .descriptor_id()
         .to_string();

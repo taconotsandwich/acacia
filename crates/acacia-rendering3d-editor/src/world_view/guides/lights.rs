@@ -16,7 +16,7 @@ use acacia_editor::theme::viewport::{rgba_u8, with_alpha};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry::{self, CIRCLE_SEGMENTS};
 use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
 use glam::{Mat4, Quat, Vec3};
 
 use super::GuideView;
@@ -88,7 +88,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         );
     });
 
-    world.for_each_instance::<SpotLight3D>(Active, |entity, light| {
+    world.for_each_instance::<SpotLight>(Active, |entity, light| {
         let Some(transform) = frame_of(entity) else {
             return;
         };
@@ -236,11 +236,11 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
             })
             .to_vec();
     }
-    if let Some(light) = world.get_component::<SpotLight3D>(entity) {
+    if let Some(light) = world.get_component::<SpotLight>(entity) {
         let tip = frame.position + frame.forward * light.range;
         return vec![
             LightHandle {
-                component: "SpotLight3D",
+                component: "SpotLight",
                 field: "range",
                 value: light.range,
                 min: MIN_RANGE,
@@ -253,7 +253,7 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
                 write: write_spot_range,
             },
             LightHandle {
-                component: "SpotLight3D",
+                component: "SpotLight",
                 field: "outer_angle",
                 value: light.outer_angle,
                 min: light.inner_angle.clamp(0.0, MAX_SPOT_ANGLE),
@@ -278,13 +278,13 @@ fn write_point_range(world: &mut World, entity: Entity, value: f32) {
 }
 
 fn write_spot_range(world: &mut World, entity: Entity, value: f32) {
-    if let Some(light) = world.get_component_mut::<SpotLight3D>(entity) {
+    if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
         light.range = value;
     }
 }
 
 fn write_spot_outer_angle(world: &mut World, entity: Entity, value: f32) {
-    if let Some(light) = world.get_component_mut::<SpotLight3D>(entity) {
+    if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
         light.outer_angle = value;
     }
 }

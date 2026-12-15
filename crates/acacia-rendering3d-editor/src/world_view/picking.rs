@@ -3,7 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform3D};
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use glam::Vec3;
 
 use super::EditorOverlays3D;
@@ -23,7 +23,7 @@ pub(super) fn nearest_mesh(
     // Snapshot (entity, local AABB) for every entity with a loaded mesh,
     // releasing the world borrow before we query transforms below.
     let mut candidates = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(Active, |entity, filter| {
+    world.for_each_instance::<MeshFilter>(Active, |entity, filter| {
         if entity == overlays.grid {
             return;
         }

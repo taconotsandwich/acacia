@@ -15,7 +15,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_rhi::TextureUsages;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_tilemap::TilemapRenderPlugin;
@@ -353,19 +353,19 @@ pub(super) fn world_space_app(
     look_at_z0_from_z111(&mut app, camera3d);
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, box_material);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let blue_box = app.world.spawn();
     app.world.add_component(
         blue_box,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         blue_box,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

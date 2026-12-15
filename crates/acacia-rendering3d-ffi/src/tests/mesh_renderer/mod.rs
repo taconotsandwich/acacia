@@ -3,9 +3,7 @@ use super::*;
 #[cfg(test)]
 mod cases {
     use acacia_ecs::world::World;
-    use acacia_render3d::{
-        BillboardRenderer, Decal, DecalChannels, MeshFilter3D, MeshRenderer3D, SkinnedMeshRenderer3D,
-    };
+    use acacia_render3d::{BillboardRenderer, Decal, DecalChannels, MeshFilter, MeshRenderer, SkinnedMeshRenderer};
 
     use super::*;
     use crate::ffi_types::FfiSkinInfluence;
@@ -19,9 +17,9 @@ mod cases {
         let mut world = World::new();
         world.register_component::<BillboardRenderer>("BillboardRenderer");
         world.register_component::<Decal>("Decal");
-        world.register_component::<MeshFilter3D>("MeshFilter3D");
-        world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-        world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+        world.register_component::<MeshFilter>("MeshFilter");
+        world.register_component::<MeshRenderer>("MeshRenderer");
+        world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
         world
     }
 

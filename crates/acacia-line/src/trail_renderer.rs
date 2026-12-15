@@ -218,8 +218,8 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 /// Trail renderer component. Automatically records trail points as the entity
 /// moves and renders a fading ribbon behind it.
 #[derive(Debug, Clone, Component)]
-#[component(name = "TrailRenderer3D", enableable)]
-pub struct TrailRendererData {
+#[component(name = "TrailRenderer", enableable)]
+pub struct TrailRenderer {
     /// Duration in seconds that each trail point persists.
     pub time: f32,
     /// Minimum world-space distance before a new point is recorded.
@@ -254,7 +254,7 @@ pub struct TrailRendererData {
     pub sampling: TrailSamplingState,
 }
 
-impl Default for TrailRendererData {
+impl Default for TrailRenderer {
     fn default() -> Self {
         Self {
             time: 5.0,
@@ -277,7 +277,7 @@ impl Default for TrailRendererData {
     }
 }
 
-impl TrailRendererData {
+impl TrailRenderer {
     /// Record the current world position when emitting and far enough from the
     /// newest trail point.
     pub fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
@@ -475,10 +475,10 @@ pub struct TrailUpdate {
     pub partial: Option<TrailPoint>,
 }
 
-/// Sample TrailRenderer3D entity positions, evict expired points, and queue
+/// Sample TrailRenderer entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &WorldTransform3D), Active>,
+    mut trails: Query<'_, (Entity, &mut TrailRenderer, &WorldTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
@@ -495,7 +495,7 @@ pub fn trail_renderer_update(
 /// Drop the recorded points of trails that became inactive, so a re-enabled
 /// trail starts fresh instead of bridging the gap.
 pub fn trail_renderer_clear_deactivated(
-    mut trails: Query<'_, &mut TrailRendererData, IncludeInactive, Deactivated<TrailRendererData>>,
+    mut trails: Query<'_, &mut TrailRenderer, IncludeInactive, Deactivated<TrailRenderer>>,
 ) {
     for (_, trail) in trails.iter_mut() {
         trail.clear();
@@ -503,7 +503,7 @@ pub fn trail_renderer_clear_deactivated(
 }
 
 /// Rebuild every active trail's ribbon from its current points.
-pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRendererData, &WorldTransform3D), Active>) {
+pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRenderer, &WorldTransform3D), Active>) {
     for (trail, transform) in trails.iter_mut() {
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_ribbon(transform_z_axis);

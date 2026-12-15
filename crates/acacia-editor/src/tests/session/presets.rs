@@ -5,8 +5,7 @@ use crate::state::NewNodeParent;
 fn session_creates_typed_preset_node_with_create_hints() {
     let (mut session, before) = preset_session();
 
-    let (result, node_id) =
-        session.create_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"], NodeDimension::D3);
+    let (result, node_id) = session.create_node_with_preset("Mesh", &["MeshFilter", "MeshRenderer"], NodeDimension::D3);
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     // Same hint set as bare create.
@@ -24,8 +23,8 @@ fn session_creates_typed_preset_node_with_create_hints() {
         .into_iter()
         .find(|node| node.id == node_id)
         .unwrap();
-    assert!(node.components.contains_key("MeshFilter3D"));
-    assert!(node.components.contains_key("MeshRenderer3D"));
+    assert!(node.components.contains_key("MeshFilter"));
+    assert!(node.components.contains_key("MeshRenderer"));
 }
 
 #[test]
@@ -68,7 +67,7 @@ fn session_create_mesh_node_for_existing_asset_references_the_asset_without_auth
         .unwrap();
     let filter = node
         .components
-        .get("MeshFilter3D")
+        .get("MeshFilter")
         .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(

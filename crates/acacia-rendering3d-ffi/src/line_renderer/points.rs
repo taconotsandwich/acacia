@@ -1,4 +1,4 @@
-use acacia_line::LineRendererData;
+use acacia_line::LineRenderer;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -52,15 +52,15 @@ pub extern "C" fn acacia_line_renderer3d_set_point_count(entity: FfiEntity, coun
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            let Some(lr) = world.get_component::<LineRendererData>(e) else {
-                set_last_error("entity has no LineRendererData");
+            let Some(lr) = world.get_component::<LineRenderer>(e) else {
+                set_last_error("entity has no LineRenderer");
                 return StatusCode::ComponentNotFound;
             };
             let mut points = overlay_points(e).unwrap_or_else(|| lr.points.clone());
             points.resize(count, glam::Vec3::ZERO);
             script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&points));
             script_commands::push_world_command(move |world| {
-                if let Some(lr) = world.get_component_mut::<LineRendererData>(e) {
+                if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
                     lr.set_point_count(count);
                 }
             });
@@ -104,8 +104,8 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            let Some(lr) = world.get_component::<LineRendererData>(e) else {
-                set_last_error("entity has no LineRendererData");
+            let Some(lr) = world.get_component::<LineRenderer>(e) else {
+                set_last_error("entity has no LineRenderer");
                 return StatusCode::ComponentNotFound;
             };
             let mut points = overlay_points(e).unwrap_or_else(|| lr.points.clone());
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
             points[index] = position;
             script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&points));
             script_commands::push_world_command(move |world| {
-                if let Some(lr) = world.get_component_mut::<LineRendererData>(e) {
+                if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
                     let _ = lr.set_position(index, position);
                 }
             });
@@ -173,10 +173,10 @@ pub extern "C" fn acacia_line_renderer3d_get_position(
         }
         let position = match overlay_points(e) {
             Some(points) => points.get(index as usize).copied(),
-            None => match world.get_component::<LineRendererData>(e) {
+            None => match world.get_component::<LineRenderer>(e) {
                 Some(lr) => lr.get_position(index as usize),
                 None => {
-                    set_last_error("entity has no LineRendererData");
+                    set_last_error("entity has no LineRenderer");
                     return StatusCode::ComponentNotFound;
                 }
             },
@@ -235,13 +235,13 @@ pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            if world.get_component::<LineRendererData>(e).is_none() {
-                set_last_error("entity has no LineRendererData");
+            if world.get_component::<LineRenderer>(e).is_none() {
+                set_last_error("entity has no LineRenderer");
                 return StatusCode::ComponentNotFound;
             }
             script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&positions));
             script_commands::push_world_command(move |world| {
-                if let Some(lr) = world.get_component_mut::<LineRendererData>(e) {
+                if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
                     lr.set_positions(&positions);
                 }
             });

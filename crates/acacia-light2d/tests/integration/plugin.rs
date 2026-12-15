@@ -2,8 +2,8 @@
 
 use acacia_app::App;
 use acacia_light2d::{
-    AmbientLight2D, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
-    ShadowCaster2D,
+    AmbientLight, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
+    ShadowCaster,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::RenderPipeline;
@@ -32,12 +32,12 @@ fn light2d_registers_all_components() {
         "DirectionalLight2D not in component registry"
     );
     assert!(
-        reg.iter().any(|info| info.name == "AmbientLight2D"),
-        "AmbientLight2D not in component registry"
+        reg.iter().any(|info| info.name == "AmbientLight"),
+        "AmbientLight not in component registry"
     );
     assert!(
-        reg.iter().any(|info| info.name == "ShadowCaster2D"),
-        "ShadowCaster2D not in component registry"
+        reg.iter().any(|info| info.name == "ShadowCaster"),
+        "ShadowCaster not in component registry"
     );
 }
 
@@ -57,12 +57,12 @@ fn light2d_registers_all_node_descriptors() {
         "DirectionalLight2D descriptor missing"
     );
     assert!(
-        registry.get_by_name("AmbientLight2D").is_some(),
-        "AmbientLight2D descriptor missing"
+        registry.get_by_name("AmbientLight").is_some(),
+        "AmbientLight descriptor missing"
     );
     assert!(
-        registry.get_by_name("ShadowCaster2D").is_some(),
-        "ShadowCaster2D descriptor missing"
+        registry.get_by_name("ShadowCaster").is_some(),
+        "ShadowCaster descriptor missing"
     );
 }
 
@@ -88,8 +88,8 @@ fn light2d_round_trips_components_on_entity() {
 
     app.world.add_component(entity, PointLight2D::default());
     app.world.add_component(entity, DirectionalLight2D::default());
-    app.world.add_component(entity, AmbientLight2D::default());
-    app.world.add_component(entity, ShadowCaster2D::default());
+    app.world.add_component(entity, AmbientLight::default());
+    app.world.add_component(entity, ShadowCaster::default());
 
     assert_eq!(
         &*app.world.get_component::<PointLight2D>(entity).unwrap(),
@@ -100,12 +100,12 @@ fn light2d_round_trips_components_on_entity() {
         &DirectionalLight2D::default()
     );
     assert_eq!(
-        &*app.world.get_component::<AmbientLight2D>(entity).unwrap(),
-        &AmbientLight2D::default()
+        &*app.world.get_component::<AmbientLight>(entity).unwrap(),
+        &AmbientLight::default()
     );
     assert_eq!(
-        &*app.world.get_component::<ShadowCaster2D>(entity).unwrap(),
-        &ShadowCaster2D::default()
+        &*app.world.get_component::<ShadowCaster>(entity).unwrap(),
+        &ShadowCaster::default()
     );
 }
 
@@ -128,11 +128,11 @@ fn light2d_round_trips_non_default_values() {
         intensity: 0.5,
         direction: Vec2::new(1.0, 0.0),
     };
-    let ambient = AmbientLight2D {
+    let ambient = AmbientLight {
         color: Vec3::new(0.2, 0.2, 0.2),
         intensity: 0.1,
     };
-    let shadow = ShadowCaster2D {
+    let shadow = ShadowCaster {
         shape: vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)],
     };
 
@@ -146,8 +146,8 @@ fn light2d_round_trips_non_default_values() {
         &*app.world.get_component::<DirectionalLight2D>(entity).unwrap(),
         &directional
     );
-    assert_eq!(&*app.world.get_component::<AmbientLight2D>(entity).unwrap(), &ambient);
-    assert_eq!(&*app.world.get_component::<ShadowCaster2D>(entity).unwrap(), &shadow);
+    assert_eq!(&*app.world.get_component::<AmbientLight>(entity).unwrap(), &ambient);
+    assert_eq!(&*app.world.get_component::<ShadowCaster>(entity).unwrap(), &shadow);
 }
 
 /// `LightViewport2D` is this crate's resource even though `acacia-render2d`'s
@@ -297,7 +297,7 @@ fn gpu_light2d_point_field_encoding() {
 fn gpu_light2d_ambient_field_encoding() {
     use acacia_light2d::light_buffer::LIGHT_2D_TYPE_AMBIENT;
 
-    let light = AmbientLight2D {
+    let light = AmbientLight {
         color: Vec3::new(0.1, 0.2, 0.3),
         intensity: 0.5,
     };

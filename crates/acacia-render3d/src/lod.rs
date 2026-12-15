@@ -6,7 +6,7 @@ use acacia_mesh::{LodLevel, Mesh};
 
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::{Camera3D, Projection};
-use crate::components::MeshFilter3D;
+use crate::components::MeshFilter;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 use acacia_core::{AssetId, Entity};
 use acacia_render::frame_target::FrameTarget;
@@ -86,7 +86,7 @@ fn lod_threshold(level: u8) -> f32 {
 /// Pixel screen size at which the transition from `level` to `level + 1` is
 /// centred for a mesh whose LOD table is `levels`.
 ///
-/// `levels[L]` describes the geometry `MeshFilter3D::lod_mesh(L)` draws, and
+/// `levels[L]` describes the geometry `MeshFilter::lod_mesh(L)` draws, and
 /// its `screen_threshold` is the fraction of the viewport height below which
 /// the next coarser level takes over, so the pixel threshold is that fraction
 /// of `viewport_height`. A boundary the table does not cover uses the
@@ -175,7 +175,7 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
     rect.height.max(1) as f32
 }
 
-/// Spawn-time bridge that wires a `MeshFilter3D`'s per-LOD mesh handles from the
+/// Spawn-time bridge that wires a `MeshFilter`'s per-LOD mesh handles from the
 /// reference-only LOD table embedded in its loaded base mesh.
 ///
 /// Mesh import emits each LOD level as its own subasset and stores only a
@@ -183,14 +183,14 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
 /// glTF importer). The base mesh therefore reports the LOD count via
 /// `mesh.lods.len()` but carries no per-LOD geometry. This system reconstructs
 /// the per-LOD asset ids deterministically with [`AssetId::subasset`] -- the
-/// exact derivation the importer used -- and fills `MeshFilter3D.lod_meshes`
+/// exact derivation the importer used -- and fills `MeshFilter.lod_meshes`
 /// with handles to them.
 ///
 /// It runs before [`lod_select_system`], which needs `lod_meshes` populated to
 /// pick a level. The pass is idempotent: entities whose `lod_meshes` are
 /// already populated, whose base mesh has not loaded yet, or whose base mesh
 /// has no LOD references are left untouched.
-pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>) {
+pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
     for filter in mesh_filters.iter_mut() {
         // Idempotent: never overwrite handles that are already wired.
         if !filter.lod_meshes.is_empty() {
@@ -218,9 +218,9 @@ type LodEntityQuery<'w> = Query<
     (
         Entity,
         &'static WorldTransform3D,
-        &'static MeshFilter3D,
+        &'static MeshFilter,
         Option<&'static LodIndex>,
-        Option<&'static crate::SkinnedMeshRenderer3D>,
+        Option<&'static crate::SkinnedMeshRenderer>,
     ),
     Active,
 >;

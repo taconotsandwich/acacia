@@ -9,9 +9,9 @@ namespace Acacia.Engine.Rendering3D;
 /// Renders a camera-facing ribbon mesh from a list of user-supplied points.
 /// Supports width/color gradients, UV texture mapping, and corner smoothing.
 /// </summary>
-public sealed class LineRenderer3D : Renderer3D
+public sealed class LineRenderer : Renderer3D
 {
-    internal LineRenderer3D(EntityRef entity) : base(entity) { }
+    internal LineRenderer(EntityRef entity) : base(entity) { }
 
 
     /// <summary>Number of points in the line.</summary>
@@ -153,7 +153,7 @@ public sealed class LineRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native LineRenderer3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native LineRenderer call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -161,7 +161,7 @@ public sealed class LineRenderer3D : Renderer3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native LineRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native LineRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }
 

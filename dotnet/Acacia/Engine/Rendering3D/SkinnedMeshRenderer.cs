@@ -5,9 +5,9 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Renders a skinned mesh with skeletal animation support.</summary>
-public sealed partial class SkinnedMeshRenderer3D : Renderer3D
+public sealed partial class SkinnedMeshRenderer : Renderer3D
 {
-    internal SkinnedMeshRenderer3D(EntityRef entity) : base(entity) { }
+    internal SkinnedMeshRenderer(EntityRef entity) : base(entity) { }
 
 
     /// <summary>
@@ -166,7 +166,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
             0);
         if (required == int.MinValue)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name read failed", StatusCode.InternalError));
+                NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name read failed", StatusCode.InternalError));
         if (required == 0)
             return null;
 
@@ -183,10 +183,10 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
                     bytes.Length);
                 if (written == int.MinValue)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name read failed", StatusCode.InternalError));
+                        NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name read failed", StatusCode.InternalError));
                 if (written != bytes.Length)
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name buffer contract was violated", StatusCode.InternalError));
+                        NativeErrors.Describe("Native SkinnedMeshRenderer blend shape name buffer contract was violated", StatusCode.InternalError));
                 return RuntimeReferenceGuards.GetUtf8String(bytes);
             }
         }
@@ -397,7 +397,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     internal static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native SkinnedMeshRenderer3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native SkinnedMeshRenderer call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -405,7 +405,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native SkinnedMeshRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native SkinnedMeshRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 
     private static void RequireFinite(Matrix4x4 matrix, string name)

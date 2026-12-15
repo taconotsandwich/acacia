@@ -83,7 +83,7 @@ pub fn bounding_sphere(bounds: &Aabb3D, transform: &WorldTransform3D) -> (Vec3, 
 pub fn render_bounding_sphere(
     bounds: &Aabb3D,
     transform: &WorldTransform3D,
-    skinned: Option<&crate::SkinnedMeshRenderer3D>,
+    skinned: Option<&crate::SkinnedMeshRenderer>,
 ) -> (Vec3, f32) {
     match skinned {
         None => bounding_sphere(bounds, transform),

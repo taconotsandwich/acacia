@@ -496,7 +496,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     let mut buffers = BufferStore::new();
     let mut store = MeshGpuStore::new();
 
-    let multi_lod = MeshFilter3D {
+    let multi_lod = MeshFilter {
         mesh: loaded_mesh_handle(3),
         lod_meshes: vec![loaded_mesh_handle(30), loaded_mesh_handle(60), loaded_mesh_handle(90)],
     };
@@ -517,7 +517,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
 
     // Common case: no LOD meshes authored -> primary mesh at any level.
-    let no_lod = MeshFilter3D {
+    let no_lod = MeshFilter {
         mesh: loaded_mesh_handle(12),
         lod_meshes: Vec::new(),
     };
@@ -528,7 +528,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
     loading.set_loading();
-    let pending_lod = MeshFilter3D {
+    let pending_lod = MeshFilter {
         mesh: loaded_mesh_handle(7),
         lod_meshes: vec![loading],
     };
@@ -546,23 +546,23 @@ fn camera_collection_skips_disabled_renderers() {
 
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     let mut spawn_mesh = |skinned: bool| {
         let entity = world.spawn();
         world.add_component(entity, WorldTransform3D::identity());
         world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded_mesh_handle(3),
                 lod_meshes: Vec::new(),
             },
         );
-        world.add_component(entity, MeshRenderer3D::default());
+        world.add_component(entity, MeshRenderer::default());
         if skinned {
-            world.add_component(entity, SkinnedMeshRenderer3D::default());
+            world.add_component(entity, SkinnedMeshRenderer::default());
         }
         entity
     };
@@ -576,8 +576,8 @@ fn camera_collection_skips_disabled_renderers() {
         world.add_component(entity, WorldTransform3D::identity());
         world.add_component(entity, BillboardRenderer::default());
     }
-    world.set_component_enabled::<MeshRenderer3D>(disabled_mesh, false);
-    world.set_component_enabled::<SkinnedMeshRenderer3D>(disabled_skin, false);
+    world.set_component_enabled::<MeshRenderer>(disabled_mesh, false);
+    world.set_component_enabled::<SkinnedMeshRenderer>(disabled_skin, false);
     world.set_component_enabled::<BillboardRenderer>(disabled_billboard, false);
 
     // A disabled skin leaves the mesh to draw unskinned.
@@ -598,9 +598,9 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     };
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -761,9 +761,9 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     };
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -798,19 +798,19 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     world.add_component(skinned, WorldTransform3D::identity());
     world.add_component(
         skinned,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded_mesh_handle(3),
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         skinned,
-        MeshRenderer3D {
+        MeshRenderer {
             material: mat_id,
             ..Default::default()
         },
     );
-    let mut skinned_renderer = SkinnedMeshRenderer3D::default();
+    let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
         vec![Mat4::IDENTITY],
         vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],

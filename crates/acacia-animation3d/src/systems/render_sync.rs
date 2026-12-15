@@ -25,7 +25,7 @@ use super::evaluation::{
 ///
 /// `SkinningData` is produced by animation evaluation; `SkinRef` supplies the
 /// per-vertex influences imported with the mesh. The render pipeline consumes
-/// the resulting `SkinnedMeshRenderer3D` when building draw lists.
+/// the resulting `SkinnedMeshRenderer` when building draw lists.
 pub fn sync_skinned_mesh_renderers(
     mut query: Query<SkinnedMeshSyncItem<'_>, Active>,
     server: Res<AssetServer>,
@@ -101,7 +101,7 @@ pub fn sync_skinned_mesh_renderers(
 ///
 /// Each morph asset becomes one shared `MorphTargetSet` whose deltas upload
 /// once; a frame hands over only the active (target, weight) list. Skinned
-/// meshes keep it on `SkinnedMeshRenderer3D`, which morphs before skinning.
+/// meshes keep it on `SkinnedMeshRenderer`, which morphs before skinning.
 /// Static meshes deform into a persistent vertex buffer, published once as
 /// the entity's vertex override.
 pub fn sync_morph_targets_to_render(

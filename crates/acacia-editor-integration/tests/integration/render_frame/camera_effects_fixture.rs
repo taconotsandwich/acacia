@@ -126,10 +126,10 @@ dimension = "3d"
 position = [-2.0, 0.0, 0.0]
 scale = [4.0, 4.0, 0.01]
 
-[node.components.MeshFilter3D]
+[node.components.MeshFilter]
 Mesh = "{MESH}"
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 Material = "{MATERIAL}"
 "#
     ))

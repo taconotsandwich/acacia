@@ -129,7 +129,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         });
     }
-    if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
+    if let Some(sl) = world.get_component::<acacia_light3d::SpotLight>(entity) {
         return Some(FfiLight {
             light_type: FfiLightType::SPOT,
             color_r: sl.color.x,
@@ -257,7 +257,7 @@ pub(crate) fn write_light(world: &mut acacia_ecs::World, entity: acacia_core::En
     } else if data.light_type == FfiLightType::SPOT {
         world.add_component(
             entity,
-            acacia_light3d::SpotLight3D {
+            acacia_light3d::SpotLight {
                 color,
                 intensity: data.intensity,
                 range: data.range,

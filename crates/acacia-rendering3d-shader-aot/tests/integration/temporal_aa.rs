@@ -17,7 +17,7 @@ use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
 use acacia_render::{FrameTarget, RenderPipeline, RenderTargetSettings};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use crate::scene_fixture::{composed_mixed_app, look_orthographically, render};
@@ -108,8 +108,8 @@ impl TemporalView {
             pipeline.set_feature_enabled("acacia::anti_aliasing", false);
             pipeline.set_feature_enabled("acacia::bloom", false);
         }
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
         let render_size = (SIZE as f32 * scale).round() as u32;
         let phases = jitter_phase_count((render_size, render_size), (SIZE, SIZE));
         Self {
@@ -177,14 +177,14 @@ impl TemporalView {
         let quad = self.app.world.spawn();
         self.app.world.add_component(
             quad,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
         );
         self.app.world.add_component(
             quad,
-            MeshRenderer3D {
+            MeshRenderer {
                 material: id,
                 ..Default::default()
             },

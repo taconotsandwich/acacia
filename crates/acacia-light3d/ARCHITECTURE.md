@@ -9,7 +9,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Responsibilities
 
 - Owns the 3D light components (`DirectionalLight3D`, `PointLight3D`,
-  `SpotLight3D`, `RectLight`, `DiscLight`), `ReflectionProbe` and
+  `SpotLight`, `RectLight`, `DiscLight`), `ReflectionProbe` and
   `ProbeVolume`, with their node descriptors and photometric units.
 - Owns the shadow data model: `ShadowConfig`, the per-frame `ShadowState`,
   the `ShadowBuffer` uniform layout, slot budgets and the cascade, spot and

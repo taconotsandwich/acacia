@@ -9,7 +9,7 @@ fn shadow_caster2d_set_null_with_length_names_the_buffer() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster2D { shape: vec![Vec2::ONE] },
+                ShadowCaster { shape: vec![Vec2::ONE] },
             );
         });
 

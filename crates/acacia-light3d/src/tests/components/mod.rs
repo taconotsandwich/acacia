@@ -14,7 +14,7 @@ fn lights_expose_shadow_contact_and_physical_source_settings() {
     assert_eq!(point.source_radius, 0.0);
     assert!(point.shadow_resolution > 0);
 
-    let spot = SpotLight3D::default();
+    let spot = SpotLight::default();
     assert!(spot.casts_shadows);
     assert!(!spot.contact_shadows);
     assert_eq!(spot.source_radius, 0.0);
@@ -86,7 +86,7 @@ fn point_light_clone_eq() {
 
 #[test]
 fn spot_light_defaults() {
-    let light = SpotLight3D::default();
+    let light = SpotLight::default();
     assert_eq!(light.color, Vec3::ONE);
     assert_eq!(light.intensity, 800.0);
     assert_eq!(light.range, 30.0);
@@ -96,12 +96,12 @@ fn spot_light_defaults() {
 
 #[test]
 fn spot_light_component_name() {
-    assert_eq!(SpotLight3D::name(), "SpotLight3D");
+    assert_eq!(SpotLight::name(), "SpotLight");
 }
 
 #[test]
 fn spot_light_custom_values() {
-    let light = SpotLight3D {
+    let light = SpotLight {
         color: Vec3::new(0.8, 0.8, 1.0),
         intensity: 400.0,
         range: 10.0,
@@ -118,7 +118,7 @@ fn spot_light_custom_values() {
 
 #[test]
 fn spot_light_clone_eq() {
-    let light = SpotLight3D::default();
+    let light = SpotLight::default();
     let cloned = light.clone();
     assert_eq!(light, cloned);
 }

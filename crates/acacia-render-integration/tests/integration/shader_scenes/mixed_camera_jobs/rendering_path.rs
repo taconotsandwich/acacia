@@ -14,7 +14,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::RenderPipeline;
 use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
@@ -356,14 +356,14 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
     let occluder = app.world.spawn();
     app.world.add_component(
         occluder,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         occluder,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -471,14 +471,14 @@ fn spawn_fading_sheet(app: &mut App) {
     let sheet = app.world.spawn();
     app.world.add_component(
         sheet,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(mesh),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         sheet,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

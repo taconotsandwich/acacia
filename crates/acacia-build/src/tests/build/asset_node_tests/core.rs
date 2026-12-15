@@ -380,7 +380,7 @@ position = [5.0, 0.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 Material = "00000000-0000-0000-0000-000000000000"
 CastsShadows = true
 
@@ -432,7 +432,7 @@ intensity = 50.0
     // Packing rewrites authored component names to descriptor-id keys, so the
     // round-trip carries the stable ids the players decode, not the names.
     let registry = super::authoring_registry::authoring_components().registry;
-    let mesh_renderer = registry.get_by_name("MeshRenderer3D").unwrap();
+    let mesh_renderer = registry.get_by_name("MeshRenderer").unwrap();
     let rigidbody = registry.get_by_name("Rigidbody3D").unwrap();
     let point_light = registry.get_by_name("PointLight3D").unwrap();
     let mesh_key = acacia_node::file::component_storage_key(mesh_renderer.descriptor.id);

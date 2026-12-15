@@ -175,10 +175,10 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // The 2D lights ship in their own package, not acacia-rendering2d.
     #[cfg(feature = "acacia-lighting2d")]
     register_owned(&mut registry, &mut owners, &["acacia-lighting2d"], |registry| {
-        acacia_light2d::node_descriptors::register_ambient_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_ambient_light_descriptor(registry);
         acacia_light2d::node_descriptors::register_directional_light_2d_descriptor(registry);
         acacia_light2d::node_descriptors::register_point_light_2d_descriptor(registry);
-        acacia_light2d::node_descriptors::register_shadow_caster_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_shadow_caster_descriptor(registry);
     });
 
     // The vfx crate exposes a combined `register_emitter_descriptors`, but the
@@ -255,11 +255,11 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     {
         app.world.register_component::<acacia_render3d::Camera3D>("Camera3D");
         app.world
-            .register_component::<acacia_render3d::MeshRenderer3D>("MeshRenderer3D");
+            .register_component::<acacia_render3d::MeshRenderer>("MeshRenderer");
         app.world
-            .register_component::<acacia_render3d::MeshFilter3D>("MeshFilter3D");
+            .register_component::<acacia_render3d::MeshFilter>("MeshFilter");
         app.world
-            .register_component::<acacia_render3d::SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+            .register_component::<acacia_render3d::SkinnedMeshRenderer>("SkinnedMeshRenderer");
         app.world
             .register_component::<acacia_render3d::BillboardRenderer>("BillboardRenderer");
         app.world.register_component::<acacia_render3d::Decal>("Decal");
@@ -267,8 +267,7 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
         app.world
             .register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-        app.world
-            .register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
+        app.world.register_component::<acacia_light3d::SpotLight>("SpotLight");
         app.world.register_component::<acacia_light3d::RectLight>("RectLight");
         app.world.register_component::<acacia_light3d::DiscLight>("DiscLight");
         app.world
@@ -432,13 +431,13 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     #[cfg(feature = "acacia-lighting2d")]
     {
         app.world
-            .register_component::<acacia_light2d::AmbientLight2D>("AmbientLight2D");
+            .register_component::<acacia_light2d::AmbientLight>("AmbientLight");
         app.world
             .register_component::<acacia_light2d::DirectionalLight2D>("DirectionalLight2D");
         app.world
             .register_component::<acacia_light2d::PointLight2D>("PointLight2D");
         app.world
-            .register_component::<acacia_light2d::ShadowCaster2D>("ShadowCaster2D");
+            .register_component::<acacia_light2d::ShadowCaster>("ShadowCaster");
     }
 
     #[cfg(feature = "acacia-particles3d")]

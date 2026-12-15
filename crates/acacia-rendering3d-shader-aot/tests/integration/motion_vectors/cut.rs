@@ -43,8 +43,8 @@ fn check_cut_motion(gpu: &GpuDevice) {
         .resource_mut::<MotionProbe>()
         .outputs
         .insert(second, second_output);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let moving = [
         spawn_cube(&mut app, unlit_blue(), Vec2::new(4.75, 8.25)),
         spawn_cube(&mut app, glowing_blue(), Vec2::new(4.75, 40.25)),

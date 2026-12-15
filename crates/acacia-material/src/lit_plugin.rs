@@ -4,7 +4,7 @@ use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
     AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
-    ShadowState, SpotLight3D, luminous_intensity,
+    ShadowState, SpotLight, luminous_intensity,
 };
 use glam::{Vec2, Vec3};
 
@@ -84,7 +84,7 @@ fn area_light(
 pub fn prepare_lights(
     dir_lights: Query<'_, (Entity, &DirectionalLight3D, &WorldTransform3D), Active>,
     point_lights: Query<'_, (Entity, &PointLight3D, &WorldTransform3D), Active>,
-    spot_lights: Query<'_, (Entity, &SpotLight3D, &WorldTransform3D), Active>,
+    spot_lights: Query<'_, (Entity, &SpotLight, &WorldTransform3D), Active>,
     rect_lights: Query<'_, (Entity, &RectLight, &WorldTransform3D), Active>,
     disc_lights: Query<'_, (Entity, &DiscLight, &WorldTransform3D), Active>,
     buffers: Option<Res<BufferStore>>,

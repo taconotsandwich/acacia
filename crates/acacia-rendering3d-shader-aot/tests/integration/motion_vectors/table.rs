@@ -95,8 +95,8 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, 1);
     look_orthographically(&mut app, camera);
     install_probe(&mut app, &gpu);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     app.world.register_component::<Transform3D>("Transform3D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");

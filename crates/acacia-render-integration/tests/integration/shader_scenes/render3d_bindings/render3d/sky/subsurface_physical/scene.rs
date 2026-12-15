@@ -9,7 +9,7 @@ use acacia_light3d::AtmosphereLight;
 use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{RenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 
@@ -33,14 +33,14 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: id,
             ..Default::default()
         },
@@ -73,7 +73,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
     let cubes: Vec<_> = app
         .world
         .entities()
-        .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
+        .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
         .collect();
     assert_eq!(cubes.len(), 1);
     assert!(app.world.despawn(cubes[0]));

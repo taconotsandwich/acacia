@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
-/// The `DescriptorId` and the `FieldId` of `MeshFilter3D`, spelled out.
+/// The `DescriptorId` and the `FieldId` of `MeshFilter`, spelled out.
 ///
 /// These UUIDs are a cross-process contract: baked node files and the
 /// managed side address this component and its field by them. They are the
@@ -12,13 +12,13 @@ use acacia_node::node_component::equivalence::{descriptor_id_report, value_repor
 /// it, so any change to the descriptor key or the field name that would
 /// silently re-seed them fails here instead.
 const DESCRIPTOR_PIN: &str = "\
-key acacia.render3d.MeshFilter3D
-id 6d14b33c-d955-5601-9737-cac8a1909b39
+key acacia.render3d.MeshFilter
+id c6c33245-8001-5fc3-b687-603c1266779d
 field 0 Mesh
-  id 682de11f-eac5-5bb6-b724-0c83990d74de
+  id 2fa3b8fa-8352-5acd-9d20-e178235cbba4
 ";
 
-/// The authored table a freshly added `MeshFilter3D` starts from. Only the
+/// The authored table a freshly added `MeshFilter` starts from. Only the
 /// mesh reference is authored; the LOD alternatives are derived state.
 const DEFAULT_VALUE_PIN: &str = "\
 table
@@ -28,35 +28,32 @@ table
 #[test]
 fn mesh_filter_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_id_report(&MeshFilter3D::component_descriptor()),
+        descriptor_id_report(&MeshFilter::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }
 
 #[test]
 fn mesh_filter_authored_default_is_unchanged() {
-    assert_eq!(
-        value_report(&MeshFilter3D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(value_report(&MeshFilter::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 #[test]
 fn mesh_filter_descriptor_writes_runtime_component() {
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_filter_descriptor(&mut registry);
 
     let mesh = AssetId::new();
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("MeshFilter3D").unwrap();
+    let descriptor = registry.get_by_name("MeshFilter").unwrap();
     let mut table = acacia_binary::Table::new();
     table.insert("Mesh".into(), acacia_binary::Value::String(mesh.to_string()));
 
     (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
 
-    let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
+    let filter = world.get_component::<MeshFilter>(entity).unwrap();
     assert_eq!(filter.mesh.id(), mesh);
     assert!(filter.lod_meshes.is_empty());
 }
@@ -64,12 +61,12 @@ fn mesh_filter_descriptor_writes_runtime_component() {
 #[test]
 fn mesh_filter_descriptor_rejects_non_asset_id_mesh() {
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_filter_descriptor(&mut registry);
 
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("MeshFilter3D").unwrap();
+    let descriptor = registry.get_by_name("MeshFilter").unwrap();
     let mut table = acacia_binary::Table::new();
     table.insert("Mesh".into(), acacia_binary::Value::Integer(1));
 
@@ -77,7 +74,7 @@ fn mesh_filter_descriptor_rejects_non_asset_id_mesh() {
 
     assert_eq!(
         error.to_string(),
-        "component deserialization error: MeshFilter3D: field 'Mesh' must be an asset id string"
+        "component deserialization error: MeshFilter: field 'Mesh' must be an asset id string"
     );
-    assert!(world.get_component::<MeshFilter3D>(entity).is_none());
+    assert!(world.get_component::<MeshFilter>(entity).is_none());
 }

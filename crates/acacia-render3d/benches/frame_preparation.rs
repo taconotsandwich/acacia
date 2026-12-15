@@ -4,8 +4,8 @@ use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render3d::{
-    InstanceTable, MaterialId, MeshFilter3D, MeshRenderer3D, MorphTargetDeltas, MorphTargetSet, MorphTargetSource,
-    MorphWeight, SkinnedMeshRenderer3D, install_instance_table, sync_instance_table,
+    InstanceTable, MaterialId, MeshFilter, MeshRenderer, MorphTargetDeltas, MorphTargetSet, MorphTargetSource,
+    MorphWeight, SkinnedMeshRenderer, install_instance_table, sync_instance_table,
 };
 use criterion::{Bencher, Criterion, criterion_main};
 use glam::{Mat4, Vec3};
@@ -22,8 +22,8 @@ const MOVING_EVERY: usize = 100;
 fn static_scene(count: usize) -> (World, Vec<Entity>) {
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     install_instance_table(&mut world);
     let mesh = Handle::new(AssetId::new());
     mesh.set_loading();
@@ -41,14 +41,14 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
             );
             world.add_component(
                 entity,
-                MeshFilter3D {
+                MeshFilter {
                     mesh: mesh.clone(),
                     lod_meshes: Vec::new(),
                 },
             );
             world.add_component(
                 entity,
-                MeshRenderer3D {
+                MeshRenderer {
                     material,
                     ..Default::default()
                 },
@@ -111,7 +111,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         .expect("sample-3d-minimal sample must be valid before Render3D benchmarks run");
     black_box(samples.workload_seed("sample-3d-minimal").unwrap());
     let (matrices, influences) = synthetic_skinning();
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.clone(), influences.clone());
 
     let mut group = c.benchmark_group("render3d_frame_preparation");

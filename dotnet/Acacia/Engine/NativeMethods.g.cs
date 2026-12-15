@@ -27109,7 +27109,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the number of points in the LineRenderer3D component.</summary>
+    /// <summary>Set the number of points in the LineRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_line_renderer3d_set_point_count_native(Entity entity, int count);
@@ -28724,7 +28724,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the MeshRenderer3D component from an entity.</summary>
+    /// <summary>Read the MeshRenderer component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_renderer_get_native(Entity entity, IntPtr @out);
@@ -28748,7 +28748,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Write the MeshRenderer3D component on an entity.</summary>
+    /// <summary>Write the MeshRenderer component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_renderer_set_native(Entity entity, IntPtr data);
@@ -28796,7 +28796,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_matrices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_matrices_native(Entity entity, IntPtr matrices, uint matrix_count);
@@ -28820,7 +28820,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_matrix_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count_native(Entity entity, IntPtr out_count);
@@ -28844,7 +28844,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr influences, uint influence_count);
@@ -28868,7 +28868,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin influence count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count_native(Entity entity, IntPtr out_count);
@@ -28892,7 +28892,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, float weight);
@@ -28916,7 +28916,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight);
@@ -28940,7 +28940,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_blend_shape_weights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(Entity entity);
@@ -28964,7 +28964,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count_native(Entity entity, IntPtr out_count);
@@ -29036,7 +29036,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(Entity entity, uint index, float weight);
@@ -29060,7 +29060,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(Entity entity, uint index, IntPtr out_weight);
@@ -29084,7 +29084,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
+    /// <summary>Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_state_native(Entity entity, IntPtr out_state);
@@ -29156,7 +29156,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the MeshFilter3D component from an entity.</summary>
+    /// <summary>Read the MeshFilter component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_filter_get_native(Entity entity, IntPtr @out);
@@ -29180,7 +29180,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Write the MeshFilter3D component on an entity.</summary>
+    /// <summary>Write the MeshFilter component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_filter_set_native(Entity entity, IntPtr data);
@@ -41391,7 +41391,7 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
+    /// <summary>Set the TrailRenderer lifetime in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_time_native(Entity entity, float time);
@@ -41415,7 +41415,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the minimum distance before a new TrailRenderer3D point is recorded.</summary>
+    /// <summary>Set the minimum distance before a new TrailRenderer point is recorded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_min_vertex_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_min_vertex_distance_native(Entity entity, float distance);
@@ -41439,7 +41439,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D start width.</summary>
+    /// <summary>Set the TrailRenderer start width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_start_width_native(Entity entity, float width);
@@ -41463,7 +41463,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D end width.</summary>
+    /// <summary>Set the TrailRenderer end width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_end_width_native(Entity entity, float width);
@@ -41487,7 +41487,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the start color of the TrailRenderer3D (RGBA).</summary>
+    /// <summary>Set the start color of the TrailRenderer (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_start_color_native(Entity entity, float r, float g, float b, float a);
@@ -41511,7 +41511,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the end color of the TrailRenderer3D (RGBA).</summary>
+    /// <summary>Set the end color of the TrailRenderer (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_end_color_native(Entity entity, float r, float g, float b, float a);
@@ -41535,7 +41535,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the entity is destroyed when the TrailRenderer3D fully fades.</summary>
+    /// <summary>Set whether the entity is destroyed when the TrailRenderer fully fades.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_autodestruct")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_autodestruct_native(Entity entity, byte value);
@@ -41559,7 +41559,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the TrailRenderer3D records new points.</summary>
+    /// <summary>Set whether the TrailRenderer records new points.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_emitting")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_trail_renderer3d_set_emitting_native(Entity entity, byte value);

@@ -3,8 +3,8 @@ use glam::Vec3;
 
 use super::*;
 
-fn rebuild_line(points: &[Vec3], transform: Option<&WorldTransform3D>) -> LineRendererData {
-    let mut line = LineRendererData::default();
+fn rebuild_line(points: &[Vec3], transform: Option<&WorldTransform3D>) -> LineRenderer {
+    let mut line = LineRenderer::default();
     line.set_positions(points);
     line.rebuild_ribbon(transform);
     line
@@ -13,10 +13,10 @@ fn rebuild_line(points: &[Vec3], transform: Option<&WorldTransform3D>) -> LineRe
 #[test]
 fn collect_draws_skips_empty_ribbons() {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
-    world.add_component(entity, LineRendererData::default());
+    world.add_component(entity, LineRenderer::default());
 
     let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);
     system.initialize(&mut world);
@@ -28,7 +28,7 @@ fn collect_draws_skips_empty_ribbons() {
 #[test]
 fn collect_draws_names_the_built_ribbon() {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     world.add_component(entity, rebuild_line(&[Vec3::ZERO, Vec3::X], None));
@@ -51,12 +51,12 @@ fn collect_draws_names_the_built_ribbon() {
 #[test]
 fn collect_draws_skips_disabled_lines() {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     let line = rebuild_line(&[Vec3::ZERO, Vec3::X], None);
     world.add_component(entity, line);
-    world.set_component_enabled::<LineRendererData>(entity, false);
+    world.set_component_enabled::<LineRenderer>(entity, false);
 
     let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);
     system.initialize(&mut world);
@@ -68,7 +68,7 @@ fn collect_draws_skips_disabled_lines() {
 #[test]
 fn collect_draws_sorts_back_to_front() {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     world.insert_resource(LineDrawLists::new());
@@ -107,7 +107,7 @@ fn collect_draws_sorts_back_to_front() {
 
     // Without a transform, sorting falls back to the ribbon's own center.
     let mut world_no_transform = World::new();
-    world_no_transform.register_component::<LineRendererData>("LineRenderer3D");
+    world_no_transform.register_component::<LineRenderer>("LineRenderer");
     world_no_transform.register_component::<WorldTransform3D>("WorldTransform3D");
     world_no_transform.register_component::<acacia_render3d::Camera3D>("Camera3D");
     world_no_transform.insert_resource(LineDrawLists::new());
@@ -135,11 +135,11 @@ fn collect_draws_sorts_back_to_front() {
 #[test]
 fn collect_draws_includes_trail_ribbons() {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);

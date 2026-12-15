@@ -39,10 +39,10 @@ name = "vrc.v_ih"
         Assert.Contains("public sealed class LapwingHeadMorphs : ImportedMorphBinding", source);
         Assert.Contains($"private const ulong BindingSignature = {LapwingHeadSignature}UL;", source);
         Assert.Contains(
-            "private LapwingHeadMorphs(SkinnedMeshRenderer3D renderer) : base(renderer, BindingSignature)",
+            "private LapwingHeadMorphs(SkinnedMeshRenderer renderer) : base(renderer, BindingSignature)",
             source);
         Assert.Contains(
-            "public static LapwingHeadMorphs Bind(SkinnedMeshRenderer3D renderer) => new(renderer);",
+            "public static LapwingHeadMorphs Bind(SkinnedMeshRenderer renderer) => new(renderer);",
             source);
         Assert.Contains("public float VrcVAa", source);
         Assert.Contains("get => Get(\"vrc.v_aa\");", source);

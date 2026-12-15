@@ -139,8 +139,8 @@ enum WorldAssetDrop {
     /// resolver reads from the import cache.
     InstantiateNode(String),
     /// A `Mesh`/`Model` asset with no `node.acacia` sibling (importer ran with
-    /// generate_node=false, or a bare mesh asset): build a MeshFilter3D +
-    /// MeshRenderer3D node referencing the dropped asset's own id. `base_name` is
+    /// generate_node=false, or a bare mesh asset): build a MeshFilter +
+    /// MeshRenderer node referencing the dropped asset's own id. `base_name` is
     /// the asset's display name, auto-uniquified when the node is created.
     MeshNode { asset_id: String, base_name: String },
     /// The dropped asset is not droppable into the world. The caller emits its

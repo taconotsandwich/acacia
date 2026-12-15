@@ -26,7 +26,7 @@ public class ComponentEnablementTests
     [InlineData(typeof(Component3D))]
     [InlineData(typeof(Transform2D))]
     [InlineData(typeof(Transform3D))]
-    [InlineData(typeof(MeshFilter3D))]
+    [InlineData(typeof(MeshFilter))]
     public void DataComponentsExposeNoEnablement(Type type)
     {
         Assert.False(typeof(IEnableableComponent).IsAssignableFrom(type));

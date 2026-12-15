@@ -8,7 +8,7 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use crate::components::{DirectionalLight3D, PointLight3D, SpotLight};
 use crate::{DiscLight, RectLight};
 
 pub(crate) fn register_rect_light_descriptor(registry: &mut NodeComponentRegistry) {
@@ -91,10 +91,10 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<SpotLight3D>(
-        "SpotLight3D",
+    registry.register_with_default_component_descriptor::<SpotLight>(
+        "SpotLight",
         render_descriptor(
-            "SpotLight3D",
+            "SpotLight",
             "Spot Light",
             desc::EditorIcons::LIGHT_BULB,
             vec![

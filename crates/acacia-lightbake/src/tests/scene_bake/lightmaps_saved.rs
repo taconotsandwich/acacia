@@ -88,10 +88,10 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.MeshFilter3D]
+[node.components.MeshFilter]
 Mesh = "{mesh_id}"
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 GlobalIllumination = "Lightmap"
 LightmapScale = 2.0
 "#
@@ -158,10 +158,10 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.MeshFilter3D]
+[node.components.MeshFilter]
 Mesh = "{mesh_id}"
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 GlobalIllumination = "Lightmap"
 LightmapScale = 1.0
 "#

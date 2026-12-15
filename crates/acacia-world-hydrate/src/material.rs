@@ -10,7 +10,7 @@ use acacia_material::{
     UnlitMaterial,
 };
 use acacia_render::material::MaterialInstance;
-use acacia_render3d::components::{MaterialId, MeshRenderer3D};
+use acacia_render3d::components::{MaterialId, MeshRenderer};
 
 #[derive(Default)]
 struct DirectHydratedMaterialIds {
@@ -49,7 +49,7 @@ pub fn hydrate_material_assets(
     };
 
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshRenderer3D>(IncludeInactive, |entity, renderer| {
+    world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
         let id = renderer.material.0;
         if id != AssetId::NIL {
             pending.push((entity, id));

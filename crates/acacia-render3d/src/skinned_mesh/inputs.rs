@@ -3,7 +3,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_rhi::BufferUsages;
 
-use super::{MorphWeight, SkinnedMeshRenderer3D};
+use super::{MorphWeight, SkinnedMeshRenderer};
 
 const INFLUENCE_WORDS_PER_VERTEX: usize = 6;
 const WEIGHT_WORDS: usize = 2;
@@ -61,11 +61,11 @@ impl DeformationInputLayout {
 
 /// Skinned and unskinned deformation both run the same kernel; skinning is on
 /// unless the renderer has neither matrices nor influences.
-pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer3D) -> bool {
+pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer) -> bool {
     !renderer.skin_matrices().is_empty() || !renderer.influences().is_empty()
 }
 
-pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer3D) -> bool {
+pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer) -> bool {
     // Morph extents are finite exactly when every delta and weighted sum is,
     // and the input buffer holds at most one weight per target.
     if mesh.positions.is_empty()

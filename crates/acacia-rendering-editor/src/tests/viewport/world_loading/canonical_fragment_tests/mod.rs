@@ -134,12 +134,12 @@ pub fn canonical_component_entry(
 pub fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acacia_binary::Table {
     let mut components = acacia_binary::Table::new();
     let (filter_key, filter_payload) = canonical_component_entry(
-        "acacia.render3d.MeshFilter3D",
+        "acacia.render3d.MeshFilter",
         &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     );
     components.insert(filter_key, filter_payload);
     let (renderer_key, renderer_payload) = canonical_component_entry(
-        "acacia.render3d.MeshRenderer3D",
+        "acacia.render3d.MeshRenderer",
         &[
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),

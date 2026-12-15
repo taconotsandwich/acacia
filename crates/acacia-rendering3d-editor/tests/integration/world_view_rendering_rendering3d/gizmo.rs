@@ -1,7 +1,7 @@
 use acacia_core::GizmoTool;
 use acacia_gizmos::{GizmoAxis, GizmoRenderFrame, Gizmos3D};
 use acacia_mesh::cube_mesh;
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::draws_mesh;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
@@ -174,7 +174,7 @@ fn ground_grid_is_built_and_always_visible() {
     let carries_grid = r
         .app
         .world
-        .get_component::<MeshFilter3D>(overlays(&r).grid)
+        .get_component::<MeshFilter>(overlays(&r).grid)
         .and_then(|filter| filter.mesh.get())
         .is_some_and(|mesh| mesh.positions.len() == grid.positions.len());
     assert!(carries_grid, "grid entity should carry the grid mesh");

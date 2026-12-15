@@ -27,7 +27,7 @@ fn every_3d_light_and_camera_is_marked_with_its_icon() {
         .expect("the node plugin's registry");
     let lights = [
         "PointLight3D",
-        "SpotLight3D",
+        "SpotLight",
         "DirectionalLight3D",
         "RectLight",
         "DiscLight",

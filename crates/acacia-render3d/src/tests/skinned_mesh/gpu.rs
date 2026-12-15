@@ -4,8 +4,8 @@ use acacia_core::SkinInfluence;
 use acacia_mesh::MeshVertexAttributes;
 use glam::Vec3;
 
-fn test_renderer() -> SkinnedMeshRenderer3D {
-    let mut renderer = SkinnedMeshRenderer3D::default();
+fn test_renderer() -> SkinnedMeshRenderer {
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
         vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
@@ -122,7 +122,7 @@ fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
 #[test]
 fn unskinned_renderers_deform_with_skinning_off() {
     let mesh = triangle_mesh(MeshVertexAttributes::PositionNormal);
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     assert!(valid_deformation_inputs(&mesh, &renderer));
     renderer.set_morphs(two_targets(), vec![weight(1, 0.5)]);
     assert!(valid_deformation_inputs(&mesh, &renderer));

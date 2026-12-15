@@ -1,9 +1,9 @@
-//! FFI exports for the `LineRenderer3D` component: its point list, widths,
+//! FFI exports for the `LineRenderer` component: its point list, widths,
 //! colours, joint tessellation and texture mapping. Setters defer during script
 //! dispatch through the world command queue, and the point list reads back
 //! through a byte overlay so a script observes its own pending writes.
 
-use acacia_line::{LineAlignment, LineRendererData, TextureMode};
+use acacia_line::{LineAlignment, LineRenderer, TextureMode};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -14,19 +14,19 @@ use acacia_scripting_core::ffi::validation::{
 };
 use acacia_scripting_core::script_commands;
 
-/// Helper: access the LineRendererData on a live entity, mutably.
+/// Helper: access the LineRenderer on a live entity, mutably.
 pub(super) fn with_line_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut LineRendererData) -> StatusCode + Send + Sync + 'static,
+    F: FnOnce(&mut LineRenderer) -> StatusCode + Send + Sync + 'static,
 {
     if script_commands::is_deferred() {
         return with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
-            if world.get_component::<LineRendererData>(e).is_none() {
-                set_last_error("entity has no LineRendererData");
+            if world.get_component::<LineRenderer>(e).is_none() {
+                set_last_error("entity has no LineRenderer");
                 return Err(StatusCode::ComponentNotFound);
             }
             script_commands::push_world_command(move |world| {
-                if let Some(lr) = world.get_component_mut::<LineRendererData>(e) {
+                if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
                     let _ = f(lr);
                 }
             });
@@ -35,7 +35,7 @@ where
         .unwrap_or_else(|status| status);
     }
 
-    with_component_mut_or_report::<LineRendererData>(entity, "entity has no LineRendererData", f)
+    with_component_mut_or_report::<LineRenderer>(entity, "entity has no LineRenderer", f)
 }
 
 mod points;

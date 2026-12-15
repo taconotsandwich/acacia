@@ -97,29 +97,29 @@ csharp_type = "global::Acacia.Engine.Lighting3D.PointLight3D"
 
 [[managed_components]]
 id = 15
-name = "SpotLight3D"
+name = "SpotLight"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight3D"
+csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight"
 
 [[managed_components]]
 id = 16
-name = "LineRenderer3D"
+name = "LineRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.Rendering3D.LineRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.LineRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 
 [[managed_components]]
 id = 17
-name = "TrailRenderer3D"
+name = "TrailRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.Rendering3D.TrailRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.TrailRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 
 [[managed_components]]
 id = 18
-name = "MeshRenderer3D"
+name = "MeshRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.Rendering3D.MeshRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.MeshRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 
 [[managed_components]]
@@ -180,15 +180,15 @@ csharp_type = "global::Acacia.Engine.Lighting2D.DirectionalLight2D"
 
 [[managed_components]]
 id = 39
-name = "AmbientLight2D"
+name = "AmbientLight"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting2D.AmbientLight2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.AmbientLight"
 
 [[managed_components]]
 id = 40
-name = "ShadowCaster2D"
+name = "ShadowCaster"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting2D.ShadowCaster2D"
+csharp_type = "global::Acacia.Engine.Lighting2D.ShadowCaster"
 
 [[managed_components]]
 id = 42
@@ -268,8 +268,8 @@ csharp_bases = ["Joint2D"]
 
 [[managed_components]]
 id = 27
-name = "MeshFilter3D"
-csharp_type = "global::Acacia.Engine.Rendering3D.MeshFilter3D"
+name = "MeshFilter"
+csharp_type = "global::Acacia.Engine.Rendering3D.MeshFilter"
 
 [[managed_components]]
 id = 28
@@ -279,9 +279,9 @@ csharp_type = "global::Acacia.Engine.Rendering3D.Decal"
 
 [[managed_components]]
 id = 29
-name = "SkinnedMeshRenderer3D"
+name = "SkinnedMeshRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 
 [[managed_components]]

@@ -4,14 +4,14 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{ArtifactReader, AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 
-/// Load the mesh of each `MeshFilter3D` not loaded yet from what `artifacts`
+/// Load the mesh of each `MeshFilter` not loaded yet from what `artifacts`
 /// reads, with its LOD subassets, and answer how many loaded. A mesh that does
 /// not decode is handed back to `artifacts` and stays unloaded.
 pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
     let mut pending = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
+    world.for_each_instance::<MeshFilter>(IncludeInactive, |entity, filter| {
         let id = filter.mesh.id();
         if id != AssetId::NIL && filter.mesh.get().is_none() {
             pending.push((entity, id));
@@ -24,7 +24,7 @@ pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) ->
             continue;
         };
         let lod_meshes = hydrate_lod_handles(asset_id, &mesh, artifacts);
-        if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
+        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
             if replace_mesh_handle(&mut filter.mesh, asset_id, mesh) {
                 loaded += 1;
             }
@@ -39,7 +39,7 @@ pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) ->
 /// reads or decodes goes missing.
 pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, artifacts: &dyn ArtifactReader) -> usize {
     let mut targets = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
+    world.for_each_instance::<MeshFilter>(IncludeInactive, |entity, filter| {
         let base_id = filter.mesh.id();
         let base_changed = changed.contains(&base_id);
         let lod_changed = filter.lod_meshes.iter().any(|handle| changed.contains(&handle.id()))
@@ -65,10 +65,10 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
             Some(Some(mesh)) => Some(mesh),
             Some(None) => None,
             None => world
-                .get_component::<MeshFilter3D>(entity)
+                .get_component::<MeshFilter>(entity)
                 .and_then(|filter| filter.mesh.get().map(|mesh| (*mesh).clone())),
         };
-        let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) else {
+        let Some(filter) = world.get_component_mut::<MeshFilter>(entity) else {
             continue;
         };
         let Some(mesh) = base_mesh else {
@@ -97,7 +97,7 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
 
 pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usize {
     let mut targets = Vec::new();
-    world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
+    world.for_each_instance::<MeshFilter>(IncludeInactive, |entity, filter| {
         let base_removed = removed.contains(&filter.mesh.id());
         let lods: Vec<usize> = filter
             .lod_meshes
@@ -111,7 +111,7 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
     });
     let mut removed_handles = 0;
     for (entity, base_removed, lods) in targets {
-        if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
+        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
             if base_removed {
                 filter.mesh.set_missing();
                 removed_handles += 1;

@@ -90,7 +90,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void MeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
     {
-        var renderer = new MeshRenderer3D(TestEntity(91));
+        var renderer = new MeshRenderer(TestEntity(91));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Material = AssetRef<MaterialAsset>.Empty);
@@ -108,7 +108,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void SkinnedMeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
     {
-        var renderer = new SkinnedMeshRenderer3D(TestEntity(93));
+        var renderer = new SkinnedMeshRenderer(TestEntity(93));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Material = AssetRef<MaterialAsset>.Empty);
@@ -281,13 +281,13 @@ public class RenderingApiValidationTests
             (typeof(BillboardRenderer), "Acacia.Engine.Rendering3D"),
             (typeof(DecalChannels), "Acacia.Engine.Rendering3D"),
             (typeof(Decal), "Acacia.Engine.Rendering3D"),
-            (typeof(LineRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(LineRenderer), "Acacia.Engine.Rendering3D"),
             (typeof(LineAlignment), "Acacia.Engine.Rendering3D"),
             (typeof(TextureMode), "Acacia.Engine.Rendering3D"),
-            (typeof(MeshFilter3D), "Acacia.Engine.Rendering3D"),
-            (typeof(MeshRenderer3D), "Acacia.Engine.Rendering3D"),
-            (typeof(SkinnedMeshRenderer3D), "Acacia.Engine.Rendering3D"),
-            (typeof(TrailRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(MeshFilter), "Acacia.Engine.Rendering3D"),
+            (typeof(MeshRenderer), "Acacia.Engine.Rendering3D"),
+            (typeof(SkinnedMeshRenderer), "Acacia.Engine.Rendering3D"),
+            (typeof(TrailRenderer), "Acacia.Engine.Rendering3D"),
         };
         var engineAssembly = typeof(AcaciaScript).Assembly;
 
@@ -347,7 +347,7 @@ public class RenderingApiValidationTests
     {
         var directional = new DirectionalLight3D(TestEntity(11));
         var point = new PointLight3D(TestEntity(12));
-        var spot = new SpotLight3D(TestEntity(13));
+        var spot = new SpotLight(TestEntity(13));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => directional.Color = new Color(-0.01f, 1f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => directional.Intensity = float.NaN);
@@ -364,7 +364,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void Light2D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var ambient = new AmbientLight2D(TestEntity(14));
+        var ambient = new AmbientLight(TestEntity(14));
         var directional = new DirectionalLight2D(TestEntity(15));
         var point = new PointLight2D(TestEntity(16));
 
@@ -378,7 +378,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void LineRenderer3D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var line = new LineRenderer3D(TestEntity(20));
+        var line = new LineRenderer(TestEntity(20));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => line.PointCount = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPosition(-1, Vector3.Zero));
@@ -396,7 +396,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void TrailRenderer3D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var trail = new TrailRenderer3D(TestEntity(30));
+        var trail = new TrailRenderer(TestEntity(30));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.Time = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.MinVertexDistance = -0.01f);
@@ -552,7 +552,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void SkinnedMeshRenderer3D_RejectsInvalidSkinAndBlendShapeInputsBeforeNativeCall()
     {
-        var renderer = new SkinnedMeshRenderer3D(TestEntity(90));
+        var renderer = new SkinnedMeshRenderer(TestEntity(90));
 
         Assert.Throws<ArgumentException>(() => renderer.FindBlendShape(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.GetBlendShapeName(-1));

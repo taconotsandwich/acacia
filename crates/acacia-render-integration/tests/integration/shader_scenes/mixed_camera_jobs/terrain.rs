@@ -14,7 +14,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::derived::rebuild_derived_tile_data;
@@ -264,14 +264,14 @@ fn add_grey_floor(app: &mut App) {
     let floor = app.world.spawn();
     app.world.add_component(
         floor,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         floor,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

@@ -12,16 +12,16 @@ namespace Acacia.Engine.Lighting2D;
 /// Concave polygons are supported. An empty polygon disables shadow casting
 /// without removing the component.
 ///
-/// Corresponds to the Rust <c>ShadowCaster2D</c> component in
+/// Corresponds to the Rust <c>ShadowCaster</c> component in
 /// <c>crates/acacia-light2d/src/components.rs</c>.
 /// </summary>
-public sealed partial class ShadowCaster2D : Component2D
+public sealed partial class ShadowCaster : Component2D
 {
-    internal ShadowCaster2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal ShadowCaster(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     /// <summary>
     /// Number of vertices in the shadow-caster polygon. Returns 0 if the
-    /// polygon is empty or the entity has no <c>ShadowCaster2D</c> component.
+    /// polygon is empty or the entity has no <c>ShadowCaster</c> component.
     /// </summary>
     public int VertexCount
     {
@@ -29,7 +29,7 @@ public sealed partial class ShadowCaster2D : Component2D
         {
             nuint count = NativeMethods.acacia_shadow_caster2d_get(
                 Entity.Inner, IntPtr.Zero, 0);
-            ThrowIfNativeError(count, "Native ShadowCaster2D vertex count read failed");
+            ThrowIfNativeError(count, "Native ShadowCaster vertex count read failed");
             return (int)count;
         }
     }
@@ -47,7 +47,7 @@ public sealed partial class ShadowCaster2D : Component2D
         {
             nuint count = NativeMethods.acacia_shadow_caster2d_get(
                 Entity.Inner, IntPtr.Zero, 0);
-            ThrowIfNativeError(count, "Native ShadowCaster2D vertex read failed");
+            ThrowIfNativeError(count, "Native ShadowCaster vertex read failed");
             return 0;
         }
 
@@ -59,7 +59,7 @@ public sealed partial class ShadowCaster2D : Component2D
                     Entity.Inner,
                     (nint)ptr,
                     (nuint)destination.Length);
-                ThrowIfNativeError(written, "Native ShadowCaster2D vertex read failed");
+                ThrowIfNativeError(written, "Native ShadowCaster vertex read failed");
                 return (int)written;
             }
         }
@@ -92,7 +92,7 @@ public sealed partial class ShadowCaster2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native ShadowCaster2D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native ShadowCaster call failed", status));
     }
 
     private static void ThrowIfNativeError(nuint value, string message)

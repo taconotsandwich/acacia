@@ -14,9 +14,7 @@ use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{CameraClearMode, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings};
-use acacia_render3d::{
-    BillboardRenderer, Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection, RenderPlugin3D,
-};
+use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use criterion::{Criterion, measurement::Measurement};
 use glam::{Quat, Vec2, Vec3};
@@ -54,8 +52,8 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
             .remove_feature("acacia::temporal_aa")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
 
     let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
@@ -121,14 +119,14 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         } else {
             app.world.add_component(
                 entity,
-                MeshFilter3D {
+                MeshFilter {
                     mesh: mesh.clone(),
                     lod_meshes: Vec::new(),
                 },
             );
             app.world.add_component(
                 entity,
-                MeshRenderer3D {
+                MeshRenderer {
                     material,
                     ..Default::default()
                 },

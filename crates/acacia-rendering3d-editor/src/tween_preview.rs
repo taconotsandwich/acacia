@@ -3,7 +3,7 @@
 
 use acacia_core::Color;
 use acacia_ecs::{Entity, World};
-use acacia_render3d::{BillboardRenderer, MeshRenderer3D};
+use acacia_render3d::{BillboardRenderer, MeshRenderer};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
 use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
@@ -48,7 +48,7 @@ fn bind_material(
     kind: ValueShape,
     entity: Entity,
 ) -> Result<(), TweenError> {
-    let mesh = world.get_component::<MeshRenderer3D>(entity).map(|r| r.material);
+    let mesh = world.get_component::<MeshRenderer>(entity).map(|r| r.material);
     let billboard = world.get_component::<BillboardRenderer>(entity).map(|r| r.material);
     let material = match (mesh, billboard) {
         (Some(id), None) | (None, Some(id)) => id,

@@ -21,7 +21,7 @@
 
             let e = acacia_core::Entity::from(entity);
             scope.with_mut(|world| {
-                assert!(world.get_component::<SkinnedMeshRenderer3D>(e).is_none());
+                assert!(world.get_component::<SkinnedMeshRenderer>(e).is_none());
             });
         })
         .expect("no world is bound");

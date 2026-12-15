@@ -89,7 +89,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let material = MaterialId(AssetId::new());
         foreground_color(&mut scene, material, Vec3::Y);
         let visible = scene.spawn(
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 casts_shadows: false,
                 ..Default::default()
@@ -102,7 +102,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
         scene.world_mut().add_component(
             visible,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
@@ -110,7 +110,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let generic_material = MaterialId(AssetId::new());
         generic_color(&mut scene, generic_material, Vec3::Z);
         let generic = scene.spawn(
-            MeshRenderer3D {
+            MeshRenderer {
                 material: generic_material,
                 casts_shadows: false,
                 ..Default::default()
@@ -123,7 +123,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
         scene.world_mut().add_component(
             generic,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
@@ -166,11 +166,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let routed_after_capture = routed_default(&mut scene, visible);
 
         // Save actual default pixels/storage before proving this capture published.
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<MeshRenderer3D>(visible, false)
-        );
+        assert!(scene.world_mut().set_component_enabled::<MeshRenderer>(visible, false));
         reflective_receiver(&mut scene, camera);
         let published = center(&mut scene);
         scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
@@ -195,7 +191,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
 
         camera_type(&mut scene, camera, CameraRenderType::Overlay);
-        assert!(scene.world_mut().set_component_enabled::<MeshRenderer3D>(visible, true));
+        assert!(scene.world_mut().set_component_enabled::<MeshRenderer>(visible, true));
         let (red, _, _) = default_samples(&mut scene, gpu, &instances);
         unchanged(
             red,

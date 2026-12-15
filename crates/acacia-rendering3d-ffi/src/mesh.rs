@@ -9,7 +9,7 @@
 //!   C# surface: the caller feeds raw vertex channels and an index list, the
 //!   engine derives the vertex format, computes bounds, encodes the ACM2 binary
 //!   format, and registers the result with the world's [`AssetServer`] under a
-//!   script-supplied [`AssetId`]. A `MeshFilter3D` referencing that id resolves
+//!   script-supplied [`AssetId`]. A `MeshFilter` referencing that id resolves
 //!   and renders just like a mesh loaded from the asset catalog.
 //!
 //! `Update` routes through [`AssetServer::perform_reload`] so the existing

@@ -51,7 +51,7 @@ pub use camera3d::{
 mod global_illumination;
 pub use global_illumination::GlobalIllumination;
 
-pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
+pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
 pub use decal::{Decal, DecalChannels};
 pub use environment_passes::{
     CloudQuality, EnvironmentPassBuilder, EnvironmentPasses, SceneCameraBuffer, SkyEnvironmentUpdate,
@@ -87,7 +87,7 @@ pub use node_descriptors::{
 pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{
     MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SKINNED_DEFORMATION_READY,
-    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshRenderer,
     depend_on_skinned_deformation,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};

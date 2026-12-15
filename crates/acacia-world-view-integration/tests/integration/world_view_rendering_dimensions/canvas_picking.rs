@@ -3,7 +3,7 @@ use acacia_editor_test_support::world_view::at;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_mesh::cube_mesh;
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use glam::Vec3;
 
@@ -20,7 +20,7 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     handle.set_loaded(cube_mesh());
     r.app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: handle,
             lod_meshes: Vec::new(),
         },

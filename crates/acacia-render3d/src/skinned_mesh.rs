@@ -22,20 +22,20 @@ pub use pipeline::SkinnedMeshDeformerGpu;
 
 /// Marks an entity as a skinned mesh and carries deformation inputs.
 ///
-/// Mesh asset selection still comes from `MeshFilter3D`; material, visibility,
-/// sorting, and shadow flags still come from the companion `MeshRenderer3D`.
+/// Mesh asset selection still comes from `MeshFilter`; material, visibility,
+/// sorting, and shadow flags still come from the companion `MeshRenderer`.
 ///
 /// Every field is a per-frame skinning input the animation systems recompute,
 /// so the component authors as a bare marker: its authored table is empty.
 #[derive(Debug, Clone, Default, acacia_node::NodeComponent, Component)]
 #[node_component(
-    key = "acacia.render3d.SkinnedMeshRenderer3D",
+    key = "acacia.render3d.SkinnedMeshRenderer",
     icon = acacia_node::EditorIcons::IDENTIFICATION,
     category = Rendering,
     dimension = Requires3D
 )]
 #[component(enableable)]
-pub struct SkinnedMeshRenderer3D {
+pub struct SkinnedMeshRenderer {
     #[node_component(skip)]
     skin_matrices: Vec<Mat4>,
     #[node_component(skip)]
@@ -54,7 +54,7 @@ pub struct SkinnedMeshRenderer3D {
     morph_revision: u64,
 }
 
-impl SkinnedMeshRenderer3D {
+impl SkinnedMeshRenderer {
     pub fn skin_matrices(&self) -> &[Mat4] {
         &self.skin_matrices
     }

@@ -25,7 +25,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "count", type = "i32" },
 ]
-doc = "Set the number of points in the LineRenderer3D component."
+doc = "Set the number of points in the LineRenderer component."
 
 [[functions]]
 name = "acacia_line_renderer3d_set_position"

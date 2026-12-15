@@ -177,11 +177,11 @@ fn float_array<const N: usize>(values: [f32; N]) -> Value {
 fn mesh_components(material_id: &str) -> Table {
     components([
         (
-            "MeshFilter3D",
+            "MeshFilter",
             fields([("Mesh", Value::String(MESH_ASSET_ID.to_string()))]),
         ),
         (
-            "MeshRenderer3D",
+            "MeshRenderer",
             fields([("Material", Value::String(material_id.to_string()))]),
         ),
     ])

@@ -14,7 +14,7 @@ use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialSt
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath, ScreenSize};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Quat, Vec3};
@@ -182,8 +182,8 @@ impl LitScene {
             height: SIZE,
         });
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         let probe = Probe::new(gpu, shaders);
@@ -209,12 +209,12 @@ impl LitScene {
         let wall = app.world.spawn();
         app.world.add_component(
             wall,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
         );
-        app.world.add_component(wall, MeshRenderer3D::default());
+        app.world.add_component(wall, MeshRenderer::default());
         app.world.add_component(
             wall,
             WorldTransform3D {
@@ -275,7 +275,7 @@ impl LitScene {
         self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         self.app
             .world
-            .get_component_mut::<MeshRenderer3D>(self.wall)
+            .get_component_mut::<MeshRenderer>(self.wall)
             .unwrap()
             .material = id;
     }

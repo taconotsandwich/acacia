@@ -199,7 +199,7 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     {
         return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
-    // Blend-shape entry points on SkinnedMeshRenderer3D, including the typed
+    // Blend-shape entry points on SkinnedMeshRenderer, including the typed
     // morph binding accessors, are only compiled when acacia-scripting-ffi's
     // `mesh_renderer::skinned::blend_shapes` submodule is present, which
     // additionally requires `acacia-animation3d` on top of the

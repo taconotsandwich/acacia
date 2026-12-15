@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
-/// The `DescriptorId` and every `FieldId` of `AmbientLight2D`, spelled out.
+/// The `DescriptorId` and every `FieldId` of `AmbientLight`, spelled out.
 ///
 /// These UUIDs are a cross-process contract: baked node files and the managed
 /// side address this component and its fields by them. They are the values the
@@ -12,16 +12,16 @@ use acacia_node::node_component::equivalence::{descriptor_id_report, value_repor
 /// change to the descriptor key, the field names or the field order that would
 /// silently re-seed them fails here instead.
 const AMBIENT_DESCRIPTOR_PIN: &str = "\
-key acacia.render2d.AmbientLight2D
-id 3a7481b8-9971-560a-85e6-16205a17860b
+key acacia.render2d.AmbientLight
+id 342a3ad3-1787-5d22-b7e6-07b1261045a1
 field 0 ColorR
-  id a32a2cff-e819-525b-9bfb-5e3773d1444a
+  id 1d26f7b9-cf50-5532-bf5f-0cb025ab6c83
 field 1 ColorG
-  id d6b2c3c6-49c1-5871-a6ea-e3fb91cb6312
+  id 226c5e41-6c09-5a51-b405-1444bd7cfef0
 field 2 ColorB
-  id db91678b-af1f-5f73-b105-692f9238f06f
+  id db4b8b82-ff7e-5196-a3fb-c0811e917b94
 field 3 Intensity
-  id 80ce3d21-9ece-5f31-9774-ca7eb8a35542
+  id 04933212-f87c-547c-be2a-6b010f2df2d8
 ";
 
 /// The `DescriptorId` and every `FieldId` of `DirectionalLight2D`.
@@ -60,7 +60,7 @@ field 5 Falloff
   id 9552711d-74db-5cd6-b93c-4a4b821b5a16
 ";
 
-/// The authored table a freshly added `AmbientLight2D` starts from.
+/// The authored table a freshly added `AmbientLight` starts from.
 const AMBIENT_DEFAULT_VALUE_PIN: &str = "\
 table
   ColorB = float 1.0
@@ -94,7 +94,7 @@ table
 #[test]
 fn ambient_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_id_report(&AmbientLight2D::component_descriptor()),
+        descriptor_id_report(&AmbientLight::component_descriptor()),
         AMBIENT_DESCRIPTOR_PIN
     );
 }
@@ -118,7 +118,7 @@ fn point_descriptor_ids_are_unchanged() {
 #[test]
 fn ambient_authored_default_is_unchanged() {
     assert_eq!(
-        value_report(&AmbientLight2D::default_component_value()),
+        value_report(&AmbientLight::default_component_value()),
         AMBIENT_DEFAULT_VALUE_PIN
     );
 }
@@ -142,27 +142,27 @@ fn point_authored_default_is_unchanged() {
 #[test]
 fn ambient_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_component::<AmbientLight2D>("AmbientLight2D");
+    world.register_component::<AmbientLight>("AmbientLight");
     let mut registry = NodeComponentRegistry::new();
-    register_ambient_light_2d_descriptor(&mut registry);
+    register_ambient_light_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
         entity,
-        AmbientLight2D {
+        AmbientLight {
             color: Vec3::new(0.1, 0.2, 0.3),
             intensity: 0.4,
         },
     );
 
-    let descriptor = registry.get_by_name("AmbientLight2D").unwrap();
+    let descriptor = registry.get_by_name("AmbientLight").unwrap();
     let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
-        .expect("AmbientLight2D is present");
+        .expect("AmbientLight is present");
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
-    let light = world.get_component::<AmbientLight2D>(loaded).unwrap();
+    let light = world.get_component::<AmbientLight>(loaded).unwrap();
     assert_eq!(light.color, Vec3::new(0.1, 0.2, 0.3));
     assert_eq!(light.intensity, 0.4);
 }

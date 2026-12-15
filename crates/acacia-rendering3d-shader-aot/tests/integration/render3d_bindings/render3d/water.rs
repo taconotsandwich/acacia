@@ -20,7 +20,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, MultisampleState,
     PrimitiveState, ShaderStages, TextureSampleType, TextureViewDimension,
@@ -405,14 +405,14 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     let cube = world.spawn();
     world.add_component(
         cube,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         cube,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

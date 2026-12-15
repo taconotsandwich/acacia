@@ -681,15 +681,15 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-lighting2d"]]
 files = [
-  "Lighting2D/AmbientLight2D.cs",
-  "Enablement/AmbientLight2D.g.cs",
+  "Lighting2D/AmbientLight.cs",
+  "Enablement/AmbientLight.g.cs",
   "Lighting2D/DirectionalLight2D.cs",
   "Enablement/DirectionalLight2D.g.cs",
   "Lighting2D/FfiLight2D.cs",
   "Lighting2D/PointLight2D.cs",
   "Enablement/PointLight2D.g.cs",
-  "Lighting2D/ShadowCaster2D.cs",
-  "Enablement/ShadowCaster2D.g.cs",
+  "Lighting2D/ShadowCaster.cs",
+  "Enablement/ShadowCaster.g.cs",
 ]
 
 [[projects.groups]]
@@ -955,8 +955,8 @@ files = [
   "Enablement/DirectionalLight3D.g.cs",
   "Lighting3D/PointLight3D.cs",
   "Enablement/PointLight3D.g.cs",
-  "Lighting3D/SpotLight3D.cs",
-  "Enablement/SpotLight3D.g.cs",
+  "Lighting3D/SpotLight.cs",
+  "Enablement/SpotLight.g.cs",
   "Lighting3D/ReflectionProbe.cs",
   "Lighting3D/ReflectionProbeData.cs",
   "Enablement/ReflectionProbe.g.cs",
@@ -993,11 +993,11 @@ files = [
   "Rendering3D/BillboardRenderer.cs",
   "Rendering3D/Decal.cs",
   "Enablement/Decal.g.cs",
-  "Rendering3D/LineRenderer3D.cs",
-  "Rendering3D/MeshFilter3D.cs",
-  "Rendering3D/MeshRenderer3D.cs",
-  "Rendering3D/SkinnedMeshRenderer3D.cs",
-  "Rendering3D/TrailRenderer3D.cs",
+  "Rendering3D/LineRenderer.cs",
+  "Rendering3D/MeshFilter.cs",
+  "Rendering3D/MeshRenderer.cs",
+  "Rendering3D/SkinnedMeshRenderer.cs",
+  "Rendering3D/TrailRenderer.cs",
 ]
 
 [[projects.groups]]

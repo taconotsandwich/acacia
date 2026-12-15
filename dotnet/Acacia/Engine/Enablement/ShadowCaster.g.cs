@@ -3,7 +3,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 namespace Acacia.Engine.Lighting2D;
 
-public partial class ShadowCaster2D : global::Acacia.Engine.IEnableableComponent
+public partial class ShadowCaster : global::Acacia.Engine.IEnableableComponent
 {
     public bool Enabled
     {

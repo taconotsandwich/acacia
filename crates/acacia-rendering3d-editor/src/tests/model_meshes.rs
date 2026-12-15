@@ -7,8 +7,8 @@ use glam::{Quat, Vec3};
 
 fn mesh_world() -> World {
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
@@ -20,7 +20,7 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::<Mesh>::new(mesh),
             lod_meshes: Vec::new(),
         },
@@ -29,7 +29,7 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
 
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material),
             casts_shadows: false,
             ..Default::default()

@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::preview_markers::chain;
 use glam::Vec3;
@@ -52,7 +52,7 @@ fn preview_markers_rasterize_and_reloading_the_world_replaces_them() {
     renderer.reload_world(&world).unwrap();
     assert_eq!(renderer.world_entity_count(), root_entities);
     for entity in old_entities {
-        assert!(renderer.app.world.get_component::<MeshFilter3D>(entity).is_none());
+        assert!(renderer.app.world.get_component::<MeshFilter>(entity).is_none());
     }
     renderer.show_preview_markers(&chain(Vec3::Y, Vec3::new(1.0, 1.0, 0.0), 1), false);
     assert_eq!(renderer.world_entity_count(), root_entities + 3);

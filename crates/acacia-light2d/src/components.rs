@@ -77,24 +77,24 @@ impl Default for DirectionalLight2D {
 ///
 /// This is a per-entity component (not a global `Resource`) so that scenes
 /// can have ambient light authored via the node editor alongside other entities.
-/// The renderer picks up all live `AmbientLight2D` components each frame and
+/// The renderer picks up all live `AmbientLight` components each frame and
 /// accumulates them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
-    key = "acacia.render2d.AmbientLight2D",
+    key = "acacia.render2d.AmbientLight",
     icon = acacia_node::EditorIcons::SUN,
     category = Rendering,
     dimension = Requires2D
 )]
 #[component(enableable)]
-pub struct AmbientLight2D {
+pub struct AmbientLight {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub intensity: f32,
 }
 
-impl Default for AmbientLight2D {
+impl Default for AmbientLight {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
@@ -114,16 +114,16 @@ impl Default for AmbientLight2D {
     Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
 #[node_component(
-    key = "acacia.render2d.ShadowCaster2D",
+    key = "acacia.render2d.ShadowCaster",
     icon = acacia_node::EditorIcons::MOON,
     category = Rendering,
     dimension = Requires2D
 )]
 #[component(enableable)]
-pub struct ShadowCaster2D {
+pub struct ShadowCaster {
     #[node_component(
         rename = "Shape",
-        group = crate::node_descriptors::shadowcaster2d::ShadowShapeKey
+        group = crate::node_descriptors::shadow_caster::ShadowShapeKey
     )]
     pub shape: Vec<Vec2>,
 }

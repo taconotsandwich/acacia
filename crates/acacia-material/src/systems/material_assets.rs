@@ -5,7 +5,7 @@ use acacia_ecs::IncludeInactive;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
 use acacia_render3d::MaterialId;
-use acacia_render3d::components::MeshRenderer3D;
+use acacia_render3d::components::MeshRenderer;
 use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
@@ -19,7 +19,7 @@ use acacia_render::material::{MaterialInstance, MaterialShader};
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer3D, IncludeInactive>,
+    renderers: Query<'_, &MeshRenderer, IncludeInactive>,
     server: Option<Res<'_, AssetServer>>,
     static_batches: Option<Res<'_, acacia_render3d::StaticInstanceBatches>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,

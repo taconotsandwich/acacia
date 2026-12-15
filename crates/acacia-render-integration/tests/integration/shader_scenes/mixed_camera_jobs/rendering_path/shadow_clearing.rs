@@ -409,7 +409,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
 
     let mut receivers = Vec::new();
     app.world
-        .query_each::<Entity, Active, (With<acacia_render3d::MeshRenderer3D>,)>(|entity| receivers.push(entity));
+        .query_each::<Entity, Active, (With<acacia_render3d::MeshRenderer>,)>(|entity| receivers.push(entity));
     assert_eq!(receivers.len(), 1, "the existing receiver mesh");
     let receiver = receivers[0];
     let frames = Arc::new(Mutex::new(Vec::new()));

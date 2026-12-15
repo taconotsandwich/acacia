@@ -1,8 +1,8 @@
 use super::*;
 
 use acacia_ecs::Active;
-use acacia_light3d::SpotLight3D;
-use acacia_render3d::MeshRenderer3D;
+use acacia_light3d::SpotLight;
+use acacia_render3d::MeshRenderer;
 
 pub(super) fn authored_slope(app: &mut acacia_app::App, slope_bias: f32) {
     (FORWARD.setup)(app);
@@ -45,7 +45,7 @@ fn thin_pixels(
     face_view(&mut app, camera, 12.0);
     let mut receivers = 0;
     app.world
-        .query_each_mut::<(&MeshRenderer3D, &mut WorldTransform3D), Active, ()>(|(_, transform)| {
+        .query_each_mut::<(&MeshRenderer, &mut WorldTransform3D), Active, ()>(|(_, transform)| {
             transform.scale.z = 0.02;
             transform.position.z = FACE.z - 0.01;
             receivers += 1;
@@ -176,7 +176,7 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            SpotLight3D {
+            SpotLight {
                 color: Vec3::X,
                 intensity: 4000.0,
                 range: 30.0,

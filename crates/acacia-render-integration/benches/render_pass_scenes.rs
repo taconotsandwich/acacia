@@ -12,7 +12,7 @@ use acacia_core::{Aabb2D, Asset, AssetId, AssetRef, RectInt};
 use acacia_ecs::{Entity, WorldTransform2D, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
-use acacia_line::LineRendererData;
+use acacia_line::LineRenderer;
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, DiffusionProfile, MaterialStore, PbrMaterial,
@@ -30,7 +30,7 @@ use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
     TextureAtlas, YSort,
 };
-use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
@@ -141,14 +141,14 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -197,8 +197,8 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     );
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     let camera = app.world.spawn();
@@ -701,7 +701,7 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
         let line = app.world.spawn();
         app.world.add_component(
             line,
-            LineRendererData {
+            LineRenderer {
                 points,
                 start_width: 0.01,
                 end_width: 0.01,

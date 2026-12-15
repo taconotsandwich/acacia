@@ -1,16 +1,16 @@
-//! The meshes of a loaded model, read from their `MeshFilter3D`,
-//! `MeshRenderer3D` and world transform for the editor's model tools.
+//! The meshes of a loaded model, read from their `MeshFilter`,
+//! `MeshRenderer` and world transform for the editor's model tools.
 
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::model_meshes::{ModelMesh, ModelMeshReader};
-use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MeshFilter, MeshRenderer};
 
 fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str> {
-    let Some(filter) = world.get::<MeshFilter3D>(entity) else {
+    let Some(filter) = world.get::<MeshFilter>(entity) else {
         return Ok(None);
     };
-    let renderer = world.get::<MeshRenderer3D>(entity).ok_or("has no material renderer")?;
+    let renderer = world.get::<MeshRenderer>(entity).ok_or("has no material renderer")?;
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: filter.mesh.id(),

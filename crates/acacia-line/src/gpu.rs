@@ -13,9 +13,9 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
 use crate::draw::{LineDrawLists, LineSource};
-use crate::line_renderer::LineRendererData;
+use crate::line_renderer::LineRenderer;
 use crate::ribbon::LineRibbon;
-use crate::trail_renderer::TrailRendererData;
+use crate::trail_renderer::TrailRenderer;
 
 /// What the vertex shader reads of the view being drawn: where it projects
 /// to, and where its camera is, which `LineAlignment::View` ribbons face.
@@ -122,12 +122,12 @@ impl<H: Clone> LineRibbonCache<H> {
                 let key = (command.entity, command.source);
                 match command.source {
                     LineSource::Line => {
-                        if let Some(line) = world.get_component::<LineRendererData>(command.entity) {
+                        if let Some(line) = world.get_component::<LineRenderer>(command.entity) {
                             self.sync_ribbon(key, &line.ribbon, MemoryIntent::CpuWriteOnce, &mut write)?;
                         }
                     }
                     LineSource::Trail => {
-                        if let Some(trail) = world.get_component::<TrailRendererData>(command.entity) {
+                        if let Some(trail) = world.get_component::<TrailRenderer>(command.entity) {
                             self.sync_ribbon(key, &trail.ribbon, MemoryIntent::CpuWriteOften, &mut write)?;
                         }
                     }

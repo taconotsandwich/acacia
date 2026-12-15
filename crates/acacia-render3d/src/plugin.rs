@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use crate::camera_serde::register_camera_descriptor;
 use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera_3d_viewports_into, is_camera_3d_target};
-use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
+use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_buffer::InstanceBuffer;
@@ -24,7 +24,7 @@ use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,
 };
-use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
+use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::static_instances::{StaticInstanceBatches, upload_static_instance_batches_system};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
 use crate::visibility::VisibilityBitset3D;
@@ -146,11 +146,11 @@ fn install_render3d_domain(app: &mut App) {
     }
 
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     app.world.register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
-        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+        .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     app.world.register_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
@@ -199,7 +199,7 @@ fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
-    meshes: Query<&MeshFilter3D, IncludeInactive>,
+    meshes: Query<&MeshFilter, IncludeInactive>,
     batches: Option<Res<StaticInstanceBatches>>,
 ) {
     let Some(mut tick) = tick else {

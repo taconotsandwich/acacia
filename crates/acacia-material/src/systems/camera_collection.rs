@@ -4,15 +4,15 @@ use acacia_ecs::{Active, With, Without, World};
 
 pub(super) type MeshRows = (
     With<WorldTransform3D>,
-    With<MeshFilter3D>,
-    With<MeshRenderer3D>,
-    Without<SkinnedMeshRenderer3D>,
+    With<MeshFilter>,
+    With<MeshRenderer>,
+    Without<SkinnedMeshRenderer>,
 );
 pub(super) type SkinnedMeshRows = (
     With<WorldTransform3D>,
-    With<MeshFilter3D>,
-    With<MeshRenderer3D>,
-    With<SkinnedMeshRenderer3D>,
+    With<MeshFilter>,
+    With<MeshRenderer>,
+    With<SkinnedMeshRenderer>,
 );
 pub(super) type BillboardRows = (With<WorldTransform3D>, With<BillboardRenderer>);
 
@@ -96,10 +96,10 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                 continue;
             };
-            let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+            let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
                 continue;
             };
-            let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+            let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
                 continue;
             };
             if let Some(vis) = visibility.as_deref()
@@ -133,13 +133,13 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                     continue;
                 };
-                let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+                let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
                     continue;
                 };
-                let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+                let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity) else {
+                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer>(entity) else {
                     continue;
                 };
                 if let Some(vis) = visibility.as_deref()

@@ -20,7 +20,7 @@ use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass,
 use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
-    MeshFilter3D, MeshRenderer3D, MeshVertexOverrideStore, Projection, RenderPlugin3D, StaticInstanceBatch,
+    MeshFilter, MeshRenderer, MeshVertexOverrideStore, Projection, RenderPlugin3D, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner, VisibilityBitset3D,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages, TextureUsages};
@@ -423,14 +423,14 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         let e = world.spawn();
         world.add_component(
             e,
-            MeshFilter3D {
+            MeshFilter {
                 mesh,
                 lod_meshes: Vec::new(),
             },
         );
         world.add_component(
             e,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 casts_shadows: false,
                 ..Default::default()
@@ -519,7 +519,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let crossfade_entity = app.world.spawn();
     app.world.add_component(
         crossfade_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: cube.clone(),
             lod_meshes: vec![cube.clone(), lod1_cube.clone()],
         },
@@ -528,7 +528,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.world.add_component(crossfade_entity, LodCrossfade(0.45));
     app.world.add_component(
         crossfade_entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: pbr_gbuffer_mat,
             casts_shadows: false,
             ..Default::default()

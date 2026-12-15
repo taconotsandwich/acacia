@@ -64,10 +64,10 @@ order = 1
 parent = "00000000-0000-0000-0000-0000000000d0"
 dimension = "3d"
 
-[node.components.MeshFilter3D]
+[node.components.MeshFilter]
 Mesh = "00000000-0000-0000-0000-0000000000f0"
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 Material = "00000000-0000-0000-0000-0000000000f1"
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT

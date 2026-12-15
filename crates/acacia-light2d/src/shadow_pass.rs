@@ -90,7 +90,7 @@ impl RenderFeature for ShadowRenderFeature2D {
     }
 
     fn description(&self) -> &str {
-        "Generates a 1D-per-light shadow map from ShadowCaster2D occluder edges"
+        "Generates a 1D-per-light shadow map from ShadowCaster occluder edges"
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {

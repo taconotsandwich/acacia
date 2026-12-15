@@ -1,5 +1,5 @@
 use acacia_ecs::world::World;
-use acacia_line::TrailRendererData;
+use acacia_line::TrailRenderer;
 use acacia_rendering3d_ffi::trail_renderer::{
     acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
     acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
@@ -15,14 +15,14 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRendererData");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world
 }
 
 fn create_entity_with_trail(scope: &mut WorldScope) -> FfiEntity {
     let entity = acacia_entity_create();
     let e = acacia_core::Entity::from(entity);
-    scope.with_mut(|world| world.add_component(e, TrailRendererData::default()));
+    scope.with_mut(|world| world.add_component(e, TrailRenderer::default()));
     entity
 }
 
@@ -124,7 +124,7 @@ fn set_emitting() {
             StatusCode::InvalidArgument
         );
         let e = acacia_core::Entity::from(entity);
-        let emitting = scope.with_mut(|world| world.get_component::<TrailRendererData>(e).unwrap().emitting);
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting);
         assert!(!emitting);
     });
 }
@@ -141,7 +141,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
         begin_script_overlay();
 
         assert_eq!(acacia_trail_renderer3d_set_emitting(entity, 0), StatusCode::Ok);
-        let emitting = scope.with_mut(|world| world.get_component::<TrailRendererData>(e).unwrap().emitting);
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting);
         assert!(emitting);
 
         end_script_overlay();
@@ -153,7 +153,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
 
     let e = acacia_core::Entity::from(entity);
 
-    assert!(!world.get_component::<TrailRendererData>(e).unwrap().emitting);
+    assert!(!world.get_component::<TrailRenderer>(e).unwrap().emitting);
 
     reset_dispatch_state();
 }

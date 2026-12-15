@@ -8,7 +8,7 @@ Package: `acacia-lighting2d`. Zone: tooling.
 
 ## Responsibilities
 
-- Registers `PointLight2D`, `DirectionalLight2D` and `AmbientLight2D`
+- Registers `PointLight2D`, `DirectionalLight2D` and `AmbientLight`
   and their descriptors with the World View's app, so the nodes it loads
   keep their lights.
 - Marks each of the three with the light icon, so a light with nothing

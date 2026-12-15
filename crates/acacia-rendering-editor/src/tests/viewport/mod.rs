@@ -19,7 +19,7 @@ use acacia_node::{NodeData, NodeFile, NodeHeader};
 #[cfg(all(feature = "rendering2d-test-support", feature = "rendering3d-test-support"))]
 use acacia_render3d::components::MaterialId;
 #[cfg(feature = "rendering3d-test-support")]
-use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
 #[cfg(any(test, feature = "rendering2d-test-support"))]
 use glam::Vec2;
 use glam::{Quat, Vec3};
@@ -31,7 +31,7 @@ use uuid::Uuid;
 pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
     r.app
         .world
-        .query_one::<&MeshRenderer3D, acacia_ecs::Active, ()>(entity)
+        .query_one::<&MeshRenderer, acacia_ecs::Active, ()>(entity)
         .is_some()
 }
 

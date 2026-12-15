@@ -1,8 +1,8 @@
-//! FFI exports for the `TrailRenderer3D` component: its lifetime, sampling
+//! FFI exports for the `TrailRenderer` component: its lifetime, sampling
 //! distance, taper and emission state. Setters defer during script dispatch
 //! through the world command queue.
 
-use acacia_line::TrailRendererData;
+use acacia_line::TrailRenderer;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -12,19 +12,19 @@ use acacia_scripting_core::ffi::validation::{
 };
 use acacia_scripting_core::script_commands;
 
-/// Helper: access the TrailRendererData on a live entity, mutably.
+/// Helper: access the TrailRenderer on a live entity, mutably.
 fn with_trail_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut TrailRendererData) -> StatusCode + Send + Sync + 'static,
+    F: FnOnce(&mut TrailRenderer) -> StatusCode + Send + Sync + 'static,
 {
     if script_commands::is_deferred() {
         return with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
-            if world.get_component::<TrailRendererData>(e).is_none() {
-                set_last_error("entity has no TrailRendererData");
+            if world.get_component::<TrailRenderer>(e).is_none() {
+                set_last_error("entity has no TrailRenderer");
                 return Err(StatusCode::ComponentNotFound);
             }
             script_commands::push_world_command(move |world| {
-                if let Some(tr) = world.get_component_mut::<TrailRendererData>(e) {
+                if let Some(tr) = world.get_component_mut::<TrailRenderer>(e) {
                     let _ = f(tr);
                 }
             });
@@ -33,7 +33,7 @@ where
         .unwrap_or_else(|status| status);
     }
 
-    with_component_mut_or_report::<TrailRendererData>(entity, "entity has no TrailRendererData", f)
+    with_component_mut_or_report::<TrailRenderer>(entity, "entity has no TrailRenderer", f)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

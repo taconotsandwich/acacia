@@ -78,10 +78,10 @@ dimension = "3d"
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
 
-[node.components.MeshFilter3D]
+[node.components.MeshFilter]
 Mesh = "00000000-0000-0000-0000-0000000000f0"
 
-[node.components.MeshRenderer3D]
+[node.components.MeshRenderer]
 Material = "00000000-0000-0000-0000-0000000000f1"
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT

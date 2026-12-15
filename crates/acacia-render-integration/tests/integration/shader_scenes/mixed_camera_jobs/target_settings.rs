@@ -15,7 +15,7 @@ use acacia_render::{
     CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings, RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rendering_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library};
@@ -318,14 +318,14 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     let project_box = app.world.spawn();
     app.world.add_component(
         project_box,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         project_box,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(instance_id),
             ..Default::default()
         },

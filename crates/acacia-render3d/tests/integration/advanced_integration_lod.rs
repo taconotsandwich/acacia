@@ -12,7 +12,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
-use acacia_render3d::components::MeshFilter3D;
+use acacia_render3d::components::MeshFilter;
 use acacia_render3d::visibility::VisibilityBitset3D;
 use acacia_render3d::{Camera3D, Projection};
 use acacia_render3d::{LodConfig, LodCrossfade, LodIndex, lod_screen_size, lod_select_system};
@@ -55,7 +55,7 @@ fn make_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
     world.insert_resource(VisibilityBitset3D::new());
@@ -111,7 +111,7 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Enti
             scale: Vec3::ONE,
         },
     );
-    world.add_component(entity, MeshFilter3D { mesh, lod_meshes: lods });
+    world.add_component(entity, MeshFilter { mesh, lod_meshes: lods });
     world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }

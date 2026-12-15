@@ -1,5 +1,5 @@
 use acacia_ecs::world::World;
-use acacia_line::LineRendererData;
+use acacia_line::LineRenderer;
 use acacia_rendering3d_ffi::line_renderer::{
     acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_alignment, acacia_line_renderer3d_set_end_color,
     acacia_line_renderer3d_set_end_width, acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
@@ -17,14 +17,14 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRendererData");
+    world.register_component::<LineRenderer>("LineRenderer");
     world
 }
 
 fn create_entity_with_line(scope: &mut WorldScope) -> FfiEntity {
     let entity = acacia_entity_create();
     let e = acacia_core::Entity::from(entity);
-    scope.with_mut(|world| world.add_component(e, LineRendererData::default()));
+    scope.with_mut(|world| world.add_component(e, LineRenderer::default()));
     entity
 }
 
@@ -159,7 +159,7 @@ fn deferred_points_read_through_and_flush() {
         );
 
         assert_eq!(get_position(entity, 1).map(|p| p.x), Some(4.0));
-        let stored = scope.with_mut(|world| world.get_component::<LineRendererData>(e).unwrap().points.len());
+        let stored = scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().points.len());
         assert_eq!(stored, 0);
 
         end_script_overlay();
@@ -170,7 +170,7 @@ fn deferred_points_read_through_and_flush() {
     flush_core_commands(&mut world);
 
     let e = acacia_core::Entity::from(entity);
-    let points = &world.get_component::<LineRendererData>(e).unwrap().points;
+    let points = &world.get_component::<LineRenderer>(e).unwrap().points;
     assert_eq!(points.len(), 2);
     assert_eq!(points[1], glam::Vec3::new(4.0, 5.0, 6.0));
 

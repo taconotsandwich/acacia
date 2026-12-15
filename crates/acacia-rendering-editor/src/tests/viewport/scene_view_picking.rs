@@ -21,7 +21,7 @@ pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size:
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },

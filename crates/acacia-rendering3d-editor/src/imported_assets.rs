@@ -9,8 +9,8 @@ use acacia_loader::{ArtifactReader, AssetServer, Handle};
 use acacia_material::{AuthoredMaterialStore, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, cube_mesh};
 use acacia_render::material::MaterialInstance;
-use acacia_render3d::SkinnedMeshRenderer3D;
-use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::SkinnedMeshRenderer;
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 
 const RENDER3D: ImportedAssetHydrator = ImportedAssetHydrator {
     package: "acacia-rendering3d",
@@ -39,30 +39,30 @@ fn inject_placeholder_geometry(world: &mut World) {
     placeholder.set_loaded(cube_mesh());
 
     let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
-    world.for_each_instance::<MeshRenderer3D>(IncludeInactive, |entity, renderer| {
+    world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
         renderers.push((entity, renderer.material));
     });
 
     for (entity, material) in renderers {
         let needs_mesh = world
-            .get_component::<MeshFilter3D>(entity)
+            .get_component::<MeshFilter>(entity)
             .map(|filter| filter.mesh.get().is_none())
             .unwrap_or(true);
         if needs_mesh {
             world.add_component(
                 entity,
-                MeshFilter3D {
+                MeshFilter {
                     mesh: placeholder.clone(),
                     lod_meshes: Vec::new(),
                 },
             );
             // Draw-list collection routes any entity carrying
-            // `SkinnedMeshRenderer3D` down the skinned path only, and that path
+            // `SkinnedMeshRenderer` down the skinned path only, and that path
             // drops the entity unless the skin's influences match the mesh
             // vertex for vertex. The placeholder cube never will, so a skinned
             // renderer with an unresolved mesh would vanish instead of standing
             // in. Drop the marker and let it draw as ordinary geometry.
-            world.remove_component::<SkinnedMeshRenderer3D>(entity);
+            world.remove_component::<SkinnedMeshRenderer>(entity);
         }
 
         let has_material = world

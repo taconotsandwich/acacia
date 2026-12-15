@@ -15,7 +15,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
 use acacia_render3d::{
-    MeshFilter3D, MeshVertexOverrideStore, MorphTargetSet, MorphWeight, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    MeshFilter, MeshVertexOverrideStore, MorphTargetSet, MorphWeight, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use glam::{Mat4, Quat, Vec3};
 
@@ -63,7 +63,7 @@ fn deform_kernel_morphs_then_skins_like_the_cpu_reference() {
             SkinInfluence::from_arrays([0, 1, 0, 0], weights)
         })
         .collect::<Vec<_>>();
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.clone(), influences.clone());
     renderer.set_morphs(Arc::clone(&targets), ACTIVE.to_vec());
     let skin = Some((matrices.as_slice(), influences.as_slice()));
@@ -81,7 +81,7 @@ fn deform_kernel_morphs_unskinned_renderers_like_the_cpu_reference() {
     };
     let mesh = acacia_mesh::cube_mesh();
     let targets = wave_targets(mesh.vertex_count(), 3, 0.2);
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_morphs(Arc::clone(&targets), ACTIVE.to_vec());
     let expected = reference_vertices(&mesh.surface_vertices(), &targets, &ACTIVE, None);
 
@@ -104,7 +104,7 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     let entity = Entity::new(1, 1);
     let matrices = [Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0))];
     let influences = vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count];
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.to_vec(), influences.clone());
     let output = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base).expect("skinned output");
 
@@ -295,7 +295,7 @@ fn static_morph_override_persists_until_its_weights_clear() {
     let mut world = World::new();
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.insert_resource(deformer_store(&gpu));
     world.insert_resource(gpu);
     world.insert_resource(BufferStore::new());
@@ -329,7 +329,7 @@ fn static_morph_override_persists_until_its_weights_clear() {
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: acacia_shader_test_support::loaded(mesh),
             lod_meshes: Vec::new(),
         },

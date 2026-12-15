@@ -11,7 +11,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - Exports `acacia_light2d_get` and `acacia_light2d_set`, which move any
   of the three 2D lights through one `FfiLight2D` record, and
   `acacia_shadow_caster2d_get`, `acacia_shadow_caster2d_set` and
-  `acacia_shadow_caster2d_clear` for `ShadowCaster2D` vertices.
+  `acacia_shadow_caster2d_clear` for `ShadowCaster` vertices.
 - Registers the deferred `Lighting2dCommand` and the component probe for
   the four components.
 - Owns the descriptor `api/lighting2d.toml`, from which `acacia-bindgen`

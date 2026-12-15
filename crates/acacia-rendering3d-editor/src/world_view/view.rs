@@ -15,7 +15,7 @@ use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraClearMode;
-use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection, Skybox};
 use glam::{Mat4, Vec3};
 
@@ -60,7 +60,7 @@ fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color
 impl Editor3dView {
     /// Show or hide the grid overlay.
     fn show_overlays(&self, world: &mut World, grid: bool) {
-        world.set_component_enabled::<MeshRenderer3D>(self.overlays.grid, grid);
+        world.set_component_enabled::<MeshRenderer>(self.overlays.grid, grid);
     }
 }
 
@@ -142,14 +142,14 @@ impl WorldView3d for Editor3dView {
     }
 
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
-        let filter = world.get_component::<MeshFilter3D>(entity)?;
+        let filter = world.get_component::<MeshFilter>(entity)?;
         let mesh = filter.mesh.get()?;
         Some((mesh.bounds.min, mesh.bounds.max))
     }
 
     fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
         let Some(mesh) = world
-            .get_component::<MeshFilter3D>(entity)
+            .get_component::<MeshFilter>(entity)
             .and_then(|filter| filter.mesh.get())
         else {
             return Vec::new();
@@ -158,7 +158,7 @@ impl WorldView3d for Editor3dView {
     }
 
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {
-        world.get_component::<MeshFilter3D>(entity).is_some() || world.get_component::<Camera3D>(entity).is_some()
+        world.get_component::<MeshFilter>(entity).is_some() || world.get_component::<Camera3D>(entity).is_some()
     }
 
     fn active_camera(&self, world: &World) -> Option<Entity> {
@@ -213,7 +213,7 @@ impl WorldView3d for Editor3dView {
 
     fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
         let mut lods = HashSet::new();
-        world.for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
+        world.for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
             if meshes.contains(&filter.mesh.id()) {
                 lods.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
             }
@@ -269,7 +269,7 @@ const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
 /// and the cameras.
 const ICON_COMPONENTS: [GizmoIconComponent; 6] = [
     light_icon("acacia.render3d.PointLight3D"),
-    light_icon("acacia.render3d.SpotLight3D"),
+    light_icon("acacia.render3d.SpotLight"),
     light_icon("acacia.render3d.DirectionalLight3D"),
     light_icon("acacia.render3d.RectLight"),
     light_icon("acacia.render3d.DiscLight"),

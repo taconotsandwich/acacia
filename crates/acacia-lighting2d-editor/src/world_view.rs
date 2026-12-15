@@ -17,7 +17,7 @@ use acacia_editor_host::world_view::geometry::wire_disc;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_editor_theme::viewport::rgba_u8;
-use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 use glam::{Vec2, Vec3};
 
@@ -90,11 +90,11 @@ impl WorldViewExtension for LightShapes2D {
 pub(crate) fn register_lights(app: &mut App) {
     app.world.register_component::<PointLight2D>("PointLight2D");
     app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
-    app.world.register_component::<AmbientLight2D>("AmbientLight2D");
+    app.world.register_component::<AmbientLight>("AmbientLight");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     acacia_light2d::register_point_light_2d_descriptor(registry);
     acacia_light2d::register_directional_light_2d_descriptor(registry);
-    acacia_light2d::register_ambient_light_2d_descriptor(registry);
+    acacia_light2d::register_ambient_light_descriptor(registry);
 }
 
 const LIGHTS_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
@@ -121,7 +121,7 @@ const LIGHT_ICONS: [GizmoIconComponent; 3] = [
         kind: GizmoKind::Light,
     },
     GizmoIconComponent {
-        component: <AmbientLight2D as NodeComponent>::DESCRIPTOR_KEY,
+        component: <AmbientLight as NodeComponent>::DESCRIPTOR_KEY,
         kind: GizmoKind::Light,
     },
 ];

@@ -3,7 +3,7 @@ use acacia_app::SettingsProvider;
 use acacia_core::AssetId;
 use acacia_ecs::Active;
 use acacia_ecs::transform3d::Transform3D;
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
@@ -58,7 +58,7 @@ fn mesh_gpu_eviction_reuses_live_id_scratch() {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: Handle::<Mesh>::new(AssetId::new()),
                 lod_meshes: vec![Handle::<Mesh>::new(AssetId::new()), Handle::<Mesh>::new(AssetId::new())],
             },
@@ -91,14 +91,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(entity, Camera3D::default());
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::<Mesh>::new(mesh),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material),
             sort_layer: 2,
             sort_order: 7,
@@ -142,7 +142,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        SpotLight3D {
+        SpotLight {
             color: Vec3::new(0.8, 0.9, 1.0),
             intensity: 700.0,
             range: 20.0,
@@ -155,7 +155,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         },
     );
 
-    app.world.set_component_enabled::<MeshRenderer3D>(entity, false);
+    app.world.set_component_enabled::<MeshRenderer>(entity, false);
     app.world.set_component_enabled::<PointLight3D>(entity, false);
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "RenderNode", &[entity])
@@ -172,18 +172,18 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
     let loaded_filter = loaded_app
         .world
-        .get_component::<MeshFilter3D>(loaded)
+        .get_component::<MeshFilter>(loaded)
         .expect("mesh filter should load");
     assert_eq!(loaded_filter.mesh.id(), mesh);
     let loaded_renderer = loaded_app
         .world
-        .get_component::<MeshRenderer3D>(loaded)
+        .get_component::<MeshRenderer>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material);
     assert!(
         loaded_app
             .world
-            .query_one::<&MeshRenderer3D, Active, ()>(loaded)
+            .query_one::<&MeshRenderer, Active, ()>(loaded)
             .is_none()
     );
     assert!(
@@ -198,7 +198,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(loaded_app.world.get_component::<BillboardRenderer>(loaded).is_some());
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<PointLight3D>(loaded).is_some());
-    assert!(loaded_app.world.get_component::<SpotLight3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<SpotLight>(loaded).is_some());
     let sun = loaded_app.world.get_component::<DirectionalLight3D>(loaded).unwrap();
     assert!(!sun.casts_shadows);
     assert!(sun.contact_shadows);
@@ -208,7 +208,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(point.contact_shadows);
     assert_eq!(point.source_radius, 0.15);
     assert_eq!(point.shadow_resolution, 256);
-    let spot = loaded_app.world.get_component::<SpotLight3D>(loaded).unwrap();
+    let spot = loaded_app.world.get_component::<SpotLight>(loaded).unwrap();
     assert!(!spot.casts_shadows);
     assert_eq!(spot.source_radius, 0.25);
     assert_eq!(spot.shadow_resolution, 128);

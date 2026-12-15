@@ -6,8 +6,8 @@ use bytemuck::Zeroable;
 #[test]
 fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
 
     let mat_static_mesh = MaterialId(AssetId::new());
@@ -30,7 +30,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     }
 
     let plain_entity = world.spawn();
-    let plain_renderer = MeshRenderer3D {
+    let plain_renderer = MeshRenderer {
         material: mat_static_mesh,
         ..Default::default()
     };
@@ -38,28 +38,28 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     let plain_handle = acacia_loader::Handle::new(AssetId::new());
     world.add_component(
         plain_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: plain_handle,
             lod_meshes: Vec::new(),
         },
     );
 
     let lod_entity = world.spawn();
-    let lod_renderer = MeshRenderer3D {
+    let lod_renderer = MeshRenderer {
         material: mat_lod_handle,
         ..Default::default()
     };
     world.add_component(lod_entity, lod_renderer);
     world.add_component(
         lod_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: acacia_loader::Handle::new(AssetId::new()),
             lod_meshes: vec![acacia_loader::Handle::new(AssetId::new())],
         },
     );
 
     let asset_entity = world.spawn();
-    let asset_renderer = MeshRenderer3D {
+    let asset_renderer = MeshRenderer {
         material: mat_mesh_asset,
         ..Default::default()
     };
@@ -74,7 +74,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     loaded_handle.set_loaded(lod_mesh);
     world.add_component(
         asset_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded_handle,
             lod_meshes: Vec::new(),
         },

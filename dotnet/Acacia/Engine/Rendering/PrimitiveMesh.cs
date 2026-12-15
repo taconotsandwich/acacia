@@ -20,7 +20,7 @@ public enum PrimitiveKind : byte
 /// Creates renderable primitive meshes at runtime without authored assets.
 /// Each call builds the geometry natively and registers it with the asset
 /// server, returning an <see cref="AssetRef{MeshAsset}"/> that can be assigned
-/// to a <see cref="MeshFilter3D.Mesh"/>.
+/// to a <see cref="MeshFilter.Mesh"/>.
 /// </summary>
 public static class PrimitiveMesh
 {

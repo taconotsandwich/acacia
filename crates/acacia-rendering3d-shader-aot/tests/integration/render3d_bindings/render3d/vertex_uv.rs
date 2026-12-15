@@ -8,7 +8,7 @@ use acacia_gpu::{
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
     SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer3D,
+    SkinnedMeshRenderer,
 };
 use acacia_rhi::BufferUsages;
 use acacia_shader_groups::ShaderRegistry;
@@ -34,7 +34,7 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
         bytemuck::cast_slice(&source),
         BufferUsages::STORAGE,
     );
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(glam::Vec3::new(2.0, 0.0, 0.0))],
         vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],

@@ -17,8 +17,8 @@ use acacia_node::NodeData;
 use acacia_node::NodeFile;
 use acacia_node::NodeHeader;
 use acacia_render3d::components::MaterialId;
-use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::components::MeshRenderer3D;
+use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshRenderer;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::DEFAULT_UNLIT_ACACIADATA;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::configure_import_store;
@@ -41,11 +41,11 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let expected = sphere.positions.len();
     record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere).unwrap(), "acacia.mesh.mesh");
 
-    // Author one node with a MeshFilter3D pointing at that asset.
+    // Author one node with a MeshFilter pointing at that asset.
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
+    components.insert("MeshFilter".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -77,7 +77,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     renderer
         .app
         .world
-        .for_each_instance::<MeshFilter3D>(IncludeInactive, |_, filter| {
+        .for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
             if let Some(mesh) = filter.mesh.get() {
                 loaded.push(mesh.positions.len());
             }
@@ -100,7 +100,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
+    components.insert("MeshFilter".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".into(),
@@ -127,7 +127,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
                 renderer
                     .app
                     .world
-                    .get_component::<MeshFilter3D>(*entity)
+                    .get_component::<MeshFilter>(*entity)
                     .and_then(|filter| filter.mesh.get())
                     .map(|mesh| mesh.vertex_count())
             })
@@ -172,7 +172,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
+    components.insert("MeshFilter".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".into(),
@@ -199,7 +199,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
                 renderer
                     .app
                     .world
-                    .get_component::<MeshFilter3D>(*entity)
+                    .get_component::<MeshFilter>(*entity)
                     .and_then(|filter| {
                         filter
                             .lod_meshes
@@ -274,7 +274,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let grid_material = renderer
         .app
         .world
-        .get_component::<MeshRenderer3D>(overlays(&renderer).grid)
+        .get_component::<MeshRenderer>(overlays(&renderer).grid)
         .unwrap()
         .material;
     let color = |renderer: &ViewportRenderer| {

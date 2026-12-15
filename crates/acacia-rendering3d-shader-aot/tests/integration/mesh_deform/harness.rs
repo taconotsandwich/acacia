@@ -14,7 +14,7 @@ use acacia_gpu::{
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, SurfaceVertex};
 use acacia_render::{RenderFeature, RenderGraph};
 #[cfg(feature = "acacia-animation3d")]
-use acacia_render3d::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer3D};
+use acacia_render3d::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 use acacia_render3d::{
     SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
 };
@@ -99,7 +99,7 @@ pub(crate) fn skinned_frame(
     buffers: &mut BufferStore,
     entity: Entity,
     mesh: &Arc<Mesh>,
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     base: GpuBufferId,
 ) -> Option<GpuBufferId> {
     let mut uploads = FrameUploadBatch::new();
@@ -115,7 +115,7 @@ pub(crate) fn skinned_frame(
 /// `renderer`'s deformation of `mesh` after one dispatch, from the mesh's
 /// canonical vertices.
 #[cfg(feature = "acacia-animation3d")]
-pub(crate) fn deform_renderer(gpu: &GpuDevice, mesh: Mesh, renderer: &SkinnedMeshRenderer3D) -> Vec<SurfaceVertex> {
+pub(crate) fn deform_renderer(gpu: &GpuDevice, mesh: Mesh, renderer: &SkinnedMeshRenderer) -> Vec<SurfaceVertex> {
     let mut buffers = BufferStore::new();
     let base = base_vertices(gpu, &mut buffers, &mesh);
     let mut world = World::new();

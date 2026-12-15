@@ -6,7 +6,7 @@ use acacia_app::App;
 use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
-use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
@@ -123,7 +123,7 @@ fn a_2d_light_scales_the_linear_light_of_a_sprite_in_every_window() {
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            AmbientLight2D {
+            AmbientLight {
                 color: Vec3::ONE,
                 intensity: 0.5,
             },
@@ -217,7 +217,7 @@ fn a_lit_camera2d_lights_its_tiles_as_its_sprites() {
         let ambient = app.world.spawn();
         app.world.add_component(
             ambient,
-            AmbientLight2D {
+            AmbientLight {
                 color: Vec3::ONE,
                 intensity: 0.5,
             },
@@ -330,7 +330,7 @@ fn a_lit_camera2d_keeps_its_clear_unlit_and_replaces_the_view_it_clears() {
                 let light = app.world.spawn();
                 app.world.add_component(
                     light,
-                    AmbientLight2D {
+                    AmbientLight {
                         color: Vec3::ONE,
                         intensity: 0.25,
                     },
@@ -418,7 +418,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             let light = app.world.spawn();
             app.world.add_component(
                 light,
-                AmbientLight2D {
+                AmbientLight {
                     color: Vec3::ONE,
                     intensity: 0.25,
                 },

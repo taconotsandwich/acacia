@@ -75,7 +75,7 @@ impl Default for PointLight3D {
 /// Spot light component. Emits light in a cone from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
-pub struct SpotLight3D {
+pub struct SpotLight {
     pub color: Vec3,
     /// Luminous power in lumens.
     pub intensity: f32,
@@ -93,7 +93,7 @@ pub struct SpotLight3D {
     pub shadow_resolution: u32,
 }
 
-impl Default for SpotLight3D {
+impl Default for SpotLight {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,

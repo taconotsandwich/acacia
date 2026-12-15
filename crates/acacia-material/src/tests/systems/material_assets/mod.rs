@@ -190,11 +190,11 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
     server.add_provider(provider);
 
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material_id),
             ..Default::default()
         },
@@ -276,11 +276,11 @@ fn an_unclaimed_material_catalog_type_name_is_reported_once() {
 fn a_material_absent_from_the_catalog_is_reported_once() {
     let material_id = AssetId::new();
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material_id),
             ..Default::default()
         },
@@ -311,9 +311,9 @@ fn static_batch_material_hydrates_without_a_mesh_renderer() {
     let (material_id, type_name, body) = emitted_material(MaterialPipelineKind::Unlit);
     let mut world = material_world(material_id, type_name, body);
     let mut renderers = Vec::new();
-    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer3D>>(|entity| renderers.push(entity));
+    world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer>>(|entity| renderers.push(entity));
     for entity in renderers {
-        assert!(world.remove_component::<MeshRenderer3D>(entity));
+        assert!(world.remove_component::<MeshRenderer>(entity));
     }
     let owner = StaticInstanceOwner {
         entity: world.spawn(),

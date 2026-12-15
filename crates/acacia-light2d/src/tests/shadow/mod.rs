@@ -1,8 +1,8 @@
 use super::*;
 use glam::Vec2;
 
-fn caster_square(half: f32) -> ShadowCaster2D {
-    ShadowCaster2D {
+fn caster_square(half: f32) -> ShadowCaster {
+    ShadowCaster {
         shape: vec![
             Vec2::new(-half, -half),
             Vec2::new(half, -half),
@@ -17,7 +17,7 @@ fn collect_world_edges_skips_empty_shape() {
     let mut out = Vec::new();
     collect_world_edges(
         &WorldTransform2D::identity(),
-        &ShadowCaster2D { shape: Vec::new() },
+        &ShadowCaster { shape: Vec::new() },
         &mut out,
     );
     assert!(out.is_empty());
@@ -101,7 +101,7 @@ fn run_prepare(world: &mut World) {
 fn world_with_components() -> World {
     let mut world = World::new();
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<ShadowCaster>("ShadowCaster");
     world.register_component::<PointLight2D>("PointLight2D");
     world.insert_resource(ShadowPreparedFrame::default());
     world
@@ -111,7 +111,7 @@ fn world_with_components() -> World {
 fn prepare_no_op_without_resource() {
     let mut world = World::new();
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<ShadowCaster>("ShadowCaster");
     world.register_component::<PointLight2D>("PointLight2D");
     // ShadowPreparedFrame deliberately absent.
     run_prepare(&mut world);
@@ -124,7 +124,7 @@ fn prepare_skips_empty_polygon() {
 
     let occluder = world.spawn();
     world.add_component(occluder, WorldTransform2D::identity());
-    world.add_component(occluder, ShadowCaster2D { shape: Vec::new() });
+    world.add_component(occluder, ShadowCaster { shape: Vec::new() });
 
     let light = world.spawn();
     world.add_component(
@@ -248,7 +248,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
             let theta = k as f32 / 256.0 * std::f32::consts::TAU;
             shape.push(Vec2::new(theta.cos() * 0.1, theta.sin() * 0.1));
         }
-        world.add_component(occluder, ShadowCaster2D { shape });
+        world.add_component(occluder, ShadowCaster { shape });
     }
 
     // 4 wide-radius lights so every edge passes AABB cull.

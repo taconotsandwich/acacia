@@ -7,7 +7,7 @@ use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
 use acacia_light3d::{ProbeVolume, ProbeVolumeData, ReflectionProbe, ReflectionProbeInfluence};
-use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MeshFilter, MeshRenderer};
 use glam::Vec3;
 
 use super::GuideView;
@@ -117,10 +117,10 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     let Some(entity) = guide.active() else {
         return;
     };
-    let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+    let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
         return;
     };
-    let Some(filter) = world.get_component::<MeshFilter3D>(entity) else {
+    let Some(filter) = world.get_component::<MeshFilter>(entity) else {
         return;
     };
     let Some(mesh) = filter.mesh.get() else {

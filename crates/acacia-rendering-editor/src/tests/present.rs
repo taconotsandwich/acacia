@@ -144,7 +144,7 @@ mod authored_material_gpu_tests {
     use acacia_mesh::{Mesh, cube_mesh};
     use acacia_render::frame_target::FrameTargetDescriptor;
     use acacia_render::{CameraClearMode, RenderPipeline, ScreenSize};
-    use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+    use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
     use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
     use glam::{Quat, Vec3};
 
@@ -407,8 +407,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         app.world.register_component::<Transform3D>("Transform3D");
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<Camera3D>("Camera3D");
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
 
         let camera = app.world.spawn();
         app.world.add_component(
@@ -443,14 +443,14 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let cube = app.world.spawn();
         app.world.add_component(
             cube,
-            MeshFilter3D {
+            MeshFilter {
                 mesh,
                 lod_meshes: Vec::new(),
             },
         );
         app.world.add_component(
             cube,
-            MeshRenderer3D {
+            MeshRenderer {
                 material: MaterialId(material_id),
                 ..Default::default()
             },
@@ -611,7 +611,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         );
 
         // First-time failing asset (no last_good) draws nothing (flat clear color, not white).
-        app.world.get_component_mut::<MeshRenderer3D>(cube).unwrap().material = MaterialId(project.broken_instance_id);
+        app.world.get_component_mut::<MeshRenderer>(cube).unwrap().material = MaterialId(project.broken_instance_id);
         let broken_out = project.root.join("play_broken.png");
         GPU_PRESENTER.capture(&mut app, 64, 64, &broken_out).unwrap();
         let broken_rgb = center_rgb_from_png(&broken_out);

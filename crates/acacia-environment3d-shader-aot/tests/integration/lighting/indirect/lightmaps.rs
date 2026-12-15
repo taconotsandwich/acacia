@@ -9,8 +9,8 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
 use acacia_render::RenderingPath;
 use acacia_render3d::{
-    GlobalIllumination, IndirectDrawBuffer, InstanceData, InstanceRange, MeshFilter3D, MeshRenderer3D,
-    StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
+    GlobalIllumination, IndirectDrawBuffer, InstanceData, InstanceRange, MeshFilter, MeshRenderer, StaticInstanceBatch,
+    StaticInstanceBatches, StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -67,10 +67,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         let mut mesh = cube_mesh();
         mesh.uv_sets.resize_with(2, Vec::new);
         mesh.uv_sets[1] = vec![UV; mesh.vertex_count()];
-        scene.world_mut().get_component_mut::<MeshFilter3D>(wall).unwrap().mesh = loaded(mesh);
+        scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap().mesh = loaded(mesh);
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(wall)
+            .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
             .global_illumination = GlobalIllumination::Lightmap;
 
@@ -145,14 +145,14 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
 
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(wall)
+            .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
             .global_illumination = GlobalIllumination::ProbeVolumes;
         let ordinary = scene.render();
         assert!(ordinary.pixel(ordinary.width / 2, ordinary.height / 2).max_element() < 0.0001);
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(wall)
+            .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
             .global_illumination = GlobalIllumination::Lightmap;
         scene
@@ -197,8 +197,8 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             22,
         );
         assert_eq!(right_handles[0].get().as_deref(), Some(&right_data));
-        let renderer = scene.world_mut().get_component::<MeshRenderer3D>(wall).unwrap().clone();
-        let filter = scene.world_mut().get_component::<MeshFilter3D>(wall).unwrap().clone();
+        let renderer = scene.world_mut().get_component::<MeshRenderer>(wall).unwrap().clone();
+        let filter = scene.world_mut().get_component::<MeshFilter>(wall).unwrap().clone();
         let transform = |x| WorldTransform3D {
             position: Vec3::new(x, 0.0, -0.5),
             rotation: Quat::IDENTITY,
@@ -217,11 +217,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             },
         );
         assert_eq!(
-            scene
-                .world_mut()
-                .get_component::<MeshRenderer3D>(right)
-                .unwrap()
-                .material,
+            scene.world_mut().get_component::<MeshRenderer>(right).unwrap().material,
             renderer.material
         );
         let split = scene.render();
@@ -239,7 +235,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         );
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(right)
+            .get_component_mut::<MeshRenderer>(right)
             .unwrap()
             .global_illumination = GlobalIllumination::ProbeVolumes;
         let changed = scene.render();
@@ -253,7 +249,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         println!("li41 {role} {config}: shared-material per-instance GI selection reached");
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(right)
+            .get_component_mut::<MeshRenderer>(right)
             .unwrap()
             .global_illumination = GlobalIllumination::Lightmap;
         if role == "portable" && config.path == RenderingPath::Forward && config.samples == 1 && config.scale == 1.0 {
@@ -261,14 +257,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 alpha_mode: AlphaMode::Blend,
                 ..PbrMaterial::default()
             });
-            let blended_material = scene
-                .world_mut()
-                .get_component::<MeshRenderer3D>(wall)
-                .unwrap()
-                .material;
+            let blended_material = scene.world_mut().get_component::<MeshRenderer>(wall).unwrap().material;
             scene
                 .world_mut()
-                .get_component_mut::<MeshRenderer3D>(right)
+                .get_component_mut::<MeshRenderer>(right)
                 .unwrap()
                 .material = blended_material;
             let saved_indirect = scene.world_mut().remove_resource::<IndirectDrawBuffer>();
@@ -296,7 +288,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             for entity in [wall, right] {
                 scene
                     .world_mut()
-                    .get_component_mut::<MeshRenderer3D>(entity)
+                    .get_component_mut::<MeshRenderer>(entity)
                     .unwrap()
                     .material = renderer.material;
             }
@@ -304,12 +296,12 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         }
         let static_mesh = scene
             .world_mut()
-            .get_component::<MeshFilter3D>(wall)
+            .get_component::<MeshFilter>(wall)
             .unwrap()
             .mesh
             .clone();
-        assert!(scene.world_mut().remove_component::<MeshFilter3D>(wall));
-        assert!(scene.world_mut().remove_component::<MeshFilter3D>(right));
+        assert!(scene.world_mut().remove_component::<MeshFilter>(wall));
+        assert!(scene.world_mut().remove_component::<MeshFilter>(right));
         let records = [(wall, 100.0), (wall, -0.75), (right, 0.75)].map(|(entity, x)| {
             let model = Mat4::from_scale_rotation_translation(
                 Vec3::new(1.2, 4.0, 1.0),
@@ -355,7 +347,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         );
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(right)
+            .get_component_mut::<MeshRenderer>(right)
             .unwrap()
             .global_illumination = GlobalIllumination::ProbeVolumes;
         let static_changed = scene.render();

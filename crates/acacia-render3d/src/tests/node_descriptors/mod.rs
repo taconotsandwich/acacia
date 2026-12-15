@@ -36,11 +36,11 @@ table
   priority = int 0
 ";
 
-/// `SkinnedMeshRenderer3D` authors as a bare marker, so its descriptor
+/// `SkinnedMeshRenderer` authors as a bare marker, so its descriptor
 /// carries an id and no fields at all.
 const SKINNED_MESH_RENDERER_DESCRIPTOR_PIN: &str = "\
-key acacia.render3d.SkinnedMeshRenderer3D
-id 01a2265f-8001-5f3f-bf72-051dcd468a08
+key acacia.render3d.SkinnedMeshRenderer
+id d3c6efaa-4993-5827-999c-e06eb95c2589
 ";
 
 const SKINNED_MESH_RENDERER_DEFAULT_VALUE_PIN: &str = "\
@@ -63,7 +63,7 @@ fn decal_authored_default_is_unchanged() {
 #[test]
 fn skinned_mesh_renderer_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_id_report(&SkinnedMeshRenderer3D::component_descriptor()),
+        descriptor_id_report(&SkinnedMeshRenderer::component_descriptor()),
         SKINNED_MESH_RENDERER_DESCRIPTOR_PIN
     );
 }
@@ -71,7 +71,7 @@ fn skinned_mesh_renderer_descriptor_ids_are_unchanged() {
 #[test]
 fn skinned_mesh_renderer_authored_default_is_unchanged() {
     assert_eq!(
-        value_report(&SkinnedMeshRenderer3D::default_component_value()),
+        value_report(&SkinnedMeshRenderer::default_component_value()),
         SKINNED_MESH_RENDERER_DEFAULT_VALUE_PIN
     );
 }
@@ -79,12 +79,12 @@ fn skinned_mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
     let mut world = World::new();
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     let mut registry = NodeComponentRegistry::new();
     register_skinned_mesh_renderer_descriptor(&mut registry);
 
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("SkinnedMeshRenderer3D").unwrap();
+    let descriptor = registry.get_by_name("SkinnedMeshRenderer").unwrap();
     (descriptor.deserialize_fn)(
         &mut world,
         entity,
@@ -93,14 +93,14 @@ fn skinned_mesh_renderer_descriptor_round_trips_as_a_marker() {
     .unwrap();
 
     let renderer = world
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
         .expect("the marker decodes into a runtime component");
     assert!(renderer.skin_matrices().is_empty());
     assert!(renderer.influences().is_empty());
 
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
-        .expect("SkinnedMeshRenderer3D is present");
+        .expect("SkinnedMeshRenderer is present");
     assert!(serialized.as_table().unwrap().is_empty());
 }
 

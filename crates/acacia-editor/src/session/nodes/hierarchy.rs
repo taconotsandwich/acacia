@@ -103,7 +103,7 @@ impl EditorSession {
         }
     }
 
-    /// Create a `shape` primitive mesh asset AND a MeshFilter3D+MeshRenderer3D
+    /// Create a `shape` primitive mesh asset AND a MeshFilter+MeshRenderer
     /// node referencing it, as one composed action (dogfood finding E9's
     /// mesh-primitive track: `create_primitive_mesh` already created the ASSET
     /// alone -- Node > Create had camera and UI presets but nothing composed
@@ -158,7 +158,7 @@ impl EditorSession {
         }
     }
 
-    /// Create a MeshFilter3D + MeshRenderer3D node that references an
+    /// Create a MeshFilter + MeshRenderer node that references an
     /// ALREADY-EXISTING mesh/model asset id, as one undoable command. Unlike
     /// [`Self::create_primitive_mesh_node`] this creates NO asset -- the dropped
     /// asset already lives on disk. Drag-to-instantiate uses it as the mesh-only
