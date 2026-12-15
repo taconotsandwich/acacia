@@ -23,8 +23,7 @@ pub use lifecycle::{acacia_nav3d_builder_clear, acacia_nav3d_builder_create, aca
 
 mod inputs;
 pub use inputs::{
-    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle_box,
-    acacia_nav3d_builder_add_obstacle_cylinder, acacia_nav3d_builder_add_off_mesh_link,
+    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
     acacia_nav3d_builder_add_surface,
 };
 

@@ -1,7 +1,7 @@
 use acacia_navigation::area::MAX_AREAS;
-use acacia_navigation3d::AreaModifierShape;
-use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface};
+use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
+use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
 use acacia_scripting_core::abi::{slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
@@ -9,6 +9,8 @@ use glam::{Quat, Vec3};
 
 use super::registry;
 
+const OBSTACLE_SHAPE_BOX: u8 = 0;
+const OBSTACLE_SHAPE_CYLINDER: u8 = 1;
 const AREA_MODIFIER_SHAPE_BOX: u8 = 0;
 const AREA_MODIFIER_SHAPE_SPHERE: u8 = 1;
 
@@ -89,49 +91,59 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
     })
 }
 
-/// Append a box obstacle to the builder. `rotation_y` is a rotation around
-/// the world Y axis (radians). Returns `false` on invalid handle.
+/// Append a bake-time obstacle to the builder.
+/// `shape_kind == 0` uses `half_extents` as an oriented box; `shape_kind == 1`
+/// uses `radius` and `height` as a cylinder.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_obstacle_box(
+pub extern "C" fn acacia_nav3d_builder_add_obstacle(
     handle: u64,
-    center: FfiVec3,
+    shape_kind: u8,
     half_extents: FfiVec3,
-    rotation_y: f32,
-) -> bool {
-    acacia_scripting_core::abi::guard(|| {
-        if handle == 0 {
-            return false;
-        }
-        registry::with_builder_mut(handle, |entry| {
-            entry.add_obstacle_box(vec3_from_ffi(center), vec3_from_ffi(half_extents), rotation_y);
-        })
-        .is_some()
-    })
-}
-
-/// Append a cylinder obstacle to the builder.
-/// The cylinder is vertically oriented and `base` is the world-space origin
-/// of the cylinder's axis -- the carving pipeline interprets this as the
-/// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_obstacle_cylinder(
-    handle: u64,
-    base: FfiVec3,
-    height: f32,
     radius: f32,
+    height: f32,
+    position: FfiVec3,
+    rotation: FfiQuat,
 ) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        if !height.is_finite() || height <= 0.0 || !radius.is_finite() || radius <= 0.0 {
-            set_last_error("add_obstacle_cylinder requires positive finite height and radius");
+        let pos = vec3_from_ffi(position);
+        if !pos.is_finite() {
+            set_last_error("add_obstacle position must be finite");
             return false;
         }
+        let Some(rot) = quat_from_ffi(rotation) else {
+            set_last_error("add_obstacle rotation must be a finite non-zero quaternion");
+            return false;
+        };
+        let shape = match shape_kind {
+            OBSTACLE_SHAPE_BOX => {
+                let half = vec3_from_ffi(half_extents);
+                if !half.is_finite() || half.min_element() <= 0.0 {
+                    set_last_error("add_obstacle box half_extents must be positive and finite");
+                    return false;
+                }
+                ObstacleShape3D::Box { half_extents: half }
+            }
+            OBSTACLE_SHAPE_CYLINDER => {
+                if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
+                    set_last_error("add_obstacle cylinder requires positive finite radius and height");
+                    return false;
+                }
+                ObstacleShape3D::Cylinder { radius, height }
+            }
+            _ => {
+                set_last_error("add_obstacle shape_kind must be 0 (box) or 1 (cylinder)");
+                return false;
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
-            entry.add_obstacle_cylinder(vec3_from_ffi(base), height, radius);
+            entry.add_obstacle(BakeObstacle {
+                shape,
+                transform: (pos, rot),
+            });
         })
         .is_some()
     })

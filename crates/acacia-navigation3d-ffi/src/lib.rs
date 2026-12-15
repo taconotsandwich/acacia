@@ -26,8 +26,7 @@ pub use bake_tiled::{
 
 mod navigation_builder;
 pub use navigation_builder::{
-    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle_box,
-    acacia_nav3d_builder_add_obstacle_cylinder, acacia_nav3d_builder_add_off_mesh_link,
+    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
     acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled,
     acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
     acacia_nav3d_builder_rebake_region,
@@ -106,8 +105,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_builder_destroy,
         acacia_nav3d_builder_clear,
         acacia_nav3d_builder_add_surface,
-        acacia_nav3d_builder_add_obstacle_box,
-        acacia_nav3d_builder_add_obstacle_cylinder,
+        acacia_nav3d_builder_add_obstacle,
         acacia_nav3d_builder_add_area_modifier,
         acacia_nav3d_builder_add_off_mesh_link,
         acacia_nav3d_builder_bake,

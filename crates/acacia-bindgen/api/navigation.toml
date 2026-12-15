@@ -813,26 +813,18 @@ params = [
 doc = "Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area."
 
 [[functions]]
-name = "acacia_nav3d_builder_add_obstacle_box"
+name = "acacia_nav3d_builder_add_obstacle"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
-    { name = "center", type = "Vec3" },
+    { name = "shape_kind", type = "u8" },
     { name = "half_extents", type = "Vec3" },
-    { name = "rotation_y", type = "f32" },
-]
-doc = "Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians)."
-
-[[functions]]
-name = "acacia_nav3d_builder_add_obstacle_cylinder"
-returns = "bool"
-params = [
-    { name = "handle", type = "u64" },
-    { name = "base", type = "Vec3" },
-    { name = "height", type = "f32" },
     { name = "radius", type = "f32" },
+    { name = "height", type = "f32" },
+    { name = "position", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
 ]
-doc = "Append a cylinder obstacle to the builder. Requires positive finite height and radius."
+doc = "Append a bake-time obstacle (shape_kind 0 = box, 1 = cylinder) with world-space position and rotation to the builder."
 
 [[functions]]
 name = "acacia_nav3d_builder_add_area_modifier"

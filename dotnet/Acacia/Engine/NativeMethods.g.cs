@@ -30861,49 +30861,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_obstacle_box")]
+    /// <summary>Append a bake-time obstacle (shape_kind 0 = box, 1 = cylinder) with world-space position and rotation to the builder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_obstacle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_builder_add_obstacle_box_native(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+    private static partial byte acacia_nav3d_builder_add_obstacle_native(ulong handle, byte shape_kind, Vec3 half_extents, float radius, float height, Vec3 position, Quat rotation);
 
-    internal static byte acacia_nav3d_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y)
+    internal static byte acacia_nav3d_builder_add_obstacle(ulong handle, byte shape_kind, Vec3 half_extents, float radius, float height, Vec3 position, Quat rotation)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+            return acacia_nav3d_builder_add_obstacle_native(handle, shape_kind, half_extents, radius, height, position, rotation);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+            return acacia_nav3d_builder_add_obstacle_native(handle, shape_kind, half_extents, radius, height, position, rotation);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_obstacle_box", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Append a cylinder obstacle to the builder. Requires positive finite height and radius.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_obstacle_cylinder")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_builder_add_obstacle_cylinder_native(ulong handle, Vec3 @base, float height, float radius);
-
-    internal static byte acacia_nav3d_builder_add_obstacle_cylinder(ulong handle, Vec3 @base, float height, float radius)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_nav3d_builder_add_obstacle_cylinder_native(handle, @base, height, radius);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_nav3d_builder_add_obstacle_cylinder_native(handle, @base, height, radius);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_obstacle_cylinder", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_add_obstacle", __ffiStart);
         }
     }
 

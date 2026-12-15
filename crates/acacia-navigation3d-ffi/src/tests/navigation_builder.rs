@@ -6,8 +6,7 @@ use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, StatusCode};
 
 use crate::bake_tiled::FfiNavMeshBakeSettings3D;
 use crate::navigation_builder::{
-    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle_box,
-    acacia_nav3d_builder_add_obstacle_cylinder, acacia_nav3d_builder_add_off_mesh_link,
+    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
     acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled,
     acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
     acacia_nav3d_builder_rebake_region,
@@ -80,20 +79,46 @@ fn add_surface_null_vertices_with_count_reports_the_argument() {
 }
 
 #[test]
-fn add_obstacle_box_rejects_invalid_handle() {
-    let center = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
-    assert!(!acacia_nav3d_builder_add_obstacle_box(0, center, half, 0.0));
-}
-
-#[test]
-fn add_obstacle_cylinder_validates_dimensions() {
+fn add_obstacle_validates_box_cylinder_and_transform() {
     let h = acacia_nav3d_builder_create();
-    let base = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, 0.0, 1.0));
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, 1.0, 0.0));
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, f32::NAN, 1.0));
-    assert!(acacia_nav3d_builder_add_obstacle_cylinder(h, base, 1.0, 0.5));
+    let zero = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    let one = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
+    let identity = FfiQuat {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        0, 0, one, 0.0, 0.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        h, 0, zero, 0.0, 0.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        h, 1, zero, 0.0, 1.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        h, 1, zero, 1.0, 0.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        h,
+        1,
+        zero,
+        f32::NAN,
+        1.0,
+        zero,
+        identity
+    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(
+        h, 2, one, 1.0, 1.0, zero, identity
+    ));
+    assert!(acacia_nav3d_builder_add_obstacle(
+        h, 0, one, 0.0, 0.0, zero, identity
+    ));
+    assert!(acacia_nav3d_builder_add_obstacle(
+        h, 1, zero, 0.5, 1.0, zero, identity
+    ));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 

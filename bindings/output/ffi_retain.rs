@@ -2366,9 +2366,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_add_area_modifier();
         #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav3d_builder_add_obstacle_box();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav3d_builder_add_obstacle_cylinder();
+        fn acacia_nav3d_builder_add_obstacle();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_add_off_mesh_link();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6152,9 +6150,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_add_area_modifier as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav3d_builder_add_obstacle_box as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav3d_builder_add_obstacle_cylinder as *const () as usize);
+    black_box(acacia_nav3d_builder_add_obstacle as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_add_off_mesh_link as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

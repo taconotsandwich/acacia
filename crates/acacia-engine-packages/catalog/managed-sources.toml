@@ -720,6 +720,7 @@ files = [
 requirements = [["acacia-navigation3d"]]
 files = [
   "Navigation3D/BakeAreaModifier.cs",
+  "Navigation3D/BakeObstacle.cs",
   "Navigation3D/BakeSurface.cs",
   "Navigation3D/NavMeshBuilder3D.cs",
   "Navigation3D/NavMeshStats3D.cs",

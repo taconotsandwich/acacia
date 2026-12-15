@@ -64,44 +64,22 @@ public sealed class NavMeshBuilder3D : IDisposable
         }
     }
 
-    /// <summary>
-    /// Append a box obstacle. <paramref name="rotationY"/> is a rotation
-    /// around the world Y axis in radians.
-    /// </summary>
-    public void AddObstacleBox(Vector3 center, Vector3 halfExtents, float rotationY = 0f)
+    /// <summary>Append a bake-time obstacle to the builder.</summary>
+    public void AddObstacle(BakeObstacle obstacle)
     {
         ThrowIfDisposed();
-        NavigationGuards.RequireFinite(center, nameof(center));
-        NavigationGuards.RequireFinite(halfExtents, nameof(halfExtents));
-        NavigationGuards.RequirePositive(halfExtents.X, nameof(halfExtents));
-        NavigationGuards.RequirePositive(halfExtents.Y, nameof(halfExtents));
-        NavigationGuards.RequirePositive(halfExtents.Z, nameof(halfExtents));
-        NavigationGuards.RequireFinite(rotationY, nameof(rotationY));
-        byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle_box(
+        obstacle.Validate(nameof(obstacle));
+        byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle(
             _handle,
-            ToVec3(center),
-            ToVec3(halfExtents),
-            rotationY);
-        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleBox)))
+            (byte)obstacle.Shape.Kind,
+            ToVec3(obstacle.Shape.HalfExtents),
+            obstacle.Shape.Radius,
+            obstacle.Shape.Height,
+            ToVec3(obstacle.Position),
+            ToQuat(obstacle.Rotation));
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacle)))
             throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_add_obstacle_box failed"));
-    }
-
-    /// <summary>Append a cylinder obstacle.</summary>
-    public void AddObstacleCylinder(Vector3 baseCenter, float height, float radius)
-    {
-        ThrowIfDisposed();
-        NavigationGuards.RequireFinite(baseCenter, nameof(baseCenter));
-        NavigationGuards.RequirePositive(height, nameof(height));
-        NavigationGuards.RequirePositive(radius, nameof(radius));
-        byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle_cylinder(
-            _handle,
-            ToVec3(baseCenter),
-            height,
-            radius);
-        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleCylinder)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_add_obstacle_cylinder failed"));
+                NativeErrors.Describe("acacia_nav3d_builder_add_obstacle failed"));
     }
 
     /// <summary>Append a bake-time area modifier volume.</summary>
