@@ -45,7 +45,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert_eq!(
         app.world
             .resource::<NavigationWorld2D>()
-            .get_query(0)
+            .query(0)
             .unwrap()
             .navmesh()
             .bounds(),
@@ -64,7 +64,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
     assert_eq!(
         app.world
             .resource::<NavigationWorld2D>()
-            .get_query(3)
+            .query(3)
             .unwrap()
             .navmesh()
             .bounds(),
@@ -112,7 +112,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     let mesh = app
         .world
         .resource::<NavigationWorld2D>()
-        .get_query(0)
+        .query(0)
         .unwrap()
         .navmesh()
         .clone();
@@ -123,7 +123,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     assert!(
         app.world
             .resource::<NavigationWorld2D>()
-            .get_query(0)
+            .query(0)
             .unwrap()
             .navmesh()
             .locate(Vec2::new(14.0, 24.0))
@@ -224,7 +224,7 @@ fn navigation2d_settings_roundtrip_and_scene_bake_uses_vertex_cap() {
     assert!(
         app.world
             .resource::<NavigationWorld2D>()
-            .get_query(0)
+            .query(0)
             .unwrap()
             .navmesh()
             .polygons()

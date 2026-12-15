@@ -196,7 +196,7 @@ fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
     world.load_navmesh(0, single_quad_navmesh());
     let cfg = NavigationConfig::default();
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
-    let q = world.get_query(0).expect("query");
+    let q = world.query(0).expect("query");
     // Default Walkable=1.0, NotWalkable=0.0, Jump=2.0.
     assert!((q.area_cost(0) - 1.0).abs() < 1e-6);
     assert!(q.area_cost(1).abs() < 1e-6);
@@ -223,7 +223,7 @@ fn navigation_config_with_duplicate_area_indices_uses_last_value() {
         ..NavigationConfig::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
-    let q = world.get_query(0).expect("query");
+    let q = world.query(0).expect("query");
     assert!(
         (q.area_cost(5) - 2.5).abs() < 1e-6,
         "expected last-write-wins (2.5), got {}",
@@ -247,7 +247,7 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
         ..NavigationConfig::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
-    let q = world.get_query(0).expect("query");
+    let q = world.query(0).expect("query");
     assert!((q.area_cost(5) + 1.0).abs() < 1e-6);
 }
 
@@ -264,7 +264,7 @@ fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
         ..NavigationConfig::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
-    let q = world.get_query(0).expect("query");
+    let q = world.query(0).expect("query");
     assert!(q.area_cost(5).is_infinite());
 }
 
@@ -282,7 +282,7 @@ fn navigation_config_with_area_index_out_of_range_is_ignored() {
         ..NavigationConfig::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
-    let q = world.get_query(0).expect("query");
+    let q = world.query(0).expect("query");
     // area_cost returns 0.0 for out-of-range, regardless of whether we
     // stored it.
     assert_eq!(q.area_cost(200), 0.0);

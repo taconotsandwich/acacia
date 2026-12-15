@@ -156,7 +156,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     let initial_poly_count = {
         let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0));
-        nav.get_query(0).unwrap().navmesh().polygons().len()
+        nav.query(0).unwrap().navmesh().polygons().len()
     };
 
     // Move by 0.1 m -- well below threshold 0.5. The system should not
@@ -166,7 +166,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     let after_small_move = {
         let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0), "carved variant must survive a no-op tick");
-        nav.get_query(0).unwrap().navmesh().polygons().len()
+        nav.query(0).unwrap().navmesh().polygons().len()
     };
     assert_eq!(
         initial_poly_count, after_small_move,

@@ -265,7 +265,7 @@ impl RvoSimulation {
 
     /// Return the agent's most recently published preferred velocity (the
     /// pre-ORCA goal vector). Returns `None` if the entity is not registered.
-    pub fn get_preferred_velocity(&self, entity: Entity) -> Option<Vec2> {
+    pub fn preferred_velocity(&self, entity: Entity) -> Option<Vec2> {
         self.agent_index
             .get(&entity)
             .and_then(|&i| self.agents.get(i).map(|a| a.preferred_velocity))

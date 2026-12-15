@@ -124,7 +124,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
         assert_eq!(acacia_nav2d_builder_bake(handle, SETTINGS, 7), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
-            let query = nav.get_query(7).unwrap();
+            let query = nav.query(7).unwrap();
             assert_eq!(query.area_cost(3), 9.0);
             assert!(
                 query
@@ -187,7 +187,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
             assert_eq!(nav.navmesh_generation(0), 2);
-            let mesh = nav.get_query(0).unwrap().navmesh();
+            let mesh = nav.query(0).unwrap().navmesh();
             assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(11.5)));
             assert!(mesh.polygons().iter().all(|polygon| polygon.vertex_indices.len() <= 3));
         });

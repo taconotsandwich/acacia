@@ -34,7 +34,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `resources` | `NavigationWorld3D`, `Avoidance3D`, `PathHandle3D`, `bake_all_from_world` |
 | `serialize` | `read_navmesh` and `write_navmesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
 | `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
-| `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink` and `OffMeshLinkData`; `OffMeshLinkTraversal` |
+| `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink`; `OffMeshLinkTraversal` |
 | `components`, `node_descriptors`, `config` | The four node components, the five descriptor functions, `NavigationConfig3D` |
 | `systems`, `runtime` | Area-cost sync, obstacles, agents, the RVO step and integration, debug draw; installing the world once per app |
 | `plugin` | `NavigationPlugin3D`, `register_navigation_3d_components`, `register_navigation_3d_node_descriptors` |

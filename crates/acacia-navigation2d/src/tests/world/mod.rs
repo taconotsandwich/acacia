@@ -25,7 +25,7 @@ fn loads_and_unloads_bump_the_generation() {
 
     world.unload_navmesh(3);
     assert_eq!(world.navmesh_generation(3), 3);
-    assert!(world.get_query(3).is_none());
+    assert!(world.query(3).is_none());
     assert_eq!(world.loaded_agent_types(), vec![1]);
     assert_eq!(world.navmesh_generation(1), 1);
 }
@@ -34,7 +34,7 @@ fn loads_and_unloads_bump_the_generation() {
 fn queries_answer_through_the_agent_type_navmesh() {
     let mut world = NavigationWorld2D::new();
     world.load_navmesh(2, two_squares(2));
-    let query = world.get_query(2).expect("loaded");
+    let query = world.query(2).expect("loaded");
 
     assert_eq!(world.find_path(START, GOAL, 2), query.find_path(START, GOAL));
     assert_eq!(
@@ -99,8 +99,8 @@ fn synced_area_costs_reach_loaded_and_later_navmeshes() {
 
     world.load_navmesh(5, two_squares(5));
     world.load_navmesh(6, two_squares(6));
-    assert_eq!(world.get_query(5).map(|query| query.area_cost(3)), Some(0.0));
-    assert_eq!(world.get_query(6).map(|query| query.area_cost(3)), Some(1.0));
+    assert_eq!(world.query(5).map(|query| query.area_cost(3)), Some(0.0));
+    assert_eq!(world.query(6).map(|query| query.area_cost(3)), Some(1.0));
     assert!(!world.is_reachable(START, GOAL, 5));
     assert!(world.is_reachable(START, GOAL, 6));
 }

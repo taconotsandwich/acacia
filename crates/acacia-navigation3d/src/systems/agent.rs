@@ -123,7 +123,7 @@ pub fn update_nav_mesh_agents_3d(
         }
 
         let navmesh_links = nav_world
-            .get_query(agent.agent_type_id)
+            .query(agent.agent_type_id)
             .map(|q| q.navmesh().off_mesh_links())
             .unwrap_or(&[]);
 

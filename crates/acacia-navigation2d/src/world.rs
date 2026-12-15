@@ -105,7 +105,7 @@ impl NavigationWorld2D {
     }
 
     /// The query over the navmesh of `agent_type_id`, if one is loaded.
-    pub fn get_query(&self, agent_type_id: u32) -> Option<&NavMeshQuery2D> {
+    pub fn query(&self, agent_type_id: u32) -> Option<&NavMeshQuery2D> {
         self.queries.get(&agent_type_id)
     }
 
@@ -226,13 +226,13 @@ impl NavigationWorld2D {
     /// [`NavMeshQuery2D::find_path`] for `agent_type_id`; empty when no
     /// navmesh is loaded for it.
     pub fn find_path(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D {
-        self.get_query(agent_type_id)
+        self.query(agent_type_id)
             .map_or_else(NavPath2D::empty, |query| query.find_path(start, goal))
     }
 
     /// [`Self::find_path`] on a worker thread.
     pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> PathHandle2D {
-        let Some(query) = self.get_query(agent_type_id).cloned() else {
+        let Some(query) = self.query(agent_type_id).cloned() else {
             return PathHandle2D::ready_empty();
         };
         PathHandle2D {
@@ -242,19 +242,19 @@ impl NavigationWorld2D {
 
     /// [`NavMeshQuery2D::sample_position`] for `agent_type_id`.
     pub fn sample_position(&self, pos: Vec2, max_distance: f32, agent_type_id: u32) -> Option<NavMeshHit2D> {
-        self.get_query(agent_type_id)?.sample_position(pos, max_distance)
+        self.query(agent_type_id)?.sample_position(pos, max_distance)
     }
 
     /// [`NavMeshQuery2D::raycast`] for `agent_type_id`; `None` when no
     /// navmesh is loaded for it.
     pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: u32) -> Option<NavMeshRaycastResult2D> {
-        Some(self.get_query(agent_type_id)?.raycast(start, end))
+        Some(self.query(agent_type_id)?.raycast(start, end))
     }
 
     /// [`NavMeshQuery2D::is_reachable`] for `agent_type_id`; `false` when no
     /// navmesh is loaded for it.
     pub fn is_reachable(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> bool {
-        self.get_query(agent_type_id)
+        self.query(agent_type_id)
             .is_some_and(|query| query.is_reachable(start, goal))
     }
 

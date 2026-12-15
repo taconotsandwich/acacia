@@ -130,8 +130,8 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 5.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
+    let base_upper = polygons_at_floor(nav.query(0).unwrap().navmesh(), 5.0);
     assert_eq!(base_ground, N * N, "ground floor must start with NxN polys");
     assert_eq!(base_upper, N * N, "upper floor must start with NxN polys");
 
@@ -142,7 +142,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     };
     nav.recarve(0, &[obstacle]);
 
-    let carved = nav.get_query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
 
@@ -205,8 +205,8 @@ fn tall_column_obstacle_carves_both_floors() {
     let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 5.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
+    let base_upper = polygons_at_floor(nav.query(0).unwrap().navmesh(), 5.0);
 
     let column = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
@@ -215,7 +215,7 @@ fn tall_column_obstacle_carves_both_floors() {
     };
     nav.recarve(0, &[column]);
 
-    let carved = nav.get_query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
     // With boundary retriangulation each floor's polygon count may
@@ -280,7 +280,7 @@ fn obstacle_above_navmesh_does_not_carve() {
     let mut nav = NavigationWorld3D::new();
     nav.load_navmesh(0, two_floor_navmesh(0.0, 100.0));
 
-    let base_ground = polygons_at_floor(nav.get_query(0).unwrap().navmesh(), 0.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
 
     let floating = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
@@ -289,7 +289,7 @@ fn obstacle_above_navmesh_does_not_carve() {
     };
     nav.recarve(0, &[floating]);
 
-    let carved = nav.get_query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().navmesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     assert_eq!(
         carved_ground, base_ground,

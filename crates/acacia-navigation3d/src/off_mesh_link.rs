@@ -1,7 +1,6 @@
 //! Off-mesh links: authored connections between two navmesh points that are
-//! not geometrically adjacent (jumps, ladders, teleporters). Represented both
-//! as an ECS component (`OffMeshLink`) and a lightweight FFI-friendly mirror
-//! (`OffMeshLinkData`).
+//! not geometrically adjacent (jumps, ladders, teleporters). Represented as
+//! the ECS component [`OffMeshLink`].
 
 use acacia_ecs::Component;
 use glam::Vec3;
@@ -34,43 +33,6 @@ impl Default for OffMeshLink {
             area: acacia_navigation::area::AREA_JUMP,
             width: 0.5,
             tag: String::new(),
-        }
-    }
-}
-
-/// Lightweight, FFI-friendly mirror of [`OffMeshLink`]. Mirrors the C# struct
-/// of the same name. Used when crossing the FFI boundary so the C# side does
-/// not need to allocate a `String`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OffMeshLinkData {
-    /// Start position on the navmesh.
-    pub start_position: Vec3,
-    /// End position on the navmesh.
-    pub end_position: Vec3,
-    /// User-defined tag for gameplay logic.
-    pub tag: String,
-    /// Whether the link is bidirectional.
-    pub is_bidirectional: bool,
-}
-
-impl From<&OffMeshLink> for OffMeshLinkData {
-    fn from(link: &OffMeshLink) -> Self {
-        Self {
-            start_position: link.start,
-            end_position: link.end,
-            tag: link.tag.clone(),
-            is_bidirectional: link.bidirectional,
-        }
-    }
-}
-
-impl Default for OffMeshLinkData {
-    fn default() -> Self {
-        Self {
-            start_position: Vec3::ZERO,
-            end_position: Vec3::ZERO,
-            tag: String::new(),
-            is_bidirectional: false,
         }
     }
 }

@@ -101,7 +101,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
         let agent = resolve_agent_type(world, agent_type_id);
         let existing = world
             .get_resource::<NavigationWorld3D>()
-            .and_then(|nav| nav.get_query(agent_type_id).map(|query| query.navmesh().clone()));
+            .and_then(|nav| nav.query(agent_type_id).map(|query| query.navmesh().clone()));
         (agent, existing)
     }) else {
         return no_world();
