@@ -1,6 +1,6 @@
 use acacia_core::{Asset, AssetId};
 use acacia_graph::{
-    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument, GraphElementId, GraphTargetProfile,
     validate_core,
 };
@@ -25,7 +25,7 @@ impl AudioGraphCompiler {
 
     /// Compile `graph` taking every asset reference as it stands, for a caller
     /// that looks the assets up itself, or not at all.
-    pub fn compile_any_asset(&self, graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    pub fn compile_any_asset(&self, graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileError> {
         let target = GraphTargetProfile::default();
         let mut resolver = AnyAsset;
         let mut context = GraphCompileContext::new(&target, &mut resolver);
@@ -58,7 +58,7 @@ impl GraphCompiler for AudioGraphCompiler {
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         if graph.domain != audio_graph_domain() {
             return Err(failure(
                 "graph is not an Audio Graph",
@@ -86,7 +86,7 @@ impl GraphCompiler for AudioGraphCompiler {
 
         let core_diagnostics = validate_core(graph);
         if core_diagnostics.has_errors() {
-            return Err(GraphCompileFailure {
+            return Err(GraphCompileError {
                 message: "Audio Graph failed core validation".to_string(),
                 diagnostics: core_diagnostics,
             });
@@ -95,7 +95,7 @@ impl GraphCompiler for AudioGraphCompiler {
             context.push_diagnostic(diagnostic);
         }
 
-        let lowered = lower(graph, context).map_err(|diagnostics| GraphCompileFailure {
+        let lowered = lower(graph, context).map_err(|diagnostics| GraphCompileError {
             message: "Audio Graph is not a valid source graph".to_string(),
             diagnostics,
         })?;
@@ -123,8 +123,8 @@ pub(super) fn diagnostic(error: GraphError, source_nodes: &SourceNodes) -> Graph
     }
 }
 
-fn failure(message: &str, diagnostic: GraphDiagnostic) -> GraphCompileFailure {
-    let mut failure = GraphCompileFailure::new(message);
+fn failure(message: &str, diagnostic: GraphDiagnostic) -> GraphCompileError {
+    let mut failure = GraphCompileError::new(message);
     failure.diagnostics.push(diagnostic);
     failure
 }

@@ -61,7 +61,7 @@ fn startup_rejection_does_not_hide_a_shutdown_failure() {
     app.add_shutdown_hook("cleanup", |_| Err("cleanup failed".into()));
     let error = boot::failure(
         acacia_runtime::AppPreparationError::StartupAndShutdown {
-            startup: acacia_runtime::StartupFailure::new("fixture failed"),
+            startup: acacia_runtime::StartupError::new("fixture failed"),
             shutdown: app.shutdown().unwrap_err(),
         },
         Some(capability("fixture failed")),

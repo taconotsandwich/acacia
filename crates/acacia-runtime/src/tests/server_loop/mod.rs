@@ -296,7 +296,7 @@ fn rejects_invalid_fixed_timestep_configuration() {
 fn rejects_failed_project_startup_before_the_first_tick() {
     let mut app = App::new();
     app.world
-        .insert_resource(crate::StartupFailure::new("startup world is invalid"));
+        .insert_resource(crate::StartupError::new("startup world is invalid"));
 
     let error = prepare_app(&mut app).unwrap_err();
 

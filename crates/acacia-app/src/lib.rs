@@ -33,7 +33,7 @@ use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 #[cfg(feature = "std")]
 pub use app::TickPanic;
 pub use app::{
-    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, ShutdownFailure, ShutdownHookFailure,
+    App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, ShutdownFailure, ShutdownHookError,
     ShutdownHookFailureKind,
 };
 #[cfg(feature = "console")]

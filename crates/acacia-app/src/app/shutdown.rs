@@ -62,14 +62,14 @@ impl App {
                 Ok(Err(error)) => {
                     let message = error.to_string();
                     let source: Arc<dyn CoreError + Send + Sync> = Arc::from(error);
-                    failures.push(ShutdownHookFailure {
+                    failures.push(ShutdownHookError {
                         name: record.name,
                         kind: ShutdownHookFailureKind::Error,
                         message,
                         source: Some(source),
                     });
                 }
-                Err(payload) => failures.push(ShutdownHookFailure {
+                Err(payload) => failures.push(ShutdownHookError {
                     name: record.name,
                     kind: ShutdownHookFailureKind::Panic,
                     message: panic_message(payload),
@@ -90,11 +90,11 @@ impl App {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShutdownFailure {
-    failures: Vec<ShutdownHookFailure>,
+    failures: Vec<ShutdownHookError>,
 }
 
 impl ShutdownFailure {
-    pub fn failures(&self) -> &[ShutdownHookFailure] {
+    pub fn failures(&self) -> &[ShutdownHookError] {
         &self.failures
     }
 
@@ -120,22 +120,22 @@ impl fmt::Display for ShutdownFailure {
 impl core::error::Error for ShutdownFailure {}
 
 #[derive(Clone, Debug)]
-pub struct ShutdownHookFailure {
+pub struct ShutdownHookError {
     name: &'static str,
     kind: ShutdownHookFailureKind,
     message: String,
     source: Option<Arc<dyn CoreError + Send + Sync>>,
 }
 
-impl PartialEq for ShutdownHookFailure {
+impl PartialEq for ShutdownHookError {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name && self.kind == other.kind && self.message == other.message
     }
 }
 
-impl Eq for ShutdownHookFailure {}
+impl Eq for ShutdownHookError {}
 
-impl ShutdownHookFailure {
+impl ShutdownHookError {
     pub fn name(&self) -> &'static str {
         self.name
     }
@@ -149,7 +149,7 @@ impl ShutdownHookFailure {
     }
 }
 
-impl fmt::Display for ShutdownHookFailure {
+impl fmt::Display for ShutdownHookError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             ShutdownHookFailureKind::Error => {
@@ -162,7 +162,7 @@ impl fmt::Display for ShutdownHookFailure {
     }
 }
 
-impl CoreError for ShutdownHookFailure {
+impl CoreError for ShutdownHookError {
     fn source(&self) -> Option<&(dyn CoreError + 'static)> {
         self.source.as_deref().map(|error| error as &(dyn CoreError + 'static))
     }

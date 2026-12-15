@@ -24,5 +24,5 @@ fn apply_runtime_config_without_2d_packages_is_a_noop() {
 
     apply_runtime_config(&mut app, &config);
 
-    assert!(app.world.get_resource::<crate::StartupFailure>().is_none());
+    assert!(app.world.get_resource::<crate::StartupError>().is_none());
 }

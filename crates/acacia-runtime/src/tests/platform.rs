@@ -15,7 +15,7 @@ fn physics_2d_project_boots_without_the_3d_physics_plugin() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     crate::plugins::add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
-    if let Some(failure) = app.world.get_resource::<StartupFailure>() {
+    if let Some(failure) = app.world.get_resource::<StartupError>() {
         panic!("2D physics project failed to start: {}", failure.summary());
     }
     app.run_once();
@@ -111,7 +111,7 @@ fn standard_platform_plugins_install_core_services_without_rendering() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     crate::plugins::add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
-    if let Some(failure) = app.world.get_resource::<StartupFailure>() {
+    if let Some(failure) = app.world.get_resource::<StartupError>() {
         panic!("core project failed to start: {}", failure.summary());
     }
     assert!(app.world.get_resource::<acacia_loader::AssetServer>().is_some());

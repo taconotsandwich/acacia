@@ -9,7 +9,7 @@ mod native {
     use acacia_ecs::{Phase, World};
     use acacia_inspection::{PlaySessionId, RemoteInspectConfig, RemoteInspectionServer, parse_inspect_arg};
 
-    use crate::{EnvOverrides, StartupFailure};
+    use crate::{EnvOverrides, StartupError};
 
     /// Installs [`RemoteInspectionServer`] and its `EarlyUpdate` frame drain when explicitly configured.
     #[derive(Clone, Debug, Default)]
@@ -38,7 +38,7 @@ mod native {
             let server = match RemoteInspectionServer::bind_from_world(config, session, &app.world) {
                 Ok(server) => server,
                 Err(err) => {
-                    StartupFailure::record(app, format!("remote inspection bind failed: {err}"));
+                    StartupError::record(app, format!("remote inspection bind failed: {err}"));
                     return;
                 }
             };
@@ -117,7 +117,7 @@ mod native {
                 app.add_plugin(RemoteInspectionPlugin::with_config(config));
             }
             Ok(None) => {}
-            Err(err) => StartupFailure::record(app, format!("invalid remote inspection config: {err}")),
+            Err(err) => StartupError::record(app, format!("invalid remote inspection config: {err}")),
         }
     }
 }

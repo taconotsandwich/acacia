@@ -154,7 +154,7 @@ pub struct UIDynamicPlanarFrame<'a> {
 
 /// Why paint did not take a frame.
 #[derive(Debug)]
-pub enum UiDynamicSourceRefusal {
+pub enum UIDynamicSourceError {
     /// No source is registered under this identity. Either it was never
     /// attached, or the element it belonged to has been unmounted.
     Unregistered,
@@ -184,7 +184,7 @@ pub enum UiDynamicSourceRefusal {
     Gpu(acacia_gpu::GpuError),
 }
 
-impl std::fmt::Display for UiDynamicSourceRefusal {
+impl std::fmt::Display for UIDynamicSourceError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Unregistered => write!(f, "no dynamic image source is registered under this id"),
@@ -218,7 +218,7 @@ impl std::fmt::Display for UiDynamicSourceRefusal {
     }
 }
 
-impl std::error::Error for UiDynamicSourceRefusal {
+impl std::error::Error for UIDynamicSourceError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Gpu(error) => Some(error),
@@ -301,12 +301,12 @@ impl UIDynamicImageSources {
         &self,
         id: UIDynamicSourceId,
         frame: &UIDynamicFrame<'_>,
-    ) -> Result<UIDynamicSourceFormat, UiDynamicSourceRefusal> {
+    ) -> Result<UIDynamicSourceFormat, UIDynamicSourceError> {
         let Some(format) = self.format(id) else {
-            return Err(UiDynamicSourceRefusal::Unregistered);
+            return Err(UIDynamicSourceError::Unregistered);
         };
         if frame.width == 0 || frame.height == 0 {
-            return Err(UiDynamicSourceRefusal::ZeroSized);
+            return Err(UIDynamicSourceError::ZeroSized);
         }
         match (format, frame.payload) {
             (UIDynamicSourceFormat::Rgba8, UIDynamicFramePayload::Rgba8(pixels)) => {
@@ -314,7 +314,7 @@ impl UIDynamicImageSources {
                     .saturating_mul(frame.height as usize)
                     .saturating_mul(4);
                 if pixels.len() != expected {
-                    return Err(UiDynamicSourceRefusal::PixelCountMismatch {
+                    return Err(UIDynamicSourceError::PixelCountMismatch {
                         expected,
                         found: pixels.len(),
                     });
@@ -335,7 +335,7 @@ impl UIDynamicImageSources {
                         || u32::try_from(stride).is_err()
                         || required.is_none_or(|required| bytes.len() < required)
                     {
-                        return Err(UiDynamicSourceRefusal::InvalidPlane { plane });
+                        return Err(UIDynamicSourceError::InvalidPlane { plane });
                     }
                 }
                 if !transforms_are_finite(
@@ -344,7 +344,7 @@ impl UIDynamicImageSources {
                     &planes.src_transfer_function,
                     &planes.sample_transform,
                 ) {
-                    return Err(UiDynamicSourceRefusal::NonFiniteTransform);
+                    return Err(UIDynamicSourceError::NonFiniteTransform);
                 }
             }
             (UIDynamicSourceFormat::Nv12, UIDynamicFramePayload::Nv12(nv12)) => {
@@ -368,17 +368,17 @@ impl UIDynamicImageSources {
                     acacia_rhi::TextureFormat::Rgba8UnormSrgb | acacia_rhi::TextureFormat::Bgra8UnormSrgb
                 ) || texture.frame.view.whole().is_none()
                 {
-                    return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
+                    return Err(UIDynamicSourceError::UnsupportedFormat(format));
                 }
                 let found = [frame_tex.width(), frame_tex.height()];
                 if found != [frame.width, frame.height] {
-                    return Err(UiDynamicSourceRefusal::SizeMismatch {
+                    return Err(UIDynamicSourceError::SizeMismatch {
                         declared: [frame.width, frame.height],
                         found,
                     });
                 }
             }
-            _ => return Err(UiDynamicSourceRefusal::FormatMismatch),
+            _ => return Err(UIDynamicSourceError::FormatMismatch),
         }
         Ok(format)
     }
@@ -394,15 +394,15 @@ fn admit_nv12_metadata(
     gamut: &[f32; 9],
     transfer: &[f32; 4],
     sample: &[f32; 6],
-) -> Result<(), UiDynamicSourceRefusal> {
+) -> Result<(), UIDynamicSourceError> {
     if format != acacia_rhi::TextureFormat::Nv12 || !is_two_plane {
-        return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
+        return Err(UIDynamicSourceError::UnsupportedFormat(format));
     }
     if found != declared {
-        return Err(UiDynamicSourceRefusal::SizeMismatch { declared, found });
+        return Err(UIDynamicSourceError::SizeMismatch { declared, found });
     }
     if !transforms_are_finite(yuv, gamut, transfer, sample) {
-        return Err(UiDynamicSourceRefusal::NonFiniteTransform);
+        return Err(UIDynamicSourceError::NonFiniteTransform);
     }
     Ok(())
 }

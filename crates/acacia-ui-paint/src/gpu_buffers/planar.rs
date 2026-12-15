@@ -1,6 +1,6 @@
 use super::{ImageTextureEntry, SampledTexture, UIGpuBuffers};
 use crate::dynamic_source::{
-    UIDynamicFrame, UIDynamicNv12Frame, UIDynamicPlanarFrame, UIDynamicSourceId, UiDynamicSourceRefusal,
+    UIDynamicFrame, UIDynamicNv12Frame, UIDynamicPlanarFrame, UIDynamicSourceError, UIDynamicSourceId,
 };
 use crate::instance::UIImageSource;
 use crate::pipeline::UIPipelineRes;
@@ -101,13 +101,13 @@ impl UIGpuBuffers {
         id: UIDynamicSourceId,
         revision: u64,
         nv12: UIDynamicNv12Frame<'_>,
-    ) -> Result<(), UiDynamicSourceRefusal> {
+    ) -> Result<(), UIDynamicSourceError> {
         let frame = nv12.frame;
         if frame.device != gpu.id() {
-            return Err(UiDynamicSourceRefusal::ForeignDevice);
+            return Err(UIDynamicSourceError::ForeignDevice);
         }
         let acacia_gpu::ExchangeView::TwoPlane { luma, chroma } = &frame.view else {
-            return Err(UiDynamicSourceRefusal::UnsupportedFormat(frame.format));
+            return Err(UIDynamicSourceError::UnsupportedFormat(frame.format));
         };
         let uniform = color_uniform_parts(
             nv12.yuv_conversion_matrix,
@@ -130,12 +130,12 @@ impl UIGpuBuffers {
             }
             if write_uniform {
                 gpu.write_buffer(&yuv.color, 0, bytemuck::cast_slice(&uniform))
-                    .map_err(UiDynamicSourceRefusal::Gpu)?;
+                    .map_err(UIDynamicSourceError::Gpu)?;
                 yuv.uniform = Some(uniform);
             }
             if rebind {
                 entry.bind_groups =
-                    nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color).map_err(UiDynamicSourceRefusal::Gpu)?;
+                    nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color).map_err(UIDynamicSourceError::Gpu)?;
                 entry.texture = frame.texture.clone();
                 entry.view = luma.clone();
                 entry.revision = Some(revision);
@@ -147,10 +147,10 @@ impl UIGpuBuffers {
             return Ok(());
         }
 
-        let color = create_color_uniform_buffer(gpu, "ui_nv12_color").map_err(UiDynamicSourceRefusal::Gpu)?;
+        let color = create_color_uniform_buffer(gpu, "ui_nv12_color").map_err(UIDynamicSourceError::Gpu)?;
         gpu.write_buffer(&color, 0, bytemuck::cast_slice(&uniform))
-            .map_err(UiDynamicSourceRefusal::Gpu)?;
-        let bind_groups = nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UiDynamicSourceRefusal::Gpu)?;
+            .map_err(UIDynamicSourceError::Gpu)?;
+        let bind_groups = nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UIDynamicSourceError::Gpu)?;
         nv12.consumer.mark_lent(frame.generation);
         self.sources.insert(
             key,

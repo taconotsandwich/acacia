@@ -173,7 +173,7 @@ fn boot_warns_once_and_skips_an_unroutable_authored_script() {
     });
 
     assert!(
-        app.world.get_resource::<crate::StartupFailure>().is_none(),
+        app.world.get_resource::<crate::StartupError>().is_none(),
         "one missing authored script must not fail a shipped player's boot"
     );
     assert_eq!(warnings.len(), 1);

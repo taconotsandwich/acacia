@@ -7,7 +7,7 @@ fn empty_data_directory_records_a_fatal_server_startup_error() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("runtime.bin"));
 }
 
@@ -19,7 +19,7 @@ fn missing_catalog_records_a_fatal_server_startup_error() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("catalog.bin"));
 }
 
@@ -32,7 +32,7 @@ fn malformed_runtime_metadata_records_a_fatal_server_startup_error() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert_eq!(failure.errors().len(), 1);
     assert!(failure.summary().contains("failed to load runtime metadata"));
 }
@@ -57,7 +57,7 @@ fn malformed_project_settings_record_a_fatal_server_startup_error() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("failed to load project settings"));
     assert!(failure.summary().contains("physics2d.acaciadata"));
 }

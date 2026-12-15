@@ -11,7 +11,7 @@
 
 use acacia_ecs::{Resource, World};
 
-use super::{UIDynamicFrame, UIDynamicImageSources, UIDynamicSourceId, UiDynamicSourceRefusal};
+use super::{UIDynamicFrame, UIDynamicImageSources, UIDynamicSourceError, UIDynamicSourceId};
 use crate::gpu_buffers::UIGpuBuffers;
 use crate::pipeline::UIPipelineRes;
 
@@ -91,7 +91,7 @@ impl<'a> UIDynamicFrameSink<'a> {
     /// Offer `frame` for `id`. The pixels are borrowed, so nothing is copied
     /// beyond the device write itself, and a frame whose revision is already
     /// resident is taken as an accepted no-op.
-    pub fn submit(&mut self, id: UIDynamicSourceId, frame: UIDynamicFrame<'_>) -> Result<(), UiDynamicSourceRefusal> {
+    pub fn submit(&mut self, id: UIDynamicSourceId, frame: UIDynamicFrame<'_>) -> Result<(), UIDynamicSourceError> {
         self.buffers
             .submit_dynamic_frame(self.gpu, self.pipeline_res, self.sources, id, frame)
     }

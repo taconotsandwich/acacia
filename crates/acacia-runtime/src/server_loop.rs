@@ -20,7 +20,7 @@ pub(crate) struct ServerLoopReport {
 #[derive(Debug, thiserror::Error)]
 pub enum ServerLoopError {
     #[error("dedicated-server startup failed: {0}")]
-    Startup(#[source] crate::StartupFailure),
+    Startup(#[source] crate::StartupError),
     #[cfg(feature = "acacia-http-server")]
     #[error("dedicated-server HTTP server fatal error: {0}")]
     HttpFatal(String),
@@ -171,7 +171,7 @@ where
 }
 
 fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopError> {
-    if let Some(failure) = app.world.get_resource::<crate::StartupFailure>() {
+    if let Some(failure) = app.world.get_resource::<crate::StartupError>() {
         return Err(ServerLoopError::Startup(failure.clone()));
     }
 

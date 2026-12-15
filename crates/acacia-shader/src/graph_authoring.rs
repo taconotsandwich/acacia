@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_core::{PortDirection, VariableScope};
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
+    DescriptorRef, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
     GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId as SourceNodeId,
     PortId as SourcePortId, VariableId, descriptor, validate_core,
 };
@@ -106,7 +106,7 @@ impl GraphCompiler for ShaderGraphCompiler {
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         if graph.domain != shader_graph_domain() {
             return Err(failure(
                 "graph is not a Shader Graph",
@@ -134,7 +134,7 @@ impl GraphCompiler for ShaderGraphCompiler {
 
         let core_diagnostics = validate_core(graph);
         if core_diagnostics.has_errors() {
-            return Err(GraphCompileFailure {
+            return Err(GraphCompileError {
                 message: "Shader Graph failed core validation".to_string(),
                 diagnostics: core_diagnostics,
             });
@@ -194,7 +194,7 @@ struct LoweredGraph {
     debug_symbols: BTreeMap<GraphElementId, String>,
 }
 
-fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
+fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileError> {
     let mut diagnostics = GraphDiagnostics::new();
     let mut debug_symbols = BTreeMap::new();
 
@@ -266,7 +266,7 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
             "shader.too_many_nodes",
             "Shader Graph exceeds the private compiler node limit",
         ));
-        return Err(GraphCompileFailure {
+        return Err(GraphCompileError {
             message: "Shader Graph lowering failed".to_string(),
             diagnostics,
         });
@@ -528,7 +528,7 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
     ir_edges.sort_by_key(|edge| (edge.target_node, edge.target_port, edge.source_node, edge.source_port));
 
     if diagnostics.has_errors() {
-        return Err(GraphCompileFailure {
+        return Err(GraphCompileError {
             message: "Shader Graph lowering failed".to_string(),
             diagnostics,
         });
@@ -847,16 +847,16 @@ fn unique_wgsl_name(name: &str, used: &mut HashSet<String>) -> String {
     candidate
 }
 
-fn failure(message: impl Into<String>, diagnostics: impl IntoIterator<Item = GraphDiagnostic>) -> GraphCompileFailure {
+fn failure(message: impl Into<String>, diagnostics: impl IntoIterator<Item = GraphDiagnostic>) -> GraphCompileError {
     let mut collected = GraphDiagnostics::new();
     collected.extend(diagnostics);
-    GraphCompileFailure {
+    GraphCompileError {
         message: message.into(),
         diagnostics: collected,
     }
 }
 
-fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> GraphCompileFailure {
+fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> GraphCompileError {
     let code = match &error {
         CompileError::NoMaster => "shader.compile.no_output",
         CompileError::MultipleMasters => "shader.compile.multiple_outputs",

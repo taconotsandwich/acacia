@@ -21,14 +21,14 @@ use acacia_audio::{
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
-use acacia_graph::{GraphCompileFailure, GraphDocument};
+use acacia_graph::{GraphCompileError, GraphDocument};
 
 use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, preview_output};
 
 /// Failure when compiling a graph for audition or starting the audition worker.
 #[derive(Debug)]
 pub enum GraphAuditionError {
-    Compile(GraphCompileFailure),
+    Compile(GraphCompileError),
     InvalidDefinition(GraphError),
     MissingAsset {
         key: String,
@@ -110,7 +110,7 @@ pub fn compile_audition(
     Ok(AuditionProgram { definition, clips })
 }
 
-fn first_error(failure: &GraphCompileFailure) -> String {
+fn first_error(failure: &GraphCompileError) -> String {
     failure
         .diagnostics
         .iter()

@@ -37,14 +37,14 @@ pub enum IkSolveError {
     #[error(transparent)]
     Instantiate(#[from] acacia_graph::NodeInstantiateError),
     #[error("{}", validation_message(.0))]
-    Validation(#[source] Box<acacia_graph::GraphCompileFailure>),
+    Validation(#[source] Box<acacia_graph::GraphCompileError>),
     #[error(transparent)]
     Compile(#[from] DescriptorCompileError),
     #[error("The node has no output pose.")]
     NoOutputPose,
 }
 
-fn validation_message(failure: &acacia_graph::GraphCompileFailure) -> &str {
+fn validation_message(failure: &acacia_graph::GraphCompileError) -> &str {
     failure
         .diagnostics
         .as_slice()

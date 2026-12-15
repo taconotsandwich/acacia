@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_graph::{
-    GraphCompileFailure, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode, GraphValue, NodeId,
+    GraphCompileError, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode, GraphValue, NodeId,
     VariableId,
 };
 
@@ -30,11 +30,11 @@ pub(super) struct LoweredAnimationGraph {
     pub(super) source_node_by_slot: HashMap<AnimationSlotId, NodeId>,
 }
 
-pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, GraphCompileFailure> {
+pub(super) fn lower(graph: &GraphDocument) -> Result<LoweredAnimationGraph, GraphCompileError> {
     lower_inner(graph).map_err(|diagnostic| {
         let mut diagnostics = acacia_graph::GraphDiagnostics::new();
         diagnostics.push(*diagnostic);
-        GraphCompileFailure {
+        GraphCompileError {
             message: "Animation Graph lowering failed".to_string(),
             diagnostics,
         }

@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use acacia_core::AssetId;
 use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
-    DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId,
-    GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId,
-    NodeKindDescriptor, OpaqueTable, PortId, PropertyMap, VariableId, descriptor,
+    DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext, GraphCompileError,
+    GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphMapValue,
+    GraphNode, GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, NodeKindDescriptor, OpaqueTable,
+    PortId, PropertyMap, VariableId, descriptor,
 };
 
 use crate::graph::authoring::{
@@ -167,7 +167,7 @@ impl GraphBuilder {
     }
 }
 
-pub(super) fn compile(graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileFailure> {
+pub(super) fn compile(graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileError> {
     let mut resolver = IdentityResolver;
     let target = GraphTargetProfile::default();
     let mut context = GraphCompileContext::new(&target, &mut resolver);

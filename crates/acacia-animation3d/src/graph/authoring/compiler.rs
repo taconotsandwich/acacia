@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
+    DescriptorRef, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
     GraphDiagnostics, GraphDocument, GraphElementId, NodeId, descriptor, validate_core,
 };
 
@@ -41,7 +41,7 @@ impl GraphCompiler for AnimationGraphCompiler {
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         let mut warnings = GraphDiagnostics::new();
         let checked = check(graph, &mut warnings);
         for diagnostic in warnings {
@@ -72,11 +72,9 @@ impl AuthoredAnimationGraph {
     }
 }
 
-pub fn compile_authored_animation_graph(
-    document: &GraphDocument,
-) -> Result<AuthoredAnimationGraph, GraphCompileFailure> {
+pub fn compile_authored_animation_graph(document: &GraphDocument) -> Result<AuthoredAnimationGraph, GraphCompileError> {
     let lowered = check(document, &mut GraphDiagnostics::new())?;
-    let graph = compile_descriptor(&lowered.descriptor).map_err(|error| GraphCompileFailure::new(error.to_string()))?;
+    let graph = compile_descriptor(&lowered.descriptor).map_err(|error| GraphCompileError::new(error.to_string()))?;
     Ok(AuthoredAnimationGraph {
         graph,
         source_nodes: lowered
@@ -93,7 +91,7 @@ pub fn compile_authored_animation_graph(
 pub(super) fn check(
     graph: &GraphDocument,
     warnings: &mut GraphDiagnostics,
-) -> Result<LoweredAnimationGraph, GraphCompileFailure> {
+) -> Result<LoweredAnimationGraph, GraphCompileError> {
     if graph.domain != animation_graph_domain() {
         return Err(failure(
             "graph is not an Animation Graph",
@@ -121,7 +119,7 @@ pub(super) fn check(
 
     let core_diagnostics = validate_core(graph);
     if core_diagnostics.has_errors() {
-        return Err(GraphCompileFailure {
+        return Err(GraphCompileError {
             message: "Animation Graph failed core validation".to_string(),
             diagnostics: core_diagnostics,
         });
@@ -134,10 +132,7 @@ pub(super) fn check(
     Ok(lowered)
 }
 
-pub(super) fn descriptor_failure(
-    error: DescriptorCompileError,
-    lowered: &LoweredAnimationGraph,
-) -> GraphCompileFailure {
+pub(super) fn descriptor_failure(error: DescriptorCompileError, lowered: &LoweredAnimationGraph) -> GraphCompileError {
     let code = match &error {
         DescriptorCompileError::EmptyGraph => "animation3d.empty_graph",
         DescriptorCompileError::EmptyOutput => "animation3d.empty_output",
@@ -236,10 +231,10 @@ fn offending<'a, T>(entries: impl Iterator<Item = (&'a str, T)>, name: &str) -> 
         .nth(occurrence)
 }
 
-fn failure(message: impl Into<String>, diagnostic: GraphDiagnostic) -> GraphCompileFailure {
+fn failure(message: impl Into<String>, diagnostic: GraphDiagnostic) -> GraphCompileError {
     let mut diagnostics = GraphDiagnostics::new();
     diagnostics.push(diagnostic);
-    GraphCompileFailure {
+    GraphCompileError {
         message: message.into(),
         diagnostics,
     }

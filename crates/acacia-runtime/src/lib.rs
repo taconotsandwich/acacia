@@ -164,26 +164,26 @@ pub use managed_scripts::{ManagedTestDispatchError, dispatch_managed_test, manag
 pub use project_time::{FixedTimestepConfigError, apply_controlled_clock, configure_fixed_timestep};
 
 #[derive(Clone, Debug, Default)]
-pub struct StartupFailure {
+pub struct StartupError {
     errors: Vec<String>,
     source: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
-impl PartialEq for StartupFailure {
+impl PartialEq for StartupError {
     fn eq(&self, other: &Self) -> bool {
         self.errors == other.errors
     }
 }
 
-impl Eq for StartupFailure {}
+impl Eq for StartupError {}
 
-impl std::fmt::Display for StartupFailure {
+impl std::fmt::Display for StartupError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.errors.join("; "))
     }
 }
 
-impl std::error::Error for StartupFailure {
+impl std::error::Error for StartupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.source
             .as_deref()
@@ -191,7 +191,7 @@ impl std::error::Error for StartupFailure {
     }
 }
 
-impl StartupFailure {
+impl StartupError {
     pub fn new(error: impl Into<String>) -> Self {
         Self {
             errors: vec![error.into()],
@@ -244,16 +244,16 @@ impl StartupFailure {
     }
 }
 
-impl Resource for StartupFailure {}
+impl Resource for StartupError {}
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppPreparationError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
+        startup: StartupError,
         shutdown: acacia_app::ShutdownFailure,
     },
 }
@@ -262,13 +262,13 @@ pub enum AppPreparationError {
 #[derive(Debug, thiserror::Error)]
 pub enum HeadlessRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("shutdown failed: {0}")]
     Shutdown(#[source] ShutdownFailure),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
+        startup: StartupError,
         shutdown: ShutdownFailure,
     },
 }
@@ -397,10 +397,7 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
 
 #[cfg(not(target_arch = "wasm32"))]
 fn prepare_app_for_execution(mut app: App) -> Result<App, AppPreparationError> {
-    let failure = app
-        .world
-        .get_resource::<StartupFailure>()
-        .map(|failure| failure.clone());
+    let failure = app.world.get_resource::<StartupError>().map(|failure| failure.clone());
     if let Some(failure) = failure {
         return match app.shutdown() {
             Ok(()) => Err(AppPreparationError::Startup(failure)),
@@ -473,11 +470,11 @@ pub use server_loop::ServerLoopError;
 #[derive(Debug, thiserror::Error)]
 pub enum ServerRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
+        startup: StartupError,
         shutdown: ShutdownFailure,
     },
     #[error("{0}")]
@@ -514,11 +511,11 @@ pub fn run_server(boot: AppBoot<'_>) -> Result<i32, ServerRunError> {
 #[derive(Debug, thiserror::Error)]
 pub enum NativeRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
+        startup: StartupError,
         shutdown: ShutdownFailure,
     },
     #[error("window runtime failed: {0}")]

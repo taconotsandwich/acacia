@@ -2,7 +2,7 @@
 //! name parameters, slots and tags by text, and channels and states by the ids
 //! lowering gives them, so each choice's value is what the task's field holds.
 
-use acacia_graph::{GraphChoice, GraphCompileFailure, GraphDiagnostics, GraphDocument};
+use acacia_graph::{GraphChoice, GraphCompileError, GraphDiagnostics, GraphDocument};
 
 use super::complex;
 use super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -16,7 +16,7 @@ pub enum AnimationGraphChoicesError {
     #[error("an Animation Graph offers no '{0}'")]
     UnknownSource(String),
     #[error("{}", .0.message)]
-    InvalidGraph(#[source] Box<GraphCompileFailure>),
+    InvalidGraph(#[source] Box<GraphCompileError>),
 }
 
 /// What `source` offers in `graph`, narrowed by `filter`. Sources are
@@ -96,7 +96,7 @@ fn tags(graph: &GraphDocument) -> Result<Vec<GraphChoice>, AnimationGraphChoices
                 let message = diagnostic.message.clone();
                 let mut diagnostics = GraphDiagnostics::new();
                 diagnostics.push(*diagnostic);
-                AnimationGraphChoicesError::InvalidGraph(Box::new(GraphCompileFailure { message, diagnostics }))
+                AnimationGraphChoicesError::InvalidGraph(Box::new(GraphCompileError { message, diagnostics }))
             })?;
             names.extend(states.into_iter().flat_map(|state| state.tags));
         }

@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-use crate::{AppBootInfo, AppPreparationError, RuntimeError, StartupFailure, TestAppOptions};
+use crate::{AppBootInfo, AppPreparationError, RuntimeError, StartupError, TestAppOptions};
 
 pub(super) type WebTestBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'a>;
@@ -32,7 +32,7 @@ pub async fn build_web_test_app(
     before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 ) -> Result<WebTestApp, AppPreparationError> {
     if options.software_adapter.is_some() {
-        return Err(AppPreparationError::Startup(StartupFailure::new(
+        return Err(AppPreparationError::Startup(StartupError::new(
             "browser tests cannot enforce a GPU adapter class",
         )));
     }
@@ -66,13 +66,13 @@ fn preparation_error(error: RuntimeError) -> AppPreparationError {
         RuntimeError::WebBootAndShutdown { boot, shutdown } => {
             let message = boot.to_string();
             AppPreparationError::StartupAndShutdown {
-                startup: StartupFailure::with_source(message, boot),
+                startup: StartupError::with_source(message, boot),
                 shutdown,
             }
         }
         error => {
             let message = error.to_string();
-            AppPreparationError::Startup(StartupFailure::with_source(message, Box::new(error)))
+            AppPreparationError::Startup(StartupError::with_source(message, Box::new(error)))
         }
     }
 }

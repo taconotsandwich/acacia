@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
   `prepare` hook after packages, assets and startup world, before scripts).
 - `RuntimeConfig`: the decoded runtime manifest (packages, plugins,
   renderers, graphics, output, persistence).
-- `StartupFailure`: the resource boot errors collect in;
+- `StartupError`: the resource boot errors collect in;
   `AppPreparationError`, `HeadlessRunError`, `NativeRunError`,
   `ServerRunError`, and `ServerLoopError` carry runtime and loop errors,
   and `GraphicsBackendOverrideError`, `FixedTimestepConfigError`,
@@ -61,12 +61,12 @@ check, persistence, asset mount, settings, fixed timestep, color space,
 audio output, application services, native plugins, C# scripts, Rust
 scripts, data pre-cache, renderer merge, startup node, `prepare`, script
 routing and the attach pass. `prepare_app_for_execution` then shuts down
-an app that recorded a `StartupFailure` and returns the error.
+an app that recorded a `StartupError` and returns the error.
 
 ## Invariants and decisions
 
 1. Boot stops at the first failed step: each step records into
-   `StartupFailure` and returns, and no run function starts such an app.
+   `StartupError` and returns, and no run function starts such an app.
 2. The data directory is absolute; `AppBoot::at` never falls back.
 3. Only entry points read the environment (`EnvOverrides::read` in
    `process_overrides` and in `src/main.rs`); the library takes values.

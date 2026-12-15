@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphCompilerRegistry, GraphDocument,
+    GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler, GraphCompilerRegistry, GraphDocument,
     descriptor,
 };
 
@@ -20,7 +20,7 @@ impl GraphCompiler for EditorGraphCompiler {
         &self,
         _graph: &GraphDocument,
         _context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         Ok(GraphCompileOutput::new("Graph", b"test-editor-graph".to_vec()))
     }
 }
@@ -43,7 +43,7 @@ impl GraphCompiler for AuthoredGraphCompiler {
         &self,
         _graph: &GraphDocument,
         _context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         Ok(GraphCompileOutput::new(
             "TestAuthoredGraph",
             b"test-editor-authored".to_vec(),

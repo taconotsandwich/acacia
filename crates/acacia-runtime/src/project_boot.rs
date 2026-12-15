@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-use crate::StartupFailure;
+use crate::StartupError;
 #[cfg(feature = "native-plugin-embedded")]
 use crate::managed_scripts::load_embedded_native_plugins;
 #[cfg(feature = "scripting")]
@@ -36,7 +36,7 @@ fn load_discovered_project(
     data_dir: Option<std::path::PathBuf>,
 ) -> Option<(std::path::PathBuf, RuntimeConfig)> {
     let Some(data_dir) = data_dir else {
-        StartupFailure::record(app, "runtime data directory not found");
+        StartupError::record(app, "runtime data directory not found");
         return None;
     };
     load_project_from_data_dir(app, data_dir)
@@ -47,14 +47,14 @@ fn load_project_from_data_dir(
     data_dir: std::path::PathBuf,
 ) -> Option<(std::path::PathBuf, RuntimeConfig)> {
     if let Err(error) = validate_data_dir(&data_dir) {
-        StartupFailure::record(app, error);
+        StartupError::record(app, error);
         return None;
     }
 
     let config = match RuntimeConfig::load(&data_dir) {
         Ok(config) => config,
         Err(err) => {
-            StartupFailure::record(
+            StartupError::record(
                 app,
                 format!("failed to load runtime metadata from {}: {err}", data_dir.display()),
             );
@@ -79,7 +79,7 @@ pub(crate) fn boot_project(
 ) {
     acacia_engine_identity::report_runtime(&config.engine_identity);
     if let Err(error) = validate_native_plugin_product(&config) {
-        StartupFailure::record(app, error);
+        StartupError::record(app, error);
         return;
     }
     if !config.project_name.is_empty() {
@@ -97,11 +97,11 @@ pub(crate) fn boot_project(
         #[cfg(feature = "project-tests")]
         options.map(|options| options.user_root.as_path()),
     ) {
-        StartupFailure::record(app, format!("failed to configure persistence: {err}"));
+        StartupError::record(app, format!("failed to configure persistence: {err}"));
         return;
     }
     if let Err(err) = mount_asset_data(app, data_dir) {
-        StartupFailure::record(app, format!("failed to mount runtime asset data: {err}"));
+        StartupError::record(app, format!("failed to mount runtime asset data: {err}"));
         return;
     }
     // Apply project settings (e.g. the InputSettings action map) from
@@ -112,18 +112,18 @@ pub(crate) fn boot_project(
     // so the directory that *contains* `settings/project/` is `data_dir`.
     let settings_report = acacia_app::load_all_settings(&mut app.world, data_dir);
     if !settings_report.is_success() {
-        StartupFailure::record(
+        StartupError::record(
             app,
             format!("failed to load project settings: {}", settings_report.summary()),
         );
         return;
     }
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
-        StartupFailure::record(app, err.to_string());
+        StartupError::record(app, err.to_string());
         return;
     }
     if let Err(err) = validate_color_space(app, &config) {
-        StartupFailure::record(app, err);
+        StartupError::record(app, err);
         return;
     }
     crate::plugins::base::start_audio_output(app, &config);
@@ -136,7 +136,7 @@ pub(crate) fn boot_project(
     };
     #[cfg(feature = "application")]
     if let Err(error) = crate::application::install(app, &info) {
-        StartupFailure::record_error(
+        StartupError::record_error(
             app,
             format!("failed to install application services: {error}"),
             Box::new(error),
@@ -147,18 +147,18 @@ pub(crate) fn boot_project(
     // loading it is what lets a plugin refuse to run before any game code starts.
     #[cfg(feature = "native-plugin-dylib")]
     if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
-        StartupFailure::record(app, err);
+        StartupError::record(app, err);
         return;
     }
     #[cfg(feature = "native-plugin-embedded")]
     if let Err(err) = load_embedded_native_plugins(app, &config.embedded_native_plugins) {
-        StartupFailure::record(app, err);
+        StartupError::record(app, err);
         return;
     }
     #[cfg(feature = "scripting")]
     {
         if let Err(err) = load_managed_scripts(app, data_dir) {
-            StartupFailure::record(app, format!("failed to load managed scripts: {err}"));
+            StartupError::record(app, format!("failed to load managed scripts: {err}"));
             return;
         }
     }
@@ -166,7 +166,7 @@ pub(crate) fn boot_project(
     // a native-plugin vehicle being selected.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
     if let Err(err) = crate::NativeScriptHost::wire(app) {
-        StartupFailure::record(app, format!("failed to wire native Rust scripts: {err}"));
+        StartupError::record(app, format!("failed to wire native Rust scripts: {err}"));
         return;
     }
     // Pre-populate DataBridge with every .acaciadata before scripts run so
@@ -176,7 +176,7 @@ pub(crate) fn boot_project(
     // needs its RegisterDataType calls) and before startup-node script attach.
     #[cfg(feature = "scripting")]
     if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None) {
-        StartupFailure::record(app, error.to_string());
+        StartupError::record(app, error.to_string());
         return;
     }
     // Cache C#-consumed project settings into the managed DataBridge under their
@@ -184,7 +184,7 @@ pub(crate) fn boot_project(
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     #[cfg(feature = "scripting")]
     if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir) {
-        StartupFailure::record(app, error.to_string());
+        StartupError::record(app, error.to_string());
         return;
     }
     // Additive startup merge: layer the project's authored camera renderer --
@@ -201,17 +201,17 @@ pub(crate) fn boot_project(
     // promises for renderer-less runs.
     #[cfg(feature = "acacia-rendering")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
-        StartupFailure::record(app, error.to_string());
+        StartupError::record(app, error.to_string());
         return;
     }
     if let Err(err) = load_startup_node(app, data_dir, &config) {
-        StartupFailure::record(app, format!("failed to load startup world: {err}"));
+        StartupError::record(app, format!("failed to load startup world: {err}"));
         return;
     }
     if let Some(prepare) = before_script_attach
         && let Err(error) = prepare(app, &info)
     {
-        StartupFailure::record_error(app, format!("failed to prepare application: {error}"), error);
+        StartupError::record_error(app, format!("failed to prepare application: {error}"), error);
         #[cfg(any(feature = "project-tests", feature = "scripting", feature = "scripting-rs"))]
         return;
     }
@@ -229,7 +229,7 @@ pub(crate) fn boot_project(
     {
         let routing = route_pending_scripts(&mut app.world);
         if let Err(err) = absorb_unroutable_scripts(&mut app.world, routing) {
-            StartupFailure::record(app, err);
+            StartupError::record(app, err);
             return;
         }
     }

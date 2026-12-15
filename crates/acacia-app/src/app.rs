@@ -15,7 +15,7 @@ pub use native_plugins::DylibWatcher;
 pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregisterFn};
 #[cfg(feature = "std")]
 pub use runtime::TickPanic;
-pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
+pub use shutdown::{ShutdownFailure, ShutdownHookError, ShutdownHookFailureKind};
 pub use signals::{
     ApplicationFocus, ApplicationFocusEvent, ApplicationQuitEvent, ApplicationSignal, ApplicationSignalCursor,
 };
