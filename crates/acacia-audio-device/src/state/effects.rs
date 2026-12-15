@@ -5,7 +5,7 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_mixer::command::AudioCommand;
@@ -170,7 +170,7 @@ impl AudioState {
         )
     }
 
-    pub fn add_effect(&mut self, voice: VoiceId, config: &AudioEffect) -> Result<EffectHandle, AudioError> {
+    pub fn add_effect(&mut self, voice: VoiceId, config: &AudioEffectConfig) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;

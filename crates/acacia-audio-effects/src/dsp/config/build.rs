@@ -1,8 +1,8 @@
 use super::*;
-use crate::dsp::config::parameters::AudioEffectInternal;
+use crate::dsp::config::parameters::AudioEffectConfigInternal;
 use acacia_audio_core::AudioError;
 
-impl AudioEffect {
+impl AudioEffectConfig {
     pub fn build(
         &self,
         max_frames: usize,

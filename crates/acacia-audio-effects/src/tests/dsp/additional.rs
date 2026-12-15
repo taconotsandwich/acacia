@@ -74,7 +74,7 @@ fn distortion_saturates_symmetrically() {
 #[test]
 fn effect_state_is_continuous_across_callback_sizes() {
     for tag in ["Chorus", "Flanger", "Phaser", "Tremolo", "Bitcrusher", "Eq"] {
-        let config: AudioEffect = toml::from_str(&format!("type = \"{tag}\"\n")).unwrap();
+        let config: AudioEffectConfig = toml::from_str(&format!("type = \"{tag}\"\n")).unwrap();
         let mut whole = config
             .build(4_096, 2, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();

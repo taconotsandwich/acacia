@@ -166,7 +166,7 @@ pub use acacia_audio_device::source_graph::SourceGraphNode;
 pub use acacia_audio_device::source_graph::SourceGraphNodeKind;
 pub use acacia_audio_effects::CurveShape;
 pub use acacia_audio_effects::cost::CpuCost;
-pub use acacia_audio_effects::dsp::AudioEffect;
+pub use acacia_audio_effects::dsp::AudioEffectConfig;
 pub use acacia_audio_effects::dsp::AudioEffectKind;
 pub use acacia_audio_effects::dsp::AudioEffectParameterInfo;
 pub use acacia_audio_effects::dsp::AudioEffectParameterShape;

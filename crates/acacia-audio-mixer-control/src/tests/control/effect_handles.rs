@@ -1,13 +1,13 @@
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 
 #[test]
 fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
     let mut config = AudioConfig::default();
-    config.master.effects = vec![AudioEffect::Gain { gain_db: 0.0 }];
+    config.master.effects = vec![AudioEffectConfig::Gain { gain_db: 0.0 }];
     let (tx, rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
     let mut first = AudioMixer::new(fixture.parts(), &config).unwrap();
@@ -31,7 +31,7 @@ fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
     );
 
     first
-        .set_effect(BusId(0), 0, Some(&AudioEffect::Pan { pan: 0.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffectConfig::Pan { pan: 0.0 }))
         .unwrap();
     let replacement = first.effect_handle(BusId(0), 0).unwrap();
     assert_ne!(replacement.generation, initial.generation);
@@ -52,9 +52,11 @@ fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
     let fixture = MixerFixture::new(tx, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
     assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(0));
-    let limiter = AudioEffect::for_kind(AudioEffectKind::Limiter).unwrap();
+    let limiter = AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap();
     let first = mixer.add_effect(BusId(0), &limiter).unwrap();
-    let gain = mixer.add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 }).unwrap();
+    let gain = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
     let second = mixer.add_effect(BusId(0), &limiter).unwrap();
     let lookahead = mixer.effect_latency_frames(first).unwrap();
     assert!(lookahead > 0);
@@ -73,8 +75,12 @@ fn effect_positions_follow_moves_and_forget_removed_effects() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
-    let gain = mixer.add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 }).unwrap();
-    let pan = mixer.add_effect(BusId(0), &AudioEffect::Pan { pan: 0.0 }).unwrap();
+    let gain = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    let pan = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
+        .unwrap();
     assert_eq!(
         (mixer.effect_position(gain), mixer.effect_position(pan)),
         (Some(0), Some(1))
@@ -97,7 +103,7 @@ fn resetting_costs_opens_a_new_window_for_every_bus_and_effect() {
     let config = AudioConfig {
         buses: vec![acacia_audio_mixer::config::BusConfig {
             name: "Voice".into(),
-            effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()
         }],
         ..Default::default()

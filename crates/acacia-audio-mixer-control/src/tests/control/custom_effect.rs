@@ -5,7 +5,9 @@
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::DspEffect};
+use acacia_audio_effects::{
+    dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::DspEffect,
+};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -213,7 +215,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
     assert!(h.receiver.is_empty());
 
     // Built-in and custom effects share the free-slot search.
-    let gain = AudioEffect::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     for expected in 0..8 {
         let slot = if expected % 2 == 0 {
             h.add_scale()

@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -27,8 +27,8 @@ fn clip(samples: &[f32]) -> AudioClip {
     )
 }
 
-fn delay(frames: f32) -> AudioEffect {
-    AudioEffect::Delay {
+fn delay(frames: f32) -> AudioEffectConfig {
+    AudioEffectConfig::Delay {
         time_ms: frames,
         feedback: 0.0,
         mix: 1.0,
@@ -91,7 +91,7 @@ fn voice_inserts_are_isolated_ordered_and_editable() {
     let dry = h.play(&[2.0; 4], true);
     let gain = h
         .audio
-        .add_effect(wet, &AudioEffect::Gain { gain_db: -6.0206 })
+        .add_effect(wet, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
     assert_eq!(gain.target, EffectTarget::Voice(wet));
     assert_eq!(h.audio.effect_count(dry).unwrap(), 0);
@@ -308,7 +308,7 @@ fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure()
         .audio
         .add_effect(
             voice,
-            &AudioEffect::ConvolutionReverb {
+            &AudioEffectConfig::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,
                 gain_db: 0.0,

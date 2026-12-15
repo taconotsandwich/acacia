@@ -4,7 +4,7 @@ use acacia_audio_core::{
     BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
@@ -170,7 +170,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
         },
     );
     h.audio
-        .add_effect(voice, &AudioEffect::Gain { gain_db: -6.0206 })
+        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusVolume {

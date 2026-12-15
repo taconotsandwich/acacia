@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget, EffectHandle};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
@@ -42,7 +42,7 @@ fn db(value: f32) -> f32 {
 }
 
 impl Harness {
-    fn new(bus: bool, effect: AudioEffect, samples: &[f32], looping: bool) -> Self {
+    fn new(bus: bool, effect: AudioEffectConfig, samples: &[f32], looping: bool) -> Self {
         let config = AudioConfig {
             sample_rate: 1000,
             buffer_size: 4,
@@ -92,7 +92,7 @@ impl Harness {
     }
 
     fn gain(bus: bool) -> Self {
-        Self::new(bus, AudioEffect::Gain { gain_db: 3.0 }, &[0.1; 4], true)
+        Self::new(bus, AudioEffectConfig::Gain { gain_db: 3.0 }, &[0.1; 4], true)
     }
     fn target(&self, index: usize) -> ClockAutomationTarget {
         ClockAutomationTarget::EffectParameter {
@@ -139,7 +139,7 @@ impl Harness {
         .unwrap();
     }
     fn replace_gain(&mut self) {
-        let config = AudioEffect::Gain { gain_db: 2.0 };
+        let config = AudioEffectConfig::Gain { gain_db: 2.0 };
         self.effect = if self.target(0).is_bus() {
             self.mixer.remove_effect(self.effect).unwrap();
             self.mixer.add_effect(BusId(0), &config)
@@ -257,7 +257,7 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
                 acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             ),
         ] {
-            let mut h = Harness::new(bus, AudioEffect::for_kind(kind).unwrap(), &[0.1; 4], true);
+            let mut h = Harness::new(bus, AudioEffectConfig::for_kind(kind).unwrap(), &[0.1; 4], true);
             assert!(h.schedule(index, &[point(0, 1.0)]).is_err());
         }
     }
@@ -268,7 +268,7 @@ fn effect_clock_tail_bounds_keep_a_later_delay_echo_alive() {
     for chunk in [1, 3, 32] {
         let mut h = Harness::new(
             false,
-            AudioEffect::Delay {
+            AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.0,
                 mix: 1.0,
@@ -301,7 +301,7 @@ fn effect_clock_does_not_reset_gate_hold_at_each_callback() {
         samples[..8].fill(1.0);
         let mut h = Harness::new(
             false,
-            AudioEffect::Gate {
+            AudioEffectConfig::Gate {
                 threshold_db: -6.0,
                 attack_ms: 0.0,
                 release_ms: 0.0,

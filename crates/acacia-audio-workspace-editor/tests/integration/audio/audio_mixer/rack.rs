@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    AudioClip, AudioEffect, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions,
-    AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioState, SpeakerLayout,
+    AudioClip, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioState, SpeakerLayout,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
@@ -224,7 +224,7 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
 
     let written = editor.disk(MIXER_PATH);
     let config = load_mixer(&written).unwrap_or_else(|error| panic!("{error}: {written}"));
-    let AudioEffect::MultibandDynamics { bands, top_band, .. } = &config.master.effects[0] else {
+    let AudioEffectConfig::MultibandDynamics { bands, top_band, .. } = &config.master.effects[0] else {
         panic!("{:?}", config.master.effects);
     };
     assert_eq!(bands[0].attack_ms, 5.0);

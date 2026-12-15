@@ -132,7 +132,7 @@ fn noise(seed: u32, frames: usize) -> Vec<f32> {
 }
 
 fn build(document: &str, rate: u32) -> Box<dyn DspEffect> {
-    toml::from_str::<AudioEffect>(document)
+    toml::from_str::<AudioEffectConfig>(document)
         .unwrap()
         .build(MAX_FRAMES, 2, rate, &acacia_audio_core::AudioMemory::default())
         .unwrap()
@@ -252,17 +252,17 @@ fn old_snapshots_put_a_used_new_band_back_at_rest() {
 #[test]
 fn old_documents_serialize_without_the_new_fields() {
     for pin in &PINS {
-        let config: AudioEffect = toml::from_str(pin.document).unwrap();
+        let config: AudioEffectConfig = toml::from_str(pin.document).unwrap();
         let text = serde_json::to_string(&config).unwrap();
         for new in ["sub_", "air_", "top_"] {
             assert!(!text.contains(new), "{}: {text}", pin.name);
         }
-        assert_eq!(serde_json::from_str::<AudioEffect>(&text).unwrap(), config);
+        assert_eq!(serde_json::from_str::<AudioEffectConfig>(&text).unwrap(), config);
     }
 }
 
 fn eq_with_new_bands() -> Box<dyn DspEffect> {
-    let config = AudioEffect::Eq {
+    let config = AudioEffectConfig::Eq {
         low_frequency: 100.0,
         low_q: 0.7,
         low_gain_db: 2.0,
@@ -288,7 +288,7 @@ fn eq_with_new_bands() -> Box<dyn DspEffect> {
 }
 
 fn multiband_with_top() -> Box<dyn DspEffect> {
-    let AudioEffect::MultibandDynamics {
+    let AudioEffectConfig::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
         bands,
@@ -299,7 +299,7 @@ fn multiband_with_top() -> Box<dyn DspEffect> {
     else {
         unreachable!();
     };
-    AudioEffect::MultibandDynamics {
+    AudioEffectConfig::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
         bands,

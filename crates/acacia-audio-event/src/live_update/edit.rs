@@ -9,7 +9,7 @@ use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectParameterValue};
 use acacia_audio_source_graph::GraphValue;
 
 mod delivery;
@@ -116,7 +116,7 @@ pub enum AudioLiveEdit {
     },
     EffectAdd {
         target: EffectTarget,
-        config: AudioEffect,
+        config: AudioEffectConfig,
     },
     EventStart {
         event: AudioEventId,

@@ -1,6 +1,6 @@
 #[cfg(feature = "convolution")]
 pub fn prepare_impulse_effect(
-    config: &acacia_audio_effects::dsp::AudioEffect,
+    config: &acacia_audio_effects::dsp::AudioEffectConfig,
     clip: &acacia_audio_core::AudioClip,
     limits: acacia_audio_core::RenderLimits,
     rate: u32,

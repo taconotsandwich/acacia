@@ -15,7 +15,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns `AudioEffectKind`, the numbering the config tag and the managed
   `AudioEffectKind` share, and each effect's `AudioEffectParameterInfo`
   table.
-- Owns `AudioEffect`, the serializable description an effect is built
+- Owns `AudioEffectConfig`, the serializable description an effect is built
   from on the control thread, and `AudioEffectParameterValue` and
   `PreparedAudioEffectParameterValue`, the values a parameter takes.
 - Owns `TimePitchProcessor`, the phase-vocoder tempo and pitch stage
@@ -33,7 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `dsp::reverb`, `dsp::convolution`, `dsp::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
 | `dsp::pitch_shift`, `dsp::harmonizer`, `dsp::distortion`, `dsp::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
 | `dsp::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
-| `dsp::config` | `AudioEffect`, its defaults, `for_kind`, `build` and `build_with_ir` |
+| `dsp::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
 | `dsp::snapshot`, `dsp::sidechain`, `dsp::tail`, `dsp::owned` | Processor snapshots over `postcard`; `DspSidechain`; `DspParamRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
@@ -45,7 +45,7 @@ Package: `acacia-audio`. Zone: runtime.
   access by index, tail and latency reporting, optional sidechain routing
   and optional snapshots (`snapshot_size`, `write_snapshot`,
   `restore_snapshot`).
-- `AudioEffect`: one variant per kind except `Custom`; omitted numeric
+- `AudioEffectConfig`: one variant per kind except `Custom`; omitted numeric
   fields take the table default. `build` returns a `Box<dyn DspEffect>`
   with every parameter applied.
 - `AudioEffectParameterInfo`: a named float, integer, boolean or data
@@ -61,7 +61,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Flow
 
 The mixer builds an effect from its config on the control thread with
-`AudioEffect::build` (or `build_with_ir` for an impulse response),
+`AudioEffectConfig::build` (or `build_with_ir` for an impulse response),
 which reserves memory through `AudioMemory` and allocates every buffer.
 On the render thread the mixer calls `process` once per block, passing
 the delayed sidechain PCM when `sidechain` names a bus; parameter changes
@@ -133,5 +133,5 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Entry points
 
-- `AudioEffect::build`, `AudioEffectKind::params`, `validate_effect`
+- `AudioEffectConfig::build`, `AudioEffectKind::params`, `validate_effect`
   and `validate_processor_name` for the mixer and the C ABI.

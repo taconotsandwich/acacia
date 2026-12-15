@@ -8,7 +8,7 @@ use crate::control::effect_control::EffectControlInternal;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::BusId;
-use acacia_audio_effects::dsp::{AudioEffect, AudioEffectKind, Limiter, MultibandDynamics};
+use acacia_audio_effects::dsp::{AudioEffectConfig, AudioEffectKind, Limiter, MultibandDynamics};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_source_graph::MixerHost;
 
@@ -81,12 +81,15 @@ fn cancelling_sends_an_empty_curve_and_retires_the_handle() {
 fn latency_changing_lookahead_is_never_automated() {
     let (mut mixer, receiver) = controls();
     let limiter = mixer
-        .add_effect(BusId(0), &AudioEffect::for_kind(AudioEffectKind::Limiter).unwrap())
+        .add_effect(
+            BusId(0),
+            &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
+        )
         .unwrap();
     let multiband = mixer
         .add_effect(
             BusId(0),
-            &AudioEffect::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
+            &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     receiver.try_iter().for_each(drop);
@@ -122,7 +125,10 @@ fn latency_changing_lookahead_is_never_automated() {
 fn effect_control_reports_float_bounds_for_automation_except_lookahead() {
     let (mut mixer, _receiver) = controls();
     let limiter = mixer
-        .add_effect(BusId(0), &AudioEffect::for_kind(AudioEffectKind::Limiter).unwrap())
+        .add_effect(
+            BusId(0),
+            &AudioEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap(),
+        )
         .unwrap();
     let control = mixer.effect(limiter).unwrap();
     assert_eq!(

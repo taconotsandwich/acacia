@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_effects::AudioEffect;
+use acacia_audio_effects::AudioEffectConfig;
 
 fn low_pass(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> EffectPreset {
     EffectPreset {
         parameters,
-        ..AudioEffect::LowPass {
+        ..AudioEffectConfig::LowPass {
             cutoff: 1_000.0,
             q: 0.7,
         }

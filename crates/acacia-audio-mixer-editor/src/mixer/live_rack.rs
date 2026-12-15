@@ -3,7 +3,7 @@
 //! it, the handle never quietly becomes the new one.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection, EffectHandle,
+    AudioEffectConfig, AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection, EffectHandle,
     EffectTarget, VoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -201,7 +201,7 @@ impl LiveRack {
         let kind = effect_kind(kind)?;
         let mut effect = toml::Table::new();
         effect.insert("type".to_string(), kind.name().into());
-        let config: AudioEffect = toml::Value::Table(effect)
+        let config: AudioEffectConfig = toml::Value::Table(effect)
             .try_into()
             .map_err(|error| format!("{} cannot start empty: {error}", kind.name()))?;
         source.send(AudioLiveEdit::EffectAdd {

@@ -1,7 +1,7 @@
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
 use acacia_audio_dsp::processor::NativeDspFactory;
 use acacia_audio_effects::{
-    AudioEffectInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect,
+    AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect,
 };
 use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
 

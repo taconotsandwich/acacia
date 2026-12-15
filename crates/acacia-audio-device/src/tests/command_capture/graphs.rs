@@ -8,7 +8,7 @@ use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
 use acacia_audio_source_graph::GraphPin;
@@ -389,7 +389,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
         .node(
             4,
             SourceGraphNodeKind::Effect {
-                effect: AudioEffect::Delay {
+                effect: AudioEffectConfig::Delay {
                     time_ms: 3.7,
                     feedback: 0.2,
                     mix: 0.5,
@@ -406,7 +406,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
         .node(
             5,
             SourceGraphNodeKind::Effect {
-                effect: AudioEffect::ConvolutionReverb {
+                effect: AudioEffectConfig::ConvolutionReverb {
                     ir: "ir".into(),
                     mix: 0.7,
                     gain_db: -3.0,

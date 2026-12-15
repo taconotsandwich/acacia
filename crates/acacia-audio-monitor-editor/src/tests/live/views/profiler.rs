@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBankId, AudioBankInfo, AudioEffect, AudioEventId, AudioEventInspection, AudioEventsInspection,
+    AudioBankId, AudioBankInfo, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
     AudioInspection, BusId, CpuCost, EventState, VoiceId,
 };
 
@@ -46,7 +46,7 @@ fn what_it_shows_is_what_the_game_reported() {
     }
     let bus = game
         .mixer
-        .add_effect(BusId(0), &AudioEffect::Gain { gain_db: -6.0 })
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     let mut view = ProfilerView::default();
     game.drive(&mut client, "a look at the busy game", |client| {
@@ -359,7 +359,7 @@ fn the_costliest_voices_come_first() {
     let mut game = Game::start();
     let voice = game.tone(1000.0, 0.5);
     game.state
-        .add_effect(voice, &AudioEffect::Gain { gain_db: -6.0 })
+        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     game.frame();
     let look = AudioInspection::capture(&game.state, &game.mixer, None, None);

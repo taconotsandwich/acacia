@@ -147,7 +147,7 @@ macro_rules! walk_asset_references {
                     .filter_map(|effect| match & $($mutable)? effect.effect {
                         #[cfg(feature = "convolution")]
                         acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                            acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb { ir, .. },
+                            acacia_audio_effects::dsp::AudioEffectConfig::ConvolutionReverb { ir, .. },
                         ) => Some($reference(ir)),
                         _ => None,
                     })

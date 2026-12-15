@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -120,7 +120,7 @@ fn highest_priority_snapshot_wins_and_removing_it_restores_the_lower_one() {
 fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
     let mut h = Harness::new(32);
     h.mixer
-        .set_effect(BusId(0), 0, Some(&AudioEffect::Gain { gain_db: 0.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     h.drain();
     let mut snapshot = snapshot("filtered", 0.0, 0.0);
@@ -149,7 +149,7 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
 #[test]
 fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends() {
     let mut h = Harness::new(32);
-    let gain = AudioEffect::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     let slot = h.mixer.add_effect(BusId(0), &gain).unwrap();
     let mut snapshot = snapshot("filtered", 0.0, 0.0);
     snapshot.effect_params.push(("Master".into(), 0, 0, -12.0));
@@ -184,7 +184,7 @@ fn effect_value(h: &Harness) -> f32 {
 fn snapshots_drive_and_restore_the_last_multiband_parameter() {
     use acacia_audio_effects::dsp::MultibandDynamics;
     let mut h = Harness::new(32);
-    let config = AudioEffect::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
+    let config = AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     let handle = h.mixer.add_effect(BusId(0), &config).unwrap();
     let mut data = snapshot("bright", 0.0, 0.0);
     let index = MultibandDynamics::HIGH_GAIN_DB as u8;
@@ -270,7 +270,7 @@ fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slot
     let mut h = Harness::new(32);
     let slot = h
         .mixer
-        .add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 })
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     h.drain();
     let mut data = snapshot("filter", 0.0, 2.0);

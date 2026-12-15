@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -101,7 +101,7 @@ fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
             },
         ],
         vec![BusConfig {
-            effects: vec![AudioEffect::Gain { gain_db: 0.0 }; 9],
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }; 9],
             ..bus("A")
         }],
     ] {
@@ -131,7 +131,7 @@ fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
         let mut config = config(vec![
             BusConfig {
                 volume_db: -6.0206,
-                effects: vec![AudioEffect::Gain { gain_db: 6.0206 }],
+                effects: vec![AudioEffectConfig::Gain { gain_db: 6.0206 }],
                 ..bus("A")
             },
             bus("Aux"),
@@ -155,7 +155,7 @@ fn master_fader_and_effects_are_applied() {
     let mut config = config(vec![bus("A")]);
     config.master = MasterConfig {
         volume_db: -6.0206,
-        effects: vec![AudioEffect::Gain { gain_db: -6.0206 }],
+        effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }],
         ..Default::default()
     };
     let mut graph = graph(&config);
@@ -294,14 +294,14 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
 fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
     let config = config(vec![
         BusConfig {
-            effects: vec![AudioEffect::Gain { gain_db: -3.0 }],
+            effects: vec![AudioEffectConfig::Gain { gain_db: -3.0 }],
             ..bus("A")
         },
         bus("B"),
     ]);
     let mut engine = MixerEngine::new_from_config(&config);
     let mut output = [0.0; 8];
-    let replacement = AudioEffect::Delay {
+    let replacement = AudioEffectConfig::Delay {
         time_ms: 1.0,
         feedback: 0.0,
         mix: 0.5,
@@ -382,7 +382,7 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
 #[test]
 fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
     let config = config(vec![BusConfig {
-        effects: vec![AudioEffect::Gain { gain_db: -3.0 }],
+        effects: vec![AudioEffectConfig::Gain { gain_db: -3.0 }],
         ..bus("A")
     }]);
     let mut engine = MixerEngine::new_from_config(&config);

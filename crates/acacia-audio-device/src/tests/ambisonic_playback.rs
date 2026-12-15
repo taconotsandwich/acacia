@@ -7,7 +7,7 @@ use acacia_audio_core::channels::AmbisonicFormat;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::VoiceStart};
@@ -294,7 +294,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
         audio
             .add_effect(
                 voice,
-                &AudioEffect::Delay {
+                &AudioEffectConfig::Delay {
                     time_ms: 4.0,
                     feedback: 0.0,
                     mix: 1.0,

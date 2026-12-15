@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::SecondaryOutputRow;
 
 use acacia_audio_clock::SendTap;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 
 use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
 
@@ -34,7 +34,7 @@ impl SecondaryOutputRow {
 #[serde(default)]
 pub struct MasterConfig {
     pub volume_db: f32,
-    pub effects: Vec<AudioEffect>,
+    pub effects: Vec<AudioEffectConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hdr: Option<HdrConfig>,
@@ -48,7 +48,7 @@ pub struct BusConfig {
     pub parent: Option<String>,
     pub volume_db: f32,
     pub vca: Option<String>,
-    pub effects: Vec<AudioEffect>,
+    pub effects: Vec<AudioEffectConfig>,
     pub sidechain: Option<SidechainConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1,5 +1,6 @@
 use acacia_audio::{
-    AudioClip, AudioCommand, AudioConfig, AudioEffect, AudioMixer, AudioPlayOptions, AudioState, BusId, SpeakerLayout,
+    AudioClip, AudioCommand, AudioConfig, AudioEffectConfig, AudioMixer, AudioPlayOptions, AudioState, BusId,
+    SpeakerLayout,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
@@ -34,7 +35,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
                 .resource_mut::<AudioState>()
                 .play(&clip, &AudioPlayOptions::default())
                 .unwrap();
-            let config = AudioEffect::ConvolutionReverb {
+            let config = AudioEffectConfig::ConvolutionReverb {
                 ir: String::new(),
                 mix: 1.0,
                 gain_db: 0.0,

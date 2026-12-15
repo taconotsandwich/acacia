@@ -1,11 +1,11 @@
 use acacia_audio_core::{AudioClip, AudioError, RenderLimits};
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 
 use super::PreparedEffect;
 use super::preparation::PreparedEffectInternal;
 
 pub fn prepare_impulse_clip(
-    config: &AudioEffect,
+    config: &AudioEffectConfig,
     clip: &AudioClip,
     limits: RenderLimits,
     rate: u32,

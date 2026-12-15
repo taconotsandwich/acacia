@@ -8,7 +8,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectParameterValue};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 
@@ -119,7 +119,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         EffectRemove { effect },
         EffectAdd {
             target: EffectTarget::Bus(BusId(0)),
-            config: AudioEffect::Gain { gain_db: -6.0 },
+            config: AudioEffectConfig::Gain { gain_db: -6.0 },
         },
         EventStart {
             event: AudioEventId(5),

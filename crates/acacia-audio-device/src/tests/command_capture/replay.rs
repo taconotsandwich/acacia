@@ -9,7 +9,7 @@ use crate::{
     command_capture::RecordedAudioCommand, command_capture::RecordedSource,
 };
 use acacia_audio_clock::EffectTarget;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -337,7 +337,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
         virtual_voices: 4,
         ..Default::default()
     };
-    config.master.effects.push(AudioEffect::Tremolo {
+    config.master.effects.push(AudioEffectConfig::Tremolo {
         rate_hz: 3.7,
         depth: 0.8,
     });

@@ -4,7 +4,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
@@ -35,7 +35,7 @@ fn options(names: &[&str]) -> AudioPlayOptions {
             effects: names
                 .iter()
                 .map(|name| {
-                    AudioEffect::ConvolutionReverb {
+                    AudioEffectConfig::ConvolutionReverb {
                         ir: (*name).into(),
                         mix: 1.0,
                         gain_db: 0.0,

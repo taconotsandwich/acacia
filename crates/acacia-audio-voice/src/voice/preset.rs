@@ -2,7 +2,7 @@ use crate::voice::routing::VoiceSend;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 use acacia_audio_effects::{
-    AudioEffect, AudioEffectInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
+    AudioEffectConfig, AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
     validate_processor_name,
 };
 
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum EffectDefinition {
-    BuiltIn(AudioEffect),
+    BuiltIn(AudioEffectConfig),
     Registered { processor: String },
 }
 
@@ -23,7 +23,7 @@ impl EffectDefinition {
         }
     }
 
-    pub fn builtin(&self) -> Option<&AudioEffect> {
+    pub fn builtin(&self) -> Option<&AudioEffectConfig> {
         match self {
             Self::BuiltIn(config) => Some(config),
             Self::Registered { .. } => None,
@@ -31,8 +31,8 @@ impl EffectDefinition {
     }
 }
 
-impl From<AudioEffect> for EffectDefinition {
-    fn from(config: AudioEffect) -> Self {
+impl From<AudioEffectConfig> for EffectDefinition {
+    fn from(config: AudioEffectConfig) -> Self {
         Self::BuiltIn(config)
     }
 }
@@ -46,8 +46,8 @@ pub struct EffectPreset {
     pub bypass: bool,
 }
 
-impl From<AudioEffect> for EffectPreset {
-    fn from(effect: AudioEffect) -> Self {
+impl From<AudioEffectConfig> for EffectPreset {
+    fn from(effect: AudioEffectConfig) -> Self {
         Self {
             effect: effect.into(),
             parameters: Vec::new(),
@@ -125,7 +125,7 @@ impl EffectDefinitionInternal for EffectDefinition {
         match self {
             Self::Registered { processor } => processor.len(),
             #[cfg(feature = "convolution")]
-            Self::BuiltIn(AudioEffect::ConvolutionReverb { ir, .. }) => ir.len(),
+            Self::BuiltIn(AudioEffectConfig::ConvolutionReverb { ir, .. }) => ir.len(),
             _ => 0,
         }
     }

@@ -125,7 +125,7 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
     let authored = acacia_audio_voice::voice::preset::AudioPreset {
         effects: vec![
-            acacia_audio_effects::dsp::AudioEffect::Gain { gain_db: -3.0 }.into(),
+            acacia_audio_effects::dsp::AudioEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
                 (0, AudioEffectParameterValue::Float(2.0)),
                 (1, AudioEffectParameterValue::Integer(3)),

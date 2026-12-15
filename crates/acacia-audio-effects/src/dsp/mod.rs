@@ -31,7 +31,7 @@ pub use tail::DspParamRange;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
 pub use bitcrusher::Bitcrusher;
-pub use config::AudioEffect;
+pub use config::AudioEffectConfig;
 #[cfg(feature = "convolution")]
 pub use convolution::ConvolutionReverb;
 pub use delay::Delay;

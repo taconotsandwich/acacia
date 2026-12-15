@@ -5,7 +5,7 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
     let (mut world, receiver) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
-    let asset = asset_with_effects(vec![AudioEffect::Gain { gain_db: -6.0 }.into()]);
+    let asset = asset_with_effects(vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()]);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(AudioClip::buffered(

@@ -10,7 +10,7 @@ use acacia_asset::{
 use acacia_audio_clock::{BeatClock, Quantization};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
@@ -345,7 +345,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
 
     let config = AudioConfig {
         master: MasterConfig {
-            effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()
         },
         ..Default::default()

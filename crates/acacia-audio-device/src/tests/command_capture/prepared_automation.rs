@@ -10,7 +10,7 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::dsp::chain::EffectChain;
@@ -65,7 +65,7 @@ fn effect_target(target: EffectTarget) -> ClockAutomationTarget {
 
 fn effects() -> EffectChain {
     let mut effects = EffectChain::from_config(
-        &[AudioEffect::Gain { gain_db: -3.0 }],
+        &[AudioEffectConfig::Gain { gain_db: -3.0 }],
         RenderLimits::new(64, 2),
         48000,
         &acacia_audio_core::AudioMemory::default(),

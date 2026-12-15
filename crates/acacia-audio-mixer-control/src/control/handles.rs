@@ -128,7 +128,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn add_effect(
         &mut self,
         bus: BusId,
-        config: &acacia_audio_effects::dsp::AudioEffect,
+        config: &acacia_audio_effects::dsp::AudioEffectConfig,
     ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         self.set_effect(bus, slot, Some(config))?;

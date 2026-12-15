@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
-use acacia_audio_effects::dsp::{AudioEffect, DspEffect};
+use acacia_audio_effects::dsp::{AudioEffectConfig, DspEffect};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
@@ -9,8 +9,8 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
 
-fn convolution() -> AudioEffect {
-    AudioEffect::ConvolutionReverb {
+fn convolution() -> AudioEffectConfig {
+    AudioEffectConfig::ConvolutionReverb {
         ir: "room".into(),
         mix: 1.0,
         gain_db: 0.0,
@@ -177,7 +177,7 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
             &acacia_audio_mixer::state::options::AudioPlayOptions::default(),
         )
         .unwrap();
-    let missing = AudioEffect::ConvolutionReverb {
+    let missing = AudioEffectConfig::ConvolutionReverb {
         ir: "missing-room".into(),
         mix: 1.0,
         gain_db: 0.0,

@@ -5,7 +5,7 @@
 //! and stays as written. Bypass has no key in the file: it acts on the game.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
@@ -263,7 +263,7 @@ pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
 
 /// Check the mixer with `change` made to the chain of `bus`. A file the runtime
 /// cannot read yet has nothing to check against, and keeps what it holds.
-fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffect>)) -> Result<(), String> {
+fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffectConfig>)) -> Result<(), String> {
     let Ok(mut config) = load_mixer(text) else {
         return Ok(());
     };
@@ -287,7 +287,7 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
     if !impulse.is_empty() {
         effect.insert("ir".to_string(), impulse.into());
     }
-    let config: AudioEffect = toml::Value::Table(effect)
+    let config: AudioEffectConfig = toml::Value::Table(effect)
         .try_into()
         .map_err(|error| format!("{} cannot start empty: {error}", kind.name()))?;
     check_chain(text, bus, |effects| effects.push(config))?;

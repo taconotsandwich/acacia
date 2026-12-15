@@ -1,10 +1,10 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_effects::AudioEffectInternal;
+use acacia_audio_effects::AudioEffectConfigInternal;
 use std::ops::Deref;
 
 use serde::{Deserialize, Serialize};
 
-use super::{AudioEffect, DspEffect, PreparedEffect, RenderLimits};
+use super::{AudioEffectConfig, DspEffect, PreparedEffect, RenderLimits};
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -12,7 +12,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 /// Construction inputs retained outside the processor's mutable DSP history.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EffectPreparation {
-    pub config: AudioEffect,
+    pub config: AudioEffectConfig,
     pub max_frames: usize,
     pub channels: usize,
     pub sample_rate: u32,
@@ -39,10 +39,14 @@ impl Deref for RetainedPreparation {
 }
 
 impl RetainedPreparation {
-    fn metadata(config: &AudioEffect, capacity: bool, memory: &AudioMemory) -> Result<MemoryReservation, AudioError> {
+    fn metadata(
+        config: &AudioEffectConfig,
+        capacity: bool,
+        memory: &AudioMemory,
+    ) -> Result<MemoryReservation, AudioError> {
         let string_bytes = match config {
             #[cfg(feature = "convolution")]
-            AudioEffect::ConvolutionReverb { ir, .. } => {
+            AudioEffectConfig::ConvolutionReverb { ir, .. } => {
                 if capacity {
                     ir.capacity()
                 } else {
@@ -61,7 +65,7 @@ impl RetainedPreparation {
         memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)
     }
     pub fn from_config(
-        config: &AudioEffect,
+        config: &AudioEffectConfig,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -204,14 +208,14 @@ impl PreparedEffect {
 pub trait PreparedEffectInternal: Sized {
     fn configured(
         effect: Box<dyn DspEffect>,
-        config: &AudioEffect,
+        config: &AudioEffectConfig,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError>;
 
     fn from_config(
-        config: &AudioEffect,
+        config: &AudioEffectConfig,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -221,7 +225,7 @@ pub trait PreparedEffectInternal: Sized {
 impl PreparedEffectInternal for PreparedEffect {
     fn configured(
         effect: Box<dyn DspEffect>,
-        config: &AudioEffect,
+        config: &AudioEffectConfig,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -234,7 +238,7 @@ impl PreparedEffectInternal for PreparedEffect {
     }
 
     fn from_config(
-        config: &AudioEffect,
+        config: &AudioEffectConfig,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,

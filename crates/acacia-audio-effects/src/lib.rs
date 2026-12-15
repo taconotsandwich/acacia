@@ -9,11 +9,11 @@ mod curve;
 
 pub use cost::CpuCost;
 pub use curve::CurveShape;
-pub use dsp::config::parameters::AudioEffectInternal;
+pub use dsp::config::parameters::AudioEffectConfigInternal;
 pub use dsp::parameter::prepared::PreparedAudioEffectParameterValueInternal;
 pub use dsp::sidechain::DspSidechainInternal;
 pub use dsp::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     DspEffect, DspSidechain, DspSnapshotError, PreparedAudioEffectParameterValue,
 };
 

@@ -8,7 +8,7 @@ use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{
-    dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue,
+    dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue,
 };
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
@@ -32,13 +32,17 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .add_custom_effect(voice, |_, _, _| Box::new(crate::test_effect::TypedEffect::new()))
         .unwrap();
     audio.set_effect_param(effect, 3, &[3, 7][..]).unwrap();
-    let first = mixer.add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 }).unwrap();
-    let second = mixer.add_effect(BusId(0), &AudioEffect::Pan { pan: 0.0 }).unwrap();
+    let first = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .unwrap();
+    let second = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
+        .unwrap();
     mixer.move_effect(second, 0).unwrap();
     let detector = mixer
         .add_effect(
             BusId(0),
-            &AudioEffect::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
+            &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();

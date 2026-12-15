@@ -5,7 +5,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterValue};
 use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
@@ -74,7 +74,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         if !name.is_empty() {
             return Err(invalid("only custom presets accept a processor name"));
         }
-        AudioEffect::for_kind(kind)?;
+        AudioEffectConfig::for_kind(kind)?;
     }
     // SAFETY: the caller's contract covers the impulse key.
     let impulse = unsafe { text(effect.impulse, effect.impulse_length, 4096)? };
@@ -199,12 +199,12 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
             processor: unsafe { text(effect.processor, effect.processor_length, 256)? }.into(),
         }
     } else {
-        let mut config = AudioEffect::for_kind(kind)?;
-        if let AudioEffect::MultibandDynamics { sidechain, .. } = &mut config {
+        let mut config = AudioEffectConfig::for_kind(kind)?;
+        if let AudioEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
             *sidechain = (effect.has_sidechain != 0).then_some(acacia_audio_core::BusId(effect.sidechain));
         }
         #[cfg(feature = "convolution")]
-        if let AudioEffect::ConvolutionReverb { ir, .. } = &mut config {
+        if let AudioEffectConfig::ConvolutionReverb { ir, .. } = &mut config {
             // SAFETY: the caller's contract covers the impulse key.
             *ir = unsafe { text(effect.impulse, effect.impulse_length, 4096)? }.into();
         }

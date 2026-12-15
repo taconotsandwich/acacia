@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -23,14 +23,14 @@ fn harness() -> Harness {
                 name: "Parent".into(),
                 id: Some(1),
                 volume_db: -6.020_6,
-                effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
+                effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
             BusConfig {
                 name: "Child".into(),
                 id: Some(2),
                 volume_db: -12.041_2,
-                effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
+                effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
             BusConfig {
@@ -66,7 +66,9 @@ fn leaf() -> AudioEvent {
 fn nested_bus_inheritance_routes_audio_and_changes_only_between_starts() {
     let mut h = harness();
     let mut definition = leaf();
-    definition.effects.push(AudioEffect::Gain { gain_db: -6.020_6 }.into());
+    definition
+        .effects
+        .push(AudioEffectConfig::Gain { gain_db: -6.020_6 }.into());
     asset(&mut h, "leaf", definition);
     let definition = parent("leaf");
     assert_eq!(

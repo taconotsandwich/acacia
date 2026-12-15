@@ -356,7 +356,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     let handle = mixer
         .add_effect(
             BusId(0),
-            &acacia_audio::AudioEffect::Limiter {
+            &acacia_audio::AudioEffectConfig::Limiter {
                 ceiling_db: 0.0,
                 lookahead_ms: 5.0,
                 release_ms: 0.0,
@@ -489,13 +489,13 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let waiting = mixer
         .add_effect(
             acacia_audio::BusId(0),
-            &acacia_audio::AudioEffect::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
+            &acacia_audio::AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
         )
         .unwrap();
     let loading = mixer
         .add_effect(
             acacia_audio::BusId(0),
-            &acacia_audio::AudioEffect::ConvolutionReverb {
+            &acacia_audio::AudioEffectConfig::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,
                 gain_db: 0.0,

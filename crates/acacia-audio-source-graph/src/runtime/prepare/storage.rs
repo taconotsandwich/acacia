@@ -142,7 +142,7 @@ impl Storage {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                        acacia_audio_effects::AudioEffect::ConvolutionReverb { ir, .. },
+                        acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &effect.effect
                     {
                         clips += 1;

@@ -1,6 +1,6 @@
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::{MAX_EFFECTS, dsp::DspEffect};
 
 use acacia_audio_core::RenderLimits;
@@ -59,7 +59,7 @@ impl Default for EffectChain {
 
 impl EffectChain {
     pub fn from_config(
-        config: &[AudioEffect],
+        config: &[AudioEffectConfig],
         limits: RenderLimits,
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,

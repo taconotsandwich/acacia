@@ -3,7 +3,7 @@
 //! the PCM of a real mixer.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     AudioEvent, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
@@ -101,7 +101,7 @@ fn every_descriptor_a_rack_writes_reaches_the_runtime_config() {
             let Some(effect) = config_with(kind, &param.name, value) else {
                 continue;
             };
-            let config: AudioEffect = toml::Value::Table(effect)
+            let config: AudioEffectConfig = toml::Value::Table(effect)
                 .try_into()
                 .unwrap_or_else(|error| panic!("{} {}: {error}", kind.name(), param.name));
             assert_eq!(config.kind(), kind);

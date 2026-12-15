@@ -11,7 +11,7 @@ use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::config::VcaConfig;
@@ -91,7 +91,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         name: "Music".into(),
         volume_db: -2.5,
     });
-    replacement.buses[1].effects.push(AudioEffect::Tremolo {
+    replacement.buses[1].effects.push(AudioEffectConfig::Tremolo {
         rate_hz: 77.0,
         depth: 0.8,
     });
@@ -143,7 +143,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
 #[test]
 fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     let mut config = config();
-    config.buses[1].effects.push(AudioEffect::Limiter {
+    config.buses[1].effects.push(AudioEffectConfig::Limiter {
         ceiling_db: 0.0,
         lookahead_ms: 0.25,
         release_ms: 0.0,
@@ -438,7 +438,7 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
     let mut run = Run::configured(config());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut config = config();
-    config.master.effects.push(AudioEffect::Gain { gain_db: 0.0 });
+    config.master.effects.push(AudioEffectConfig::Gain { gain_db: 0.0 });
     let mut graph = BusGraph::from_config(
         &config,
         &RenderLimits::new(64, 2),

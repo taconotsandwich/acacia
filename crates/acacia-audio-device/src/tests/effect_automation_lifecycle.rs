@@ -46,7 +46,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
 #[cfg(feature = "convolution")]
 fn impulse_reload_preserves_clock_curves_and_underlying_edits() {
     for bus in [false, true] {
-        let config = AudioEffect::for_kind(AudioEffectKind::ConvolutionReverb).unwrap();
+        let config = AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap();
         let mut h = Harness::new(bus, config, &[0.1; 4], true);
         let curve = h.schedule(0, &[point(0, 0.25), point(16, 0.75)]).unwrap();
         h.sample();
@@ -79,7 +79,7 @@ fn replacing_a_voice_preset_invalidates_effect_curves() {
         .apply_preset(
             h.voice,
             &AudioPreset {
-                effects: vec![AudioEffect::Gain { gain_db: 2.0 }.into()],
+                effects: vec![AudioEffectConfig::Gain { gain_db: 2.0 }.into()],
                 ..Default::default()
             },
         )

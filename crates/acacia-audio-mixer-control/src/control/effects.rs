@@ -1,11 +1,16 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal as _;
 use acacia_audio_clock::EffectHandle;
-use acacia_audio_effects::dsp::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffect>) -> Result<(), AudioError> {
+    pub fn set_effect(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        config: Option<&AudioEffectConfig>,
+    ) -> Result<(), AudioError> {
         self.bus_index(bus)?;
         if slot >= MAX_EFFECTS {
             return Err(invalid("slot", "effect slot must be in 0..8"));
@@ -32,7 +37,7 @@ impl<H: ControlHost> AudioMixer<H> {
         bus: BusId,
         slot: usize,
         mut effect: Option<Box<dyn DspEffect>>,
-        config: Option<&AudioEffect>,
+        config: Option<&AudioEffectConfig>,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if let Some(key) = effect.as_ref().and_then(|effect| effect.sidechain()) {
