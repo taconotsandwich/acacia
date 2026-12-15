@@ -31,12 +31,16 @@ pub enum LightingBakeError {
     ViewportNotReady,
 
     #[error("{0}")]
-    ReflectionRequest(&'static str),
+    ReflectionRequest(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl LightingBakeError {
     pub fn input(error: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Input(Box::new(error))
+    }
+
+    pub fn reflection_request(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::ReflectionRequest(Box::new(error))
     }
 }
 

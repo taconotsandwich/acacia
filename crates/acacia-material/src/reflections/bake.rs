@@ -9,6 +9,21 @@ use std::sync::{Weak, mpsc};
 use std::task::{Context, Poll, Waker};
 use std::thread::ThreadId;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReflectionBakeRequestError {
+    RequestIdsExhausted,
+}
+
+impl std::fmt::Display for ReflectionBakeRequestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::RequestIdsExhausted => f.write_str("reflection bake request IDs exhausted"),
+        }
+    }
+}
+
+impl std::error::Error for ReflectionBakeRequestError {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReflectionBakeError {
     Cancelled,
@@ -64,11 +79,11 @@ pub struct ReflectionBakeRequests {
 impl Resource for ReflectionBakeRequests {}
 
 impl ReflectionBakeRequests {
-    pub fn request(&mut self, entity: Entity) -> Result<ReflectionBakeTicket, &'static str> {
+    pub fn request(&mut self, entity: Entity) -> Result<ReflectionBakeTicket, ReflectionBakeRequestError> {
         self.next_id = self
             .next_id
             .checked_add(1)
-            .ok_or("reflection bake request IDs exhausted")?;
+            .ok_or(ReflectionBakeRequestError::RequestIdsExhausted)?;
         let (events, receiver) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         self.pending.push_back(PendingBake {

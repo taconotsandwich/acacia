@@ -33,7 +33,8 @@ pub mod project_material;
 mod reflections;
 pub mod retarget;
 pub use reflections::{
-    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket, ReflectionProbesFeature,
+    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError, ReflectionBakeRequests, ReflectionBakeTicket,
+    ReflectionProbesFeature,
 };
 pub mod scene_color;
 mod subsurface;

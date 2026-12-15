@@ -47,6 +47,16 @@ fn dropped_ticket_cancels_and_unavailable_capture_returns_a_terminal_error() {
     );
 }
 
+#[test]
+fn request_returns_ids_exhausted_when_counter_overflows() {
+    let mut requests = ReflectionBakeRequests {
+        next_id: u64::MAX,
+        pending: VecDeque::new(),
+    };
+    let error = requests.request(Entity::new(1, 1)).err();
+    assert_eq!(error, Some(ReflectionBakeRequestError::RequestIdsExhausted));
+}
+
 struct PendingReadback(std::rc::Rc<std::cell::Cell<bool>>);
 impl Future for PendingReadback {
     type Output = Result<ReflectionProbeData, ReflectionBakeReadbackError>;
