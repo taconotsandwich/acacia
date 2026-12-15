@@ -17,7 +17,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Registers the deferred camera write, the component probe, and a
   pipeline prepare hook that applies a replaced renderer's 2D sort
   settings (`apply_sort_settings`).
-- Owns the descriptors `api/camera_2d.toml` and
+- Owns the descriptors `api/camera2d.toml` and
   `api/sprite_renderer.toml`; the atlas and sprite exports are described
   in the core catalog, `crates/acacia-bindgen/api`.
 

@@ -98,7 +98,7 @@ mod pending_references;
 mod pending_transactions;
 mod platform;
 mod player_composition;
-mod render_2d;
+mod render2d;
 #[cfg(feature = "acacia-rendering")]
 mod render_pipeline;
 mod runtime_config_cases;

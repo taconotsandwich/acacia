@@ -1,4 +1,4 @@
-mod transformless_parent_read_through_tests_2d {
+mod transformless_parent_read_through_tests2d {
     //! A parent with no 2D transform (a general node) leaves its 2D child a
     //! transform root, so the same-frame world read stops there, as
     //! propagation does.

@@ -343,7 +343,7 @@ internal-server-tilemap = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap2d",
     "dimension-2d",
-    "dep:acacia-tilemap-ffi",
+    "dep:acacia-tilemap2d-ffi",
 ]
 internal-server-tilemap3d = [
     "dep:acacia-tilemap",
@@ -531,7 +531,7 @@ acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
-    "dep:acacia-tilemap-ffi",
+    "dep:acacia-tilemap2d-ffi",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -584,7 +584,7 @@ acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
-    "dep:acacia-lighting2d-ffi",
+    "dep:acacia-light2d-ffi",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
@@ -617,7 +617,7 @@ acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
     "acacia-environment/runtime-render",
-    "dep:acacia-environment3d-ffi",
+    "dep:acacia-environment-ffi",
 ]
 acacia-water = [
     "acacia-rendering3d",
@@ -720,11 +720,11 @@ acacia-behavior-ffi = { path = "../acacia-behavior-ffi", default-features = fals
 acacia-cloth-ffi = { path = "../acacia-cloth-ffi", default-features = false, optional = true }
 acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
 acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
-acacia-environment3d-ffi = { path = "../acacia-environment3d-ffi", default-features = false, optional = true }
+acacia-environment-ffi = { path = "../acacia-environment-ffi", default-features = false, optional = true }
 acacia-gizmos-ffi = { path = "../acacia-gizmos-ffi", default-features = false, optional = true }
 acacia-http-server-ffi = { path = "../acacia-http-server-ffi", optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
-acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }
+acacia-light2d-ffi = { path = "../acacia-light2d-ffi", default-features = false, optional = true }
 acacia-navigation-ffi = { path = "../acacia-navigation-ffi", default-features = false, optional = true }
 acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
 acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }
@@ -738,7 +738,7 @@ acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features 
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-terrain2d-ffi = { path = "../acacia-terrain2d-ffi", default-features = false, optional = true }
 acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false, optional = true }
-acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false, optional = true }
+acacia-tilemap2d-ffi = { path = "../acacia-tilemap2d-ffi", default-features = false, optional = true }
 acacia-tilemap3d-ffi = { path = "../acacia-tilemap3d-ffi", default-features = false, optional = true }
 acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }

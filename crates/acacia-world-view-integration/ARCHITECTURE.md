@@ -54,13 +54,13 @@ None.
   `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-editor`,
   `acacia-editor-host`, `acacia-editor-shaders`,
   `acacia-editor-test-support`, `acacia-environment`,
-  `acacia-environment3d-editor`, `acacia-gizmos`, `acacia-mesh`,
+  `acacia-environment-editor`, `acacia-gizmos`, `acacia-mesh`,
   `acacia-navigation`, `acacia-navigation-core-editor`,
   `acacia-navigation3d`, `acacia-navigation3d-editor`, `acacia-render`,
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
   `acacia-rendering2d-editor`, `acacia-rendering3d-editor`,
-  `acacia-terrain`, `acacia-terrain-editor`, `acacia-tilemap`,
-  `acacia-tilemap-editor`, `acacia-tilemap2d-editor`, `acacia-ui-core`,
+  `acacia-terrain`, `acacia-terrain2d-editor`, `acacia-tilemap`,
+  `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`, `acacia-ui-core`,
   `acacia-ui-editor`, `acacia-ui-mount`, `acacia-ui-paint`,
   `acacia-window`.
 - No dependents.
@@ -79,7 +79,7 @@ None.
   enables 3D rendering crates (`acacia-mesh`, `acacia-render3d`) and
   `acacia-rendering3d-editor`.
 - `acacia-environment3d`: implies `acacia-rendering3d` and enables
-  `acacia-environment` and `acacia-environment3d-editor`.
+  `acacia-environment` and `acacia-environment-editor`.
 - `acacia-ui`: enables `acacia-ui-core`, `acacia-ui-editor`,
   `acacia-ui-mount`, `acacia-ui-paint`, and `acacia-window`, forwarding
   UI support to active rendering crates.
@@ -90,11 +90,11 @@ None.
   `acacia-navigation-core-editor`, `acacia-navigation3d`, and
   `acacia-navigation3d-editor`, forwarding World View navigation support.
 - `acacia-terrain2d`: implies `acacia-rendering2d` and enables
-  `acacia-terrain` and `acacia-terrain-editor`.
+  `acacia-terrain` and `acacia-terrain2d-editor`.
 - `acacia-tilemap`: implies `acacia-rendering2d` and enables
   `acacia-tilemap`, `acacia-tilemap2d-editor`, and 2D tilemap fixtures.
 - `acacia-tilemap3d`: implies `acacia-rendering3d` and enables
-  `acacia-tilemap` (`tilemap3d`) and `acacia-tilemap-editor`.
+  `acacia-tilemap` (`tilemap3d`) and `acacia-tilemap3d-editor`.
 
 ## Testing
 

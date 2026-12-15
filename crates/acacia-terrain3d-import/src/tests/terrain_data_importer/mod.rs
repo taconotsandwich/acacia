@@ -51,7 +51,7 @@ fn complete_settings_drive_r32_import() {
 
     let result = import_terrain_source_image(&ctx, &terrain).expect("import terrain");
     let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
-    let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
+    let expected = crate::tile_import::import_tile(crate::tile_import::TileImportInput {
         coord: glam::UVec2::new(2, 3),
         resolution: 5,
         heightmap_format: HeightmapFormat::R32Float,

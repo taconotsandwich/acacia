@@ -16,9 +16,9 @@ pub fn register() {
     #[cfg(feature = "acacia-animation2d")]
     acacia_animation2d_ffi::register();
     #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]
-    acacia_tilemap_ffi::register();
+    acacia_tilemap2d_ffi::register();
     #[cfg(feature = "acacia-lighting2d")]
-    acacia_lighting2d_ffi::register();
+    acacia_light2d_ffi::register();
     #[cfg(feature = "acacia-rendering3d")]
     acacia_rendering3d_ffi::register();
     #[cfg(any(feature = "acacia-terrain2d", feature = "internal-server-terrain2d"))]
@@ -40,7 +40,7 @@ pub fn register() {
     #[cfg(any(feature = "acacia-cloth", feature = "internal-server-cloth"))]
     acacia_cloth_ffi::register();
     #[cfg(feature = "acacia-environment3d")]
-    acacia_environment3d_ffi::register();
+    acacia_environment_ffi::register();
     #[cfg(feature = "acacia-animation3d")]
     acacia_animation3d_ffi::register();
     #[cfg(feature = "acacia-tweening")]

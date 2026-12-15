@@ -9,9 +9,9 @@ pub(super) fn register(registry: &mut ShaderRegistry) {
     #[cfg(feature = "acacia-rendering2d")]
     acacia_rendering2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-lighting2d")]
-    acacia_lighting2d_shader_aot::register(registry);
+    acacia_light2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-tilemap")]
-    acacia_tilemap_shader_aot::register(registry);
+    acacia_tilemap2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-post")]
     acacia_post_shader_aot::register(registry);
     #[cfg(feature = "acacia-rendering3d")]
@@ -19,7 +19,7 @@ pub(super) fn register(registry: &mut ShaderRegistry) {
     #[cfg(feature = "acacia-ui")]
     acacia_ui_shader_aot::register(registry);
     #[cfg(feature = "acacia-environment3d")]
-    acacia_environment3d_shader_aot::register(registry);
+    acacia_environment_shader_aot::register(registry);
     #[cfg(feature = "acacia-water")]
     acacia_water_shader_aot::register(registry);
     #[cfg(feature = "acacia-terrain2d")]

@@ -3,7 +3,7 @@
 
 use acacia_core::{Aabb2D, Entity};
 use acacia_ecs::{Active, IncludeInactive, Transform2D, World, WorldTransform2D};
-use acacia_editor_host::world_view::view_2d::{WorldView2d, WorldView2dProvider};
+use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_node::NodeComponent;
 use acacia_render::ScreenSize;

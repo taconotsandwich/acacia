@@ -25,7 +25,7 @@ use acacia_editor_protocol::{
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};
-use acacia_terrain_editor as _;
+use acacia_terrain2d_editor as _;
 use glam::{Mat4, Vec2};
 
 #[path = "terrain_shape_tool/edges.rs"]

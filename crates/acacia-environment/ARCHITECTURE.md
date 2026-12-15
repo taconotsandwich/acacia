@@ -18,7 +18,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 - With `runtime-render`, hands them to the 3D renderer: the atmosphere's
   lookup tables and aerial perspective, the cloud march and its history,
   cloud shadows, the fog medium, the cubemap sky and the capture.
-- Holds no scripting API; `acacia-environment3d-ffi` exports it to C#.
+- Holds no scripting API; `acacia-environment-ffi` exports it to C#.
 
 ## Layout
 
@@ -110,20 +110,20 @@ With `runtime-render`, in `PreRender`:
   `acacia-shader`, `acacia-image`, `acacia-loader`, `bytemuck`,
   `tracing`. Build: `acacia-wgsl-minify`.
 - Dependents: `acacia` (re-exported as `environment`), `acacia-runtime`,
-  `acacia-editor-manifest`, `acacia-build`, `acacia-environment3d-ffi`,
-  `acacia-environment3d-editor`, `acacia-environment3d-shader-aot`,
+  `acacia-editor-manifest`, `acacia-build`, `acacia-environment-ffi`,
+  `acacia-environment-editor`, `acacia-environment-shader-aot`,
   `acacia-rendering-editor`.
 
 ## Features
 
 - `runtime`: the components, descriptors, zones and plugin; used by
-  `acacia-build` and `acacia-environment3d-ffi`.
+  `acacia-build` and `acacia-environment-ffi`.
 - `runtime-render`: the render systems; turned on by the
   `acacia-environment3d` feature of `acacia` and `acacia-runtime`.
 - `authoring`: forwards to `acacia-api-desc`, `acacia-node` and
   `acacia-zone`; turned on by `acacia-editor-manifest`.
 - `shader-authoring`: exposes `shader_registry`, for
-  `acacia-environment3d-shader-aot`.
+  `acacia-environment-shader-aot`.
 
 ## Testing
 
@@ -136,14 +136,14 @@ With `runtime-render`, in `PreRender`:
 - `tests/integration/` (needs `runtime`) validates loaded cloud and fog.
 - Steps: `breadth.acacia-environment`, `gpu.environment-luts`,
   `gpu.environment-cloud-noise`. Lighting under the atmosphere runs in
-  `acacia-environment3d-shader-aot` (`gpu.lighting-direct`,
+  `acacia-environment-shader-aot` (`gpu.lighting-direct`,
   `gpu.lighting-indirect`).
 
 ## Entry points
 
 - `EnvironmentPlugin`, added by `acacia-runtime` when the project has the
   `acacia-environment3d` package, by `acacia-editor-manifest` and by the
-  World View in `acacia-environment3d-editor`.
+  World View in `acacia-environment-editor`.
 - `acacia-build` calls the atmosphere, sky cubemap, clouds and fog
   descriptor registrations and registers both zone schemas.
-- `shader_registry::variant_sets`, read by `acacia-environment3d-shader-aot`.
+- `shader_registry::variant_sets`, read by `acacia-environment-shader-aot`.

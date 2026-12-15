@@ -23,7 +23,7 @@ use super::*;
 use crate::viewport::box_select::MARQUEE_FILL_ALPHA;
 use crate::viewport::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface};
 use crate::viewport::drawing::{OverlayMarks, draw_editor_2d_grid};
-use crate::viewport::gizmo_2d::{EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y, EDITOR_GIZMO_2D_Z};
+use crate::viewport::gizmo2d::{EDITOR_GIZMO_2D_ORIGIN, EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y, EDITOR_GIZMO_2D_Z};
 use crate::viewport::selection_outline::{HOVER_RING_ALPHA, SELECTED_RING_ALPHA};
 
 const WIDTH: u32 = 512;

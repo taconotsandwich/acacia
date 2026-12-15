@@ -116,32 +116,32 @@ pub(crate) fn import_terrain_source_image(
 ) -> Result<ImportResult, AssetRegistryError> {
     let source = Path::new(ctx.source_path()).to_path_buf();
     let base_dir = source.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
-    let heightmap = acacia_terrain_import::load_image(&source, "heightmap").map_err(import_err)?;
+    let heightmap = crate::tile_import::load_image(&source, "heightmap").map_err(import_err)?;
 
     let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
     for relative in &settings.splatmaps {
         let path = base_dir.join(relative);
-        splatmaps.push(acacia_terrain_import::load_image(&path, "splatmap").map_err(import_err)?);
+        splatmaps.push(crate::tile_import::load_image(&path, "splatmap").map_err(import_err)?);
     }
 
     let hole_mask = if settings.holes.is_empty() {
         None
     } else {
         let path = base_dir.join(&settings.holes);
-        Some(acacia_terrain_import::load_image(&path, "hole_mask").map_err(import_err)?)
+        Some(crate::tile_import::load_image(&path, "hole_mask").map_err(import_err)?)
     };
 
     let detail_density = if settings.detail_density.is_empty() {
         None
     } else {
         let path = base_dir.join(&settings.detail_density);
-        Some(acacia_terrain_import::load_image(&path, "detail_density").map_err(import_err)?)
+        Some(crate::tile_import::load_image(&path, "detail_density").map_err(import_err)?)
     };
 
     let format = settings.format;
     let r32_height_range = match format {
         HeightmapFormat::R16Unorm => None,
-        HeightmapFormat::R32Float => acacia_terrain_import::resolve_r32_height_range(
+        HeightmapFormat::R32Float => crate::tile_import::resolve_r32_height_range(
             Some(settings.r32_height_range[0]),
             Some(settings.r32_height_range[1]),
         )
@@ -163,7 +163,7 @@ pub(crate) fn import_terrain_source_image(
         return Ok(ImportResult { outputs });
     }
 
-    let input = acacia_terrain_import::TileImportInput {
+    let input = crate::tile_import::TileImportInput {
         coord: glam::UVec2::new(settings.tile_coordinates[0], settings.tile_coordinates[1]),
         resolution: settings.resolution,
         heightmap_format: format,
@@ -176,7 +176,7 @@ pub(crate) fn import_terrain_source_image(
         hole_threshold: settings.hole_threshold,
         detail_density,
     };
-    let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
+    let bytes = crate::tile_import::import_tile(input).map_err(import_err)?;
     acacia_import_core::typed::write_payload(
         ctx,
         <acacia_terrain::TerrainTileData as acacia_core::Asset>::TYPE_NAME.to_string(),
@@ -204,18 +204,18 @@ fn import_split_tiles(
     detail_density: Option<&image::DynamicImage>,
 ) -> Result<Vec<ImportOutput>, AssetRegistryError> {
     let resolution = settings.resolution;
-    let h_tiles = acacia_terrain_import::split_master_image(heightmap, split, resolution).map_err(import_err)?;
+    let h_tiles = crate::tile_import::split_master_image(heightmap, split, resolution).map_err(import_err)?;
     let splat_tile_sets: Vec<Vec<_>> = splatmaps
         .iter()
-        .map(|s| acacia_terrain_import::split_master_image(s, split, resolution))
+        .map(|s| crate::tile_import::split_master_image(s, split, resolution))
         .collect::<Result<_, _>>()
         .map_err(import_err)?;
     let hole_tiles = hole_mask
-        .map(|m| acacia_terrain_import::split_master_image(m, split, resolution))
+        .map(|m| crate::tile_import::split_master_image(m, split, resolution))
         .transpose()
         .map_err(import_err)?;
     let detail_tiles = detail_density
-        .map(|d| acacia_terrain_import::split_master_image(d, split, resolution))
+        .map(|d| crate::tile_import::split_master_image(d, split, resolution))
         .transpose()
         .map_err(import_err)?;
 
@@ -256,7 +256,7 @@ fn import_split_tiles(
             })
             .transpose()?;
 
-        let input = acacia_terrain_import::TileImportInput {
+        let input = crate::tile_import::TileImportInput {
             coord: glam::UVec2::new(coord_x, coord_y),
             resolution,
             heightmap_format: format,
@@ -269,7 +269,7 @@ fn import_split_tiles(
             hole_threshold: settings.hole_threshold,
             detail_density: tile_detail,
         };
-        let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
+        let bytes = crate::tile_import::import_tile(input).map_err(import_err)?;
 
         let (tile_asset_id, subasset) = if i == 0 {
             (ctx.asset_id(), None)
@@ -289,7 +289,7 @@ fn import_split_tiles(
     Ok(outputs)
 }
 
-fn import_err(err: acacia_terrain_import::ImportError) -> AssetRegistryError {
+fn import_err(err: crate::tile_import::ImportError) -> AssetRegistryError {
     AssetRegistryError::Import(err.to_string())
 }
 

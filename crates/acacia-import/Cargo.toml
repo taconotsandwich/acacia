@@ -170,7 +170,7 @@ scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 acacia-tilemap = [
     "acacia-rendering2d",
-    "dep:acacia-tilemap-import",
+    "dep:acacia-tilemap2d-import",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-post = ["acacia-rendering"]
@@ -253,7 +253,7 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, feature
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
-acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
+acacia-tilemap2d-import = { path = "../acacia-tilemap2d-import", optional = true }
 acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true }
 thiserror.workspace = true
 serde_json.workspace = true

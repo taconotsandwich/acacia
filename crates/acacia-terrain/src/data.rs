@@ -83,7 +83,7 @@ pub struct TerrainData {
     /// terrain. We materialise that as a per-`TerrainData` string
     /// derived from the `.acaciadata/tiles` directory.
     ///
-    /// Convention (matches `acacia-terrain-import --split`): for a
+    /// Convention (matches `acacia-terrain3d-import --split`): for a
     /// prefix `"assets/terrain/world"`, tile `(x, y)` resolves to the
     /// asset key `"assets/terrain/world-x{x}-y{y}.terrain-tile"`. See
     /// [`TerrainData::tile_asset_key`] for the canonical builder.
@@ -148,7 +148,7 @@ impl TerrainData {
     /// [`acacia_loader::AssetServer::load_key`] when it begins loading
     /// the tile at `coord`.
     ///
-    /// Convention (matches `acacia-terrain-import --split`): given a
+    /// Convention (matches `acacia-terrain3d-import --split`): given a
     /// non-empty [`tile_path_prefix`], tile `(x, y)` resolves to
     /// `"{prefix}-x{x}-y{y}.terrain-tile"`. Returns `None` when the
     /// prefix is empty — i.e. the terrain is not configured for

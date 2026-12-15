@@ -61,12 +61,12 @@ impl ViewportRenderer {
         app.world.add_component(camera, editor_camera.world_transform());
 
         let view_2d = acacia_editor_protocol::editor_registry()
-            .entries::<acacia_editor_host::world_view::view_2d::WorldView2dProvider>()
+            .entries::<acacia_editor_host::world_view::view2d::WorldView2dProvider>()
             .iter()
             .min_by_key(|provider| provider.package)
             .map(|provider| (provider.create)(&mut app, EDITOR_CAMERA_CLEAR_COLOR));
         let view_3d = acacia_editor_protocol::editor_registry()
-            .entries::<acacia_editor_host::world_view::view_3d::WorldView3dProvider>()
+            .entries::<acacia_editor_host::world_view::view3d::WorldView3dProvider>()
             .iter()
             .min_by_key(|provider| provider.package)
             .map(|provider| {

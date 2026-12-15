@@ -10,7 +10,7 @@ autobenches = false
 gpu-timings = ["acacia-render/profiler-gpu"]
 acacia-lighting2d = [
     "dep:acacia-light2d",
-    "dep:acacia-lighting2d-shader-aot",
+    "dep:acacia-light2d-shader-aot",
     "dep:acacia-render2d",
     "dep:acacia-rendering2d-shader-aot",
 ]
@@ -24,7 +24,7 @@ acacia-cloth = { path = "../acacia-cloth", default-features = false, features = 
 acacia-core = { path = "../acacia-core" }
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
-acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
+acacia-light2d-shader-aot = { path = "../acacia-light2d-shader-aot", optional = true }
 acacia-line = { path = "../acacia-line", features = ["shader-authoring"] }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["lighting-2d", "shader-authoring"], optional = true }

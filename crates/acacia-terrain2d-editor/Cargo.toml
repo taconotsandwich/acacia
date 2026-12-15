@@ -1,0 +1,64 @@
+[package]
+name = "acacia-terrain2d-editor"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[features]
+default = ["plugin"]
+# The shape tool facade and the point overlay, which run in the editor's
+# script runtime. The headless editor CLI links only the routes and their
+# host handlers, so it leaves them out and does not reach the script runtime.
+plugin = [
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:acacia-terrain",
+    "dep:serde",
+    "dep:serde_json",
+]
+# The terrain2d route specs, for the registry.
+routes = []
+# Their handlers, for the editor host and the live editor.
+host = [
+    "routes",
+    "dep:acacia-editor",
+    "dep:acacia-terrain",
+    "dep:glam",
+    "dep:serde",
+    "dep:serde_json",
+]
+# What the package adds to the World View: its plugins, the shape profiles a
+# capture waits for, terrain picking and the 2D surface terrain draws on.
+world-view = [
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-render",
+    "dep:acacia-terrain",
+    "acacia-terrain/render-2d",
+    "dep:glam",
+]
+
+[dependencies]
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
+glam = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+glam.workspace = true
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build" }
+
+[lints]
+workspace = true

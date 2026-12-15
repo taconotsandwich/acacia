@@ -1,4 +1,4 @@
-mod world_space_read_your_writes_tests_2d {
+mod world_space_read_your_writes_tests2d {
     //! Read-your-writes for the WORLD-space 2D transform getters, the 2D analog
     //! of `world_space_read_your_writes_tests` in `ffi/transform3d.rs`. The local
     //! getters already merge the per-field 2D overlay (see the `tests` module

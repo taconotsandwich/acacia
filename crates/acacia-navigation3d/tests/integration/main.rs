@@ -14,7 +14,7 @@ mod debug_draw_preferred_velocity;
 mod incremental_rebake;
 mod multi_agent_type_bake;
 mod node_serialization;
-mod obstacle_carving_3d;
+mod obstacle_carving3d;
 mod obstacle_carving_dynamic;
 mod obstacle_carving_retriangulation;
 mod obstacle_carving_smoke;

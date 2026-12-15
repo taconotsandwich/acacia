@@ -14,9 +14,9 @@ pub extern "C" fn acacia_editor_host_create() -> u64 {
     acacia_ffi_abi::guard(|| {
         acacia_editor_ffi::create_editor_host(|_registry: &mut acacia_editor_protocol::EditorRegistry| {
             #[cfg(feature = "editor-package-acacia-terrain2d")]
-            acacia_terrain_editor::register(_registry);
+            acacia_terrain2d_editor::register(_registry);
             #[cfg(feature = "editor-package-acacia-tilemap3d")]
-            acacia_tilemap_editor::register(_registry);
+            acacia_tilemap3d_editor::register(_registry);
         })
     })
 }

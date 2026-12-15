@@ -13,9 +13,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   chunk batches, and colliders and navigation sources from tiles.
 - The data plugins (`TilemapPlugin2D`, `TilemapPlugin3D`) hold no GPU type,
   so a dedicated server takes `tilemap2d` or `tilemap3d` alone.
-- Holds no C ABI (`acacia-tilemap-ffi`, `acacia-tilemap3d-ffi`), no
-  importer (`acacia-tilemap-import`, `acacia-tilemap3d-import`) and no
-  editor code (`acacia-tilemap2d-editor`, `acacia-tilemap-editor`).
+- Holds no C ABI (`acacia-tilemap2d-ffi`, `acacia-tilemap3d-ffi`), no
+  importer (`acacia-tilemap2d-import`, `acacia-tilemap3d-import`) and no
+  editor code (`acacia-tilemap2d-editor`, `acacia-tilemap3d-editor`).
 
 ## Layout
 
@@ -119,8 +119,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - `physics-2d`, `physics-3d`, `navigation-2d`, `navigation-3d`: enabled
   weakly by physics and navigation packages (`physics-2d` off by default).
 - `authoring` (editor manifest, `acacia-runtime` `editor-host`,
-  `acacia-tilemap-import`), `tilemap3d-authoring` (`acacia-tilemap-editor`,
-  `acacia-tilemap3d-import`), `shader-authoring` (`acacia-tilemap-shader-aot`).
+  `acacia-tilemap2d-import`), `tilemap3d-authoring` (`acacia-tilemap3d-editor`,
+  `acacia-tilemap3d-import`), `shader-authoring` (`acacia-tilemap2d-shader-aot`).
 
 ## Testing
 
@@ -146,4 +146,4 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - `register_tilemap_2d_descriptor`, `register_tilemap_animator_descriptor`,
   `tilemap3d::register_tilemap_3d_descriptor` (`acacia-build`).
 - `TILEMAP_SHADER_VARIANTS`, `TILEMAP_DISPLAY_SHADER_VARIANTS`,
-  `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap-shader-aot`).
+  `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap2d-shader-aot`).

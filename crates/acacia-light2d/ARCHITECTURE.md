@@ -91,9 +91,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
   `acacia-ecs`, `acacia-app`, `acacia-node`, `acacia-api-desc`,
   `acacia-binary`, `acacia-core`; `acacia-wgsl-minify` in `build.rs`.
 - Dependents: `acacia-render2d` (`lighting-2d`), `acacia-runtime`,
-  `acacia-lighting2d-ffi`, `acacia-lighting2d-shader-aot`,
+  `acacia-light2d-ffi`, `acacia-light2d-shader-aot`,
   `acacia-rendering3d-shader-aot`, `acacia-terrain2d-shader-aot`,
-  `acacia-editor-manifest`, `acacia-lighting2d-editor`, `acacia-build`,
+  `acacia-editor-manifest`, `acacia-light2d-editor`, `acacia-build`,
   `acacia`.
 
 ## Features
@@ -101,7 +101,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `authoring`: node authoring in `acacia-api-desc`, `acacia-binary` and
   `acacia-node`.
 - `shader-authoring`: `shader_registry`, for
-  `acacia-lighting2d-shader-aot`.
+  `acacia-light2d-shader-aot`.
 
 ## Testing
 

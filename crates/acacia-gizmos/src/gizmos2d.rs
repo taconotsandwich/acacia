@@ -159,40 +159,40 @@ impl Gizmos2D {
 
     /// Draw a 2D line segment between `a` and `b`.
     pub fn line(&mut self, a: Vec2, b: Vec2, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::polyline(ctx, &[a, b], false, color));
+        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, &[a, b], false, color));
     }
 
     /// Draw a 2D ray from `origin` along `dir`.
     pub fn ray(&mut self, origin: Vec2, dir: Vec2, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::polyline(ctx, &[origin, origin + dir], false, color));
+        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, &[origin, origin + dir], false, color));
     }
 
     /// Draw a 2D open or closed polyline through `points`.
     pub fn polyline(&mut self, points: &[Vec2], closed: bool, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::polyline(ctx, points, closed, color));
+        self.emit_target(|ctx| draw2d_primitive::polyline(ctx, points, closed, color));
     }
 
     /// Draw a wireframe 2D circle.
     pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::circle(ctx, center, radius, false, color));
+        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center, radius, false, color));
     }
 
     /// Draw a filled 2D circle.
     pub fn circle_filled(&mut self, center: Vec2, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::circle(ctx, center, radius, true, color));
+        self.emit_target(|ctx| draw2d_primitive::circle(ctx, center, radius, true, color));
     }
 
     /// Draw a 2D circular arc starting at `start_angle_rad` spanning `sweep_rad`.
     pub fn arc(&mut self, center: Vec2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
         self.emit_target(|ctx| {
-            draw_2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], false, color);
+            draw2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], false, color);
         });
     }
 
     /// Draw a filled 2D pie sector starting at `start_angle_rad` spanning `sweep_rad`.
     pub fn sector(&mut self, center: Vec2, radius: f32, start_angle_rad: f32, sweep_rad: f32, color: Color) {
         self.emit_target(|ctx| {
-            draw_2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], true, color);
+            draw2d_primitive::arc(ctx, center, radius, [start_angle_rad, sweep_rad], true, color);
         });
     }
 
@@ -219,12 +219,12 @@ impl Gizmos2D {
 
     /// Draw an oriented wireframe 2D rectangle centered at `center`.
     pub fn rect(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::rect(ctx, center, size, angle_rad, false, color));
+        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center, size, angle_rad, false, color));
     }
 
     /// Draw an oriented filled 2D rectangle centered at `center`.
     pub fn rect_filled(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::rect(ctx, center, size, angle_rad, true, color));
+        self.emit_target(|ctx| draw2d_primitive::rect(ctx, center, size, angle_rad, true, color));
     }
 
     /// Draw an axis-aligned 2D bounding box.
@@ -242,12 +242,12 @@ impl Gizmos2D {
 
     /// Draw a closed 2D polygon outline.
     pub fn polygon(&mut self, points: &[Vec2], color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::polygon(ctx, points, false, color));
+        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, points, false, color));
     }
 
     /// Draw a filled convex/fan 2D polygon.
     pub fn polygon_filled(&mut self, points: &[Vec2], color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::polygon(ctx, points, true, color));
+        self.emit_target(|ctx| draw2d_primitive::polygon(ctx, points, true, color));
     }
 
     /// Draw a 2D arrow with chevron head from `start` to `end`.
@@ -257,7 +257,7 @@ impl Gizmos2D {
 
     /// Draw a 2D cross hair centered at `center`.
     pub fn cross(&mut self, center: Vec2, size: f32, color: Color) {
-        self.emit_target(|ctx| draw_2d_primitive::cross(ctx, center, size, color));
+        self.emit_target(|ctx| draw2d_primitive::cross(ctx, center, size, color));
     }
 
     /// Draw a screen-sized billboarded 2D marker glyph at `position`.
@@ -280,7 +280,7 @@ impl Gizmos2D {
 
     /// Draw red/green XY local axes arrows anchored at `pose`.
     pub fn axes(&mut self, pose: NodePose2D, size: f32) {
-        self.emit_target(|ctx| draw_2d_primitive::axes(ctx, pose.position, pose.rotation, size));
+        self.emit_target(|ctx| draw2d_primitive::axes(ctx, pose.position, pose.rotation, size));
     }
 
     /// Record a deferred world-space 2D icon billboard.
@@ -333,7 +333,7 @@ impl Gizmos2D {
 
 impl Resource for Gizmos2D {}
 
-pub(crate) mod draw_2d_primitive {
+pub(crate) mod draw2d_primitive {
     use super::*;
 
     pub(crate) fn polyline(ctx: &mut TessellateTarget<'_>, points: &[Vec2], closed: bool, color: Color) {

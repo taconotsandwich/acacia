@@ -14,7 +14,7 @@ gpu-world-view-rendering-ui:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d --test integration -- world_view_rendering_rendering2d::capture:: world_view_rendering_rendering2d::first_frame:: world_view_rendering_rendering2d::scene_view_2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d --test integration -- world_view_rendering_rendering2d::capture:: world_view_rendering_rendering2d::first_frame:: world_view_rendering_rendering2d::scene_view2d::
 
 # World View Rendering2D and UI cross-package GPU integration tests
 [private, group("gpu")]
@@ -23,7 +23,7 @@ gpu-world-view-rendering2d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d-ui:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d,acacia-ui --test integration -- world_view_rendering2d_ui::import_catalog:: world_view_rendering2d_ui::scene_view_2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d,acacia-ui --test integration -- world_view_rendering2d_ui::import_catalog:: world_view_rendering2d_ui::scene_view2d::
 
 # World View Rendering2D and Post cross-package GPU integration tests
 [private, group("gpu")]
@@ -32,7 +32,7 @@ gpu-world-view-rendering2d-ui:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering2d-post:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-post,acacia-rendering3d --test integration -- world_view_rendering2d_post::scene_view_2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-post,acacia-rendering3d --test integration -- world_view_rendering2d_post::scene_view2d::
 
 # World View Rendering2D and Environment3D cross-package GPU integration tests
 [private, group("gpu")]
@@ -50,7 +50,7 @@ gpu-world-view-rendering2d-environment3d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-rendering-dimensions:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d --test integration -- world_view_rendering_dimensions::capture:: world_view_rendering_dimensions::scene_view_2d::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering2d,acacia-rendering3d --test integration -- world_view_rendering_dimensions::capture:: world_view_rendering_dimensions::scene_view2d::
 
 # World View Terrain2D cross-package GPU integration tests
 [private, group("gpu")]

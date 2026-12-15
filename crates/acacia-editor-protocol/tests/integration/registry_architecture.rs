@@ -24,8 +24,8 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-graph-editor/src/graph_surface.rs",
     "crates/acacia-graph-editor/src/graph_surface",
     "crates/acacia-navigation-core-editor/src",
-    "crates/acacia-terrain-editor/src",
-    "crates/acacia-tilemap-editor/src",
+    "crates/acacia-terrain2d-editor/src",
+    "crates/acacia-tilemap3d-editor/src",
     "crates/acacia-timeline-editor/src",
     "crates/acacia-ui-editor/src",
     "crates/acacia-tweening-editor/src",
@@ -174,7 +174,7 @@ fn is_registry_path(path: &Path) -> bool {
         || path == Path::new("crates/acacia-graph-editor/src/routes.rs")
         || path == Path::new("crates/acacia-animation3d-editor/src/routes.rs")
         || path == Path::new("crates/acacia-navigation-core-editor/src/routes.rs")
-        || path == Path::new("crates/acacia-terrain-editor/src/routes.rs")
-        || path == Path::new("crates/acacia-tilemap-editor/src/routes.rs")
+        || path == Path::new("crates/acacia-terrain2d-editor/src/routes.rs")
+        || path == Path::new("crates/acacia-tilemap3d-editor/src/routes.rs")
         || path == Path::new("crates/acacia-ui-editor/src/routes.rs")
 }

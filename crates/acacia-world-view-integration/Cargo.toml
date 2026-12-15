@@ -61,7 +61,7 @@ acacia-rendering3d = [
 acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
-    "dep:acacia-environment3d-editor",
+    "dep:acacia-environment-editor",
     "acacia-editor-shaders/acacia-environment3d",
     "acacia-rendering-editor/environment3d-test-support",
 ]
@@ -102,9 +102,9 @@ acacia-terrain2d = [
     "acacia-rendering2d",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
-    "dep:acacia-terrain-editor",
-    "acacia-terrain-editor/routes",
-    "acacia-terrain-editor/world-view",
+    "dep:acacia-terrain2d-editor",
+    "acacia-terrain2d-editor/routes",
+    "acacia-terrain2d-editor/world-view",
     "acacia-editor-shaders/acacia-terrain2d",
     "acacia-rendering-editor/terrain2d-test-support",
 ]
@@ -122,9 +122,9 @@ acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
     "acacia-tilemap?/tilemap3d",
-    "dep:acacia-tilemap-editor",
-    "acacia-tilemap-editor/routes",
-    "acacia-tilemap-editor/world-view",
+    "dep:acacia-tilemap3d-editor",
+    "acacia-tilemap3d-editor/routes",
+    "acacia-tilemap3d-editor/world-view",
     "acacia-editor-shaders/acacia-tilemap3d",
     "acacia-rendering-editor/tilemap3d-test-support",
 ]
@@ -150,7 +150,7 @@ acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
-acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
+acacia-environment-editor = { path = "../acacia-environment-editor", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
@@ -164,9 +164,9 @@ acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
+acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", default-features = false, optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }

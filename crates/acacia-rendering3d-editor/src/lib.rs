@@ -30,7 +30,7 @@ mod projection;
 #[cfg(feature = "tweening")]
 mod tween_preview;
 #[cfg(feature = "host")]
-mod world_transform_3d;
+mod world_transform3d;
 #[cfg(feature = "world-view")]
 #[doc(hidden)]
 pub mod world_view;
@@ -49,7 +49,7 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "host")]
     primitive_meshes::register(_registry);
     #[cfg(feature = "host")]
-    world_transform_3d::register(_registry);
+    world_transform3d::register(_registry);
     #[cfg(feature = "host")]
     lighting_bakes::register(_registry);
     #[cfg(feature = "host")]

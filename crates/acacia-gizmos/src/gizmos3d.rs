@@ -157,27 +157,27 @@ impl Gizmos3D {
 
     /// Draw a 3D line segment between `a` and `b`.
     pub fn line(&mut self, a: Vec3, b: Vec3, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::polyline(ctx, &[a, b], false, color));
+        self.emit_target(|ctx| draw3d_primitive::polyline(ctx, &[a, b], false, color));
     }
 
     /// Draw a 3D ray from `origin` along `dir`.
     pub fn ray(&mut self, origin: Vec3, dir: Vec3, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::polyline(ctx, &[origin, origin + dir], false, color));
+        self.emit_target(|ctx| draw3d_primitive::polyline(ctx, &[origin, origin + dir], false, color));
     }
 
     /// Draw a 3D open or closed polyline through `points`.
     pub fn polyline(&mut self, points: &[Vec3], closed: bool, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::polyline(ctx, points, closed, color));
+        self.emit_target(|ctx| draw3d_primitive::polyline(ctx, points, closed, color));
     }
 
     /// Draw a 3D wireframe circle in the plane perpendicular to `normal`.
     pub fn circle(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::circle(ctx, center, normal, radius, false, color));
+        self.emit_target(|ctx| draw3d_primitive::circle(ctx, center, normal, radius, false, color));
     }
 
     /// Draw a 3D filled disc in the plane perpendicular to `normal`.
     pub fn circle_filled(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::circle(ctx, center, normal, radius, true, color));
+        self.emit_target(|ctx| draw3d_primitive::circle(ctx, center, normal, radius, true, color));
     }
 
     /// Draw a 3D circular arc around `center` starting along `start_dir` spanning `sweep_rad`.
@@ -256,7 +256,7 @@ impl Gizmos3D {
 
     /// Draw a wireframe reference plane patch at `point` perpendicular to `normal`.
     pub fn plane(&mut self, point: Vec3, normal: Vec3, size: f32, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::plane(ctx, point, normal, size, color));
+        self.emit_target(|ctx| draw3d_primitive::plane(ctx, point, normal, size, color));
     }
 
     /// Draw a 3D arrow with pyramidal prongs from `start` to `end`.
@@ -266,7 +266,7 @@ impl Gizmos3D {
 
     /// Draw a 3D axis cross hair centered at `center`.
     pub fn cross(&mut self, center: Vec3, size: f32, color: Color) {
-        self.emit_target(|ctx| draw_3d_primitive::cross(ctx, center, size, color));
+        self.emit_target(|ctx| draw3d_primitive::cross(ctx, center, size, color));
     }
 
     /// Draw a screen-sized billboarded 3D marker glyph at `position`.
@@ -289,7 +289,7 @@ impl Gizmos3D {
 
     /// Draw RGB XYZ local axes arrows anchored at `pose`.
     pub fn axes(&mut self, pose: NodePose3D, size: f32) {
-        self.emit_target(|ctx| draw_3d_primitive::axes(ctx, pose.position, pose.rotation, size));
+        self.emit_target(|ctx| draw3d_primitive::axes(ctx, pose.position, pose.rotation, size));
     }
 
     /// Draw indexed wireframe triangles from `vertices` and triangle `indices`.
@@ -352,7 +352,7 @@ impl Gizmos3D {
 
 impl Resource for Gizmos3D {}
 
-pub(crate) mod draw_3d_primitive {
+pub(crate) mod draw3d_primitive {
     use core::f32::consts::TAU;
 
     use super::*;

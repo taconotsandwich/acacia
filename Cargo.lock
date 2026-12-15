@@ -1393,15 +1393,15 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-environment",
- "acacia-environment3d-shader-aot",
+ "acacia-environment-shader-aot",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-graph-view-ui",
  "acacia-import",
  "acacia-input",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-loader",
  "acacia-material",
  "acacia-navigation",
@@ -1437,7 +1437,7 @@ dependencies = [
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -1994,14 +1994,14 @@ dependencies = [
  "acacia-editor-shaders",
  "acacia-editor-test-support",
  "acacia-editor-ui",
- "acacia-environment3d-editor",
+ "acacia-environment-editor",
  "acacia-events",
  "acacia-gpu",
  "acacia-graph-editor",
  "acacia-import",
  "acacia-input",
  "acacia-input-editor",
- "acacia-lighting2d-editor",
+ "acacia-light2d-editor",
  "acacia-loader",
  "acacia-mesh",
  "acacia-navigation-core-editor",
@@ -2019,9 +2019,9 @@ dependencies = [
  "acacia-rhi",
  "acacia-runtime",
  "acacia-script-fields",
- "acacia-terrain-editor",
- "acacia-tilemap-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
  "acacia-ui",
@@ -2065,8 +2065,8 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-ffi-abi",
  "acacia-scripting-core",
- "acacia-terrain-editor",
- "acacia-tilemap-editor",
+ "acacia-terrain2d-editor",
+ "acacia-tilemap3d-editor",
 ]
 
 [[package]]
@@ -2094,8 +2094,8 @@ dependencies = [
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
- "acacia-terrain-editor",
- "acacia-tilemap-editor",
+ "acacia-terrain2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
  "acacia-ui-editor",
@@ -2227,7 +2227,7 @@ dependencies = [
  "acacia-editor-ui",
  "acacia-engine-identity",
  "acacia-engine-packages",
- "acacia-environment3d-editor",
+ "acacia-environment-editor",
  "acacia-events",
  "acacia-fbx",
  "acacia-gpu",
@@ -2271,10 +2271,10 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-storage",
  "acacia-terrain",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-test",
- "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tween",
  "acacia-tweening-editor",
@@ -2491,9 +2491,9 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-engine-packages",
- "acacia-environment3d-shader-aot",
+ "acacia-environment-shader-aot",
  "acacia-gpu",
- "acacia-lighting2d-shader-aot",
+ "acacia-light2d-shader-aot",
  "acacia-post-shader-aot",
  "acacia-rendering-shader-aot",
  "acacia-rendering2d-shader-aot",
@@ -2504,7 +2504,7 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui-shader-aot",
  "acacia-vfx-shader-aot",
  "acacia-water-shader-aot",
@@ -2656,7 +2656,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-environment3d-editor"
+name = "acacia-environment-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
@@ -2674,7 +2674,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-environment3d-ffi"
+name = "acacia-environment-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
@@ -2688,7 +2688,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-environment3d-shader-aot"
+name = "acacia-environment-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
@@ -3085,7 +3085,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-terrain",
  "acacia-terrain3d-import",
- "acacia-tilemap-import",
+ "acacia-tilemap2d-import",
  "acacia-tilemap3d-import",
  "acacia-ui-core",
  "acacia-ui-import",
@@ -3391,6 +3391,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-light2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
+ "acacia-editor-theme",
+ "acacia-gizmos",
+ "acacia-light2d",
+ "acacia-node",
+ "acacia-rendering-editor",
+ "glam 0.34.2",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-light2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-light2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-light2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-light3d"
 version = "0.1.0"
 dependencies = [
@@ -3433,48 +3475,6 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
-]
-
-[[package]]
-name = "acacia-lighting2d-editor"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-binary",
- "acacia-ecs",
- "acacia-editor-host",
- "acacia-editor-protocol",
- "acacia-editor-test-support",
- "acacia-editor-theme",
- "acacia-gizmos",
- "acacia-light2d",
- "acacia-node",
- "acacia-rendering-editor",
- "glam 0.34.2",
- "uuid",
-]
-
-[[package]]
-name = "acacia-lighting2d-ffi"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-light2d",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
- "glam 0.34.2",
-]
-
-[[package]]
-name = "acacia-lighting2d-shader-aot"
-version = "0.1.0"
-dependencies = [
- "acacia-light2d",
- "acacia-shader-aot",
- "acacia-shader-groups",
- "acacia-shader-test-support",
 ]
 
 [[package]]
@@ -4453,14 +4453,14 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-environment",
- "acacia-environment3d-shader-aot",
+ "acacia-environment-shader-aot",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -4485,7 +4485,7 @@ dependencies = [
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -4891,8 +4891,8 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -5032,7 +5032,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-engine-identity",
  "acacia-environment",
- "acacia-environment3d-ffi",
+ "acacia-environment-ffi",
  "acacia-events",
  "acacia-ffi-abi",
  "acacia-fs",
@@ -5047,7 +5047,7 @@ dependencies = [
  "acacia-input-ffi",
  "acacia-inspection",
  "acacia-light2d",
- "acacia-lighting2d-ffi",
+ "acacia-light2d-ffi",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -5091,7 +5091,7 @@ dependencies = [
  "acacia-terrain2d-ffi",
  "acacia-terrain3d-ffi",
  "acacia-tilemap",
- "acacia-tilemap-ffi",
+ "acacia-tilemap2d-ffi",
  "acacia-tilemap3d-ffi",
  "acacia-tree",
  "acacia-tween",
@@ -5494,7 +5494,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-terrain-editor"
+name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
@@ -5510,19 +5510,6 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "acacia-terrain-import"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-import-support",
- "acacia-terrain",
- "clap",
- "glam 0.34.2",
- "image",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5597,10 +5584,11 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-rendering-import",
  "acacia-terrain",
- "acacia-terrain-import",
+ "clap",
  "glam 0.34.2",
  "image",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5746,36 +5734,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap-editor"
+name = "acacia-tilemap2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
- "acacia-asset",
- "acacia-console",
  "acacia-core",
  "acacia-ecs",
- "acacia-editor",
- "acacia-editor-build",
  "acacia-editor-host",
- "acacia-editor-manifest",
  "acacia-editor-protocol",
- "acacia-editor-rs",
+ "acacia-gpu",
  "acacia-loader",
- "acacia-mesh",
- "acacia-node",
- "acacia-render3d",
- "acacia-script-rs",
+ "acacia-render2d",
  "acacia-tilemap",
- "base64 0.23.1",
  "glam 0.34.2",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
 ]
 
 [[package]]
-name = "acacia-tilemap-ffi"
+name = "acacia-tilemap2d-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-binary",
@@ -5791,7 +5766,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap-import"
+name = "acacia-tilemap2d-import"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
@@ -5822,7 +5797,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap-shader-aot"
+name = "acacia-tilemap2d-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
@@ -5850,19 +5825,32 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap2d-editor"
+name = "acacia-tilemap3d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-asset",
+ "acacia-console",
  "acacia-core",
  "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-build",
  "acacia-editor-host",
+ "acacia-editor-manifest",
  "acacia-editor-protocol",
- "acacia-gpu",
+ "acacia-editor-rs",
  "acacia-loader",
- "acacia-render2d",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render3d",
+ "acacia-script-rs",
  "acacia-tilemap",
+ "base64 0.23.1",
  "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -6901,7 +6889,7 @@ dependencies = [
  "acacia-editor-shaders",
  "acacia-editor-test-support",
  "acacia-environment",
- "acacia-environment3d-editor",
+ "acacia-environment-editor",
  "acacia-gizmos",
  "acacia-image",
  "acacia-loader",
@@ -6918,10 +6906,10 @@ dependencies = [
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
  "acacia-terrain",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap",
- "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-ui-core",
  "acacia-ui-editor",
  "acacia-ui-mount",

@@ -39,7 +39,7 @@ Package: `acacia-rendering`. Zone: dev.
    the expansion names the caller's own dependency.
 3. `src/fixtures/*.rs` are included with `#[path]` by the integration
    tests of `acacia-rendering3d-shader-aot`,
-   `acacia-environment3d-shader-aot` and `acacia-post-shader-aot`, which
+   `acacia-environment-shader-aot` and `acacia-post-shader-aot`, which
    supply the crates the fixtures use.
 4. `absent_from_shipped_runtime_graph` in `acacia-shader-aot` checks that
    the crate is unreachable from `acacia-runtime` and

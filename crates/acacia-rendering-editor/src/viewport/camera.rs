@@ -1,7 +1,7 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_ecs::WorldTransform3D;
-use acacia_editor_host::world_view::view_3d::ViewPose;
+use acacia_editor_host::world_view::view3d::ViewPose;
 use acacia_editor_theme::viewport::{CANVAS_BG, rgba_u8};
 use glam::{Quat, Vec3};
 

@@ -9,7 +9,7 @@ use acacia_ecs::{IncludeInactive, World, WorldTransform3D};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
 use acacia_editor_host::world_view::light_handles::LightHandle;
-use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
+use acacia_editor_host::world_view::view3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_loader::{AssetLoader, LoadContext};

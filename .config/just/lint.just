@@ -134,8 +134,8 @@ _lint-runtime *args:
         -p acacia-engine-identity \
         -p acacia-engine-packages \
         -p acacia-environment \
-        -p acacia-environment3d-ffi \
-        -p acacia-environment3d-shader-aot \
+        -p acacia-environment-ffi \
+        -p acacia-environment-shader-aot \
         -p acacia-fbx \
         -p acacia-ffi-abi \
         -p acacia-file-lock \
@@ -167,7 +167,7 @@ _lint-runtime *args:
         -p acacia-light2d \
         -p acacia-light3d \
         -p acacia-lightbake \
-        -p acacia-lighting2d-shader-aot \
+        -p acacia-light2d-shader-aot \
         -p acacia-line \
         -p acacia-loader \
         -p acacia-material \
@@ -212,7 +212,7 @@ _lint-runtime *args:
         -p acacia-render2d \
         -p acacia-rendering2d-ffi \
         -p acacia-rendering2d-import \
-        -p acacia-lighting2d-ffi \
+        -p acacia-light2d-ffi \
         -p acacia-render3d \
         -p acacia-rendering-shader-aot \
         -p acacia-rendering2d-shader-aot \
@@ -244,7 +244,6 @@ _lint-runtime *args:
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \
-        -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
         -p acacia-terrain2d-shader-aot \
         -p acacia-terrain3d-ffi \
@@ -255,9 +254,9 @@ _lint-runtime *args:
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
-        -p acacia-tilemap-ffi \
-        -p acacia-tilemap-import \
-        -p acacia-tilemap-shader-aot \
+        -p acacia-tilemap2d-shader-aot \
+        -p acacia-tilemap2d-ffi \
+        -p acacia-tilemap2d-import \
         -p acacia-tilemap3d-ffi \
         -p acacia-tilemap3d-import \
         -p acacia-tree \
@@ -384,7 +383,7 @@ _lint-runtime *args:
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
-        --features acacia-tilemap-shader-aot/acacia-tilemap3d \
+        --features acacia-tilemap2d-shader-aot/acacia-tilemap3d \
         --features acacia-tween/camera-2d \
         --features acacia-tween/camera-3d \
         --features acacia-tween/dimension-3d \
@@ -433,7 +432,7 @@ _lint-editor *args:
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
-        -p acacia-lighting2d-editor \
+        -p acacia-light2d-editor \
         -p acacia-navigation-core-editor \
         -p acacia-navigation2d-editor \
         -p acacia-navigation3d-editor \
@@ -444,9 +443,9 @@ _lint-editor *args:
         -p acacia-rendering2d-editor \
         -p acacia-rendering3d-editor \
         -p acacia-rendering-editor \
-        -p acacia-terrain-editor \
-        -p acacia-tilemap-editor \
+        -p acacia-terrain2d-editor \
         -p acacia-tilemap2d-editor \
+        -p acacia-tilemap3d-editor \
         -p acacia-ui-editor \
         -p acacia-timeline-editor \
         -p acacia-tweening-editor \
@@ -454,7 +453,7 @@ _lint-editor *args:
         -p acacia-window-editor \
         -p acacia-world-view-integration \
         -p acacia-zone-editor \
-        -p acacia-environment3d-editor \
+        -p acacia-environment-editor \
         --all-targets --locked \
         --features acacia-editor-runtime/native-play \
         --features acacia-animation2d-editor/runtime \
@@ -479,8 +478,8 @@ _lint-editor *args:
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \
-        --features acacia-tilemap-editor/host \
-        --features acacia-tilemap-editor/world-view \
+        --features acacia-tilemap3d-editor/host \
+        --features acacia-tilemap3d-editor/world-view \
         --features acacia-timeline-editor/shell \
         --features acacia-tweening-editor/host \
         --features acacia-zone-editor/host \

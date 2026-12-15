@@ -15,11 +15,11 @@ pub(crate) fn registry() -> ShaderRegistry {
     }
     #[cfg(feature = "acacia-tilemap")]
     {
-        acacia_tilemap_shader_aot::register(&mut registry);
+        acacia_tilemap2d_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-lighting2d")]
     {
-        acacia_lighting2d_shader_aot::register(&mut registry);
+        acacia_light2d_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-post")]
     {
@@ -43,7 +43,7 @@ pub(crate) fn registry() -> ShaderRegistry {
     }
     #[cfg(feature = "acacia-environment3d")]
     {
-        acacia_environment3d_shader_aot::register(&mut registry);
+        acacia_environment_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-water")]
     {

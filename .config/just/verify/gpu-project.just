@@ -87,7 +87,7 @@ gpu-editor-perf:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-camera2d-jobs:
-    cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
+    cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
 
 # compiled Acacia CLI fixture for project frame capture comparisons
 [private, group("gpu")]
@@ -197,7 +197,7 @@ gpu-runtime-present:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-environment3d-viewport:
-    cargo test -p acacia-environment3d-editor --test integration --locked -- capture_convergence:: --nocapture
+    cargo test -p acacia-environment-editor --test integration --locked -- capture_convergence:: --nocapture
 
 # editor host model-thumbnail GPU contracts
 [private, group("gpu")]

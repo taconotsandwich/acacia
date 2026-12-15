@@ -4,7 +4,7 @@
 //! against and the twin gameplay code queries, so it carries no GPU or ECS
 //! dependency. The components that author it sit behind the `runtime`
 //! feature and what hands them to the renderer behind `runtime-render`; their
-//! scripting API lives in acacia-environment3d-ffi.
+//! scripting API lives in acacia-environment-ffi.
 
 #![forbid(unsafe_code)]
 

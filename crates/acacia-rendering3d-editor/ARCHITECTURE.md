@@ -37,7 +37,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | `camera_status`, `projection` | The `Camera3D` describer of the Game View status line |
 | `editor_capture` | The editor viewport a project test captures |
 | `tween_preview` | Camera field of view and renderer material tween bindings |
-| `world_transform_3d`, `model_meshes`, `model_thumbnails`, `primitive_meshes` | World transform composition, model mesh reading, the thumbnail world, the primitive mesh asset template |
+| `world_transform3d`, `model_meshes`, `model_thumbnails`, `primitive_meshes` | World transform composition, model mesh reading, the thumbnail world, the primitive mesh asset template |
 
 ## Key types
 
@@ -117,7 +117,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `acacia-render`, `acacia-line`, `acacia-tween` and
   `acacia-tweening-editor`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`; `acacia-environment3d-editor` in its tests.
+  `acacia-play-child`; `acacia-environment-editor` in its tests.
 
 ## Features
 

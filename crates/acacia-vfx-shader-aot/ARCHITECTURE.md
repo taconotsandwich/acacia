@@ -21,7 +21,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | crate root | `SHADER_GROUPS` and `register` |
 | `src/tests/` | Bake, emit and selection tests of the group |
 | `tests/integration/vfx_particles` | 3D parity, one world per backend with the same effect and seed; `conformance` and `draw` |
-| `tests/integration/vfx_particles_2d.rs` | 2D parity: planar shapes, in-plane curl noise, rotation about `+Z` |
+| `tests/integration/vfx_particles2d.rs` | 2D parity: planar shapes, in-plane curl noise, rotation about `+Z` |
 | `tests/integration/vfx_depth_collision.rs` | GPU particles bouncing on scene depth |
 | `tests/integration/vfx_fixture.rs`, `tests/integration/vfx_parity_shared.rs` | `bare_vfx_app`; the parity library, step and tolerances |
 

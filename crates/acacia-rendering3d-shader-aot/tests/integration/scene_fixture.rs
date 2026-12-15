@@ -56,7 +56,7 @@ pub(crate) fn composed_mixed_app(
     {
         acacia_rendering2d_shader_aot::register(&mut registry);
         if lit {
-            acacia_lighting2d_shader_aot::register(&mut registry);
+            acacia_light2d_shader_aot::register(&mut registry);
         }
     }
     #[cfg(not(feature = "acacia-lighting2d"))]

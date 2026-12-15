@@ -46,8 +46,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-ui-compiler`, `acacia-editor-theme` (`PACKAGE_BASE_CSS`).
 - Build-dependency of the package editor crates that embed assets
-  (`acacia-ui-editor`, `acacia-graph-editor`, `acacia-terrain-editor`,
-  `acacia-tilemap-editor`, `acacia-zone-editor`, the audio editors) and
+  (`acacia-ui-editor`, `acacia-graph-editor`, `acacia-terrain2d-editor`,
+  `acacia-tilemap3d-editor`, `acacia-zone-editor`, the audio editors) and
   of `acacia-package-editor-fixture`.
 
 ## Testing
