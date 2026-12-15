@@ -248,7 +248,7 @@ public sealed partial class Camera2D : Component2D
     }
 
     /// <summary>The 2D renderer this camera draws with, or Empty for the project default.</summary>
-    public AssetRef<AcaciaRendererAsset2D> Renderer
+    public AssetRef<AcaciaRenderer2DAsset> Renderer
     {
         get
         {
@@ -256,7 +256,7 @@ public sealed partial class Camera2D : Component2D
             {
                 FfiCamera2D data = ReadNativeCamera();
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
-                return id == Guid.Empty ? AssetRef<AcaciaRendererAsset2D>.Empty : AssetRef<AcaciaRendererAsset2D>.From(id);
+                return id == Guid.Empty ? AssetRef<AcaciaRenderer2DAsset>.Empty : AssetRef<AcaciaRenderer2DAsset>.From(id);
             }
         }
         set

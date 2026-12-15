@@ -147,7 +147,7 @@ maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ co
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/settings/project/input.acaciadata", """
-type = "InputSettings"
+type = "InputSettingsAsset"
 [input]
 schemes = { KeyboardMouse = { requires = ["Keyboard"], default = true } }
 """),

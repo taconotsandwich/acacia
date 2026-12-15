@@ -39,7 +39,7 @@ pub static ROUTES: &[RouteSpec] = &[
             name: "profile",
             ty: "string",
             required: false,
-            description: "Project-relative LightingBakeProfile source; omitted uses engine defaults.",
+            description: "Project-relative LightingBakeProfileAsset source; omitted uses engine defaults.",
         }],
         result: "u64 EditorJobId",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],

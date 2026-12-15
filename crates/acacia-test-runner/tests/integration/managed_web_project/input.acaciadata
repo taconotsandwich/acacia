@@ -1,4 +1,4 @@
-type = "InputSettings"
+type = "InputSettingsAsset"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]

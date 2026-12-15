@@ -84,10 +84,10 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
         float.IsFinite(value);
 }
 
-public abstract class AcaciaRendererFeatureAsset3D : AcaciaRendererFeatureAsset
+public abstract class AcaciaRendererFeature3DAsset : AcaciaRendererFeatureAsset
 {
 }
 
-public abstract class AcaciaRendererFeatureAsset2D : AcaciaRendererFeatureAsset
+public abstract class AcaciaRendererFeature2DAsset : AcaciaRendererFeatureAsset
 {
 }

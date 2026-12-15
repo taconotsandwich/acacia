@@ -1,2 +1,2 @@
-type = "TagSettings"
+type = "TagSettingsAsset"
 tags = ["Player", "Enemy", "Camera.Main", "Respawn", "Finish"]

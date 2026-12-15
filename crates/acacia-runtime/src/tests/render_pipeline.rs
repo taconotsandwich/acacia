@@ -117,9 +117,9 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
     // The default 3D renderer adds bloom to the live pipeline and a second 3D
     // renderer adds tonemap. A 3D build leaves the 2D renderer out: its
     // config would not merge onto a pipeline with no 2D pass.
-    let default = baked_renderer("default-3d", "AcaciaRendererAsset3D", "acacia::bloom");
-    let tonemapped = baked_renderer("tonemapped-3d", "AcaciaRendererAsset3D", "acacia::tonemap");
-    let sprites = baked_renderer("sprites-2d", "AcaciaRendererAsset2D", "acacia::sprites");
+    let default = baked_renderer("default-3d", "AcaciaRenderer3DAsset", "acacia::bloom");
+    let tonemapped = baked_renderer("tonemapped-3d", "AcaciaRenderer3DAsset", "acacia::tonemap");
+    let sprites = baked_renderer("sprites-2d", "AcaciaRenderer2DAsset", "acacia::sprites");
     let config = RuntimeConfig {
         renderers: acacia_loader::RendererManifest {
             renderers: vec![default.clone(), tonemapped.clone(), sprites.clone()],
@@ -169,8 +169,8 @@ fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     use acacia_core::AssetReferenceResolution;
     use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
 
-    let main = baked_renderer("main-3d", "AcaciaRendererAsset3D", "acacia::bloom");
-    let sprites = baked_renderer("default-2d", "AcaciaRendererAsset2D", "acacia::sprites");
+    let main = baked_renderer("main-3d", "AcaciaRenderer3DAsset", "acacia::bloom");
+    let sprites = baked_renderer("default-2d", "AcaciaRenderer2DAsset", "acacia::sprites");
     let config = RuntimeConfig {
         renderers: acacia_loader::RendererManifest {
             renderers: vec![main.clone(), sprites.clone()],

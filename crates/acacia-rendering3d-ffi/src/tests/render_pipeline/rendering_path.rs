@@ -1,7 +1,7 @@
 use acacia_render::{PipelineSlot, RenderingPath, RenderingPaths};
 
 /// A forward renderer that turns on a deferred decal chain, with SSAO off.
-const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
+const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 
 [[features]]

@@ -127,7 +127,7 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
     assert_eq!(
         field.field_type,
         SettingsFieldType::AssetRef {
-            asset_type: Some("AcaciaRendererAsset3D".to_string())
+            asset_type: Some("AcaciaRenderer3DAsset".to_string())
         }
     );
     let field = &schema.sections[0].fields[1];
@@ -135,7 +135,7 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
     assert_eq!(
         field.field_type,
         SettingsFieldType::AssetRef {
-            asset_type: Some("AcaciaRendererAsset2D".to_string())
+            asset_type: Some("AcaciaRenderer2DAsset".to_string())
         }
     );
 }

@@ -14,7 +14,7 @@ use acacia_loader::AssetLoaderPlugin;
 use super::{LIVE_ADD, LIVE_KIND, LIVE_TARGET, RackPanel};
 use crate::mixer::{LiveMixError, MixSource, set_mix_source};
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 
 /// A game playing `MIXER` that keeps every edit it is sent.
 struct Recorder {

@@ -21,7 +21,7 @@ pub enum BuildAction {
         #[arg(long, default_value = ".")]
         project: PathBuf,
 
-        /// A `LightingBakeProfile` `.acaciadata` file. Defaults to 256
+        /// A `LightingBakeProfileAsset` `.acaciadata` file. Defaults to 256
         /// samples and 3 bounces.
         #[arg(long)]
         profile: Option<PathBuf>,

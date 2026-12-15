@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaBloomFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaBloomFeatureAsset : AcaciaRendererFeatureAsset
 {
     [SerializeField]
     [Group("Bloom")]
@@ -55,7 +55,7 @@ public sealed class AcaciaBloomFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
 {
     [SerializeField]
     [Group("Color Grading")]
@@ -145,7 +145,7 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaTonemapFeatureAsset : AcaciaRendererFeatureAsset
 {
     [SerializeField]
     [Group("Tonemap")]
@@ -174,7 +174,7 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRendererFeatureAsset
 {
     [SerializeField]
     [Group("Anti-Aliasing")]
@@ -234,7 +234,7 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaCompositeFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaCompositeFeatureAsset : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Composite;
     public override string DisplayName => "Composite";

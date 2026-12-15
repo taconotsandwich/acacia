@@ -13,8 +13,9 @@ use crate::mixer::{MixerDocumentError, MixerPlanError};
 
 use super::console::{AUDITION, BLOCK, Game};
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
-const DRY: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+const DRY: &str = "type = \"AudioMixerSettingsAsset\"\n\n\
+                   [master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const DOCUMENT: &str = "# ducks the band\ntype = \"acacia.audio.audiosnapshot\"\nname = \"duck\"\npriority = 1\nfuture_key = \"kept\"\nfade_in_seconds = 0.25\n";
 
 fn read(text: &str) -> SnapshotData {
@@ -149,7 +150,7 @@ fn entries_the_mixer_cannot_hold_are_refused() {
 fn an_entry_the_mixer_has_lost_is_shown_and_stays() {
     let text = plan_set_bus_volume(DOCUMENT, MIXER, "Music", -6.0).unwrap();
     let text = plan_set_effect_value(&text, MIXER, "Music", 0, "gain_db", -12.0).unwrap();
-    let without = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+    let without = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
     let shown = entries_text(&text, without).unwrap();
     assert!(shown.contains("the mixer declares no such bus"), "{shown}");
     assert!(shown.contains("kept as written"), "{shown}");
@@ -230,12 +231,12 @@ fn an_audition_is_the_runtime_blend_of_effect_values() {
 fn an_audition_goes_through_the_current_mixer() {
     // The bus the snapshot offsets has its own fader down; the offset is what
     // comes out, and a muted route has nothing to say.
-    let faded = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\nvolume_db = -20.0\n";
+    let faded = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\nvolume_db = -20.0\n";
     let changes = audition(faded, &[layer(volumes("low", 1, -6.0), 1.0)]).unwrap();
     close(change_on_music(&changes), -6.0);
 
     let silent =
-        "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = -200.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+        "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = -200.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
     let changes = audition(silent, &[layer(volumes("low", 1, -6.0), 1.0)]).unwrap();
     assert_eq!(audition_text(&changes), "Music: nothing to measure");
 

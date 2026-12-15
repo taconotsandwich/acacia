@@ -23,7 +23,7 @@ fn additive_no_features_is_noop() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
 
-    let config = config_from_toml(r#"type = "AcaciaRendererAsset3D""#);
+    let config = config_from_toml(r#"type = "AcaciaRenderer3DAsset""#);
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     assert_eq!(pipeline_ids(&world), before);
@@ -34,7 +34,7 @@ fn additive_inserts_absent_bloom_before_tonemap() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -61,7 +61,7 @@ fn additive_preserves_plugin_features_and_order() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -93,7 +93,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
     // disable it. shadow_csm produces no slot another feature requires, so the
     // authored disable is valid; the merge must replace it in place.
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -125,7 +125,7 @@ fn additive_replacement_does_not_cross_plugin_only_feature() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -150,7 +150,7 @@ fn additive_unknown_feature_id_is_loud_error() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -169,7 +169,7 @@ fn additive_inserts_volumetric_after_opaque_before_sky() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -195,7 +195,7 @@ fn additive_inserts_advanced_features_in_canonical_order() {
     // config can no longer name it. bloom occupies the same post-lighting,
     // pre-tonemap slot and exercises the identical canonical-order insertion.
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -231,7 +231,7 @@ fn additive_matching_deferred_path_is_accepted() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 "#,
     );
@@ -250,7 +250,7 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset2D"
+        r#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::sprites"
@@ -293,7 +293,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset2D"
+        r#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::sprites"
@@ -335,7 +335,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset2D"
+        r#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::sprites"
@@ -382,7 +382,7 @@ fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset2D"
+        r#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::sprites"
@@ -460,7 +460,7 @@ fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset2D"
+        r#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::sprites"
@@ -489,6 +489,6 @@ fn additive_without_pipeline_resource_is_error() {
     let mut world = World::new();
     world.insert_resource(full_registry());
 
-    let config = config_from_toml(r#"type = "AcaciaRendererAsset3D""#);
+    let config = config_from_toml(r#"type = "AcaciaRenderer3DAsset""#);
     assert!(apply_authored_pipeline(&mut world, &config).is_err());
 }

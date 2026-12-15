@@ -5,7 +5,7 @@ use acacia_render::ViewHistoryStore;
 pub fn aa_config(mode: Option<i64>) -> acacia_render::config::PipelineConfig {
     use acacia_binary::{Table, Value};
     acacia_render::config::PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".into()),
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
         isometric_angle: None,
         features: mode

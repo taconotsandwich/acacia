@@ -6,7 +6,7 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
     reset_for_test();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player.acaciadata");
-    let data = decode_table(&bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"));
+    let data = decode_table(&bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"));
     let settings = [acacia_app::settings::SettingsFile {
         scope: acacia_app::SettingsScope::Player,
         key: "player".into(),
@@ -25,10 +25,10 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
     );
     assert!(report.is_success(), "{}", report.summary());
     assert_eq!(world.resource::<acacia_app::PlayerConfig>().default_width, 1280);
-    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
     // A changed source file must not give C# settings from a different load.
-    std::fs::write(&path, "type = \"PlayerSettings\"\ndefault_width = 640\n").unwrap();
+    std::fs::write(&path, "type = \"PlayerSettingsAsset\"\ndefault_width = 640\n").unwrap();
     assert_eq!(pre_cache_settings_tables(&mut world, &settings).unwrap(), 1);
     let calls = LOAD_CALLS.lock().unwrap();
     assert_eq!(calls.len(), 1);
@@ -47,7 +47,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
     let mut registry = acacia_app::SettingsRegistry::new();
     registry.register::<acacia_app::PlayerConfig>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
     world.insert_resource(DataDispatcher {
         load: Some(failing_load_fn),
         evict: None,
@@ -57,7 +57,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
         scope: acacia_app::SettingsScope::Player,
         key: "player".into(),
         path: "unused.acaciadata".into(),
-        data: decode_table(&bake("type = \"PlayerSettings\"\n")),
+        data: decode_table(&bake("type = \"PlayerSettingsAsset\"\n")),
     }];
     let error = pre_cache_settings_tables(&mut world, &settings).unwrap_err();
     assert!(error.to_string().contains("load failed for player"), "{error}");
@@ -88,7 +88,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
+        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"),
     )
     .unwrap();
     // A non-.acaciadata sibling must be ignored.
@@ -98,7 +98,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     let mut registry = acacia_app::SettingsRegistry::new();
     registry.register::<acacia_app::PlayerConfig>();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
     let count = pre_cache_project_settings(&mut world, dir.path()).unwrap();
     assert_eq!(count, 1);
@@ -112,7 +112,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
         acacia_core::AssetId::from_stable_name("settings://player").to_string()
     );
     let table = decode_table(&calls[0].1);
-    assert_eq!(table["type"].as_str(), Some("PlayerSettings"));
+    assert_eq!(table["type"].as_str(), Some("PlayerSettingsAsset"));
     assert_eq!(table["default_width"].as_integer(), Some(1280));
 }
 
@@ -126,7 +126,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
         project_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettings\"\ndefault_width = 111\n"),
+        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 111\n"),
     )
     .unwrap();
 
@@ -134,7 +134,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     registry.register::<acacia_app::PlayerConfig>();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(registry);
-    install_test_data_bridge(&mut world, &["PlayerSettings"]);
+    install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
     let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
     assert!(error.to_string().contains("requires player scope"));
@@ -151,7 +151,7 @@ fn pre_cache_project_settings_excludes_native_only_provider() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
         settings_dir.join("player.acaciadata"),
-        bake("type = \"PlayerSettings\"\ndefault_width = 1280\n"),
+        bake("type = \"PlayerSettingsAsset\"\ndefault_width = 1280\n"),
     )
     .unwrap();
 

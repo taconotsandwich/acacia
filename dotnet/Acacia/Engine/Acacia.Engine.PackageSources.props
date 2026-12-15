@@ -87,8 +87,8 @@
     <Compile Include="RenderLayerMask.cs" />
     <Compile Include="PhysicsLayerMask.cs" />
     <Compile Include="CollisionFilter.cs" />
-    <Compile Include="RenderLayerSettings.cs" />
-    <Compile Include="CollisionSettings.cs" />
+    <Compile Include="RenderLayerSettingsAsset.cs" />
+    <Compile Include="CollisionSettingsAsset.cs" />
     <Compile Include="ManagedAbi.cs" />
     <Compile Include="ManagedBootstrapError.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
@@ -126,7 +126,7 @@
     <Compile Include="PlayModeRuntime.Callbacks.cs" />
     <Compile Include="PlayModeRuntime.FfiMetrics.cs" />
     <Compile Include="PlayModeRuntime.cs" />
-    <Compile Include="PlayerSettings.cs" />
+    <Compile Include="PlayerSettingsAsset.cs" />
     <Compile Include="PluginError.cs" />
     <Compile Include="Profiler.cs" />
     <Compile Include="ProjectSettings.cs" />
@@ -216,7 +216,7 @@
     <Compile Include="SpawnOptions.cs" />
     <Compile Include="StoredFields.cs" />
     <Compile Include="TagQuery.cs" />
-    <Compile Include="TagSettings.cs" />
+    <Compile Include="TagSettingsAsset.cs" />
     <Compile Include="Node.Tags.cs" />
     <Compile Include="Time.cs" />
     <Compile Include="TooltipAttribute.cs" />
@@ -391,7 +391,7 @@
     <Compile Include="AudioMixer.Analysis.cs" />
     <Compile Include="AudioMixer.Capture.cs" />
     <Compile Include="AudioMixer.cs" />
-    <Compile Include="AudioMixerSettings.cs" />
+    <Compile Include="AudioMixerSettingsAsset.cs" />
     <Compile Include="AudioOcclusion.cs" />
     <Compile Include="AudioOutput.cs" />
     <Compile Include="AudioPortal.cs" />
@@ -576,7 +576,7 @@
     <Compile Include="InputUserBindings.cs" />
     <Compile Include="InputRebind.cs" />
     <Compile Include="InputDeviceDisplay.cs" />
-    <Compile Include="InputSettings.cs" />
+    <Compile Include="InputSettingsAsset.cs" />
     <Compile Include="InputStepSamples.cs" />
     <Compile Include="InputTestHelpers.cs" />
     <Compile Include="InputUsage.cs" />
@@ -749,7 +749,7 @@
     <Compile Include="Joint2D.cs" />
     <Compile Include="Enablement/Joint2D.g.cs" />
     <Compile Include="Physics2D.cs" />
-    <Compile Include="PhysicsSettings2D.cs" />
+    <Compile Include="PhysicsSettings2DAsset.cs" />
     <Compile Include="PrismaticJoint2D.cs" />
     <Compile Include="QueryShape2D.cs" />
     <Compile Include="RevoluteJoint2D.cs" />
@@ -774,7 +774,7 @@
     <Compile Include="Physics3D.cs" />
     <Compile Include="PhysicsHit3D.cs" />
     <Compile Include="PhysicsQueryFilter3D.cs" />
-    <Compile Include="PhysicsSettings3D.cs" />
+    <Compile Include="PhysicsSettings3DAsset.cs" />
     <Compile Include="PrismaticJoint3D.cs" />
     <Compile Include="QueryShape3D.cs" />
     <Compile Include="RevoluteJoint3D.cs" />
@@ -815,7 +815,7 @@
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/ScreenCapture.cs" />
-    <Compile Include="Rendering/SortLayerSettings.cs" />
+    <Compile Include="Rendering/SortLayerSettingsAsset.cs" />
     <Compile Include="Rendering/RuntimeTexture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
@@ -854,7 +854,7 @@
     <Compile Include="Lighting3D/ProbeVolume.cs" />
     <Compile Include="Lighting3D/ProbeVolumeDataAsset.cs" />
     <Compile Include="Lighting3D/LightmapDataAsset.cs" />
-    <Compile Include="Lighting3D/LightingBakeProfile.cs" />
+    <Compile Include="Lighting3D/LightingBakeProfileAsset.cs" />
     <Compile Include="Enablement/ProbeVolume.g.cs" />
     <Compile Include="Lighting3D/RectLight.cs" />
     <Compile Include="Enablement/RectLight.g.cs" />
@@ -872,14 +872,14 @@
     <Compile Include="Rendering/ProjectMaterial.cs" />
     <Compile Include="Rendering/StylizedMaterial.cs" />
     <Compile Include="Rendering/UnlitMaterial.cs" />
-    <Compile Include="Rendering3D/AcaciaMotionBlurFeature.cs" />
-    <Compile Include="Rendering3D/AcaciaContactShadowFeature.cs" />
+    <Compile Include="Rendering3D/AcaciaMotionBlurFeatureAsset.cs" />
+    <Compile Include="Rendering3D/AcaciaContactShadowFeatureAsset.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
     <Compile Include="Rendering3D/ExposureOverride.cs" />
     <Compile Include="Rendering3D/ZoneOverrides.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
-    <Compile Include="Rendering3D/AcaciaWorldSpritesFeature.cs" />
-    <Compile Include="Rendering3D/AcaciaVolumetricFeature.cs" />
+    <Compile Include="Rendering3D/AcaciaWorldSpritesFeatureAsset.cs" />
+    <Compile Include="Rendering3D/AcaciaVolumetricFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
     <Compile Include="Rendering3D/Decal.cs" />
@@ -904,7 +904,7 @@
     <Compile Include="Enablement/Terrain3D.g.cs" />
     <Compile Include="Terrain3D/TerrainAssets.cs" />
     <Compile Include="Terrain3D/TerrainEditor.cs" />
-    <Compile Include="Terrain3D/TerrainSettings.cs" />
+    <Compile Include="Terrain3D/TerrainSettingsAsset.cs" />
     <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
     <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>

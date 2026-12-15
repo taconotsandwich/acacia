@@ -5,7 +5,7 @@ use acacia_input::config::InputConfig;
 
 const INPUT_PATH: &str = "settings/project/input.acaciadata";
 
-const INPUT: &str = r#"type = "InputSettings"
+const INPUT: &str = r#"type = "InputSettingsAsset"
 log_capacity = 120
 
 # Keyboard and mouse share one scheme.
@@ -29,7 +29,8 @@ fn input(source: &str) -> Input {
     let project_dir = temp.path().join("input-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.set_settings_categories(vec![
-        SettingsCategory::new("input", "Input", acacia_input::InputSettings::schema()).with_type_name("InputSettings"),
+        SettingsCategory::new("input", "Input", acacia_input::InputSettings::schema())
+            .with_type_name("InputSettingsAsset"),
     ]);
     let file = project_dir.join(INPUT_PATH);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -125,7 +126,7 @@ fn adding_a_scheme_appends_it_with_its_requires() {
     assert_eq!(input.text(), INPUT);
 
     // The first scheme a project declares is its default.
-    let bare = "type = \"InputSettings\"\nlog_capacity = 120\n";
+    let bare = "type = \"InputSettingsAsset\"\nlog_capacity = 120\n";
     let mut input = self::input(bare);
     assert_status(&input.set("schemes[0].name", "Gamepad"), EditorCommandStatus::Succeeded);
     let text = input.text();
@@ -180,7 +181,7 @@ fn marking_a_scheme_default_clears_the_old_default() {
 fn removing_the_default_scheme_makes_the_first_remaining_scheme_the_default() {
     let three = format!("{INPUT}\n[input.schemes.Touch]\nrequires = [\"TouchScreen\"]\n");
     let mut input = input(&three);
-    let header = "type = \"InputSettings\"\nlog_capacity = 120\n";
+    let header = "type = \"InputSettingsAsset\"\nlog_capacity = 120\n";
 
     assert_status(&input.set("schemes[0].name", ""), EditorCommandStatus::Succeeded);
     let text = input.text();
@@ -233,7 +234,7 @@ fn moving_a_scheme_changes_its_declared_order() {
     let text = input.text();
     assert_eq!(
         text,
-        "type = \"InputSettings\"\nlog_capacity = 120\n\n\
+        "type = \"InputSettingsAsset\"\nlog_capacity = 120\n\n\
          [input.schemes.Touch]\nrequires = [\"TouchScreen\"]\n\n\
          # Keyboard and mouse share one scheme.\n\
          [input.schemes.KeyboardMouse]\nrequires = [\"Keyboard\", \"Mouse\"]\ndefault = true\n\n\

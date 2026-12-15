@@ -19,7 +19,7 @@ use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 use acacia_audio_session_editor::live::LiveObservation;
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\nvca = \"Band\"\nvolume_db = -6.0\n\n[[buses]]\nname = \"Voice\"\nid = 2\n\n[[vcas]]\nname = \"Band\"\nvolume_db = 0.0\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\nvca = \"Band\"\nvolume_db = -6.0\n\n[[buses]]\nname = \"Voice\"\nid = 2\n\n[[vcas]]\nname = \"Band\"\nvolume_db = 0.0\n";
 
 /// Frames rendered at a time, and so what one meter reading covers: a whole
 /// period of the sine.

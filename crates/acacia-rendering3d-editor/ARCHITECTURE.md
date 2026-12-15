@@ -31,7 +31,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `world_view` | `stages` (plugins and pipeline features), `view` (`Editor3dView`), `camera`, `camera_effects`, `runtime_camera`, `grid`, `picking`, `guides`, `preview_markers`, `stats` |
-| `lighting_bakes` | `LightingBakes` with its `worker`, `input` (`LightingBakeInputError`) and `schema` (the `LightingBakeProfile` data schema) |
+| `lighting_bakes` | `LightingBakes` with its `worker`, `input` (`LightingBakeInputError`) and `schema` (the `LightingBakeProfileAsset` data schema) |
 | `lighting` | Reflection bake requests, the inspector's lighting status, the lighting guide view |
 | `imported_assets` | The `ImportedAssetHydrator` and its placeholder stand-in |
 | `camera_status`, `projection` | The `Camera3D` describer of the Game View status line |

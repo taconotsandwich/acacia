@@ -72,7 +72,7 @@ impl std::error::Error for CatalogError {
 pub const EVENT_DATA_TYPE: &str = "acacia.audio.audioevent";
 pub const SNAPSHOT_DATA_TYPE: &str = "acacia.audio.audiosnapshot";
 pub const STATE_GROUP_DATA_TYPE: &str = "acacia.audio.audiostategroup";
-pub const MIXER_DATA_TYPE: &str = "AudioMixerSettings";
+pub const MIXER_DATA_TYPE: &str = "AudioMixerSettingsAsset";
 /// The settings category of the project's mixer.
 pub const MIXER_CATEGORY: &str = "audio_mixer";
 

@@ -7,19 +7,19 @@ namespace Acacia.Engine.Tests;
 public partial class ProjectSettingsTests
 {
     [Fact]
-    public void PlayerSettings_LoadEnumNamesAsNativeSettingsSpellThem()
+    public void PlayerSettingsAsset_LoadEnumNamesAsNativeSettingsSpellThem()
     {
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://player",
-            "type = \"PlayerSettings\"\n" +
+            "type = \"PlayerSettingsAsset\"\n" +
             "fullscreen_mode = \"borderless\"\n" +
             "frame_update_mode = \"on_demand\"\n" +
             "frame_render_mode = \"on_demand\"\n" +
             "color_space = \"gamma\"\n" +
             "default_cursor_lock_mode = \"confined\"\n");
 
-        var player = ProjectSettings.Get<PlayerSettings>();
+        var player = ProjectSettings.Get<PlayerSettingsAsset>();
 
         Assert.Equal(WindowMode.Borderless, player.fullscreen_mode);
         Assert.Equal(FrameUpdateMode.OnDemand, player.frame_update_mode);
@@ -34,15 +34,15 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         LoadDataAsset(
             "settings://physics",
-            "type = \"PhysicsSettings3D\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\"");
+            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\"");
         LoadDataAsset(
             "settings://physics2d",
-            "type = \"PhysicsSettings2D\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2");
+            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2");
 
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3D>().friction_combine);
-        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3D>().restitution_combine);
-        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2D>().friction_combine);
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2D>().restitution_combine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3DAsset>().friction_combine);
+        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3DAsset>().restitution_combine);
+        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2DAsset>().friction_combine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2DAsset>().restitution_combine);
     }
 
     [Theory]
@@ -53,7 +53,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var payload = TestDataPayload.Encode(
-            $"type = \"PhysicsSettings3D\"\nfriction_combine = {value}");
+            $"type = \"PhysicsSettings3DAsset\"\nfriction_combine = {value}");
 
         TreeValueException error = Assert.Throws<TreeValueException>(() =>
             DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload));
@@ -65,7 +65,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var payload = TestDataPayload.Encode(
-            "type = \"PhysicsSettings3D\"\nfriction_combine = 300");
+            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 300");
 
         Assert.Equal(
             "friction_combine: 300 is not a declared CombineMode value.",
@@ -100,9 +100,9 @@ public partial class ProjectSettingsTests
             loaded.Add(typeName);
         }
 
-        Assert.Contains("PlayerSettings", loaded);
-        Assert.Contains("PhysicsSettings3D", loaded);
-        Assert.Contains("PhysicsSettings2D", loaded);
+        Assert.Contains("PlayerSettingsAsset", loaded);
+        Assert.Contains("PhysicsSettings3DAsset", loaded);
+        Assert.Contains("PhysicsSettings2DAsset", loaded);
     }
 
     private static string LocateScaffoldData()

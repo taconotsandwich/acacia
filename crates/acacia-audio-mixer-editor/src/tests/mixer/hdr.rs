@@ -12,8 +12,8 @@ use crate::mixer::{LiveMixError, MixSource, MixerPlanError};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
-const HELD: &str = "type = \"AudioMixerSettings\"\n\n[master.hdr]\nthreshold_db = -6.0\nratio = 2.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[buses.hdr]\nthreshold_db = -12.0\nratio = 4.0\nattack_seconds = 0.0\nrelease_seconds = 0.0\nrelease_mode = \"exponential\"\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const HELD: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master.hdr]\nthreshold_db = -6.0\nratio = 2.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[buses.hdr]\nthreshold_db = -12.0\nratio = 4.0\nattack_seconds = 0.0\nrelease_seconds = 0.0\nrelease_mode = \"exponential\"\n";
 
 const WINDOW: HdrConfig = HdrConfig {
     threshold_db: -12.0,
@@ -106,7 +106,7 @@ fn the_file_reads_back_as_it_was_written() {
     assert!(shown.contains("Music: threshold -12 dB, ratio 4"), "{shown}");
     assert_eq!(windows_text(MIXER), "No bus has an HDR window.");
 
-    let broken = "type = \"AudioMixerSettings\"\n\n[master.hdr]\nratio = 0.5\n";
+    let broken = "type = \"AudioMixerSettingsAsset\"\n\n[master.hdr]\nratio = 0.5\n";
     assert!(load_mixer(broken).is_err());
     assert!(windows_text(broken).contains("ratio"), "{}", windows_text(broken));
 
@@ -185,7 +185,7 @@ fn a_window_goes_nowhere_without_a_game_or_its_bus() {
     ));
 
     let game = playing(MIXER);
-    let moved = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Band\"\nid = 1\n";
+    let moved = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Band\"\nid = 1\n";
     let refused = send_window(&game, moved, "Band").unwrap_err();
     assert!(
         matches!(refused, LiveMixError::MissingBus { ref bus } if bus == "Band"),

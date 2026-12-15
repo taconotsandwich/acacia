@@ -4,7 +4,7 @@ namespace Acacia.Engine.Lighting3D;
 
 /// <summary>How hard a lighting bake works. One seed always bakes the same lighting.</summary>
 [IgnoreUnknownKeys]
-public class LightingBakeProfile : AcaciaDataAsset
+public class LightingBakeProfileAsset : AcaciaDataAsset
 {
     /// <summary>Paths traced from each probe; at least one.</summary>
     public uint samples = 256;

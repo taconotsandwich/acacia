@@ -1,4 +1,4 @@
-type = "PlayerSettings"
+type = "PlayerSettingsAsset"
 default_width = 1100
 default_height = 720
 fullscreen_mode = "windowed"

@@ -25,7 +25,7 @@ const DUCK_RECOVERS: &str = "mixer-concurrency-duck-recovers";
 const SET: &str = "mixer-concurrency-set";
 const REMOVE: &str = "mixer-concurrency-remove";
 
-const BARE: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const BARE: &str = "type = \"AudioMixerSettingsAsset\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const EVENT_PATH: &str = "assets/audio/step.acaciadata";
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\nconcurrency = [\"Steps\"]\npriority = 128\nmax_instances = 2\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 

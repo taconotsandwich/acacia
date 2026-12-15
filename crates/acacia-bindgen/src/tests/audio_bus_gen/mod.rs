@@ -20,7 +20,7 @@ fn named(entries: &[(&str, u32)]) -> Vec<(String, u32)> {
 fn parses_typed_mixer_settings_with_master_implicit_and_first() {
     let buses = parse(
         r#"
-            type = "AudioMixerSettings"
+            type = "AudioMixerSettingsAsset"
             sample_rate = 48000
 
             [master]
@@ -66,11 +66,11 @@ fn parses_typed_mixer_settings_with_master_implicit_and_first() {
 #[test]
 fn settings_without_buses_generate_the_runtime_defaults() {
     assert_eq!(
-        ids("type = \"AudioMixerSettings\"\n"),
+        ids("type = \"AudioMixerSettingsAsset\"\n"),
         named(&[("Master", 0), ("Music", 1), ("SFX", 2), ("Voice", 3), ("UI", 4)])
     );
     assert_eq!(
-        ids("type = \"AudioMixerSettings\"\nbuses = []\n"),
+        ids("type = \"AudioMixerSettingsAsset\"\nbuses = []\n"),
         named(&[("Master", 0)])
     );
 }

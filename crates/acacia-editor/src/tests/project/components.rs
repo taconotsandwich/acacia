@@ -107,10 +107,10 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
     let project_dir = temp.path().join("sample-project");
 
     let (relative_path, _id) =
-        create_data_asset(&service, &mut state, "AcaciaRendererAsset3D", "Renderer").unwrap();
+        create_data_asset(&service, &mut state, "AcaciaRenderer3DAsset", "Renderer").unwrap();
 
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
-    assert!(body.starts_with("type = \"AcaciaRendererAsset3D\"\n"));
+    assert!(body.starts_with("type = \"AcaciaRenderer3DAsset\"\n"));
     // The engine's default path, deferred, rather than the zero, forward.
     assert!(body.contains("rendering_path = 2\n"));
 }
@@ -365,7 +365,7 @@ fn set_project_setting_creates_typed_settings_file() {
                 fields: vec![field(
                     "default_camera3d_renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
+                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
                     },
                     None,
                 )],
@@ -443,9 +443,9 @@ fn new_builtin_renderer_features_compile_with_the_engines_defaults() {
         let body = std::fs::read_to_string(project.join(path)).unwrap();
         let seeded: acacia_binary::Table = toml::from_str(&body).unwrap();
         let renderer = if descriptor.domain == AuthoredFeatureDomain::Renderer2D {
-            "AcaciaRendererAsset2D"
+            "AcaciaRenderer2DAsset"
         } else {
-            "AcaciaRendererAsset3D"
+            "AcaciaRenderer3DAsset"
         };
         let renderer: acacia_binary::Table = toml::from_str(&format!(
             "type = \"{renderer}\"\nfeature_assets = [\"feature\"]\n"
@@ -462,7 +462,7 @@ fn new_builtin_renderer_features_compile_with_the_engines_defaults() {
 #[test]
 fn a_new_renderer2d_keeps_the_engines_default_isometric_angle() {
     let (temp, mut state, service) = project_for_create(None);
-    let (path, _) = create_data_asset(&service, &mut state, "AcaciaRendererAsset2D", "Renderer2D").unwrap();
+    let (path, _) = create_data_asset(&service, &mut state, "AcaciaRenderer2DAsset", "Renderer2D").unwrap();
     let source = std::fs::read_to_string(temp.path().join("sample-project").join(path)).unwrap();
     let table: acacia_binary::Table = toml::from_str(&source).unwrap();
     let config = acacia_render::config::compile_authored_renderer(&table, |_| unreachable!()).unwrap();

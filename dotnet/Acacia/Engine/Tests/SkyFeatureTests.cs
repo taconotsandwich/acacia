@@ -8,7 +8,7 @@ public class SkyFeatureTests
     [Fact]
     public void SkyQualityHasMatchingNativeDefaultsAndValidatedProperties()
     {
-        var feature = new AcaciaSkyFeature();
+        var feature = new AcaciaSkyFeatureAsset();
         Assert.Equal(32, feature.AerialSlices);
         Assert.Equal(SkyEnvironmentUpdate.OnChange, feature.EnvironmentUpdate);
         Assert.Equal(CloudQuality.Reference, feature.CloudsQuality);

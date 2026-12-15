@@ -33,7 +33,7 @@ impl fmt::Display for LightingBakeInputError {
             Self::NoOpenWorld => write!(f, "Open and save a world before baking lighting."),
             Self::WorldOutsideAssets => write!(f, "The saved world must be inside the project's assets folder."),
             Self::WorldIdMismatch => write!(f, "Save the current world before baking lighting."),
-            Self::InvalidProfilePath => write!(f, "Choose a LightingBakeProfile data asset inside assets."),
+            Self::InvalidProfilePath => write!(f, "Choose a LightingBakeProfileAsset data asset inside assets."),
             Self::Io(source) => write!(f, "{source}"),
             Self::InvalidUtf8(source) => write!(f, "{source}"),
             Self::NodeFile(source) => write!(f, "{source}"),

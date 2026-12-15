@@ -96,7 +96,7 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
         ),
     ] {
         let mut pipeline = pipeline_of(&before);
-        let authored = config("AcaciaRendererAsset3D", vec![(kept, true, Table::new())]);
+        let authored = config("AcaciaRenderer3DAsset", vec![(kept, true, Table::new())]);
         merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
             panic!("Keep must not construct a feature");
         })
@@ -118,7 +118,7 @@ fn the_construction_context_follows_the_live_pipeline_shape() {
         (&["acacia::gbuffer", "acacia::sprites"][..], Renderer3D),
     ] {
         let mut pipeline = pipeline_of(baseline);
-        let authored = config("AcaciaRendererAsset3D", vec![("acacia::bloom", true, Table::new())]);
+        let authored = config("AcaciaRenderer3DAsset", vec![("acacia::bloom", true, Table::new())]);
         let mut constructed_for = None;
         merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, context| {
             constructed_for = Some(context);
@@ -136,7 +136,7 @@ fn the_construction_context_follows_the_live_pipeline_shape() {
 fn a_2d_renderer_is_refused_by_a_pipeline_without_sprites() {
     let baseline = ["acacia::tonemap", "acacia::composite"];
     let mut pipeline = pipeline_of(&baseline);
-    let authored = config("AcaciaRendererAsset2D", vec![("acacia::bloom", true, Table::new())]);
+    let authored = config("AcaciaRenderer2DAsset", vec![("acacia::bloom", true, Table::new())]);
 
     let error = merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
         panic!("a refused renderer must not construct a feature");

@@ -52,7 +52,7 @@ const PANEL_OPTION: &str = "audio-doc-panel";
 const CLOSE: &str = "audio-doc-close";
 
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
 
 pub(super) const EVENT_PATH: &str = "assets/audio/footstep.acaciadata";
 const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";

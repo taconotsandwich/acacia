@@ -10,7 +10,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
 
     let mut app = build_editor_viewport_app();
     let config = PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".to_string()),
+        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
         isometric_angle: None,
         features: vec![FeatureConfig {

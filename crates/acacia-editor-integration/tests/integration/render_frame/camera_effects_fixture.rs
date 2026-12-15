@@ -38,30 +38,30 @@ pub(super) fn stage(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
     let sources = [
         (
             RENDERER,
-            "AcaciaRendererAsset3D",
+            "AcaciaRenderer3DAsset",
             format!(
-                "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"{DOF}\", \"{BLUR}\", \"{BLOOM}\", \"{AA}\"]\n"
+                "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{DOF}\", \"{BLUR}\", \"{BLOOM}\", \"{AA}\"]\n"
             ),
         ),
         (
             DOF,
-            "AcaciaDepthOfFieldFeature",
-            "type = \"AcaciaDepthOfFieldFeature\"\nmax_blur_radius = 0.1\n".into(),
+            "AcaciaDepthOfFieldFeatureAsset",
+            "type = \"AcaciaDepthOfFieldFeatureAsset\"\nmax_blur_radius = 0.1\n".into(),
         ),
         (
             BLUR,
-            "AcaciaMotionBlurFeature",
-            "type = \"AcaciaMotionBlurFeature\"\namount = 1.0\nmax_blur_radius = 0.1\nsample_count = 16\n".into(),
+            "AcaciaMotionBlurFeatureAsset",
+            "type = \"AcaciaMotionBlurFeatureAsset\"\namount = 1.0\nmax_blur_radius = 0.1\nsample_count = 16\n".into(),
         ),
         (
             BLOOM,
-            "AcaciaBloomFeature",
-            "type = \"AcaciaBloomFeature\"\nenabled = false\n".into(),
+            "AcaciaBloomFeatureAsset",
+            "type = \"AcaciaBloomFeatureAsset\"\nenabled = false\n".into(),
         ),
         (
             AA,
-            "AcaciaAntiAliasingFeature",
-            "type = \"AcaciaAntiAliasingFeature\"\nmode = 0\n".into(),
+            "AcaciaAntiAliasingFeatureAsset",
+            "type = \"AcaciaAntiAliasingFeatureAsset\"\nmode = 0\n".into(),
         ),
     ];
     for (id, type_name, source) in &sources {

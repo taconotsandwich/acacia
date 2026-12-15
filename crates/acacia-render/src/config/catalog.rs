@@ -62,147 +62,171 @@ const PKG_UI: &str = "acacia-ui";
 
 const FEATURES: &[AuthoredFeatureDescriptor] = &[
     descriptor(
-        "AcaciaShadowFeature",
+        "AcaciaShadowFeatureAsset",
         "acacia::shadow_csm",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaLightClustersFeature",
+        "AcaciaLightClustersFeatureAsset",
         "acacia::light_clusters",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaGBufferFeature",
+        "AcaciaGBufferFeatureAsset",
         "acacia::gbuffer",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaDepthCopyFeature",
+        "AcaciaDepthCopyFeatureAsset",
         "acacia::depth_copy",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaDecalFeature", "acacia::decals", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
-        "AcaciaVolumetricFeature",
+        "AcaciaDecalFeatureAsset",
+        "acacia::decals",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
+        "AcaciaVolumetricFeatureAsset",
         "acacia::volumetric",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaSsaoFeature", "acacia::ssao", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
-        "AcaciaContactShadowFeature",
+        "AcaciaSsaoFeatureAsset",
+        "acacia::ssao",
+        RENDERER_3D,
+        PKG_RENDER3D,
+        true,
+    ),
+    descriptor(
+        "AcaciaContactShadowFeatureAsset",
         "acacia::contact_shadows",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaSubsurfaceFeature",
+        "AcaciaSubsurfaceFeatureAsset",
         "acacia::subsurface",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaDeferredLightingFeature",
+        "AcaciaDeferredLightingFeatureAsset",
         "acacia::deferred_lighting",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaOpaqueFeature",
+        "AcaciaOpaqueFeatureAsset",
         "acacia::opaque_unlit",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaSkyFeature", "acacia::sky", RENDERER_3D, PKG_RENDER3D, true),
+    descriptor("AcaciaSkyFeatureAsset", "acacia::sky", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
-        "AcaciaTransparentFeature",
+        "AcaciaTransparentFeatureAsset",
         "acacia::transparent",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaDepthOfFieldFeature",
+        "AcaciaDepthOfFieldFeatureAsset",
         "acacia::depth_of_field",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaMotionBlurFeature",
+        "AcaciaMotionBlurFeatureAsset",
         "acacia::motion_blur",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
     descriptor(
-        "AcaciaTemporalAntiAliasingFeature",
+        "AcaciaTemporalAntiAliasingFeatureAsset",
         "acacia::temporal_aa",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
     ),
-    descriptor("AcaciaBloomFeature", "acacia::bloom", SHARED, PKG_POST, true),
+    descriptor("AcaciaBloomFeatureAsset", "acacia::bloom", SHARED, PKG_POST, true),
     descriptor(
-        "AcaciaColorGradingFeature",
+        "AcaciaColorGradingFeatureAsset",
         "acacia::color_grading",
         SHARED,
         PKG_POST,
         true,
     ),
-    descriptor("AcaciaTonemapFeature", "acacia::tonemap", SHARED, PKG_POST, true),
+    descriptor("AcaciaTonemapFeatureAsset", "acacia::tonemap", SHARED, PKG_POST, true),
     descriptor(
-        "AcaciaAntiAliasingFeature",
+        "AcaciaAntiAliasingFeatureAsset",
         "acacia::anti_aliasing",
         SHARED,
         PKG_POST,
         true,
     ),
     descriptor(
-        "AcaciaSpritesFeature",
+        "AcaciaSpritesFeatureAsset",
         "acacia::sprites",
         RENDERER_2D,
         PKG_RENDER2D,
         true,
     ),
     descriptor(
-        "AcaciaWorldSpritesFeature",
+        "AcaciaWorldSpritesFeatureAsset",
         "acacia::world_sprites",
         RENDERER_3D,
         PKG_RENDER2D,
         true,
     ),
     descriptor(
-        "AcaciaUIWorldSpaceFeature",
+        "AcaciaUIWorldSpaceFeatureAsset",
         "acacia::ui_world_space",
         SHARED,
         PKG_UI,
         true,
     ),
     descriptor(
-        "AcaciaUIScreenCameraFeature",
+        "AcaciaUIScreenCameraFeatureAsset",
         "acacia::ui_screen_camera",
         SHARED,
         PKG_UI,
         true,
     ),
-    descriptor("AcaciaUIOverlayFeature", "acacia::ui_overlay", SHARED, PKG_UI, true),
-    descriptor("AcaciaCompositeFeature", "acacia::composite", SHARED, PKG_POST, true),
     descriptor(
-        "AcaciaIndirectDrawFeature",
+        "AcaciaUIOverlayFeatureAsset",
+        "acacia::ui_overlay",
+        SHARED,
+        PKG_UI,
+        true,
+    ),
+    descriptor(
+        "AcaciaCompositeFeatureAsset",
+        "acacia::composite",
+        SHARED,
+        PKG_POST,
+        true,
+    ),
+    descriptor(
+        "AcaciaIndirectDrawFeatureAsset",
         "acacia::indirect_draw",
         RENDERER_3D,
         PKG_RENDER3D,
@@ -251,7 +275,7 @@ pub(crate) fn normalize_feature_settings(
     reject_unknown_fields(descriptor, source)?;
     let mut settings = Table::new();
     match descriptor.authored_type {
-        "AcaciaShadowFeature" => {
+        "AcaciaShadowFeatureAsset" => {
             insert_u32(&mut settings, source, "atlas_size", 2048, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "cascade_count", 4, 1, 4)?;
             insert_positive_f32(&mut settings, source, "max_distance", 100.0)?;
@@ -262,49 +286,49 @@ pub(crate) fn normalize_feature_settings(
             insert_f32_range(&mut settings, source, "cascade_split_lambda", 0.5, 0.0, 1.0)?;
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2, 3])?;
         }
-        "AcaciaLightClustersFeature" => {
+        "AcaciaLightClustersFeatureAsset" => {
             insert_u32(&mut settings, source, "tile_size", 16, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "cluster_count_z", 24, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "max_lights_per_cluster", 64, 1, u32::MAX)?;
         }
-        "AcaciaVolumetricFeature" => {
+        "AcaciaVolumetricFeatureAsset" => {
             insert_u32(&mut settings, source, "grid_width", 160, 1, 256)?;
             insert_u32(&mut settings, source, "grid_height", 90, 1, 256)?;
             insert_u32(&mut settings, source, "depth_slices", 64, 1, 256)?;
         }
-        "AcaciaContactShadowFeature" => {
+        "AcaciaContactShadowFeatureAsset" => {
             insert_non_negative_f32(&mut settings, source, "length", 0.5)?;
             insert_non_negative_f32(&mut settings, source, "max_distance", 50.0)?;
             insert_non_negative_f32(&mut settings, source, "thickness", 0.1)?;
             insert_u32(&mut settings, source, "steps", 16, 1, 64)?;
             insert_bool(&mut settings, source, "half_resolution", true)?;
         }
-        "AcaciaSsaoFeature" => {
+        "AcaciaSsaoFeatureAsset" => {
             insert_non_negative_f32(&mut settings, source, "radius", 0.5)?;
             insert_non_negative_f32(&mut settings, source, "bias", 0.025)?;
             insert_u32(&mut settings, source, "sample_count", 32, 0, u32::MAX)?;
         }
-        "AcaciaDepthOfFieldFeature" => {
+        "AcaciaDepthOfFieldFeatureAsset" => {
             insert_f32_range(&mut settings, source, "max_blur_radius", 0.015, 0.0, 0.1)?;
         }
-        "AcaciaMotionBlurFeature" => {
+        "AcaciaMotionBlurFeatureAsset" => {
             insert_f32_range(&mut settings, source, "amount", 0.5, 0.0, 1.0)?;
             insert_f32_range(&mut settings, source, "max_blur_radius", 0.05, 0.0, 0.1)?;
             insert_u32(&mut settings, source, "sample_count", 16, 4, 64)?;
         }
-        "AcaciaTemporalAntiAliasingFeature" => {
+        "AcaciaTemporalAntiAliasingFeatureAsset" => {
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2])?;
             insert_f32_range(&mut settings, source, "sharpness", 0.0, 0.0, 1.0)?;
             insert_f32_range(&mut settings, source, "current_frame_weight", 0.1, 0.01, 1.0)?;
             insert_f32_range(&mut settings, source, "anti_flicker", 0.5, 0.0, 1.0)?;
         }
-        "AcaciaBloomFeature" => {
+        "AcaciaBloomFeatureAsset" => {
             insert_non_negative_f32(&mut settings, source, "threshold", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "intensity", 0.8)?;
             insert_f32_range(&mut settings, source, "scatter", 0.7, 0.0, 1.0)?;
             insert_u32(&mut settings, source, "max_iterations", 6, 1, u32::MAX)?;
         }
-        "AcaciaColorGradingFeature" => {
+        "AcaciaColorGradingFeatureAsset" => {
             insert_enum(&mut settings, source, "mode", 1, &[0, 1])?;
             insert_finite_f32(&mut settings, source, "post_exposure", 0.0)?;
             insert_finite_f32(&mut settings, source, "contrast", 1.0)?;
@@ -319,20 +343,20 @@ pub(crate) fn normalize_feature_settings(
                 return Err(super::FeatureSettingsError::UnsupportedLutColorGrading);
             }
         }
-        "AcaciaAntiAliasingFeature" => {
+        "AcaciaAntiAliasingFeatureAsset" => {
             insert_enum(&mut settings, source, "mode", 1, &[0, 1])?;
             insert_u32(&mut settings, source, "quality", 2, 0, u32::MAX)?;
             insert_non_negative_f32(&mut settings, source, "sharpness", 0.2)?;
         }
-        "AcaciaSkyFeature" => {
+        "AcaciaSkyFeatureAsset" => {
             insert_u32(&mut settings, source, "aerial_slices", 32, 1, 128)?;
             insert_enum(&mut settings, source, "environment_update", 0, &[0, 1])?;
             insert_enum(&mut settings, source, "clouds_quality", 0, &[0, 1, 2, 3])?;
         }
-        "AcaciaTonemapFeature" => {
+        "AcaciaTonemapFeatureAsset" => {
             insert_non_negative_f32(&mut settings, source, "contrast", 1.0)?;
         }
-        "AcaciaIndirectDrawFeature" => {
+        "AcaciaIndirectDrawFeatureAsset" => {
             insert_u32(&mut settings, source, "max_draws", 100_000, 1, u32::MAX)?;
             insert_bool(&mut settings, source, "compact_draws", true)?;
         }
@@ -343,7 +367,7 @@ pub(crate) fn normalize_feature_settings(
 
 fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
     match authored_type {
-        "AcaciaShadowFeature" => &[
+        "AcaciaShadowFeatureAsset" => &[
             "atlas_size",
             "cascade_count",
             "max_distance",
@@ -354,15 +378,15 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "cascade_split_lambda",
             "quality",
         ],
-        "AcaciaLightClustersFeature" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
-        "AcaciaVolumetricFeature" => &["grid_width", "grid_height", "depth_slices"],
-        "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
-        "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
-        "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],
-        "AcaciaTemporalAntiAliasingFeature" => &["quality", "sharpness", "current_frame_weight", "anti_flicker"],
-        "AcaciaContactShadowFeature" => &["length", "max_distance", "steps", "thickness", "half_resolution"],
-        "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
-        "AcaciaColorGradingFeature" => &[
+        "AcaciaLightClustersFeatureAsset" => &["tile_size", "cluster_count_z", "max_lights_per_cluster"],
+        "AcaciaVolumetricFeatureAsset" => &["grid_width", "grid_height", "depth_slices"],
+        "AcaciaSsaoFeatureAsset" => &["radius", "bias", "sample_count"],
+        "AcaciaDepthOfFieldFeatureAsset" => &["max_blur_radius"],
+        "AcaciaMotionBlurFeatureAsset" => &["amount", "max_blur_radius", "sample_count"],
+        "AcaciaTemporalAntiAliasingFeatureAsset" => &["quality", "sharpness", "current_frame_weight", "anti_flicker"],
+        "AcaciaContactShadowFeatureAsset" => &["length", "max_distance", "steps", "thickness", "half_resolution"],
+        "AcaciaBloomFeatureAsset" => &["threshold", "intensity", "scatter", "max_iterations"],
+        "AcaciaColorGradingFeatureAsset" => &[
             "mode",
             "post_exposure",
             "contrast",
@@ -371,10 +395,10 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "tint",
             "lut",
         ],
-        "AcaciaAntiAliasingFeature" => &["mode", "quality", "sharpness"],
-        "AcaciaSkyFeature" => &["aerial_slices", "environment_update", "clouds_quality"],
-        "AcaciaTonemapFeature" => &["contrast"],
-        "AcaciaIndirectDrawFeature" => &["max_draws", "compact_draws"],
+        "AcaciaAntiAliasingFeatureAsset" => &["mode", "quality", "sharpness"],
+        "AcaciaSkyFeatureAsset" => &["aerial_slices", "environment_update", "clouds_quality"],
+        "AcaciaTonemapFeatureAsset" => &["contrast"],
+        "AcaciaIndirectDrawFeatureAsset" => &["max_draws", "compact_draws"],
         _ => &[],
     }
 }

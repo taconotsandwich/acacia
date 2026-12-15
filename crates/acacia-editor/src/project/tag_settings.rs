@@ -57,7 +57,7 @@ pub(super) fn prepare_tag_edit(
         names.push(new.to_string());
     }
     acacia_ecs::TagRegistry::new(&names).map_err(|error| invalid(error.to_string()))?;
-    document["type"] = toml_edit::value("TagSettings");
+    document["type"] = toml_edit::value("TagSettingsAsset");
     document["tags"] = toml_edit::value(names.into_iter().collect::<toml_edit::Array>());
     changes.insert(
         0,

@@ -13,7 +13,7 @@ use crate::mixer::output::{
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 
 /// A host that answers each open from a script and remembers what it was asked.
 #[derive(Default)]

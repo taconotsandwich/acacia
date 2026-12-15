@@ -46,9 +46,9 @@ pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
     /// Authored 3D rendering path, a [`RenderingPath`](crate::RenderingPath)
-    /// value. Only consumed for `AcaciaRendererAsset3D` by the additive startup
+    /// value. Only consumed for `AcaciaRenderer3DAsset` by the additive startup
     /// merge, which shapes the plugin-assembled pipeline for it. The 2D
-    /// renderer is identified by `type = "AcaciaRendererAsset2D"` instead of a
+    /// renderer is identified by `type = "AcaciaRenderer2DAsset"` instead of a
     /// path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,

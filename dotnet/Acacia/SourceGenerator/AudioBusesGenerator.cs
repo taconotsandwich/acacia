@@ -39,7 +39,7 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private const long ProjectBusIdMax = 9_999;
 
-        /// <summary>The buses of a document with no `buses` key, as `AudioMixerSettings` declares them.</summary>
+        /// <summary>The buses of a document with no `buses` key, as `AudioMixerSettingsAsset` declares them.</summary>
         private static readonly string[] DefaultBusNames = { "Music", "SFX", "Voice", "UI" };
 
         private static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(

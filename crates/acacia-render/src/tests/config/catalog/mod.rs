@@ -8,33 +8,33 @@ use super::*;
 /// (dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs).
 /// Adding a native feature means updating both sides; whichever drifts fails.
 const CANONICAL: &[(&str, &str)] = &[
-    ("AcaciaShadowFeature", "acacia::shadow_csm"),
-    ("AcaciaLightClustersFeature", "acacia::light_clusters"),
-    ("AcaciaGBufferFeature", "acacia::gbuffer"),
-    ("AcaciaDepthCopyFeature", "acacia::depth_copy"),
-    ("AcaciaDecalFeature", "acacia::decals"),
-    ("AcaciaSsaoFeature", "acacia::ssao"),
-    ("AcaciaVolumetricFeature", "acacia::volumetric"),
-    ("AcaciaContactShadowFeature", "acacia::contact_shadows"),
-    ("AcaciaDeferredLightingFeature", "acacia::deferred_lighting"),
-    ("AcaciaSubsurfaceFeature", "acacia::subsurface"),
-    ("AcaciaOpaqueFeature", "acacia::opaque_unlit"),
-    ("AcaciaSkyFeature", "acacia::sky"),
-    ("AcaciaTransparentFeature", "acacia::transparent"),
-    ("AcaciaDepthOfFieldFeature", "acacia::depth_of_field"),
-    ("AcaciaMotionBlurFeature", "acacia::motion_blur"),
-    ("AcaciaTemporalAntiAliasingFeature", "acacia::temporal_aa"),
-    ("AcaciaBloomFeature", "acacia::bloom"),
-    ("AcaciaColorGradingFeature", "acacia::color_grading"),
-    ("AcaciaTonemapFeature", "acacia::tonemap"),
-    ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
-    ("AcaciaSpritesFeature", "acacia::sprites"),
-    ("AcaciaWorldSpritesFeature", "acacia::world_sprites"),
-    ("AcaciaUIWorldSpaceFeature", "acacia::ui_world_space"),
-    ("AcaciaUIScreenCameraFeature", "acacia::ui_screen_camera"),
-    ("AcaciaUIOverlayFeature", "acacia::ui_overlay"),
-    ("AcaciaCompositeFeature", "acacia::composite"),
-    ("AcaciaIndirectDrawFeature", "acacia::indirect_draw"),
+    ("AcaciaShadowFeatureAsset", "acacia::shadow_csm"),
+    ("AcaciaLightClustersFeatureAsset", "acacia::light_clusters"),
+    ("AcaciaGBufferFeatureAsset", "acacia::gbuffer"),
+    ("AcaciaDepthCopyFeatureAsset", "acacia::depth_copy"),
+    ("AcaciaDecalFeatureAsset", "acacia::decals"),
+    ("AcaciaSsaoFeatureAsset", "acacia::ssao"),
+    ("AcaciaVolumetricFeatureAsset", "acacia::volumetric"),
+    ("AcaciaContactShadowFeatureAsset", "acacia::contact_shadows"),
+    ("AcaciaDeferredLightingFeatureAsset", "acacia::deferred_lighting"),
+    ("AcaciaSubsurfaceFeatureAsset", "acacia::subsurface"),
+    ("AcaciaOpaqueFeatureAsset", "acacia::opaque_unlit"),
+    ("AcaciaSkyFeatureAsset", "acacia::sky"),
+    ("AcaciaTransparentFeatureAsset", "acacia::transparent"),
+    ("AcaciaDepthOfFieldFeatureAsset", "acacia::depth_of_field"),
+    ("AcaciaMotionBlurFeatureAsset", "acacia::motion_blur"),
+    ("AcaciaTemporalAntiAliasingFeatureAsset", "acacia::temporal_aa"),
+    ("AcaciaBloomFeatureAsset", "acacia::bloom"),
+    ("AcaciaColorGradingFeatureAsset", "acacia::color_grading"),
+    ("AcaciaTonemapFeatureAsset", "acacia::tonemap"),
+    ("AcaciaAntiAliasingFeatureAsset", "acacia::anti_aliasing"),
+    ("AcaciaSpritesFeatureAsset", "acacia::sprites"),
+    ("AcaciaWorldSpritesFeatureAsset", "acacia::world_sprites"),
+    ("AcaciaUIWorldSpaceFeatureAsset", "acacia::ui_world_space"),
+    ("AcaciaUIScreenCameraFeatureAsset", "acacia::ui_screen_camera"),
+    ("AcaciaUIOverlayFeatureAsset", "acacia::ui_overlay"),
+    ("AcaciaCompositeFeatureAsset", "acacia::composite"),
+    ("AcaciaIndirectDrawFeatureAsset", "acacia::indirect_draw"),
 ];
 
 fn sorted<T: Clone + Ord>(mut values: Vec<T>) -> Vec<T> {
@@ -79,7 +79,7 @@ fn every_descriptor_normalizes_default_settings() {
 
 #[test]
 fn lookup_resolves_fully_qualified_managed_type() {
-    let descriptor = authored_feature_descriptor("Acacia.Engine.AcaciaGBufferFeature")
+    let descriptor = authored_feature_descriptor("Acacia.Engine.AcaciaGBufferFeatureAsset")
         .expect("fully qualified managed type resolves");
     assert_eq!(descriptor.feature_id, "acacia::gbuffer");
 }
@@ -131,7 +131,7 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
     // SkyCubemap carries the cubemap sky's faces and luminance, so a
     // skybox feature asset that still names them is refused rather than
     // silently drawing nothing.
-    let descriptor = authored_feature_descriptor("AcaciaSkyFeature").expect("skybox is a catalog feature");
+    let descriptor = authored_feature_descriptor("AcaciaSkyFeatureAsset").expect("skybox is a catalog feature");
     let mut source = Table::new();
     for key in ["face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz"] {
         source.insert(
@@ -147,7 +147,7 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
         matches!(
             error,
             crate::config::FeatureSettingsError::UnknownSetting {
-                authored_type: "AcaciaSkyFeature",
+                authored_type: "AcaciaSkyFeatureAsset",
                 ..
             }
         ),
@@ -176,7 +176,7 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
 #[test]
 fn sky_feature_authors_only_validated_quality_settings() {
     let descriptor =
-        authored_feature_descriptor("AcaciaSkyFeature").expect("scene sky capability uses the sky feature");
+        authored_feature_descriptor("AcaciaSkyFeatureAsset").expect("scene sky capability uses the sky feature");
     assert_eq!(descriptor.feature_id, "acacia::sky");
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(defaults.get("aerial_slices"), Some(&acacia_binary::Value::Integer(32)));
@@ -208,7 +208,7 @@ fn sky_feature_authors_only_validated_quality_settings() {
 #[test]
 fn depth_of_field_holds_its_blur_radius_in_range() {
     let descriptor =
-        authored_feature_descriptor("AcaciaDepthOfFieldFeature").expect("depth of field is in the catalog");
+        authored_feature_descriptor("AcaciaDepthOfFieldFeatureAsset").expect("depth of field is in the catalog");
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(
         defaults.get("max_blur_radius").and_then(Value::as_float),
@@ -223,7 +223,7 @@ fn depth_of_field_holds_its_blur_radius_in_range() {
 /// resolve works in, and its quality to the three it has.
 #[test]
 fn temporal_aa_holds_its_settings_in_range() {
-    let descriptor = authored_feature_descriptor("AcaciaTemporalAntiAliasingFeature")
+    let descriptor = authored_feature_descriptor("AcaciaTemporalAntiAliasingFeatureAsset")
         .expect("temporal anti-aliasing is in the catalog");
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(defaults.get("quality").and_then(Value::as_integer), Some(1));
@@ -255,7 +255,7 @@ fn temporal_aa_holds_its_settings_in_range() {
 /// instead of silently scaling the image a second time.
 #[test]
 fn tonemap_rejects_an_authored_exposure() {
-    let descriptor = authored_feature_descriptor("AcaciaTonemapFeature").expect("tonemap is in the catalog");
+    let descriptor = authored_feature_descriptor("AcaciaTonemapFeatureAsset").expect("tonemap is in the catalog");
     let mut source = Table::new();
     source.insert("exposure".to_string(), Value::Float(1.25));
 
@@ -264,19 +264,19 @@ fn tonemap_rejects_an_authored_exposure() {
     assert_eq!(
         error,
         crate::config::FeatureSettingsError::UnknownSetting {
-            authored_type: "AcaciaTonemapFeature",
+            authored_type: "AcaciaTonemapFeatureAsset",
             key: "exposure".to_owned(),
         }
     );
     assert_eq!(
         error.to_string(),
-        "AcaciaTonemapFeature has unknown setting \"exposure\""
+        "AcaciaTonemapFeatureAsset has unknown setting \"exposure\""
     );
 }
 
 #[test]
 fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
-    let descriptor = authored_feature_descriptor("AcaciaMotionBlurFeature").unwrap();
+    let descriptor = authored_feature_descriptor("AcaciaMotionBlurFeatureAsset").unwrap();
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(defaults.get("amount").and_then(Value::as_float), Some(0.5));
     assert_eq!(defaults.get("sample_count").and_then(Value::as_integer), Some(16));
@@ -295,7 +295,7 @@ fn motion_blur_bounds_its_amount_radius_and_reconstruction_work() {
 
 #[test]
 fn contact_rays_normalize_and_reject_invalid_settings() {
-    let descriptor = authored_feature_descriptor("AcaciaContactShadowFeature").unwrap();
+    let descriptor = authored_feature_descriptor("AcaciaContactShadowFeatureAsset").unwrap();
     let defaults = normalize_feature_settings(descriptor, &Table::new()).unwrap();
     assert_eq!(defaults["steps"].as_integer(), Some(16));
     assert_eq!(defaults["half_resolution"].as_bool(), Some(true));

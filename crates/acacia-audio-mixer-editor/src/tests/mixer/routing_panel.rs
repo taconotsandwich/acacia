@@ -2,8 +2,8 @@
 
 use super::{ATTACK, BUS, KEY_BUS, RATIO, RELEASE, RoutingPanel, THRESHOLD};
 
-const MIXER: &str =
-    "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n\
+     [[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
 #[test]
 fn a_sidechain_field_checks_the_sidechain_it_feeds() {

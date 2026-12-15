@@ -21,7 +21,7 @@ fn a_forward_renderer_draws_without_the_deferred_features() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 "#,
     );
@@ -48,7 +48,7 @@ rendering_path = 0
 fn a_forward_renderer_reports_only_the_deferred_features_it_turns_on() {
     let mut world = world_with_baseline();
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 
 [[features]]
@@ -79,7 +79,7 @@ fn a_renderer_on_every_path_clusters_its_lights() {
     for path in 0..=2 {
         let mut world = world_with_baseline();
         let config = config_from_toml(&format!(
-            r#"type = "AcaciaRendererAsset3D"
+            r#"type = "AcaciaRenderer3DAsset"
 rendering_path = {path}
 
 [[features]]
@@ -105,7 +105,7 @@ fn a_renderer_without_the_light_clusters_reports_it_shades_every_light() {
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::light_clusters");
         let config = config_from_toml(&format!(
-            r#"type = "AcaciaRendererAsset3D"
+            r#"type = "AcaciaRenderer3DAsset"
 rendering_path = {path}
 "#
         ));
@@ -124,7 +124,7 @@ fn a_renderer_naming_no_rendering_path_is_refused() {
     let mut world = world_with_baseline();
     let before = enabled_ids(&world);
     let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 7
 
 [[features]]
@@ -139,12 +139,12 @@ enabled = true
 #[test]
 fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
     let deferred = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 "#,
     );
     let forward = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
+        r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 "#,
     );

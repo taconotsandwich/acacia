@@ -30,7 +30,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), &["acacia-rendering2d"]);
     let config = PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset2D".into()),
+        asset_type: Some("AcaciaRenderer2DAsset".into()),
         rendering_path: None,
         isometric_angle: Some(30.0),
         features: vec![FeatureConfig {

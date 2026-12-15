@@ -48,7 +48,7 @@ const PROCESSORS: &str = "mixer-rack-processors";
 const VOICE_CHAIN: &str = "mixer-voice-rack-chain";
 
 const BARE: &str =
-    "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+    "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 
 /// The rack page on a project whose mixer holds `text`.
 fn rack_page(text: &'static str) -> Documents {
@@ -253,7 +253,7 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
 
 #[test]
 fn what_the_editor_does_not_know_is_shown_refused_and_stays_on_disk() {
-    const WRITTEN: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\nfuture_knob = 3\n\n[[buses.effects]]\ntype = \"FutureVerb\"\nsize = 9.0\n";
+    const WRITTEN: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\nfuture_knob = 3\n\n[[buses.effects]]\ntype = \"FutureVerb\"\nsize = 9.0\n";
     let _turn = managed_session_turn();
     let mut editor = rack_page(WRITTEN);
     editor.type_into(BUS, "Music");
@@ -307,7 +307,7 @@ struct Game {
     updates: AtomicU64,
 }
 
-const PLAYING: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\ngain_db = -3.0\n";
+const PLAYING: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\ngain_db = -3.0\n";
 
 impl Game {
     fn of(text: &str) -> Arc<Self> {

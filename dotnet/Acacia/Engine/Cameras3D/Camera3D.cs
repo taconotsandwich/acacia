@@ -503,7 +503,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>The 3D renderer this camera draws with, or Empty for the project default.</summary>
-    public AssetRef<AcaciaRendererAsset3D> Renderer
+    public AssetRef<AcaciaRenderer3DAsset> Renderer
     {
         get
         {
@@ -511,7 +511,7 @@ public sealed partial class Camera3D : Component3D
             {
                 var data = ReadNativeCamera();
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.RendererId, 16));
-                return id == Guid.Empty ? AssetRef<AcaciaRendererAsset3D>.Empty : AssetRef<AcaciaRendererAsset3D>.From(id);
+                return id == Guid.Empty ? AssetRef<AcaciaRenderer3DAsset>.Empty : AssetRef<AcaciaRenderer3DAsset>.From(id);
             }
         }
         set

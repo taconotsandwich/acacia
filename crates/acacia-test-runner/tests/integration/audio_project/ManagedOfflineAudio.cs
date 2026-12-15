@@ -14,7 +14,7 @@ public sealed class ManagedOfflineAudio
     [BeforeEach]
     public void Setup(TestContext test)
     {
-        AudioMixerSettings requested = ProjectSettings.Get<AudioMixerSettings>();
+        AudioMixerSettingsAsset requested = ProjectSettings.Get<AudioMixerSettingsAsset>();
         AudioPcmFormat format = Audio.MixFormat ?? throw new InvalidOperationException("Missing mixer");
         AudioOutputFormat? output = Audio.OutputFormat;
         Expect.Equal(256, requested.buffer_size);

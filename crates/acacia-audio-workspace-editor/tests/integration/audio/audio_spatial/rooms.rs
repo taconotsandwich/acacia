@@ -185,7 +185,7 @@ fn audio_bus_scope_provider_drives_zone_profile_reverb_send_picker_and_missing_t
     std::fs::create_dir_all(mixer_path.parent().unwrap()).unwrap();
     std::fs::write(
         &mixer_path,
-        "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"ReverbHall\"\n",
+        "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"ReverbHall\"\n",
     )
     .unwrap();
 

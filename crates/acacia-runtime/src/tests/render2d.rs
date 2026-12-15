@@ -4,7 +4,7 @@ use super::*;
 #[cfg(all(feature = "acacia-rendering2d", feature = "test-support"))]
 fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset2D".to_string()),
+        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
         rendering_path: None,
         isometric_angle: Some(30.0),
         features: Vec::new(),
