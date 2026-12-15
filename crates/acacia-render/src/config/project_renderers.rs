@@ -44,7 +44,10 @@ pub enum ProjectRendererCompileError {
         source: RenderConfigError,
     },
     #[error(
-        "project renderer '{renderer}' authors feature '{feature_id}', whose implementation ships in the '{required_package}' engine package, but this build does not enable it. Either add the '{required_package}' package to the build, or remove '{feature_id}' from the authored renderer."
+        "project renderer '{renderer}' authors feature '{feature_id}', whose implementation \
+         ships in the '{required_package}' engine package, but this build does not enable it. \
+         Either add the '{required_package}' package to the build, or remove '{feature_id}' \
+         from the authored renderer."
     )]
     MissingRequiredPackage {
         renderer: AssetId,

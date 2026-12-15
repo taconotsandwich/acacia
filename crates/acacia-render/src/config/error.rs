@@ -72,13 +72,15 @@ pub enum RenderConfigError {
     #[error("field \"{key}\" must be a number")]
     ExpectedNumberField { key: &'static str },
     #[error(
-        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; the live pipeline does not host acacia::sprites"
+        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
+         the live pipeline does not host acacia::sprites"
     )]
     MissingSpritesHost,
     #[error("authored renderer references {detail}; it cannot be merged into the pipeline")]
     FeatureBuildFailed { detail: String },
     #[error(
-        "authored render feature \"{id}\" has no canonical pipeline position and cannot be inserted by the startup merge"
+        "authored render feature \"{id}\" has no canonical pipeline position and cannot be \
+         inserted by the startup merge"
     )]
     NoCanonicalFeaturePosition { id: String },
     #[error("render pipeline validation failed after additive merge: {}", format_validation_errors(.errors))]
@@ -92,7 +94,8 @@ pub enum RenderConfigError {
     #[error("no RenderPipeline resource present to merge into")]
     MissingPipeline,
     #[error(
-        "no RenderFeatureConstructorRegistry resource present; render packages populate it during their plugin build before an authored pipeline can be applied"
+        "no RenderFeatureConstructorRegistry resource present; render packages populate it \
+         during their plugin build before an authored pipeline can be applied"
     )]
     MissingConstructorRegistry,
 }

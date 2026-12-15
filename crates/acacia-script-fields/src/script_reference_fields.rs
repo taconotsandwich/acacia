@@ -20,7 +20,8 @@ impl fmt::Display for ScriptReferenceRegistryError {
             }
             Self::ClaimedFormerName { current, former } => write!(
                 f,
-                "script reference metadata gives '{current}' the former name '{former}', which another script already has or claims"
+                "script reference metadata gives '{current}' the former name '{former}', \
+                 which another script already has or claims"
             ),
             Self::UnownedScript { script } => {
                 write!(f, "no selected script host owns authored script '{script}'")

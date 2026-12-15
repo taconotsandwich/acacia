@@ -129,7 +129,11 @@ fn failed_apply_leaves_pipeline_untouched() {
     let config = pipeline_config(vec![feature_config("acacia::unregistered")]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
     assert!(
-        matches!(err, RenderConfigError::FeatureBuildFailed { ref detail } if detail.contains("unknown render feature ID")),
+        matches!(
+            err,
+            RenderConfigError::FeatureBuildFailed { ref detail }
+                if detail.contains("unknown render feature ID")
+        ),
         "unexpected error: {err}"
     );
 
