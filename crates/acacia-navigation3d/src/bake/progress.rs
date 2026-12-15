@@ -10,41 +10,24 @@
 /// Discrete bake pipeline stages, reported in pipeline order. The
 /// [`Self::Complete`] variant is emitted once after stage 5 finishes so
 /// the editor can clear the progress bar without polling.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BakeStage {
     /// Stage 1 -- rasterize input triangles into the heightfield, apply
     /// slope / clearance filters, and apply obstacle carving.
-    Voxelize,
+    Voxelize = 0,
     /// Stage 2 -- distance field + watershed/monotone partition into
     /// contiguous walkable regions.
-    BuildRegions,
+    BuildRegions = 1,
     /// Stage 3 -- trace and Douglas-Peucker-simplify each region boundary.
-    TraceContours,
+    TraceContours = 2,
     /// Stage 4 -- ear-clip triangulate, merge into convex polygons, build
     /// adjacency.
-    PolygonMesh,
+    PolygonMesh = 3,
     /// Stage 5 -- per-polygon detail mesh via heightfield sampling.
-    DetailMesh,
+    DetailMesh = 4,
     /// Sentinel emitted once the pipeline finishes successfully.
-    Complete,
-}
-
-impl BakeStage {
-    /// Position of this stage in the pipeline, 0..=5. Used to compute the
-    /// fraction passed to the callback.
-    pub fn index(self) -> u32 {
-        match self {
-            Self::Voxelize => 0,
-            Self::BuildRegions => 1,
-            Self::TraceContours => 2,
-            Self::PolygonMesh => 3,
-            Self::DetailMesh => 4,
-            Self::Complete => 5,
-        }
-    }
-
-    /// Total number of pipeline steps (excluding [`Self::Complete`]).
-    pub const STAGE_COUNT: u32 = 5;
+    Complete = 5,
 }
 
 /// Snapshot of bake progress passed to the [`BakeProgressCallback`].
@@ -53,16 +36,18 @@ pub struct BakeProgress {
     /// Current pipeline stage being entered.
     pub stage: BakeStage,
     /// Progress fraction in `0.0..=1.0`. Computed as
-    /// `stage.index() / BakeStage::STAGE_COUNT`.
+    /// `(stage as u8) as f32 / BakeProgress::STAGE_COUNT as f32`.
     pub fraction: f32,
 }
 
 impl BakeProgress {
+    /// Total number of pipeline steps (excluding [`BakeStage::Complete`]).
+    pub const STAGE_COUNT: u32 = 5;
+
     /// Construct a progress snapshot for the given stage. Fraction is
-    /// derived from [`BakeStage::index`] divided by
-    /// [`BakeStage::STAGE_COUNT`].
+    /// derived from the stage discriminant divided by [`Self::STAGE_COUNT`].
     pub fn for_stage(stage: BakeStage) -> Self {
-        let fraction = stage.index() as f32 / BakeStage::STAGE_COUNT as f32;
+        let fraction = (stage as u8) as f32 / Self::STAGE_COUNT as f32;
         Self { stage, fraction }
     }
 }

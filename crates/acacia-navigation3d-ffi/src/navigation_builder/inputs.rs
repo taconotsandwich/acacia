@@ -295,7 +295,7 @@ unsafe impl Sync for ManagedProgressCallback {}
 impl ManagedProgressCallback {
     fn call(&self, progress: BakeProgress) {
         // SAFETY: `self` keeps `context` alive until `Drop` invokes `release`.
-        unsafe { (self.invoke)(self.context, progress.stage.index() as u8, progress.fraction) };
+        unsafe { (self.invoke)(self.context, progress.stage as u8, progress.fraction) };
     }
 }
 
