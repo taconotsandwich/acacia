@@ -255,13 +255,12 @@ public static class Physics2D
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQueryFilter2D query = default) =>
-        CircleCast(DefaultWorldId, origin, 0f, radius, direction, out hit, maxDistance, query);
+        CircleCast(DefaultWorldId, origin, radius, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a circle along a direction in a specific world.</summary>
     public static unsafe bool CircleCast(
         uint worldId,
         Vector2 origin,
-        float angle,
         float radius,
         Vector2 direction,
         out PhysicsHit2D hit,
@@ -269,7 +268,6 @@ public static class Physics2D
         PhysicsQueryFilter2D query = default)
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
-        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
@@ -278,7 +276,6 @@ public static class Physics2D
         byte result = NativeMethods.acacia_physics2d_circlecast(
             worldId,
             ToVec2(origin),
-            angle,
             radius,
             ToVec2(direction),
             nativeMaxDistance,

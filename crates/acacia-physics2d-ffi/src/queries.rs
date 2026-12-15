@@ -210,7 +210,6 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
 pub extern "C" fn acacia_physics2d_circlecast(
     world_id: u32,
     origin: FfiVec2,
-    angle: f32,
     radius: f32,
     direction: FfiVec2,
     max_dist: f32,
@@ -226,10 +225,6 @@ pub extern "C" fn acacia_physics2d_circlecast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        if !angle.is_finite() {
-            set_last_error("circlecast angle must be finite");
-            return FfiBool::FALSE;
-        }
         let radius = match require_positive(radius, "circlecast radius") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
@@ -250,7 +245,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.shape_cast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
+            pw.circle_cast(origin, radius, direction, max_dist, q)
         });
         if let Some(Some(hit)) = result {
             out_hit.write(hit_to_ffi(hit));

@@ -285,6 +285,39 @@ public class PhysicsApiTests
     }
 
     [Fact]
+    public void Physics2D_CircleCast_Overloads_Omit_Angle()
+    {
+        var overloads = typeof(Physics2D)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => method.Name == nameof(Physics2D.CircleCast))
+            .ToArray();
+        Assert.Equal(2, overloads.Length);
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CircleCast),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CircleCast),
+            typeof(bool),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+    }
+
+    [Fact]
     public void Physics2D_Overlap_And_Check_Overloads_Expose_PhysicsQueryFilter2D()
     {
         AssertPublicStaticMethod(

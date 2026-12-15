@@ -93,7 +93,6 @@ returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
     { name = "origin", type = "Vec2" },
-    { name = "angle", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "direction", type = "Vec2" },
     { name = "max_dist", type = "f32" },

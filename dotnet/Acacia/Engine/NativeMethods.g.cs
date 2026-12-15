@@ -35506,18 +35506,18 @@ internal static partial class NativeMethods
     /// <summary>Cast a 2D circle along a direction and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_circlecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics2d_circlecast_native(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_circlecast_native(uint world_id, Vec2 origin, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics2d_circlecast(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_circlecast(uint world_id, Vec2 origin, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics2d_circlecast_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+            return acacia_physics2d_circlecast_native(world_id, origin, radius, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics2d_circlecast_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+            return acacia_physics2d_circlecast_native(world_id, origin, radius, direction, max_dist, query, out_hit);
         }
         finally
         {
