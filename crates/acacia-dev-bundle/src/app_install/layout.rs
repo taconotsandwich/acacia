@@ -7,9 +7,12 @@ use acacia_file_lock::FileLock;
 use acacia_paths::install::{Bundle, Tool};
 use serde_json::json;
 
-use crate::dev_install::path_entry_exists as entry_exists;
 use crate::{
-    dev_install::{canonicalize_available_path, validate_managed_directory, validate_stable_prefix},
+    InstallError,
+    dev_install::{
+        canonicalize_available_path, path_entry_exists as entry_exists, validate_managed_directory,
+        validate_stable_prefix,
+    },
     target_platform::{BundleTargetPlatform, TargetPlatform},
 };
 
@@ -33,16 +36,22 @@ impl Layout {
         prefix: Option<&Path>,
         home: Option<&Path>,
         platform: TargetPlatform,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, InstallError> {
         let destination = match prefix {
             Some(prefix) => prefix.to_path_buf(),
             None if platform.is_macos() => PathBuf::from("/Applications"),
-            None => home.ok_or("HOME is not set; pass --prefix explicitly")?.join(".local"),
+            None => home.ok_or(InstallError::HomeNotSet)?.join(".local"),
         };
         let prefix = canonicalize_available_path(&destination, "install prefix")?;
-        let prefix_text = prefix.to_str().ok_or("install prefix must be valid UTF-8")?;
+        let prefix_text = prefix.to_str().ok_or(InstallError::InvalidPrefix {
+            reason: "install prefix must be valid UTF-8",
+            path: None,
+        })?;
         if prefix_text.chars().any(char::is_control) {
-            return Err("install prefix cannot contain control characters".to_string());
+            return Err(InstallError::InvalidPrefix {
+                reason: "install prefix cannot contain control characters",
+                path: None,
+            });
         }
         let state = if platform.is_macos() {
             prefix.clone()
@@ -70,7 +79,7 @@ impl Layout {
         })
     }
 
-    pub(super) fn validate(&self) -> Result<(), String> {
+    pub(super) fn validate(&self) -> Result<(), InstallError> {
         validate_stable_prefix(&self.prefix)?;
         for path in [&self.payload, &self.receipt].into_iter().chain(self.desktop.iter()) {
             crate::dev_install::validate_outside_dev_slots(path)?;
@@ -85,10 +94,12 @@ impl Layout {
         Ok(())
     }
 
-    pub(super) fn lock(&self) -> Result<FileLock, String> {
+    pub(super) fn lock(&self) -> Result<FileLock, InstallError> {
         self.validate()?;
-        fs::create_dir_all(self.lock.parent().unwrap())
-            .map_err(|err| format!("create application directory: {err}"))?;
+        fs::create_dir_all(self.lock.parent().unwrap()).map_err(|source| InstallError::IoAction {
+            action: "create application directory",
+            source,
+        })?;
         self.validate()?;
         let create = !entry_exists(&self.lock)?;
         if !create {
@@ -99,15 +110,20 @@ impl Layout {
         if create {
             options.create_new(true);
         }
-        let file = options
-            .open(&self.lock)
-            .map_err(|err| format!("open {}: {err}", self.lock.display()))?;
+        let file = options.open(&self.lock).map_err(|source| InstallError::Io {
+            action: "open",
+            path: self.lock.clone(),
+            source,
+        })?;
         regular_file(&self.lock)?;
-        FileLock::try_lock(file)
-            .map_err(|err| format!("another application operation owns {}: {err}", self.lock.display()))
+        FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
+            owner: "application operation",
+            path: self.lock.clone(),
+            source,
+        })
     }
 
-    pub(super) fn installed(&self) -> Result<Option<Receipt>, String> {
+    pub(super) fn installed(&self) -> Result<Option<Receipt>, InstallError> {
         self.validate()?;
         if !entry_exists(&self.receipt)? {
             if entry_exists(&self.payload)?
@@ -118,27 +134,31 @@ impl Layout {
                     .transpose()?
                     .unwrap_or(false)
             {
-                return Err("refusing to replace or remove an application without an ownership receipt".to_string());
+                return Err(InstallError::UnownedApplication);
             }
             return Ok(None);
         }
         regular_file(&self.receipt)?;
-        let text =
-            fs::read_to_string(&self.receipt).map_err(|err| format!("read {}: {err}", self.receipt.display()))?;
+        let text = fs::read_to_string(&self.receipt).map_err(|source| InstallError::Io {
+            action: "read",
+            path: self.receipt.clone(),
+            source,
+        })?;
         let receipt = Receipt::parse(&text)?;
         if receipt.identity != directory_identity(&self.payload)? {
-            return Err("installed application does not match its ownership receipt".to_string());
+            return Err(InstallError::ApplicationReceiptMismatch);
         }
         if let Some(path) = &self.desktop
             && entry_exists(path)?
         {
             regular_file(path)?;
-            let contents = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+            let contents = fs::read_to_string(path).map_err(|source| InstallError::Io {
+                action: "read",
+                path: path.clone(),
+                source,
+            })?;
             if receipt.desktop.as_deref() != Some(contents.as_str()) {
-                return Err(format!(
-                    "refusing to overwrite modified desktop entry {}",
-                    path.display()
-                ));
+                return Err(InstallError::ModifiedDesktopEntry { path: path.clone() });
             }
         }
         Ok(Some(receipt))
@@ -186,7 +206,7 @@ impl Receipt {
         path: &Path,
         desktop: Option<String>,
         command: Option<PathBuf>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, InstallError> {
         Ok(Self {
             identity: directory_identity(path)?,
             desktop,
@@ -198,24 +218,39 @@ impl Receipt {
         json!({"kind": "acacia-application", "inode": self.identity, "desktop": self.desktop, "command": self.command.as_deref().and_then(Path::to_str)}).to_string()
     }
 
-    fn parse(text: &str) -> Result<Self, String> {
-        let value: serde_json::Value =
-            serde_json::from_str(text).map_err(|err| format!("invalid application receipt: {err}"))?;
+    fn parse(text: &str) -> Result<Self, InstallError> {
+        let value: serde_json::Value = serde_json::from_str(text).map_err(|source| InstallError::ParseJson {
+            label: "invalid application receipt",
+            path: None,
+            source,
+        })?;
         if value["kind"] != "acacia-application" {
-            return Err("invalid application ownership receipt".to_string());
+            return Err(InstallError::InvalidApplicationReceipt {
+                reason: "invalid application ownership receipt",
+            });
         }
         let identity = value["inode"]
             .as_u64()
-            .ok_or("application receipt has no inode identity")?;
+            .ok_or(InstallError::InvalidApplicationReceipt {
+                reason: "application receipt has no inode identity",
+            })?;
         let desktop = match &value["desktop"] {
             serde_json::Value::Null => None,
             serde_json::Value::String(value) => Some(value.clone()),
-            _ => return Err("application receipt has an invalid desktop entry".to_string()),
+            _ => {
+                return Err(InstallError::InvalidApplicationReceipt {
+                    reason: "application receipt has an invalid desktop entry",
+                });
+            }
         };
         let command = match &value["command"] {
             serde_json::Value::Null => None,
             serde_json::Value::String(value) => Some(PathBuf::from(value)),
-            _ => return Err("application receipt has an invalid command link".to_string()),
+            _ => {
+                return Err(InstallError::InvalidApplicationReceipt {
+                    reason: "application receipt has an invalid command link",
+                });
+            }
         };
         Ok(Self {
             identity,
@@ -225,32 +260,44 @@ impl Receipt {
     }
 }
 
-fn regular_file(path: &Path) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
+fn regular_file(path: &Path) -> Result<(), InstallError> {
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+        action: "inspect",
+        path: path.to_path_buf(),
+        source,
+    })?;
     if metadata.is_file() && !metadata.file_type().is_symlink() {
         Ok(())
     } else {
-        Err(format!(
-            "application metadata is not a regular file: {}",
-            path.display()
-        ))
+        Err(InstallError::InvalidPathKind {
+            reason: "application metadata is not a regular file",
+            path: path.to_path_buf(),
+        })
     }
 }
 
 /// The directory's inode. The device number stays out of it: macOS renumbers
 /// devices across reboots, which would disown an untouched application.
 #[cfg(unix)]
-fn directory_identity(path: &Path) -> Result<u64, String> {
+fn directory_identity(path: &Path) -> Result<u64, InstallError> {
     use std::os::unix::fs::MetadataExt;
-    let metadata =
-        fs::symlink_metadata(path).map_err(|err| format!("inspect application {}: {err}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+        action: "inspect application",
+        path: path.to_path_buf(),
+        source,
+    })?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
-        return Err(format!("application is not an owned directory: {}", path.display()));
+        return Err(InstallError::InvalidPathKind {
+            reason: "application is not an owned directory",
+            path: path.to_path_buf(),
+        });
     }
     Ok(metadata.ino())
 }
 
 #[cfg(not(unix))]
-fn directory_identity(_path: &Path) -> Result<u64, String> {
-    Err("application installation requires macOS or Linux".to_string())
+fn directory_identity(_path: &Path) -> Result<u64, InstallError> {
+    Err(InstallError::UnixPlatformRequired {
+        message: "application installation requires macOS or Linux",
+    })
 }

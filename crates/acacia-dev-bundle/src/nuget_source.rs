@@ -5,6 +5,8 @@ use std::{
 
 use acacia_paths::durable_fs::atomic_write;
 
+use crate::install_error::InstallError;
+
 pub(crate) const NUGET_SOURCE_NAME: &str = "Acacia";
 const NUGET_SDK_PACKAGE_DIR: &str = "acacia.sdk";
 
@@ -27,20 +29,34 @@ pub(crate) fn register_nuget_source(
     packages_dir: Option<&Path>,
     source_dir: &Path,
     sdk_version: &str,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let existing = match fs::read_to_string(config_path) {
         Ok(text) => Some(text),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => return Err(format!("read {}: {err}", config_path.display())),
+        Err(source) => {
+            return Err(InstallError::Io {
+                action: "read",
+                path: config_path.to_path_buf(),
+                source,
+            });
+        }
     };
     let updated = match existing.as_deref() {
         Some(text) => upsert_source_in_config(text, source_dir)?,
         None => default_nuget_config(source_dir),
     };
     if let Some(parent) = config_path.parent() {
-        fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+        fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+            action: "create",
+            path: parent.to_path_buf(),
+            source,
+        })?;
     }
-    atomic_write(config_path, updated.as_bytes()).map_err(|err| format!("write {}: {err}", config_path.display()))?;
+    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::Io {
+        action: "write",
+        path: config_path.to_path_buf(),
+        source,
+    })?;
     if let Some(packages) = packages_dir {
         evict_cached_sdk_package(packages, sdk_version)?;
     }
@@ -52,27 +68,41 @@ pub(crate) fn register_nuget_source(
 pub(crate) fn unregister_nuget_source_if_matching(
     config_path: &Path,
     expected_source_dir: &Path,
-) -> Result<bool, String> {
+) -> Result<bool, InstallError> {
     let existing = match fs::read_to_string(config_path) {
         Ok(text) => text,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(err) => return Err(format!("read {}: {err}", config_path.display())),
+        Err(source) => {
+            return Err(InstallError::Io {
+                action: "read",
+                path: config_path.to_path_buf(),
+                source,
+            });
+        }
     };
     let Some(updated) = remove_matching_source_from_config(&existing, expected_source_dir)? else {
         return Ok(false);
     };
-    atomic_write(config_path, updated.as_bytes()).map_err(|err| format!("write {}: {err}", config_path.display()))?;
+    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::Io {
+        action: "write",
+        path: config_path.to_path_buf(),
+        source,
+    })?;
     Ok(true)
 }
 
-fn evict_cached_sdk_package(packages_dir: &Path, sdk_version: &str) -> Result<(), String> {
+fn evict_cached_sdk_package(packages_dir: &Path, sdk_version: &str) -> Result<(), InstallError> {
     let version_dir = packages_dir
         .join(NUGET_SDK_PACKAGE_DIR)
         .join(sdk_version.to_ascii_lowercase());
     if !version_dir.exists() {
         return Ok(());
     }
-    fs::remove_dir_all(&version_dir).map_err(|err| format!("remove cached SDK {}: {err}", version_dir.display()))
+    fs::remove_dir_all(&version_dir).map_err(|source| InstallError::Io {
+        action: "remove cached SDK",
+        path: version_dir,
+        source,
+    })
 }
 
 fn default_nuget_config(source_dir: &Path) -> String {
@@ -88,7 +118,7 @@ fn default_nuget_config(source_dir: &Path) -> String {
     )
 }
 
-fn upsert_source_in_config(config: &str, source_dir: &Path) -> Result<String, String> {
+fn upsert_source_in_config(config: &str, source_dir: &Path) -> Result<String, InstallError> {
     let escaped = xml_escape(&source_dir.to_string_lossy());
     let entry = format!("<add key=\"{NUGET_SOURCE_NAME}\" value=\"{escaped}\" />");
 
@@ -133,10 +163,10 @@ fn upsert_source_in_config(config: &str, source_dir: &Path) -> Result<String, St
         return Ok(out);
     }
 
-    Err("NuGet.Config is missing a </configuration> closing tag".to_string())
+    Err(InstallError::NugetConfigMissingClosingTag)
 }
 
-fn remove_matching_source_from_config(config: &str, expected_source_dir: &Path) -> Result<Option<String>, String> {
+fn remove_matching_source_from_config(config: &str, expected_source_dir: &Path) -> Result<Option<String>, InstallError> {
     let Some((body_start, body_end)) = find_package_sources_body(config) else {
         return Ok(None);
     };

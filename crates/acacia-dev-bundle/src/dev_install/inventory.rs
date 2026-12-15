@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
+use crate::InstallError;
+
 use super::{
     InstallPlatform,
     bundle_id::BundleId,
@@ -18,40 +20,45 @@ pub(super) struct BundleInventoryEntry {
     pub(super) outdated: bool,
 }
 
-pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec<BundleInventoryEntry>, String> {
+pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec<BundleInventoryEntry>, InstallError> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let active = read_active(layout)?;
     let entries = match fs::read_dir(&layout.bundles_root) {
         Ok(entries) => entries,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => {
-            return Err(format!(
-                "read bundle directory {}: {err}",
-                layout.bundles_root.display()
-            ));
+        Err(source) => {
+            return Err(InstallError::Io {
+                action: "read bundle directory",
+                path: layout.bundles_root.clone(),
+                source,
+            });
         }
     };
     let mut installed = BTreeMap::new();
     for entry in entries {
-        let entry = entry.map_err(|err| format!("read bundle inventory: {err}"))?;
+        let entry = entry.map_err(|source| InstallError::IoAction {
+            action: "read bundle inventory",
+            source,
+        })?;
         let name = entry.file_name();
-        let name = name.to_str().ok_or_else(|| {
-            format!(
-                "bundle directory contains a non-UTF-8 entry: {}",
-                entry.path().display()
-            )
+        let name = name.to_str().ok_or_else(|| InstallError::InvalidPathKind {
+            reason: "bundle directory contains a non-UTF-8 entry",
+            path: entry.path(),
         })?;
         if name == ACTIVE_STATE_FILE {
             continue;
         }
-        let metadata = fs::symlink_metadata(entry.path())
-            .map_err(|err| format!("inspect bundle inventory entry {}: {err}", entry.path().display()))?;
+        let metadata = fs::symlink_metadata(entry.path()).map_err(|source| InstallError::Io {
+            action: "inspect bundle inventory entry",
+            path: entry.path(),
+            source,
+        })?;
         if !metadata.is_dir() || metadata.file_type().is_symlink() {
-            return Err(format!(
-                "unexpected entry in bundle directory: {}",
-                entry.path().display()
-            ));
+            return Err(InstallError::InvalidPathKind {
+                reason: "unexpected entry in bundle directory",
+                path: entry.path(),
+            });
         }
         let id = BundleId::parse(name)?;
         let slot = layout.slot(&id);
@@ -72,7 +79,7 @@ pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec
     if let Some(active) = active
         && !installed.contains_key(&active)
     {
-        return Err(format!("active bundle '{}' is not installed", active));
+        return Err(InstallError::ActiveBundleNotInstalled { id: active.to_string() });
     }
     Ok(installed.into_values().collect())
 }

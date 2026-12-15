@@ -78,7 +78,7 @@ fn refuses_unowned_slot_and_preserves_it() {
     let error =
         install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
-    assert!(error.contains("unowned bundle slot"));
+    assert!(error.to_string().contains("unowned bundle slot"));
     assert_eq!(fs::read(slot.slot_dir.join("keep")).unwrap(), b"unowned");
 }
 
@@ -121,7 +121,7 @@ fn failed_staging_preserves_the_active_slot() {
     let error =
         install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
-    assert!(error.contains("directory symlink"));
+    assert!(error.to_string().contains("directory symlink"));
     assert_eq!(fs::read(slot.payload_dir.join("bin/acacia")).unwrap(), b"old");
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert_eq!(
@@ -200,11 +200,11 @@ fn a_failed_seal_leaves_no_slot_behind() {
     fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
 
     let error = install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_, _| {
-        Err("seal rejected".to_string())
+        Err(BundleError::DesktopHostRequired)
     })
     .unwrap_err();
 
-    assert_eq!(error, "seal rejected");
+    assert!(matches!(error, BundleError::DesktopHostRequired), "{error}");
     assert!(!slot.slot_dir.exists());
     assert_eq!(fs::read_dir(&layout.bundles_root).unwrap().count(), 0);
 }
@@ -264,7 +264,7 @@ fn activate_staged_rolls_back_command_links_when_receipt_write_fails() {
     )
     .unwrap_err();
 
-    assert!(!error.contains("link rollback failed"), "{error}");
+    assert!(!error.to_string().contains("link rollback failed"), "{error}");
     assert!(fs::symlink_metadata(layout.bin_dir.join("acacia-launcher-app")).is_err());
     assert_eq!(
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),

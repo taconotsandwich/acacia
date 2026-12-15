@@ -9,7 +9,7 @@ use std::{
 use acacia_paths::install::Bundle;
 
 use crate::{
-    build_bundle, host_target_platform,
+    BundleError, InstallError, build_bundle, host_target_platform,
     target_platform::{BundleTargetPlatform as _, TargetPlatform as InstallPlatform},
 };
 
@@ -39,24 +39,23 @@ pub(crate) use links::{LinkState, create_symlink, read_link_state};
 use metadata::BundleShape;
 pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
 
-pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {
+pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), InstallError> {
     for ancestor in path.ancestors() {
         if ancestor
             .file_name()
             .is_some_and(|name| name == layout::BUNDLES_DIRECTORY)
             || (ancestor.is_dir() && holds_owner_marker(ancestor)?)
         {
-            return Err(format!(
-                "normal installation cannot modify a development slot: {}",
-                path.display()
-            ));
+            return Err(InstallError::PathInsideDevSlot {
+                path: path.to_path_buf(),
+            });
         }
     }
     Ok(())
 }
 use named_options::{BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions};
 
-fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
+fn holds_owner_marker(payload: &Path) -> Result<bool, InstallError> {
     for shape in [metadata::BundleShape::Tree, metadata::BundleShape::App] {
         if path_entry_exists(&shape.owner_marker(payload))? {
             return Ok(true);
@@ -65,7 +64,7 @@ fn holds_owner_marker(payload: &Path) -> Result<bool, String> {
     Ok(false)
 }
 
-pub(crate) fn cmd_dev_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
+pub(crate) fn cmd_dev_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), BundleError> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
@@ -83,28 +82,32 @@ pub(crate) fn cmd_dev_bundle(mut args: Vec<String>, overrides: acacia_build::Env
             print_bundle_help();
             Ok(())
         }
-        other => Err(format!("unknown bundle dev command '{other}'")),
+        other => Err(InstallError::UnknownDevCommand {
+            command: other.to_owned(),
+        }
+        .into()),
     }
 }
 
-fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
+fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), BundleError> {
     let options = BundleInstallOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_install_help();
         return Ok(());
     }
-    let host = InstallPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
+    let host = InstallPlatform::parse(host_target_platform()?)?;
     options.validate_host_target(host)?;
     let initial_layout = current_layout(options.prefix.as_deref())?;
     initial_layout.validate_paths()?;
-    let output = build_bundle(options.build_args, overrides).map_err(|error| error.to_string())?;
+    let output = build_bundle(options.build_args, overrides)?;
     let layout = current_layout(options.prefix.as_deref())?;
     if layout.prefix != initial_layout.prefix {
-        return Err(format!(
-            "install prefix changed during the build: {} became {}",
-            initial_layout.prefix.display(),
-            layout.prefix.display()
-        ));
+        return Err(InstallError::PrefixChanged {
+            during: "build",
+            before: initial_layout.prefix,
+            after: layout.prefix,
+        }
+        .into());
     }
     let slot = layout.slot(&options.id);
     let installed = slot_install::install_bundle_slot(
@@ -114,14 +117,15 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
         &layout,
         &slot,
         |staged, shape| {
-            let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+            let root = acacia_dev_support::workspace_root()?;
             match shape {
                 BundleShape::App => {
                     crate::dev_bundle::finish_native_libs(&root, &Bundle::macos(staged.join("Contents")))?;
                     crate::dev_bundle::seal_dev_app(&root, staged)
                 }
                 BundleShape::Tree => {
-                    crate::dev_bundle::finish_native_libs(&root, &Bundle::prefix(staged.to_path_buf()))
+                    crate::dev_bundle::finish_native_libs(&root, &Bundle::prefix(staged.to_path_buf()))?;
+                    Ok(())
                 }
             }
         },
@@ -130,14 +134,14 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
     Ok(())
 }
 
-fn cmd_bundle_use(args: Vec<String>) -> Result<(), String> {
+fn cmd_bundle_use(args: Vec<String>) -> Result<(), BundleError> {
     let options = BundleUseOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_use_help();
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    let host = InstallPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
+    let host = InstallPlatform::parse(host_target_platform()?)?;
     let changed = activation::activate_bundle(&layout, &options.id, host)?;
     if changed {
         println!("activated bundle '{}'", options.id);
@@ -147,14 +151,14 @@ fn cmd_bundle_use(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
+fn cmd_bundle_list(args: Vec<String>) -> Result<(), BundleError> {
     let options = BundleListOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_list_help();
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let root = acacia_dev_support::workspace_root()?;
     for entry in inventory::bundle_inventory(&layout, &root)? {
         println!(
             "{} {} {} {}{}",
@@ -168,7 +172,7 @@ fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn cmd_bundle_uninstall(args: Vec<String>) -> Result<(), String> {
+fn cmd_bundle_uninstall(args: Vec<String>) -> Result<(), BundleError> {
     let options = BundleUninstallOptions::parse(args)?;
     if options.help {
         named_options::print_bundle_uninstall_help();
@@ -188,25 +192,34 @@ fn cmd_bundle_uninstall(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn current_layout(prefix: Option<&Path>) -> Result<BundleLayout, String> {
+fn current_layout(prefix: Option<&Path>) -> Result<BundleLayout, InstallError> {
     let home = env::var_os("HOME").filter(|value| !value.is_empty()).map(PathBuf::from);
     BundleLayout::resolve(prefix, home.as_deref())
 }
 
-fn parse_prefix(value: &str) -> Result<PathBuf, String> {
+fn parse_prefix(value: &str) -> Result<PathBuf, InstallError> {
     if value.is_empty() {
-        return Err("--prefix cannot be empty".to_string());
+        return Err(InstallError::InvalidPrefix {
+            reason: "--prefix cannot be empty",
+            path: None,
+        });
     }
     let path = PathBuf::from(value);
     if !path.is_absolute() {
-        return Err(format!("--prefix must be an absolute path, got '{}'", path.display()));
+        return Err(InstallError::InvalidPrefix {
+            reason: "--prefix must be an absolute path",
+            path: Some(path),
+        });
     }
     Ok(path)
 }
 
-pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<PathBuf, String> {
+pub(crate) fn canonicalize_available_path(path: &Path, label: &'static str) -> Result<PathBuf, InstallError> {
     if !path.is_absolute() {
-        return Err(format!("{label} must be an absolute path, got '{}'", path.display()));
+        return Err(InstallError::PathNotAbsolute {
+            label,
+            path: path.to_path_buf(),
+        });
     }
     let mut canonical = PathBuf::new();
     let mut unresolved = Vec::<OsString>::new();
@@ -217,7 +230,10 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<Pa
             Component::CurDir => {}
             Component::ParentDir => {
                 if unresolved.pop().is_none() && !canonical.pop() {
-                    return Err(format!("{label} escapes the filesystem root: {}", path.display()));
+                    return Err(InstallError::PathEscapesRoot {
+                        label,
+                        path: path.to_path_buf(),
+                    });
                 }
             }
             Component::Normal(component) => {
@@ -228,14 +244,23 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<Pa
                 let candidate = canonical.join(component);
                 match fs::symlink_metadata(&candidate) {
                     Ok(_) => {
-                        canonical = fs::canonicalize(&candidate)
-                            .map_err(|err| format!("canonicalize {label} {}: {err}", candidate.display()))?;
+                        canonical = fs::canonicalize(&candidate).map_err(|source| InstallError::IoLabeled {
+                            action: "canonicalize",
+                            label,
+                            path: candidate.clone(),
+                            source,
+                        })?;
                     }
                     Err(err) if err.kind() == ErrorKind::NotFound => {
                         unresolved.push(component.to_os_string());
                     }
-                    Err(err) => {
-                        return Err(format!("inspect {label} {}: {err}", candidate.display()));
+                    Err(source) => {
+                        return Err(InstallError::IoLabeled {
+                            action: "inspect",
+                            label,
+                            path: candidate,
+                            source,
+                        });
                     }
                 }
             }
@@ -247,38 +272,46 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &str) -> Result<Pa
     Ok(canonical)
 }
 
-pub(crate) fn validate_managed_directory(path: &Path) -> Result<(), String> {
+pub(crate) fn validate_managed_directory(path: &Path) -> Result<(), InstallError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => Ok(()),
-        Ok(_) => Err(format!(
-            "managed install path must be a regular directory, not a symlink or file: {}",
-            path.display()
-        )),
+        Ok(_) => Err(InstallError::InvalidPathKind {
+            reason: "managed install path must be a regular directory, not a symlink or file",
+            path: path.to_path_buf(),
+        }),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(format!("inspect managed path {}: {err}", path.display())),
+        Err(source) => Err(InstallError::Io {
+            action: "inspect managed path",
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
-fn validate_metadata_entry(path: &Path) -> Result<(), String> {
+fn validate_metadata_entry(path: &Path) -> Result<(), InstallError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => Ok(()),
-        Ok(_) => Err(format!(
-            "development bundle metadata must be a regular file, not a symlink or directory: {}",
-            path.display()
-        )),
+        Ok(_) => Err(InstallError::InvalidPathKind {
+            reason: "development bundle metadata must be a regular file, not a symlink or directory",
+            path: path.to_path_buf(),
+        }),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(format!("inspect metadata {}: {err}", path.display())),
+        Err(source) => Err(InstallError::Io {
+            action: "inspect metadata",
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
-pub(crate) fn validate_stable_prefix(prefix: &Path) -> Result<(), String> {
+pub(crate) fn validate_stable_prefix(prefix: &Path) -> Result<(), InstallError> {
     let resolved = canonicalize_available_path(prefix, "install prefix")?;
     if resolved != prefix {
-        return Err(format!(
-            "install prefix changed while preparing the operation: {} now resolves to {}",
-            prefix.display(),
-            resolved.display()
-        ));
+        return Err(InstallError::PrefixChanged {
+            during: "operation",
+            before: prefix.to_path_buf(),
+            after: resolved,
+        });
     }
     Ok(())
 }

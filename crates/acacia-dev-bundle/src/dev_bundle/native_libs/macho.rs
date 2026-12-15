@@ -13,6 +13,8 @@ use std::{
 
 use acacia_native_libs::NativeLibrary;
 
+use super::NativeLibsError;
+
 /// What the loader reads from one Mach-O file.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct MachoInfo {
@@ -21,8 +23,12 @@ pub(super) struct MachoInfo {
     pub(super) rpaths: Vec<String>,
 }
 
-pub(super) fn read_macho(path: &Path) -> Result<MachoInfo, String> {
-    let bytes = fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+pub(super) fn read_macho(path: &Path) -> Result<MachoInfo, NativeLibsError> {
+    let bytes = fs::read(path).map_err(|source| NativeLibsError::Io {
+        action: "read",
+        path: path.to_path_buf(),
+        source,
+    })?;
     match goblin::mach::Mach::parse(&bytes) {
         Ok(goblin::mach::Mach::Binary(macho)) => Ok(MachoInfo {
             id: macho.name.map(str::to_owned),
@@ -30,11 +36,13 @@ pub(super) fn read_macho(path: &Path) -> Result<MachoInfo, String> {
             deps: macho.libs.iter().skip(1).map(|lib| (*lib).to_owned()).collect(),
             rpaths: macho.rpaths.iter().map(|rpath| (*rpath).to_owned()).collect(),
         }),
-        Ok(goblin::mach::Mach::Fat(_)) => Err(format!(
-            "{} is a universal binary, which is not bundled",
-            path.display()
-        )),
-        Err(error) => Err(format!("parse {}: {error}", path.display())),
+        Ok(goblin::mach::Mach::Fat(_)) => Err(NativeLibsError::UniversalBinary {
+            path: path.to_path_buf(),
+        }),
+        Err(source) => Err(NativeLibsError::ParseBinary {
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
@@ -84,19 +92,22 @@ enum Dependency {
     Bundled(PathBuf),
 }
 
-fn classify(loader: &Path, dep: &str) -> Result<Dependency, String> {
+fn classify(loader: &Path, dep: &str) -> Result<Dependency, NativeLibsError> {
     if dep.starts_with("/usr/lib/") || dep.starts_with("/System/") {
         return Ok(Dependency::System);
     }
     if !dep.starts_with('/') {
-        return Err(format!(
-            "{} loads {dep}, which names no fixed place to copy it from",
-            loader.display()
-        ));
+        return Err(NativeLibsError::UnfixedMachoDependency {
+            loader: loader.to_path_buf(),
+            dependency: dep.to_owned(),
+        });
     }
     let path = PathBuf::from(dep);
     if !path.is_file() {
-        return Err(format!("{} loads {dep}, which does not exist", loader.display()));
+        return Err(NativeLibsError::MissingMachoDependency {
+            loader: loader.to_path_buf(),
+            dependency: dep.to_owned(),
+        });
     }
     Ok(Dependency::Bundled(path))
 }
@@ -104,7 +115,7 @@ fn classify(loader: &Path, dep: &str) -> Result<Dependency, String> {
 /// Plans the dylibs `tools` need and the edits that point every loader at
 /// them. Each tool is a file of the bundle copy with the run-path entry that
 /// reaches `libs_dir` from where it sits.
-pub(super) fn plan_macho(tools: &[(PathBuf, String)], libs_dir: &Path) -> Result<MachoPlan, String> {
+pub(super) fn plan_macho(tools: &[(PathBuf, String)], libs_dir: &Path) -> Result<MachoPlan, NativeLibsError> {
     let mut libs: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut plan = MachoPlan::default();
     let mut pending: Vec<(PathBuf, PathBuf, String, bool)> = tools
@@ -121,15 +132,17 @@ pub(super) fn plan_macho(tools: &[(PathBuf, String)], libs_dir: &Path) -> Result
             let name = source
                 .file_name()
                 .and_then(|name| name.to_str())
-                .ok_or_else(|| format!("{dep} has no file name"))?
+                .ok_or_else(|| NativeLibsError::DependencyMissingFileName {
+                    dependency: dep.clone(),
+                })?
                 .to_owned();
             match libs.get(&name) {
                 Some(known) if *known != source => {
-                    return Err(format!(
-                        "two dylibs are named {name}: {} and {}",
-                        known.display(),
-                        source.display()
-                    ));
+                    return Err(NativeLibsError::DuplicateDylibName {
+                        name,
+                        first: known.clone(),
+                        second: source,
+                    });
                 }
                 Some(_) => {}
                 None => {

@@ -6,7 +6,7 @@ use std::{
 use acacia_dev_support::{parse_clap, prepare_clap_args};
 
 use crate::{
-    build_bundle,
+    BundleError, InstallError, build_bundle,
     dev_bundle::package::{self, MacosPackageOptions},
     host_target_platform,
     target_platform::{BundleTargetPlatform, TargetPlatform},
@@ -37,31 +37,38 @@ struct UninstallOptions {
     help: bool,
 }
 
-fn parse_prefix(value: &str) -> Result<PathBuf, String> {
+fn parse_prefix(value: &str) -> Result<PathBuf, InstallError> {
     if !Path::new(value).is_absolute() || value.chars().any(char::is_control) {
-        return Err("--prefix requires an absolute path without control characters".to_string());
+        return Err(InstallError::InvalidPrefix {
+            reason: "--prefix requires an absolute path without control characters",
+            path: None,
+        });
     }
     Ok(PathBuf::from(value))
 }
 
-pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
+pub(crate) fn install(
+    args: Vec<String>,
+    reinstall: bool,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), BundleError> {
     let command = if reinstall { "reinstall" } else { "install" };
     let args = prepare_clap_args(&args, &["--prefix", "--signing-identity"]);
-    let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args).map_err(|error| error.to_string())?;
+    let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args)?;
     if options.help {
         print_install_help(command);
         return Ok(());
     }
-    let platform = TargetPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
+    let platform = TargetPlatform::parse(host_target_platform()?)?;
     if options.signing_identity.is_some() && !platform.is_macos() {
-        return Err("--signing-identity is only supported on macOS".to_string());
+        return Err(InstallError::SigningIdentityRequiresMacos.into());
     }
     let layout = current_layout(options.prefix.as_deref(), platform)?;
     let _lock = layout.lock()?;
     if layout.installed()?.is_none() && reinstall {
-        return Err("Acacia is not installed; run just bundle install first".to_string());
+        return Err(InstallError::NotInstalled.into());
     }
-    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let root = acacia_dev_support::workspace_root()?;
     let (signing, warning) = platform
         .is_macos()
         .then(|| MacosPackageOptions::for_install(options.signing_identity.as_deref(), &overrides))
@@ -73,7 +80,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     if let Some(signing) = &signing {
         package::check_signing_identity(&root, signing)?;
     }
-    let output = build_bundle(vec!["--release".to_string()], overrides.clone()).map_err(|error| error.to_string())?;
+    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
@@ -91,9 +98,9 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     Ok(())
 }
 
-pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
+pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {
     let args = prepare_clap_args(&args, &["--prefix"]);
-    let options: UninstallOptions = parse_clap("bundle uninstall", &args).map_err(|error| error.to_string())?;
+    let options: UninstallOptions = parse_clap("bundle uninstall", &args)?;
     if options.help {
         println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
         println!();
@@ -102,7 +109,7 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
         println!("Development slots, their command links, projects, and preferences are preserved.");
         return Ok(());
     }
-    let platform = TargetPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
+    let platform = TargetPlatform::parse(host_target_platform()?)?;
     let layout = current_layout(options.prefix.as_deref(), platform)?;
     let _lock = layout.lock()?;
     if transaction::uninstall(&layout)? {
@@ -113,7 +120,7 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn current_layout(prefix: Option<&Path>, platform: TargetPlatform) -> Result<Layout, String> {
+fn current_layout(prefix: Option<&Path>, platform: TargetPlatform) -> Result<Layout, InstallError> {
     let home = env::var_os("HOME").map(PathBuf::from);
     Layout::resolve(prefix, home.as_deref(), platform)
 }

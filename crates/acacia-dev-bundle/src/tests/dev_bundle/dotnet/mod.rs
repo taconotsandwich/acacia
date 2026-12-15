@@ -155,7 +155,7 @@ mod launcher {
 
     const RECORD_AND_EXIT: &str = "echo \"$*\" >> \"$FAKE_DOTNET_LOG\"; exit \"$FAKE_DOTNET_EXIT\"";
 
-    fn fake_dotnet<'a>(log: &'a Path, exit: i32) -> impl Fn(&Path) -> Result<Command, String> + 'a {
+    fn fake_dotnet<'a>(log: &'a Path, exit: i32) -> impl Fn(&Path) -> Result<Command, BundleError> + 'a {
         move |root| {
             let mut command = Command::new("sh");
             command
@@ -226,7 +226,7 @@ mod launcher {
         let args = ["build".to_string()];
 
         let error = run_dotnet_status(&fake_dotnet(&log, 3), root, &WHOLE_ENGINE, &args).unwrap_err();
-        assert!(error.contains("exit status 3"), "{error}");
+        assert!(error.to_string().contains("exit status 3"), "{error}");
 
         run_dotnet_status(&fake_dotnet(&log, 0), root, &WHOLE_ENGINE, &args).unwrap();
         assert!(root.join("target/dotnet/.lock").is_file());
@@ -238,10 +238,11 @@ mod launcher {
         let blocked = tempfile::tempdir().unwrap();
         write_file(blocked.path(), "target/dotnet", "a file where the root belongs");
         let error = run_dotnet_status(&fake_dotnet(&log, 0), blocked.path(), &WHOLE_ENGINE, &args).unwrap_err();
-        assert!(error.contains("prepare the managed build output"), "{error}");
+        assert!(error.to_string().contains("prepare the managed build output"), "{error}");
 
-        let error = run_dotnet_status(&|_| Err("no sdk".to_string()), root, &WHOLE_ENGINE, &args).unwrap_err();
-        assert_eq!(error, "no sdk");
+        let error = run_dotnet_status(&|_| Err(BundleError::DesktopHostRequired), root, &WHOLE_ENGINE, &args)
+            .unwrap_err();
+        assert!(matches!(error, BundleError::DesktopHostRequired), "{error}");
     }
 
     fn project_call_without_project(verb: &str, root: &Path) -> String {
@@ -276,7 +277,8 @@ mod launcher {
         assert_ne!(selected.output_root(root), WHOLE_ENGINE.output_root(root));
 
         let error = clean_dotnet(&fake_dotnet(&log, 5), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
-        assert!(error.contains("clean") && error.contains("exit status 5"), "{error}");
+        let text = error.to_string();
+        assert!(text.contains("clean") && text.contains("exit status 5"), "{error}");
     }
 
     #[test]
@@ -318,6 +320,7 @@ mod launcher {
         assert!(calls(&log).is_empty());
 
         let error = build_dotnet(&fake_dotnet(&log, 7), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
-        assert!(error.contains("build") && error.contains("exit status 7"), "{error}");
+        let text = error.to_string();
+        assert!(text.contains("build") && text.contains("exit status 7"), "{error}");
     }
 }

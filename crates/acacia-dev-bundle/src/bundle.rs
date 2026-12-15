@@ -15,10 +15,10 @@ pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) 
     args.remove(0);
     match command.as_str() {
         "build" => crate::cmd_build_bundle(args, overrides),
-        "install" => crate::app_install::install(args, false, overrides).map_err(BundleError::Step),
-        "reinstall" => crate::app_install::install(args, true, overrides).map_err(BundleError::Step),
-        "uninstall" => crate::app_install::uninstall(args).map_err(BundleError::Step),
-        "dev" => crate::dev_install::cmd_dev_bundle(args, overrides).map_err(BundleError::Step),
+        "install" => crate::app_install::install(args, false, overrides),
+        "reinstall" => crate::app_install::install(args, true, overrides),
+        "uninstall" => crate::app_install::uninstall(args),
+        "dev" => crate::dev_install::cmd_dev_bundle(args, overrides),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

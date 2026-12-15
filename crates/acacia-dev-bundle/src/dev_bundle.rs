@@ -33,6 +33,7 @@ mod sign;
 #[path = "dev_bundle/stage.rs"]
 mod stage;
 
+use acacia_dev_support::require_tool_in_path;
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, InstallLayout, Tool};
 
@@ -44,6 +45,7 @@ use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{ManagedBuild, build_dotnet, clean_dotnet, pinned_dotnet};
 pub use error::BundleError;
 use file_ops::remove_dir_if_exists;
+pub use native_libs::NativeLibsError;
 pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
@@ -52,7 +54,7 @@ use plan::prepare_bundle_plan;
 pub(crate) use plan::selector_is_current;
 use platform::HostPlatform;
 pub use platform::{HostPlatformError, host_target_platform};
-use process::{require_tool_in_path, run_status};
+use process::run_status;
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
 use stage::{AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
@@ -136,7 +138,7 @@ impl BundleStageLock {
 }
 
 pub fn cmd_build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), BundleError> {
-    let options = BuildBundleOptions::parse(args).map_err(BundleError::Step)?;
+    let options = BuildBundleOptions::parse(args)?;
     if options.help {
         print_build_bundle_help();
         return Ok(());
@@ -155,7 +157,7 @@ pub fn build_bundle(
     args: Vec<String>,
     overrides: acacia_build::EnvOverrides,
 ) -> Result<BuildBundleOutput, BundleError> {
-    let options = BuildBundleOptions::parse(args).map_err(BundleError::Step)?;
+    let options = BuildBundleOptions::parse(args)?;
     if options.help {
         return Err(BundleError::HelpUnsupportedInLibrary);
     }
@@ -170,7 +172,7 @@ fn build_bundle_with_options(
     let root = acacia_dev_support::workspace_root()?;
     let stage_lock = BundleStageLock::acquire(&root)?;
     let profile = if options.release { "release" } else { "debug" };
-    let plan = prepare_bundle_plan(&root, profile, &options.selector).map_err(BundleError::Step)?;
+    let plan = prepare_bundle_plan(&root, profile, &options.selector)?;
     let managed = ManagedBuild {
         config: if options.release { "Release" } else { "Debug" },
         defines: &plan.managed_defines,
@@ -189,39 +191,38 @@ fn build_bundle_with_options(
         println!("target: {}{}", target.id(), if target_is_host { " (host)" } else { "" });
     }
 
-    require_tool_in_path("cargo").map_err(BundleError::Step)?;
+    require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
     require_headed_app_packages(headed)?;
     let package_options = validate_packaging_options(&options, platform, headed, &overrides)?;
     let app_dir = macos_app_dir(&root);
 
     if options.clean {
-        remove_dir_if_exists(&app_dir).map_err(BundleError::Step)?;
-        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app")).map_err(BundleError::Step)?;
+        remove_dir_if_exists(&app_dir)?;
+        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app"))?;
         for target in [
             TargetPlatform::Fedora,
             TargetPlatform::MacOS,
             TargetPlatform::SteamOS,
             TargetPlatform::Ubuntu,
         ] {
-            remove_dir_if_exists(&target_bundle_dir(&root, target)).map_err(BundleError::Step)?;
+            remove_dir_if_exists(&target_bundle_dir(&root, target))?;
         }
         if requires_dotnet(&plan.artifacts) {
-            clean_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts).map_err(BundleError::Step)?;
+            clean_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
         }
         for package in cargo_packages_for_artifacts(&plan.artifacts) {
             run_status(
                 &root,
                 "cargo",
                 &["clean".to_string(), "-p".to_string(), (*package).to_string()],
-            )
-            .map_err(BundleError::Step)?;
+            )?;
         }
     }
 
     let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
     println!("engine: {engine_identity}");
-    build_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts).map_err(BundleError::Step)?;
+    build_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
     build_bundle_bins(
         &root,
         options.release,
@@ -230,14 +231,13 @@ fn build_bundle_with_options(
         &plan.import_features,
         &plan.artifacts,
         &engine_identity,
-    )
-    .map_err(BundleError::Step)?;
+    )?;
     acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
     let cargo_output = InstallLayout::Flat(cargo_target_dir(&root).join(profile));
     let cli_bin = cargo_output.tool(Tool::Cli);
     let import_worker_bin = cargo_output.tool(Tool::ImportWorker);
-    remove_alternate_macos_stage(&root, &app_dir, target, headed).map_err(BundleError::Step)?;
+    remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
         let editor_options = acacia_build::build::BuildOptions {
             native_plugin_features: [(
@@ -257,8 +257,7 @@ fn build_bundle_with_options(
             options.release,
             &import_worker_bin,
             editor_options,
-        )
-        .map_err(BundleError::Step)?;
+        )?;
         let launcher = project::build_application(
             &root,
             "acacia-launcher",
@@ -268,8 +267,7 @@ fn build_bundle_with_options(
                 overrides: overrides.clone(),
                 ..Default::default()
             },
-        )
-        .map_err(BundleError::Step)?;
+        )?;
         acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
         let play_child_bin = cargo_output.tool(Tool::PlayChild);
         let stage = AcaciaBundleStage {
@@ -288,7 +286,7 @@ fn build_bundle_with_options(
         };
         match target {
             TargetPlatform::MacOS => {
-                stage_macos_acacia_bundle(&app_dir, stage).map_err(BundleError::Step)?;
+                stage_macos_acacia_bundle(&app_dir, stage)?;
                 // TCC keys an app's grant on (CFBundleIdentifier, designated
                 // requirement). The launcher remains `dev.acacia`, while the
                 // nested editor helper is `dev.acacia.editor`, so camera and
@@ -311,13 +309,12 @@ fn build_bundle_with_options(
                         (cli_bin.as_path(), dev_identifier(Tool::Cli)),
                         (import_worker_bin.as_path(), dev_identifier(Tool::ImportWorker)),
                     ],
-                )
-                .map_err(BundleError::Step)?;
+                )?;
                 StagedBundle::MacosApp(app_dir)
             }
             target if target.is_linux() => {
                 let bundle_dir = target_bundle_dir(&root, target);
-                stage_linux_acacia_bundle(&bundle_dir, stage).map_err(BundleError::Step)?;
+                stage_linux_acacia_bundle(&bundle_dir, stage)?;
                 StagedBundle::Tree(bundle_dir)
             }
             _ => unreachable!("target was validated before staging"),
@@ -332,8 +329,7 @@ fn build_bundle_with_options(
             managed,
             &plan.artifacts,
             &engine_identity,
-        )
-        .map_err(BundleError::Step)?;
+        )?;
         if signs_headless_tools(target) {
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
@@ -343,8 +339,7 @@ fn build_bundle_with_options(
                     (cli_bin.as_path(), dev_identifier(Tool::Cli)),
                     (import_worker_bin.as_path(), dev_identifier(Tool::ImportWorker)),
                 ],
-            )
-            .map_err(BundleError::Step)?;
+            )?;
         }
         StagedBundle::Tree(bundle_dir)
     };
@@ -354,9 +349,8 @@ fn build_bundle_with_options(
                 &root,
                 app,
                 &package_options.expect("headed macOS package options were validated"),
-            )
-            .map_err(BundleError::Step)?,
-            StagedBundle::Tree(bundle_dir) => package_tarball(&root, bundle_dir, target).map_err(BundleError::Step)?,
+            )?,
+            StagedBundle::Tree(bundle_dir) => package_tarball(&root, bundle_dir, target)?,
         };
         Some(artifact)
     } else {
@@ -398,7 +392,7 @@ fn remove_alternate_macos_stage(
     app_dir: &std::path::Path,
     target: TargetPlatform,
     headed: bool,
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     if target != TargetPlatform::MacOS {
         return Ok(());
     }
@@ -431,8 +425,7 @@ fn validate_packaging_options<'a>(
             options.notarize_profile.as_deref(),
             overrides,
         )
-        .map(Some)
-        .map_err(BundleError::Step);
+        .map(Some);
     }
     Ok(None)
 }

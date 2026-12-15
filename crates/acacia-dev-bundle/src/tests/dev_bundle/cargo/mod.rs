@@ -48,5 +48,5 @@ fn build_bundle_bins_fails_without_a_manifest() {
     let temp = tempfile::tempdir().unwrap();
     let identity = acacia_engine_identity::compiled();
     let error = build_bundle_bins(temp.path(), false, &[], &[], &[], &[BundleArtifact::Cli], &identity).unwrap_err();
-    assert!(error.contains("cargo build"), "{error}");
+    assert!(error.to_string().contains("cargo build"), "{error}");
 }

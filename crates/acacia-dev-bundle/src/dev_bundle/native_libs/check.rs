@@ -9,6 +9,8 @@ use std::{
 
 use acacia_paths::install::{Bundle, Tool};
 
+use super::NativeLibsError;
+
 /// The sonames the operating system provides on every Linux the bundle
 /// targets: the C, C++ and zlib runtimes, the dynamic loader, ALSA and udev.
 const LINUX_OS_LIBRARIES: &[&str] = &[
@@ -25,7 +27,7 @@ const LINUX_OS_LIBRARIES: &[&str] = &[
 
 /// The files whose loads are judged: every tool, and every library the bundle
 /// carries beside them.
-fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, String> {
+fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, NativeLibsError> {
     let mut files: Vec<(PathBuf, Option<Tool>)> = Tool::ALL
         .into_iter()
         .map(|tool| (bundle.tool(tool), Some(tool)))
@@ -34,7 +36,11 @@ fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, String>
     let libs = bundle.native_libs_dir();
     if libs.is_dir() {
         let mut names: Vec<PathBuf> = fs::read_dir(&libs)
-            .map_err(|error| format!("read {}: {error}", libs.display()))?
+            .map_err(|source| NativeLibsError::Io {
+                action: "read",
+                path: libs.clone(),
+                source,
+            })?
             .filter_map(|entry| entry.ok())
             .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
             .map(|entry| entry.path())
@@ -81,12 +87,19 @@ struct Loads {
     id: Option<String>,
 }
 
-fn read_loads(path: &Path) -> Result<Option<Loads>, String> {
-    let bytes = fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+fn read_loads(path: &Path) -> Result<Option<Loads>, NativeLibsError> {
+    let bytes = fs::read(path).map_err(|source| NativeLibsError::Io {
+        action: "read",
+        path: path.to_path_buf(),
+        source,
+    })?;
     let head: Option<[u8; 16]> = bytes.get(..16).and_then(|head| head.try_into().ok());
     match head.and_then(|head| goblin::peek_bytes(&head).ok()) {
         Some(goblin::Hint::Elf(_)) => {
-            let elf = goblin::elf::Elf::parse(&bytes).map_err(|error| format!("parse {}: {error}", path.display()))?;
+            let elf = goblin::elf::Elf::parse(&bytes).map_err(|source| NativeLibsError::ParseBinary {
+                path: path.to_path_buf(),
+                source,
+            })?;
             Ok(Some(Loads {
                 needed: elf.libraries.iter().map(|lib| (*lib).to_owned()).collect(),
                 run_paths: elf
@@ -114,7 +127,7 @@ fn read_loads(path: &Path) -> Result<Option<Loads>, String> {
 }
 
 /// Every way `bundle` still depends on something outside itself.
-pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, String> {
+pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, NativeLibsError> {
     let libs_dir = bundle.native_libs_dir();
     let root = libs_dir.parent().unwrap_or(&libs_dir).to_path_buf();
     let root = root.as_path();

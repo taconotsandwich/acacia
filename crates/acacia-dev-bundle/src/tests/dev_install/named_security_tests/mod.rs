@@ -26,7 +26,7 @@ fn named_lock_and_storage_roots_reject_symlinks() {
 
     let lock_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
-    assert!(lock_error.contains("lock is not a regular file"));
+    assert!(lock_error.to_string().contains("lock is not a regular file"));
     assert_eq!(fs::read(&foreign_lock).unwrap(), b"keep");
 
     fs::remove_file(&layout.lock_path).unwrap();
@@ -36,7 +36,11 @@ fn named_lock_and_storage_roots_reject_symlinks() {
 
     let root_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
-    assert!(root_error.contains("managed install path must be a regular directory"));
+    assert!(
+        root_error
+            .to_string()
+            .contains("managed install path must be a regular directory")
+    );
     assert!(foreign_root.is_dir());
 }
 
@@ -54,7 +58,7 @@ fn active_removal_refuses_a_foreign_replacement_link() {
 
     let error = uninstall_bundle_slot(&layout, &slot.id).unwrap_err();
 
-    assert!(error.contains("unowned command symlink"));
+    assert!(error.to_string().contains("unowned command symlink"));
     assert_eq!(fs::read_link(command).unwrap(), Path::new("/foreign/acacia"));
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert!(slot.payload_dir.exists());
@@ -69,7 +73,7 @@ fn named_lock_excludes_a_concurrent_operation() {
 
     let error = super::layout::NamedBundleLock::acquire(&layout).unwrap_err();
 
-    assert!(error.contains("another development bundle operation"));
+    assert!(error.to_string().contains("another development bundle operation"));
     drop(first);
     assert!(super::layout::NamedBundleLock::acquire(&layout).is_ok());
 }
@@ -88,6 +92,7 @@ fn holds_owner_marker_detects_tree_and_app_markers() {
     assert!(
         super::validate_outside_dev_slots(&tree_slot.join("bin/acacia"))
             .unwrap_err()
+            .to_string()
             .contains("development slot")
     );
 
@@ -114,5 +119,5 @@ fn validate_stable_prefix_rejects_symlink_alias() {
     let real_canonical = fs::canonicalize(&real).unwrap();
     super::validate_stable_prefix(&real_canonical).unwrap();
     let error = super::validate_stable_prefix(&alias).unwrap_err();
-    assert!(error.contains("install prefix changed"), "{error}");
+    assert!(error.to_string().contains("install prefix changed"), "{error}");
 }
