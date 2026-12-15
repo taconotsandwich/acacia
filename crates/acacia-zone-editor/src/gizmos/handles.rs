@@ -1,58 +1,48 @@
 //! Interactive drag handles, ray-picking, and undoable property commits for 2D/3D zones.
 
+use acacia_core::Ray;
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use glam::{Mat2, Quat, Vec2, Vec3};
 
 const MIN_EXTENT: f32 = 0.01;
 
-/// 3D ray for viewport handle picking and drag evaluation.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Ray {
-    pub origin: Vec3,
-    pub direction: Vec3,
+/// Build a normalized [`Ray`] from finite viewport pointer arrays.
+pub fn picking_ray(origin: [f32; 3], direction: [f32; 3]) -> Option<Ray> {
+    let origin = Vec3::from_array(origin);
+    let dir = Vec3::from_array(direction);
+    let len_sq = dir.length_squared();
+    if !origin.is_finite() || !dir.is_finite() || len_sq <= 1e-12 {
+        return None;
+    }
+    Some(Ray::new(origin, dir / len_sq.sqrt()))
 }
 
-impl Ray {
-    pub fn new(origin: [f32; 3], direction: [f32; 3]) -> Option<Self> {
-        let origin = Vec3::from_array(origin);
-        let dir = Vec3::from_array(direction);
-        let len_sq = dir.length_squared();
-        if !origin.is_finite() || !dir.is_finite() || len_sq <= 1e-12 {
-            return None;
-        }
-        Some(Self {
-            origin,
-            direction: dir / len_sq.sqrt(),
-        })
+pub(crate) fn intersect_plane(ray: &Ray, plane_point: Vec3, plane_normal: Vec3) -> Option<Vec3> {
+    let denom = ray.direction.dot(plane_normal);
+    if denom.abs() < 1e-5 {
+        return None;
     }
+    let t = (plane_point - ray.origin).dot(plane_normal) / denom;
+    (t >= 0.0).then(|| ray.get_point(t))
+}
 
-    pub fn intersect_plane(&self, plane_point: Vec3, plane_normal: Vec3) -> Option<Vec3> {
-        let denom = self.direction.dot(plane_normal);
-        if denom.abs() < 1e-5 {
-            return None;
-        }
-        let t = (plane_point - self.origin).dot(plane_normal) / denom;
-        (t >= 0.0).then(|| self.origin + self.direction * t)
-    }
+fn closest_point_to_point(ray: &Ray, target: Vec3) -> Vec3 {
+    let t = (target - ray.origin).dot(ray.direction).max(0.0);
+    ray.get_point(t)
+}
 
-    pub fn closest_point_to_point(&self, target: Vec3) -> Vec3 {
-        let t = (target - self.origin).dot(self.direction).max(0.0);
-        self.origin + self.direction * t
+fn closest_t_on_axis(ray: &Ray, axis_origin: Vec3, axis_dir: Vec3) -> Option<f32> {
+    let w = ray.origin - axis_origin;
+    let a = ray.direction.dot(ray.direction);
+    let b = ray.direction.dot(axis_dir);
+    let c = axis_dir.dot(axis_dir);
+    let d = ray.direction.dot(w);
+    let e = axis_dir.dot(w);
+    let denom = a * c - b * b;
+    if denom.abs() < 1e-6 {
+        return None;
     }
-
-    pub fn closest_t_on_axis(&self, axis_origin: Vec3, axis_dir: Vec3) -> Option<f32> {
-        let w = self.origin - axis_origin;
-        let a = self.direction.dot(self.direction);
-        let b = self.direction.dot(axis_dir);
-        let c = axis_dir.dot(axis_dir);
-        let d = self.direction.dot(w);
-        let e = axis_dir.dot(w);
-        let denom = a * c - b * b;
-        if denom.abs() < 1e-6 {
-            return None;
-        }
-        Some((a * e - b * d) / denom)
-    }
+    Some((a * e - b * d) / denom)
 }
 
 /// What underlying zone property a handle modifies.
@@ -377,7 +367,7 @@ pub fn pick_handle_3d(handles: &[ZoneHandle3D], ray: &Ray, eye: Option<Vec3>) ->
     handles
         .iter()
         .filter_map(|handle| {
-            let closest = ray.closest_point_to_point(handle.position);
+            let closest = closest_point_to_point(ray, handle.position);
             let dist = closest.distance(handle.position);
             let threshold = eye.map_or(0.25, |e| (e.distance(handle.position) * 0.04).max(0.15));
             (dist <= threshold).then_some((dist, handle))
@@ -482,7 +472,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
                 return None;
             };
             let world_axis = handle.axis;
-            let t = ray.closest_t_on_axis(handle.translation, world_axis)?;
+            let t = closest_t_on_axis(ray, handle.translation, world_axis)?;
             let s = safe_abs(handle.scale[axis]);
             let local_signed = sign * (inv_rot * (world_axis * t))[axis];
             let world_half = local_signed.max(MIN_EXTENT * 0.5);
@@ -491,7 +481,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
             EditedZoneProperty::Vec3(size.to_array())
         }
         ZoneHandleKind::Radius => {
-            let t = ray.closest_t_on_axis(handle.translation, handle.axis)?;
+            let t = closest_t_on_axis(ray, handle.translation, handle.axis)?;
             let max_scale = match next_shape {
                 ZoneShape3D::Sphere { .. } => safe_abs(handle.scale.x)
                     .max(safe_abs(handle.scale.y))
@@ -511,7 +501,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
             EditedZoneProperty::Float(local_r)
         }
         ZoneHandleKind::HalfHeight { .. } => {
-            let t = ray.closest_t_on_axis(handle.translation, handle.axis)?;
+            let t = closest_t_on_axis(ray, handle.translation, handle.axis)?;
             let s = safe_abs(handle.scale.y);
             let world_hh = t.max(0.0);
             let local_hh = world_hh / s;
@@ -537,7 +527,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
             } else {
                 -ray.direction
             };
-            let hit = ray.intersect_plane(handle.position, plane_normal)?;
+            let hit = intersect_plane(ray, handle.position, plane_normal)?;
             let local = inv_rot * (hit - handle.translation);
             let unscaled = Vec3::new(
                 local.x / safe_signed(handle.scale.x),
@@ -549,10 +539,10 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
         }
         ZoneHandleKind::BlendDistance => {
             let world_pt = if handle.axis.length_squared() > 1e-6 {
-                let t = ray.closest_t_on_axis(handle.translation, handle.axis).unwrap_or(0.0);
+                let t = closest_t_on_axis(ray, handle.translation, handle.axis).unwrap_or(0.0);
                 handle.translation + handle.axis * t.max(0.0)
             } else {
-                ray.closest_point_to_point(handle.position)
+                closest_point_to_point(ray, handle.position)
             };
             let geom =
                 ZoneGeometry3D::prepare(&handle.shape, handle.translation, handle.rotation, handle.scale).ok()?;

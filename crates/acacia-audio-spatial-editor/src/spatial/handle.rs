@@ -115,8 +115,10 @@ impl Handle {
                 Some(edited_zone_to_field(result.value))
             }
             Drag::Zone3D(handle) => {
-                let zone_ray =
-                    acacia_zone_editor::gizmos::handles::Ray::new(ray.origin().to_array(), ray.direction().to_array())?;
+                let zone_ray = acacia_zone_editor::gizmos::handles::picking_ray(
+                    ray.origin().to_array(),
+                    ray.direction().to_array(),
+                )?;
                 let result = drag_handle_3d(handle, &zone_ray)?;
                 Some(edited_zone_to_field(result.value))
             }

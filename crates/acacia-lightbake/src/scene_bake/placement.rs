@@ -13,10 +13,11 @@
 use acacia_light3d::ProbeVolumeSample;
 use glam::Vec3;
 
-use crate::backend::{Hit, Ray, TraceBackend};
+use crate::backend::{Hit, TraceBackend, TraceRay};
 use crate::integrator::fibonacci_direction;
 use crate::scene::BakeScene;
 use crate::{BakeCancelled, BakeControl};
+use acacia_core::Ray;
 
 /// The rays each probe casts to measure its validity.
 const VALIDITY_RAYS: usize = 64;
@@ -133,11 +134,9 @@ fn survey_part<B: TraceBackend + ?Sized>(
         control.checkpoint()?;
         rays.clear();
         rays.extend(batch.iter().flat_map(|&origin| {
-            directions.iter().map(move |&direction| Ray {
-                origin,
-                direction,
-                t_max: f32::INFINITY,
-            })
+            directions
+                .iter()
+                .map(move |&direction| TraceRay::new(Ray::new(origin, direction), f32::INFINITY))
         }));
         hits.clear();
         hits.resize(rays.len(), None);

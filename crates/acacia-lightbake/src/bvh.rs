@@ -4,7 +4,9 @@
 use acacia_core::Aabb3D;
 use glam::Vec3;
 
-use crate::backend::{Hit, Ray};
+use acacia_core::Ray;
+
+use crate::backend::Hit;
 use crate::scene::Triangle;
 
 /// Triangles a leaf holds at most.
@@ -96,14 +98,13 @@ impl Bvh {
         Self { nodes, triangles }
     }
 
-    pub(crate) fn closest_hit(&self, ray: &Ray) -> Option<Hit> {
+    pub(crate) fn closest_hit(&self, ray: &Ray, mut t_max: f32) -> Option<Hit> {
         let inverse = ray.direction.recip();
-        let mut t_max = ray.t_max;
         let mut best = None;
         let mut stack = [(0u32, 0.0f32); STACK_SIZE];
         let mut depth = 0;
         let mut node = 0;
-        if !self.reaches_root(ray, inverse) {
+        if !self.reaches_root(ray, inverse, t_max) {
             return None;
         }
         loop {
@@ -159,11 +160,11 @@ impl Bvh {
         }
     }
 
-    pub(crate) fn occluded(&self, ray: &Ray) -> bool {
+    pub(crate) fn occluded(&self, ray: &Ray, t_max: f32) -> bool {
         let inverse = ray.direction.recip();
         let mut stack = [0u32; STACK_SIZE];
         let mut depth = 1;
-        if !self.reaches_root(ray, inverse) {
+        if !self.reaches_root(ray, inverse, t_max) {
             return false;
         }
         while depth > 0 {
@@ -174,14 +175,14 @@ impl Bvh {
                 if self
                     .leaf(&current)
                     .iter()
-                    .any(|triangle| triangle.intersect(ray, ray.t_max).is_some())
+                    .any(|triangle| triangle.intersect(ray, t_max).is_some())
                 {
                     return true;
                 }
                 continue;
             }
             for child in [node + 1, current.index as usize] {
-                if slab(&self.nodes[child], ray.origin, inverse, ray.t_max).is_some() {
+                if slab(&self.nodes[child], ray.origin, inverse, t_max).is_some() {
                     stack[depth] = child as u32;
                     depth += 1;
                 }
@@ -190,10 +191,10 @@ impl Bvh {
         false
     }
 
-    fn reaches_root(&self, ray: &Ray, inverse: Vec3) -> bool {
+    fn reaches_root(&self, ray: &Ray, inverse: Vec3, t_max: f32) -> bool {
         self.nodes
             .first()
-            .is_some_and(|root| slab(root, ray.origin, inverse, ray.t_max).is_some())
+            .is_some_and(|root| slab(root, ray.origin, inverse, t_max).is_some())
     }
 
     fn leaf(&self, node: &Node) -> &[Prepared] {

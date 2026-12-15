@@ -1,5 +1,6 @@
 //! Interactive 2D and 3D scene tools for `Zone2D` and `Zone3D` bounds and falloff handles.
 
+use acacia_core::Ray;
 use acacia_editor::theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_editor_protocol::routes::api::{
     INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
@@ -15,8 +16,8 @@ use serde_json::{Value, json};
 
 use crate::gizmos::geometry::{GizmoPrimitive, HANDLE_COLOR, build_zone_2d_gizmos, build_zone_3d_gizmos};
 use crate::gizmos::handles::{
-    EditedZoneProperty, Ray, ZoneHandle2D, ZoneHandle3D, build_handles_2d, build_handles_3d, drag_handle_2d,
-    drag_handle_3d, pick_handle_2d, pick_handle_3d,
+    EditedZoneProperty, ZoneHandle2D, ZoneHandle3D, build_handles_2d, build_handles_3d, drag_handle_2d, drag_handle_3d,
+    intersect_plane, pick_handle_2d, pick_handle_3d, picking_ray,
 };
 
 acacia_editor_rs::package_asset!("zone/gizmo.png");
@@ -59,7 +60,7 @@ struct Grab3D {
 )]
 impl EditorTool for ZoneTool2D {
     fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
-        let Some(ray) = Ray::new(event.ray_origin, event.ray_direction) else {
+        let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
         self.eye = Some(ray.origin);
@@ -163,7 +164,7 @@ impl EditorTool for ZoneTool2D {
 )]
 impl EditorTool for ZoneTool3D {
     fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
-        let Some(ray) = Ray::new(event.ray_origin, event.ray_direction) else {
+        let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
         self.eye = Some(ray.origin);
@@ -272,7 +273,7 @@ struct SelectedZone3D {
 }
 
 fn project_ray_to_z(ray: &Ray, z_plane: f32) -> Vec2 {
-    if let Some(hit) = ray.intersect_plane(Vec3::new(0.0, 0.0, z_plane), Vec3::Z) {
+    if let Some(hit) = intersect_plane(ray, Vec3::new(0.0, 0.0, z_plane), Vec3::Z) {
         Vec2::new(hit.x, hit.y)
     } else {
         Vec2::new(ray.origin.x, ray.origin.y)

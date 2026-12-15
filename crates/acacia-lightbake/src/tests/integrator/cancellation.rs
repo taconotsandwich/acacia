@@ -4,12 +4,12 @@ use std::sync::mpsc;
 
 struct CancelDuringTrace(BakeControl);
 impl TraceBackend for CancelDuringTrace {
-    fn closest_hits(&self, rays: &[Ray], out: &mut [Option<Hit>]) {
+    fn closest_hits(&self, rays: &[TraceRay], out: &mut [Option<Hit>]) {
         assert!(!rays.is_empty());
         out.fill(None);
         self.0.cancel();
     }
-    fn occluded(&self, _rays: &[Ray], out: &mut [bool]) {
+    fn occluded(&self, _rays: &[TraceRay], out: &mut [bool]) {
         out.fill(false);
     }
 }
