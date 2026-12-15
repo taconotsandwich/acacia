@@ -5,7 +5,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_effects::dsp::AudioEffect;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -17,7 +17,7 @@ use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
-fn layered() -> AudioEventDefinition {
+fn layered() -> AudioEvent {
     definition(Instrument::Layered {
         layers: vec![
             EventLayer {
@@ -36,7 +36,7 @@ fn layered() -> AudioEventDefinition {
     })
 }
 
-fn start(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn start(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -54,11 +54,11 @@ fn level(output: &[f32], gain: f32) {
 fn layered_definition_roundtrips_validates_and_rewrites_assets() {
     let definition = layered();
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let mut edited = definition.clone();

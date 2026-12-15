@@ -1,7 +1,7 @@
 //! What the project holds at a target, and the edits that change it, reusing the
 //! plans the mixer's own pages make. Each reads the file as it stands now.
 
-use acacia_audio::{AudioEventDefinition, ParameterDefinition, ParameterKind};
+use acacia_audio::{AudioEvent, ParameterDefinition, ParameterKind};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio_mixer_editor::mixer::{
@@ -53,7 +53,7 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
             held(row.volume_db)
         }
         RemoteTarget::EventParameter { parameter, .. } => {
-            let event: AudioEventDefinition = toml::from_str(text).map_err(|error| error.to_string())?;
+            let event: AudioEvent = toml::from_str(text).map_err(|error| error.to_string())?;
             let declared = event.parameters.iter().find(|held| held.name == *parameter);
             let declared = declared.ok_or_else(|| format!("The event declares no parameter '{parameter}'."))?;
             Ok(Some(RemoteValue::Number(match &declared.kind {
@@ -199,7 +199,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
 }
 
 /// Put `value` in as the default of `parameter`.
-pub(super) fn set_event_default(event: &mut AudioEventDefinition, parameter: &str, value: f64) {
+pub(super) fn set_event_default(event: &mut AudioEvent, parameter: &str, value: f64) {
     let Some(declared) = event.parameters.iter_mut().find(|held| held.name == parameter) else {
         return;
     };

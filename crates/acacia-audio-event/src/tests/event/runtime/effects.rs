@@ -2,13 +2,13 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 
-fn event() -> AudioEventDefinition {
+fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![AudioEffect::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::effect_parameter(
@@ -42,10 +42,10 @@ fn db(value: f32) -> f32 {
 fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let mut definition = event();
     definition.effects[0].parameters = vec![(0, (-9.0).into()), (0, (-12.0).into())];
-    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let mut h = Harness::new(1);

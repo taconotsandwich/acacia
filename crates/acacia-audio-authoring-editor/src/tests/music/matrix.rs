@@ -8,7 +8,7 @@ mod order;
 #[path = "matrix/rows.rs"]
 mod rows;
 
-use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, ParameterKind};
+use acacia_audio::{AudioEvent, Fade, FadeShape, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync, stinger::Stinger, switch::SwitchCase,
@@ -86,7 +86,7 @@ pub(super) fn typed(pending: &Pending) -> String {
     })
 }
 
-pub(super) fn switch_of(event: &AudioEventDefinition) -> &MusicSwitchContainer {
+pub(super) fn switch_of(event: &AudioEvent) -> &MusicSwitchContainer {
     match &event.instrument {
         Instrument::MusicSwitch(switch) => switch,
         other => panic!("{other:?} is not a music switch"),
@@ -137,7 +137,7 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
     let saved = typed(&text_of(RULES, rows));
     assert!(saved.starts_with("# The score.\n"), "{saved}");
     let reopened = parse(&saved);
-    let before: AudioEventDefinition = toml::from_str(MATRIX).unwrap();
+    let before: AudioEvent = toml::from_str(MATRIX).unwrap();
     let switch = switch_of(&reopened);
     assert_eq!(switch.rules.len(), 3);
     assert_eq!(
@@ -249,7 +249,7 @@ fn an_edit_the_runtime_refuses_comes_back_as_its_reason() {
         (RULES, "grass", "is not <from> -> <to>"),
     ];
     for (id, text, part) in cases {
-        let mut event: AudioEventDefinition = toml::from_str(MATRIX).unwrap();
+        let mut event: AudioEvent = toml::from_str(MATRIX).unwrap();
         let refused = apply_edits(&mut event, &text_of(id, text), |_| Ok(())).unwrap_err();
         assert!(refused.is_error(), "{id} {text}");
         assert!(refused.to_string().contains(part), "{id} {text}: {refused}");
@@ -262,7 +262,7 @@ fn a_change_across_fields_waits_until_it_holds_together() {
         "[instrument]\n",
         "[[parameters]]\nname = \"weather\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"sun\", \"rain\"]\ndefault = 0\n\n[instrument]\n",
     );
-    let mut event: AudioEventDefinition = toml::from_str(&with_weather).unwrap();
+    let mut event: AudioEvent = toml::from_str(&with_weather).unwrap();
     // Alone, the new parameter's labels answer none of the cases.
     let mut pending = text_of(PARAMETER, "weather");
     assert!(apply_edits(&mut event.clone(), &pending, |_| Ok(())).is_err());
@@ -304,7 +304,7 @@ fn a_renamed_label_follows_into_its_cases_and_every_rule() {
     lost.parameters.clear();
     assert!(rename_label(&mut lost, "stone", "slate").is_err());
     // Another instrument is no switch.
-    let mut single: AudioEventDefinition = toml::from_str(&event_playing("clip")).unwrap();
+    let mut single: AudioEvent = toml::from_str(&event_playing("clip")).unwrap();
     assert!(rename_label(&mut single, "stone", "slate").is_err());
 }
 

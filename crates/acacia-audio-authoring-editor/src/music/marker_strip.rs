@@ -2,7 +2,7 @@
 //! seconds. A drag previews on the control and reaches the document once, when
 //! it ends; Escape takes it back and nothing is written.
 
-use acacia_audio::{AudioEventDefinition, Marker};
+use acacia_audio::{AudioEvent, Marker};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
@@ -69,7 +69,7 @@ fn by_position(markers: &[Marker]) -> Vec<usize> {
 
 /// The event's markers as the control takes them, when it has any. Two markers
 /// at one place are not a curve, and the control says so.
-pub(super) fn marker_curve(event: &AudioEventDefinition) -> Option<(MarkerDomain, Vec<CurvePoint<CurveShape>>)> {
+pub(super) fn marker_curve(event: &AudioEvent) -> Option<(MarkerDomain, Vec<CurvePoint<CurveShape>>)> {
     let markers = &event.timeline.markers;
     let order = by_position(markers);
     let last = f64::from(markers[*order.last()?].position_seconds);
@@ -96,7 +96,7 @@ fn fresh_name(markers: &[Marker]) -> String {
 /// marker's position and every marker's name and index as they were, a new
 /// marker goes last so no index moves, and only a delete closes a gap.
 pub(super) fn write_points(
-    event: &mut AudioEventDefinition,
+    event: &mut AudioEvent,
     previous: &[CurvePoint<CurveShape>],
     points: &[CurvePoint<CurveShape>],
 ) -> Result<(), String> {

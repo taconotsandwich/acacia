@@ -1,7 +1,7 @@
 use super::super::{layer_seek::level, layer_stream_seek::delay_replacement};
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 
 #[test]
@@ -86,19 +86,19 @@ fn transition_policy_roundtrips_in_event_assets_and_defaults_to_waiting() {
         let mut data = with_transition(false);
         data.timeline.transitions[0].late_policy = policy;
         let encoded = toml::to_string(&data).unwrap();
-        assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), data);
+        assert_eq!(toml::from_str::<AudioEvent>(&encoded).unwrap(), data);
         let without_policy = encoded
             .lines()
             .filter(|line| !line.starts_with("late_policy = "))
             .collect::<Vec<_>>()
             .join("\n");
-        let defaulted: AudioEventDefinition = toml::from_str(&without_policy).unwrap();
+        let defaulted: AudioEvent = toml::from_str(&without_policy).unwrap();
         assert_eq!(
             defaulted.timeline.transitions[0].late_policy,
             TransitionLatePolicy::WaitForReady
         );
         assert_eq!(
-            AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
+            AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
             data
         );
     }

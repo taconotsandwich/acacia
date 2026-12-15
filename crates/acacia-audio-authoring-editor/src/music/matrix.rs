@@ -11,7 +11,7 @@ pub(super) mod rows;
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEventDefinition, Instrument, ParameterKind};
+use acacia_audio::{AudioEvent, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer, stinger::StingerTable,
 };
@@ -73,7 +73,7 @@ fn not_a_music_switch() -> Diagnostic {
 }
 
 /// The text of a field.
-pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
     let Instrument::MusicSwitch(switch) = &mut event.instrument else {
         return Err(not_a_music_switch());
     };
@@ -95,7 +95,7 @@ pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str)
 }
 
 /// The press of a toggle.
-pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
     let Instrument::MusicSwitch(switch) = &mut event.instrument else {
         return Err(not_a_music_switch());
     };
@@ -112,9 +112,9 @@ pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<
 /// All an edit writes: the texts still waiting, then `edit`. What the runtime
 /// would refuse comes back as its reason, and the caller writes nothing.
 pub(super) fn apply_edits(
-    event: &mut AudioEventDefinition,
+    event: &mut AudioEvent,
     pending: &Pending,
-    edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
+    edit: impl FnOnce(&mut AudioEvent) -> Result<(), Diagnostic>,
 ) -> Result<(), Diagnostic> {
     for (id, text) in pending {
         apply_text(event, id, text)?;
@@ -127,7 +127,7 @@ pub(super) fn apply_edits(
 
 /// The instruments the instrument panel would replace, on an event holding
 /// nothing a voiceless instrument refuses.
-fn may_make(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
+fn may_make(event: &AudioEvent) -> Result<(), Diagnostic> {
     let replaceable = holds_voices(&event.instrument)
         || matches!(
             event.instrument,
@@ -161,7 +161,7 @@ fn may_make(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
 /// A music switch in place of what the event plays. A switch brings its table;
 /// anything else starts empty on the first labeled parameter, and the save
 /// refuses until it has cases, as the note says.
-pub(super) fn make(event: &mut AudioEventDefinition) -> Result<(), Diagnostic> {
+pub(super) fn make(event: &mut AudioEvent) -> Result<(), Diagnostic> {
     may_make(event)?;
     let (parameter, cases, default_event, child) = match &event.instrument {
         Instrument::Switch(switch) => (
@@ -194,7 +194,7 @@ pub(super) fn make(event: &mut AudioEventDefinition) -> Result<(), Diagnostic> {
 }
 
 /// What a label with no case plays.
-pub(super) fn uncased_text(event: &AudioEventDefinition, switch: &MusicSwitchContainer) -> String {
+pub(super) fn uncased_text(event: &AudioEvent, switch: &MusicSwitchContainer) -> String {
     let uncased: Vec<&str> = labels_of(event, &switch.parameter)
         .unwrap_or_default()
         .iter()
@@ -222,7 +222,7 @@ struct MatrixPanel {
 
 impl MatrixPanel {
     /// What follows from the event and the pair chosen, never a field being typed in.
-    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
         let Instrument::MusicSwitch(switch) = &event.instrument else {
             return Ok(());
         };
@@ -239,7 +239,7 @@ impl MatrixPanel {
         )
     }
 
-    fn show(&self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+    fn show(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
         let Instrument::MusicSwitch(switch) = &event.instrument else {
             show_part(host, FIELDS, false)?;
             show_part(host, MAKE, true)?;
@@ -273,8 +273,8 @@ impl MatrixPanel {
     fn commit(
         &mut self,
         host: &mut PanelHost<'_>,
-        edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
-    ) -> Result<Option<AudioEventDefinition>, String> {
+        edit: impl FnOnce(&mut AudioEvent) -> Result<(), Diagnostic>,
+    ) -> Result<Option<AudioEvent>, String> {
         let pending = &self.pending;
         let edited = edit_event(host, |event| apply_edits(event, pending, edit))?;
         if edited.is_some() {
@@ -287,7 +287,7 @@ impl MatrixPanel {
 impl AudioPanel for MatrixPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
         self.pending.clear();
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         self.show(host, &event)
     }
 

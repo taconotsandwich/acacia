@@ -53,7 +53,7 @@ The device state (`crates/acacia-audio-device/src/state.rs`) builds the
 registry on its `AudioMemory`. A caller
 creates a bank, then inserts loaded assets or loads clips into it. When an
 event or graph starts, `retain_references` follows its references
-(`AudioEventDefinition::asset_references`,
+(`AudioEvent::asset_references`,
 `SourceGraphDefinition::asset_references`) through the registry and
 returns leases on every bank they live in. `resolve` answers each
 reference with a bank entry, or `None` to leave it to the asset server.

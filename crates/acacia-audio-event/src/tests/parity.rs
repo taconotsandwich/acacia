@@ -246,7 +246,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -289,7 +289,7 @@ fn tone(h: &mut Harness, path: &str, amplitude: f32) {
     h.clips.insert(path.into(), handle);
 }
 
-fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
+fn named(name: &str, instrument: Instrument) -> AudioEvent {
     let mut data = definition(instrument);
     data.name = name.into();
     data
@@ -297,7 +297,7 @@ fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
 
 /// Store `data` as the event asset `path`, and hand back what an instance of
 /// that asset is created from.
-fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEventDefinition> {
+fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
@@ -312,7 +312,7 @@ fn leaf(h: &mut Harness, path: &str, amplitude: f32) {
     asset(h, path, named(path, Instrument::Single { clip: path.into() }));
 }
 
-fn begin(h: &mut Harness, data: Arc<AudioEventDefinition>) -> AudioEventId {
+fn begin(h: &mut Harness, data: Arc<AudioEvent>) -> AudioEventId {
     let id = h.events.create(data).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id

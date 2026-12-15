@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -40,14 +40,14 @@ fn multi(selection: SelectionMode, clips: &[&str], events: &[&str]) -> Instrumen
     }
 }
 
-fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
+fn named(name: &str, instrument: Instrument) -> AudioEvent {
     let mut event = definition(instrument);
     event.name = name.into();
     event
 }
 
 /// One layer through an event and one as a clip, summing to `BLEND`.
-fn blend() -> AudioEventDefinition {
+fn blend() -> AudioEvent {
     named("blend", layered(vec![layer_event("low"), layer_clip("high")]))
 }
 
@@ -328,7 +328,7 @@ fn clip_and_event_layers_start_on_the_same_sample() {
 #[test]
 fn a_layer_waits_for_every_asset() {
     let mut h = harness();
-    let loading: Handle<AudioEventDefinition> = Handle::new(AssetId::new());
+    let loading: Handle<AudioEvent> = Handle::new(AssetId::new());
     loading.set_loading();
     h.definitions.insert("slow".into(), loading.clone());
     let root = begin(

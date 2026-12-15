@@ -3,7 +3,7 @@ use acacia_audio_bank::AudioBankId;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -31,7 +31,7 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
     banks
         .insert(definitions, "child", AudioBankAsset::try_from(&child).unwrap())
         .unwrap();
-    let exported = banks.asset::<AudioEventDefinition>(definitions, "child").unwrap();
+    let exported = banks.asset::<AudioEvent>(definitions, "child").unwrap();
     assert!(Arc::ptr_eq(&exported.get().unwrap(), &child.get().unwrap()));
     drop(exported);
     let parent = h

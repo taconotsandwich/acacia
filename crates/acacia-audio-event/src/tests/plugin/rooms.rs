@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, RoomGraph3D};
 use acacia_audio_spatial::{
@@ -568,7 +568,7 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
     banks
         .insert(bank, "clip", AudioBankAsset::try_from(&clip).unwrap())
         .unwrap();
-    let definition = loaded(AudioEventDefinition {
+    let definition = loaded(AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

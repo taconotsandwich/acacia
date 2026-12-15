@@ -1,7 +1,7 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
-use acacia_audio::{AudioEventDefinition, BusId, ModulationTarget, Modulator, ModulatorSource};
+use acacia_audio::{AudioEvent, BusId, ModulationTarget, Modulator, ModulatorSource};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
@@ -51,7 +51,7 @@ document_check!(EVENT_DATA_TYPE, check_modulators);
 /// What saves and plays but does nothing: a key bus that is missing behaves as
 /// silence, and a target with nothing to bind to keeps running unbound. A send or
 /// effect may still be added while the event plays, so these are warnings.
-pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
+pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
     let declared = |bus: BusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.0);
     let mut problems = Vec::new();
     for (index, modulator) in event.modulators.iter().enumerate() {
@@ -113,7 +113,7 @@ pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBus
 /// A text that does not decode is the event check's to report, and buses that
 /// cannot be read say nothing about what is missing.
 fn check_modulators(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+    let Ok(event) = parse_document::<AudioEvent>(text) else {
         return Vec::new();
     };
     let Ok(buses) = project_buses() else {
@@ -165,7 +165,7 @@ struct ModulatorPanel {
 impl ModulatorPanel {
     /// Bring the panel up to the document, and the fields to the chosen row.
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         let buses = project_buses();
         let known = buses.as_deref().unwrap_or(&[]);
         let lines: Vec<String> = event

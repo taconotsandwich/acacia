@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use acacia_audio::{AudioEventDefinition, Automation, ParameterDefinition};
+use acacia_audio::{AudioEvent, Automation, ParameterDefinition};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -88,7 +88,7 @@ fn project_globals() -> Result<Vec<(String, ParameterDefinition)>, String> {
         if document.data_type() != EVENT_DATA_TYPE {
             continue;
         }
-        let Ok(event) = document.read::<AudioEventDefinition>() else {
+        let Ok(event) = document.read::<AudioEvent>() else {
             continue;
         };
         globals.extend(

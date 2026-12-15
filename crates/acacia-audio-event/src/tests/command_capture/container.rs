@@ -12,7 +12,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::{AudioCommandCaptureLog, AudioCommandReplay};
 use acacia_audio_effects::CurveShape;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -101,7 +101,7 @@ struct Session {
     beat: BeatClock,
     events: AudioEvents,
     clips: HashMap<String, Handle<AudioClip>>,
-    definitions: HashMap<String, Handle<AudioEventDefinition>>,
+    definitions: HashMap<String, Handle<AudioEvent>>,
 }
 
 impl Session {
@@ -144,7 +144,7 @@ impl Session {
         self.asset(path, event(Instrument::Single { clip: path.into() }));
     }
 
-    fn asset(&mut self, path: &str, definition: AudioEventDefinition) {
+    fn asset(&mut self, path: &str, definition: AudioEvent) {
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(definition);
@@ -181,8 +181,8 @@ impl Session {
     }
 }
 
-fn event(instrument: Instrument) -> AudioEventDefinition {
-    AudioEventDefinition {
+fn event(instrument: Instrument) -> AudioEvent {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

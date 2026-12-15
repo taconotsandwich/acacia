@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEventDefinition, EventCommand, Fade, Instrument};
+use acacia_audio::{AudioEvent, EventCommand, Fade, Instrument};
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
 
@@ -60,7 +60,7 @@ pub(super) fn restriction(instrument: &Instrument) -> &'static str {
 }
 
 /// The empty instrument of a kind this module edits.
-pub(super) fn new_variant(event: &AudioEventDefinition, kind: &str) -> Option<Instrument> {
+pub(super) fn new_variant(event: &AudioEvent, kind: &str) -> Option<Instrument> {
     match kind {
         "nested" => Some(Instrument::Nested {
             event: String::new(),
@@ -140,7 +140,7 @@ fn command_of_kind(current: &EventCommand, id: &str) -> EventCommand {
 }
 
 /// The press of a button of this module, when `id` is one.
-pub(super) fn apply_variant_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_variant_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
     match (&mut event.instrument, id) {
         (Instrument::Nested { inherit_parameters, .. }, NESTED_INHERIT_PARAMETERS) => {
             *inherit_parameters = !*inherit_parameters

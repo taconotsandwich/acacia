@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -45,26 +45,26 @@ fn jump_to(target: &str, sync: MusicSync, quantization: Quantization) -> EventTr
 }
 
 /// A constant source that jumps to the event called `target`.
-fn source_to(target: &str, sync: MusicSync, quantization: Quantization) -> AudioEventDefinition {
+fn source_to(target: &str, sync: MusicSync, quantization: Quantization) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: "source".into() });
     data.timeline.transitions = vec![jump_to(target, sync, quantization)];
     data
 }
 
-fn destination() -> AudioEventDefinition {
+fn destination() -> AudioEvent {
     definition(Instrument::Single {
         clip: "destination".into(),
     })
 }
 
-fn load(h: &mut Harness, path: &str, data: AudioEventDefinition) {
+fn load(h: &mut Harness, path: &str, data: AudioEvent) {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     h.clip("source", 8 * SECOND);
     if !h.clips.contains_key("destination") {
         // One second of ramp, so a sample's value is its clip position in seconds.
@@ -171,7 +171,7 @@ fn exit_cue_without_an_authored_exit_is_the_end_of_the_clip_or_of_the_loop() {
 }
 
 /// Keep a clip the test already put in place.
-fn begin_short(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin_short(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     ramp(h, "destination", SECOND);
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

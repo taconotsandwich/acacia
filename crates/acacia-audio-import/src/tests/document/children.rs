@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ImporterSettings, hash_file};
-use acacia_audio_event_model::AudioEventDefinition;
-use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_loader::{AssetLoader, LoadContext};
 
 use super::*;
@@ -70,7 +70,7 @@ fn imported_segment(dir: &Path, name: &str, text: &str) -> (AssetId, std::path::
 
 /// Import `SWITCH` beside segments taking or lacking `weight`. A segment with
 /// no object has not imported yet.
-fn import_switch(grass: Option<bool>, stone: Option<bool>) -> Result<AudioEventDefinition, AssetRegistryError> {
+fn import_switch(grass: Option<bool>, stone: Option<bool>) -> Result<AudioEvent, AssetRegistryError> {
     let dir = tempfile::tempdir().unwrap();
     let mut dependencies = Vec::new();
     let mut objects = HashMap::new();

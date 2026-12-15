@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -32,7 +32,7 @@ fn labeled(labels: &[&str]) -> ParameterDefinition {
     }
 }
 
-fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
+fn parent(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -42,7 +42,7 @@ fn parent(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
     definition
 }
 
-fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
+fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
@@ -59,7 +59,7 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     asset(&mut h, "leaf", child_definition);
     let definition = parent(vec![continuous("gain", 0.75)]);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let root = begin(&mut h, definition);

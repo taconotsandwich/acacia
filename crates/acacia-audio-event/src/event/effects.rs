@@ -7,7 +7,7 @@ use acacia_audio_effects::{
     dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue,
     dsp::PreparedAudioEffectParameterValue,
 };
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
@@ -25,7 +25,7 @@ fn invalid() -> AudioError {
 }
 
 pub(super) fn prepare(
-    definition: &AudioEventDefinition,
+    definition: &AudioEvent,
     processors: &acacia_audio_device::processor::AudioProcessors,
     memory: &AudioMemory,
 ) -> Result<DspBuffer<EventEffect>, AudioError> {

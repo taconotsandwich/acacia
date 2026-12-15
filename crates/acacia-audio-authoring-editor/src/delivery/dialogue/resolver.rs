@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEventDefinition, AudioEventId, AudioEvents, AudioPlugin,
-    AudioState, EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
+    AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEvent, AudioEventId, AudioEvents, AudioPlugin, AudioState,
+    EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -33,7 +33,7 @@ type Lines = Vec<(String, String)>;
 /// What `starts` starts of the event play with `labels` on its arguments, in
 /// order. The same `seed` gives the same order.
 pub(super) fn rehearse(
-    event: &AudioEventDefinition,
+    event: &AudioEvent,
     dialogue: &DialogueEvent,
     labels: &[String],
     seed: u64,
@@ -60,12 +60,8 @@ fn text(error: AudioError) -> String {
 
 /// A bank of stand-ins, and the event with its lines pointed at them. Only what
 /// the pick reads stays of the event, with its parameters open to the test.
-fn stage(
-    app: &App,
-    event: &AudioEventDefinition,
-    dialogue: &DialogueEvent,
-) -> Result<(AudioEventDefinition, Lines), String> {
-    let template = |name: &str| -> Result<AudioEventDefinition, String> {
+fn stage(app: &App, event: &AudioEvent, dialogue: &DialogueEvent) -> Result<(AudioEvent, Lines), String> {
+    let template = |name: &str| -> Result<AudioEvent, String> {
         parse_document(&event_template(name)).map_err(|diagnostic| diagnostic.message)
     };
     let state = app.world.resource::<AudioState>();

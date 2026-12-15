@@ -3,7 +3,7 @@
 //! dialogue line names is an event at all. The runtime refuses such a start
 //! only when it happens; saving refuses it first, with the runtime's own rules.
 
-use acacia_audio::AudioEventDefinition;
+use acacia_audio::AudioEvent;
 
 use acacia_audio_session_editor::document::host::{self, AssetInfo};
 use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck, DocumentSession, checked_path, parse_document};
@@ -35,7 +35,7 @@ pub(crate) fn register_document_checks(registry: &mut acacia_editor_protocol::Ed
 /// to as well.
 fn check_nesting(text: &str) -> Vec<Diagnostic> {
     // A document that does not read is the general check's to report.
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+    let Ok(event) = parse_document::<AudioEvent>(text) else {
         return Vec::new();
     };
     event
@@ -49,7 +49,7 @@ fn check_nesting(text: &str) -> Vec<Diagnostic> {
 /// The overrides the event sets on the events it starts, by the definition's
 /// own check, which import holds it to as well.
 fn check_child_overrides(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+    let Ok(event) = parse_document::<AudioEvent>(text) else {
         return Vec::new();
     };
     event
@@ -74,7 +74,7 @@ pub(crate) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, Str
 
 /// The event document a reference names, with the path that identifies it
 /// whichever way it is referred to. Anything else starts nothing further.
-fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
+fn load_event(reference: &str) -> Option<(String, AudioEvent)> {
     let asset = referenced_asset(reference).ok()??;
     if !asset.path.ends_with(".acaciadata") {
         return None;
@@ -85,7 +85,7 @@ fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
 }
 
 fn check_event_targets(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+    let Ok(event) = parse_document::<AudioEvent>(text) else {
         return Vec::new();
     };
     target_problem(&event)
@@ -96,7 +96,7 @@ fn check_event_targets(text: &str) -> Vec<Diagnostic> {
 
 /// Why the engine would stop on a stinger or dialogue line of `event`, by the
 /// definition's own rule, which import holds it to as well.
-pub(crate) fn target_problem(event: &AudioEventDefinition) -> Option<String> {
+pub(crate) fn target_problem(event: &AudioEvent) -> Option<String> {
     event
         .validate_event_targets(is_event)
         .err()
@@ -108,8 +108,7 @@ pub(crate) fn target_problem(event: &AudioEventDefinition) -> Option<String> {
 fn is_event(reference: &str) -> Option<bool> {
     let asset = referenced_asset(reference).ok()??;
     Some(
-        DocumentSession::open_asset(&asset.id, &asset.path).is_ok_and(|document| {
-            document.data_type() == EVENT_DATA_TYPE && document.read::<AudioEventDefinition>().is_ok()
-        }),
+        DocumentSession::open_asset(&asset.id, &asset.path)
+            .is_ok_and(|document| document.data_type() == EVENT_DATA_TYPE && document.read::<AudioEvent>().is_ok()),
     )
 }

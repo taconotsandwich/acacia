@@ -2,7 +2,7 @@
 //! up. The points are the crossfade's own values, so a drag writes what the
 //! runtime reads, and the line is the gain it plays.
 
-use acacia_audio::AudioEventDefinition;
+use acacia_audio::AudioEvent;
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
@@ -22,7 +22,7 @@ pub(super) struct BlendDomain {
 
 impl BlendDomain {
     /// The axes of `crossfade`, wide enough for what it holds.
-    pub(super) fn of(event: &AudioEventDefinition, crossfade: &LayerCrossfade) -> Self {
+    pub(super) fn of(event: &AudioEvent, crossfade: &LayerCrossfade) -> Self {
         let mut x = parameter_axis(event, &crossfade.parameter);
         x.range = [
             x.range[0].min(f64::from(crossfade.start)),
@@ -138,7 +138,7 @@ pub(super) fn crossfade_of(parameter: &str, points: &[CurvePoint<CurveShape>]) -
 
 /// What the control shows for `crossfade`.
 pub(super) fn crossfade_curve(
-    event: &AudioEventDefinition,
+    event: &AudioEvent,
     crossfade: &LayerCrossfade,
 ) -> (BlendDomain, Vec<CurvePoint<CurveShape>>) {
     (BlendDomain::of(event, crossfade), points_of(crossfade))

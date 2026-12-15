@@ -10,7 +10,7 @@ use acacia_audio_device::{
 use acacia_audio_effects::{
     dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue,
 };
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind, state::options::AudioPlayOptions,
@@ -119,7 +119,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
-    let mut definition = AudioEventDefinition {
+    let mut definition = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

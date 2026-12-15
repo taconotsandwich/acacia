@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -253,7 +253,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
         snapshot: "duck.acaciadata".into(),
         duration_seconds: None,
     });
-    let roundtrip = AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
+    let roundtrip = AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
     assert_eq!(data, roundtrip);
     assert_eq!(
         data.asset_references_mut()

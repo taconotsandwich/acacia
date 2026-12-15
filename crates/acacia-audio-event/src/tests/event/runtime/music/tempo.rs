@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -15,7 +15,7 @@ use acacia_audio_mixer::event::transition_status::TransitionPhase;
 const SEGMENT_FRAMES: usize = 8 * 48_000;
 
 /// One clip with a local grid and a jump to its marker on that grid.
-fn segment(tempo: Option<TimelineTempo>, quantization: Quantization) -> AudioEventDefinition {
+fn segment(tempo: Option<TimelineTempo>, quantization: Quantization) -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "segment".into() });
     definition.timeline.tempo = tempo;
     definition.timeline.markers = vec![Marker {
@@ -47,7 +47,7 @@ fn local(bpm: f64) -> Option<TimelineTempo> {
     })
 }
 
-fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     ramp(h, "segment", SEGMENT_FRAMES);
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -60,7 +60,7 @@ fn planned(h: &Harness, id: AudioEventId) -> Option<u64> {
 }
 
 /// Where a jump triggered after `lead` frames lands, for one block size.
-fn boundary(definition: AudioEventDefinition, lead: usize, block: usize) -> u64 {
+fn boundary(definition: AudioEvent, lead: usize, block: usize) -> u64 {
     let mut h = Harness::new(256);
     let id = begin(&mut h, definition);
     advance(&mut h, lead, block);

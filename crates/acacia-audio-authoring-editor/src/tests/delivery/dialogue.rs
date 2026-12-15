@@ -1,4 +1,4 @@
-use acacia_audio::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{AudioEvent, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 
 use super::resolver::{Pick, rehearse};
@@ -33,15 +33,11 @@ fn weighted(path: &[&str], event: &str, weight: f32) -> DialogueEntry {
     }
 }
 
-fn programmer() -> AudioEventDefinition {
+fn programmer() -> AudioEvent {
     toml::from_str(&event_template("dialogue")).unwrap()
 }
 
-fn event(
-    parameters: Vec<ParameterDefinition>,
-    entries: Vec<DialogueEntry>,
-    fallback: Option<&str>,
-) -> AudioEventDefinition {
+fn event(parameters: Vec<ParameterDefinition>, entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEvent {
     let mut event = programmer();
     let arguments = parameters.iter().map(|parameter| parameter.name.clone()).collect();
     event.parameters = parameters;
@@ -54,7 +50,7 @@ fn event(
     event
 }
 
-fn speaking(entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEventDefinition {
+fn speaking(entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEvent {
     event(
         vec![
             labeled("speaker", &["hero", "villain"]),
@@ -65,19 +61,19 @@ fn speaking(entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEventDe
     )
 }
 
-fn dialogue(event: &AudioEventDefinition) -> &DialogueEvent {
+fn dialogue(event: &AudioEvent) -> &DialogueEvent {
     match &event.instrument {
         Instrument::Dialogue(dialogue) => dialogue,
         other => panic!("{other:?} is not dialogue"),
     }
 }
 
-fn picks(event: &AudioEventDefinition, labels: &[&str], seed: u64, starts: usize) -> Vec<Pick> {
+fn picks(event: &AudioEvent, labels: &[&str], seed: u64, starts: usize) -> Vec<Pick> {
     let labels: Vec<String> = labels.iter().map(|label| (*label).to_owned()).collect();
     rehearse(event, dialogue(event), &labels, seed, starts).unwrap()
 }
 
-fn one_pick(event: &AudioEventDefinition, labels: &[&str]) -> Pick {
+fn one_pick(event: &AudioEvent, labels: &[&str]) -> Pick {
     picks(event, labels, SEED, 1).remove(0)
 }
 
@@ -277,7 +273,7 @@ fn entries_follow_their_arguments_when_the_list_changes() {
         event.parameters = parameters;
         event
     };
-    let path = |event: &AudioEventDefinition| dialogue(event).entries[0].path.clone();
+    let path = |event: &AudioEvent| dialogue(event).entries[0].path.clone();
 
     // A new argument matches every label, and has its parameter.
     let grown = with("speaker: hero, villain\nmood: calm, angry\nplace: town");
@@ -310,7 +306,7 @@ fn a_parameter_keeps_its_default_label_while_the_label_stays() {
         default: 1,
     };
     event.parameters[1].flags = ParameterFlags::HOLD_ON_STOP;
-    let default = |event: &AudioEventDefinition| match &event.parameters[1].kind {
+    let default = |event: &AudioEvent| match &event.parameters[1].kind {
         ParameterKind::Labeled { default, .. } => *default,
         other => panic!("{other:?}"),
     };

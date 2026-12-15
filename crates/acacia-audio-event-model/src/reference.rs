@@ -1,5 +1,5 @@
 use super::parameter_value::{ParameterValue, invalid};
-use super::{AudioEventDefinition, EventCommand, Instrument};
+use super::{AudioEvent, EventCommand, Instrument};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use std::collections::{BTreeMap, HashMap};
@@ -21,7 +21,7 @@ pub(super) fn validate_overrides(parameters: &BTreeMap<String, f32>) -> Result<(
     Ok(())
 }
 
-impl AudioEventDefinition {
+impl AudioEvent {
     /// Whether an event that starts this one may set its parameter `name` to
     /// `value`. A start that may not is refused, so nothing plays.
     pub fn validate_override(&self, name: &str, value: f32) -> Result<(), AudioError> {
@@ -67,7 +67,7 @@ impl AudioEventDefinition {
     pub fn validate_nesting(
         &self,
         own: &str,
-        load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
+        load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
     ) -> Result<(), AudioError> {
         let mut walk = Walk {
             load,
@@ -139,9 +139,9 @@ struct Walk<L> {
     levels: HashMap<String, usize>,
 }
 
-impl<L: FnMut(&str) -> Option<(String, AudioEventDefinition)>> Walk<L> {
+impl<L: FnMut(&str) -> Option<(String, AudioEvent)>> Walk<L> {
     /// How many levels `event` nests below it, or the path of a cycle.
-    fn levels_under(&mut self, event: &AudioEventDefinition) -> Result<usize, Vec<String>> {
+    fn levels_under(&mut self, event: &AudioEvent) -> Result<usize, Vec<String>> {
         let mut deepest = 0;
         for reference in event.started_references() {
             let Some((identity, child)) = (self.load)(&reference) else {

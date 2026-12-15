@@ -2,7 +2,7 @@
 //! its voices play at. The DSP clock schedules what this authors; the panel only
 //! writes what the runtime reads.
 
-use acacia_audio::{AudioEventDefinition, Instrument, TimeStretchQuality};
+use acacia_audio::{AudioEvent, Instrument, TimeStretchQuality};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::CurveEdit;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
@@ -64,7 +64,7 @@ fn stretches(instrument: &Instrument) -> bool {
     !matches!(instrument, Instrument::Command { .. } | Instrument::Snapshot { .. })
 }
 
-fn may_stretch(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
+fn may_stretch(event: &AudioEvent) -> Result<(), Diagnostic> {
     if stretches(&event.instrument) {
         return Ok(());
     }
@@ -78,7 +78,7 @@ fn may_stretch(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
 }
 
 /// The text of a field.
-pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         MARKERS => {
             may_hold_timeline(event)?;
@@ -119,7 +119,7 @@ fn quality_of(id: &str) -> Option<TimeStretchQuality> {
 }
 
 /// The press of a button. Processing quality belongs to the leaf events.
-pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
     if let Some(quality) = quality_of(id) {
         may_hold_timeline(event)?;
         event.time_stretch.quality = quality;
@@ -137,7 +137,7 @@ fn quality_text(quality: TimeStretchQuality) -> &'static str {
 
 /// What the author should know: why the fields are away, what the runtime would
 /// refuse, and why the strip is.
-fn note_text(event: &AudioEventDefinition, strip: Option<String>) -> String {
+fn note_text(event: &AudioEvent, strip: Option<String>) -> String {
     let lines = [
         may_hold_timeline(event).err().map(|refused| refused.message),
         Some(refusal(event)).filter(|reason| !reason.is_empty()),
@@ -153,7 +153,7 @@ struct TimelinePanel {
 
 impl TimelinePanel {
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         let timeline = &event.timeline;
         show_part(host, FIELDS, holds_voices(&event.instrument))?;
         host.set_text(MARKERS, &markers_text(&timeline.markers))?;
@@ -169,7 +169,7 @@ impl TimelinePanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+    fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
         let curve = holds_voices(&event.instrument).then(|| marker_curve(event)).flatten();
         let refused = self.strip.show(curve)?;
         host.set_text(NOTE, &note_text(event, refused))?;
@@ -180,7 +180,7 @@ impl TimelinePanel {
     /// what the document still holds.
     fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
         host.document.clear_diagnostics();
-        let mut event: AudioEventDefinition = host.document.read()?;
+        let mut event: AudioEvent = host.document.read()?;
         let written = match write_points(&mut event, &edit.previous, &edit.points) {
             Ok(()) => host.document.write(edit.kind.label(), event)?,
             Err(reason) => {

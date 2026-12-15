@@ -3,14 +3,14 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
-fn authored(layered: bool) -> AudioEventDefinition {
+fn authored(layered: bool) -> AudioEvent {
     let mut data = with_transition(layered);
     data.timeline.transitions[0].instrument = Some(EventLayer {
         clip: "sting".into(),
@@ -264,9 +264,9 @@ fn sixteen_destination_layers_can_start_with_one_instrument() {
 fn instrument_asset_paths_and_values_roundtrip_and_validate() {
     let data = authored(true);
     let encoded = toml::to_string(&data).unwrap();
-    assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), data);
+    assert_eq!(toml::from_str::<AudioEvent>(&encoded).unwrap(), data);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
         data
     );
     let mut rewritten = data.clone();

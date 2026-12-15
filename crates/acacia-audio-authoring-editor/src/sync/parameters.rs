@@ -1,9 +1,7 @@
 //! The parameter panel: what an event exposes to the game, with its range,
 //! labels and scope.
 
-use acacia_audio::{
-    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
-};
+use acacia_audio::{AudioEvent, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
@@ -247,7 +245,7 @@ impl ParameterPanel {
     fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
         match id {
             NAME => {
-                let event: AudioEventDefinition = host.document.read()?;
+                let event: AudioEvent = host.document.read()?;
                 match event.parameters.iter().find(|known| known.name == text) {
                     Some(known) => {
                         self.form = ParameterForm::of(known);
@@ -306,14 +304,14 @@ impl ParameterPanel {
 }
 
 fn show_list(host: &mut PanelHost<'_>) -> Result<(), String> {
-    let event: AudioEventDefinition = host.document.read()?;
+    let event: AudioEvent = host.document.read()?;
     let lines: Vec<String> = event.parameters.iter().map(parameter_line).collect();
     host.set_text(LIST, &lines.join("\n"))
 }
 
 impl AudioPanel for ParameterPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         self.form = event
             .parameters
             .iter()

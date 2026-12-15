@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 
 #[path = "container/blend.rs"]
@@ -38,7 +38,7 @@ fn tone(h: &mut Harness, path: &str, frames: usize, amplitude: f32) {
     h.clips.insert(path.into(), handle);
 }
 
-fn asset(h: &mut Harness, path: &str, definition: AudioEventDefinition) {
+fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(definition);
@@ -53,7 +53,7 @@ fn leaf(h: &mut Harness, path: &str, amplitude: f32) {
     asset(h, path, event);
 }
 
-fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id

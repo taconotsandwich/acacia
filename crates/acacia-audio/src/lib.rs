@@ -244,7 +244,7 @@ pub use acacia_audio_event::is_stale_audio_runtime_error;
 pub use acacia_audio_event::spawn_2d;
 #[cfg(feature = "dimension-3d")]
 pub use acacia_audio_event::spawn_3d;
-pub use acacia_audio_event_model::AudioEventDefinition;
+pub use acacia_audio_event_model::AudioEvent;
 pub use acacia_audio_event_model::EventCommand;
 pub use acacia_audio_event_model::EventLayer;
 pub use acacia_audio_event_model::EventTransition;

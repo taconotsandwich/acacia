@@ -2,7 +2,7 @@
 //! panel has no window to bind the control to, so its actions arrive through the
 //! panel's and are dispatched here.
 
-use acacia_audio::{AudioEventDefinition, BuiltinParameter, ParameterKind};
+use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
@@ -37,7 +37,7 @@ fn whole_axis(low: f64, high: f64) -> CurveAxis {
 
 /// What a value of the parameter `name` can be. The event's own parameter comes
 /// first because it may shadow a built-in, and a labeled one takes its index.
-pub(crate) fn parameter_axis(event: &AudioEventDefinition, name: &str) -> CurveAxis {
+pub(crate) fn parameter_axis(event: &AudioEvent, name: &str) -> CurveAxis {
     if let Some(parameter) = event.parameters.iter().find(|known| known.name == name) {
         return match &parameter.kind {
             ParameterKind::Continuous { min, max, .. } => smooth_axis(f64::from(*min), f64::from(*max), ""),

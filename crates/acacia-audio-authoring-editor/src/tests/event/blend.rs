@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{AudioEvent, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::ui::presentation::UiActionEvent as PanelAction;
@@ -47,7 +47,7 @@ fn parameter(name: &str, kind: ParameterKind) -> ParameterDefinition {
 }
 
 /// Layers on the clip `one`, over a parameter `mix` from nothing to one.
-fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEventDefinition {
+fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEvent {
     let mut event = parse(EVENT);
     event.parameters.push(parameter(
         "mix",
@@ -70,7 +70,7 @@ fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEventDefinition {
     event
 }
 
-fn first_crossfade(event: &AudioEventDefinition) -> LayerCrossfade {
+fn first_crossfade(event: &AudioEvent) -> LayerCrossfade {
     let Instrument::Layered { layers } = &event.instrument else {
         panic!("the event is layered");
     };

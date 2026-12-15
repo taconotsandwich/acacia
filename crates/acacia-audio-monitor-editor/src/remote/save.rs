@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use acacia_audio::{AudioEventDefinition, AudioEventInspection};
+use acacia_audio::{AudioEvent, AudioEventInspection};
 
 use acacia_audio_session_editor::catalog::project_events;
 use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
@@ -69,7 +69,7 @@ impl Sources {
                 return Err(format!("{} holds a number.", row.target.text()));
             };
             let document = self.asset(asset)?;
-            document.stage(|event: &mut AudioEventDefinition| {
+            document.stage(|event: &mut AudioEvent| {
                 set_event_default(event, parameter, value);
             })?;
             return if document.save(label)? {

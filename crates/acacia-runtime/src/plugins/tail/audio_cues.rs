@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioEventDefinition, AudioEvents, AudioPlayOptions, AudioState, Quantization,
+    AudioClip, AudioConfig, AudioEvent, AudioEvents, AudioPlayOptions, AudioState, Quantization,
     source_graph::{SourceGraphDefinition, SourceGraphOptions},
 };
 use acacia_core::{Asset, AssetId};
@@ -28,7 +28,7 @@ pub(super) fn install(app: &mut App) {
 struct RuntimeUiAudioCuePort;
 
 enum ResolvedCueAsset {
-    Event(Arc<AudioEventDefinition>),
+    Event(Arc<AudioEvent>),
     Graph(Arc<SourceGraphDefinition>, u32, Vec<(String, Arc<AudioClip>)>),
     Clip(Arc<AudioClip>),
 }
@@ -67,11 +67,8 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
     };
     let hinted_type = server.type_name_for_id(id);
 
-    if hinted_type.as_deref() == Some(<AudioEventDefinition as Asset>::TYPE_NAME) {
-        return server
-            .load::<AudioEventDefinition>(id)
-            .get()
-            .map(ResolvedCueAsset::Event);
+    if hinted_type.as_deref() == Some(<AudioEvent as Asset>::TYPE_NAME) {
+        return server.load::<AudioEvent>(id).get().map(ResolvedCueAsset::Event);
     }
     if hinted_type.as_deref() == Some(<SourceGraphDefinition as Asset>::TYPE_NAME) {
         let definition = server.load::<SourceGraphDefinition>(id).get()?;
@@ -85,10 +82,7 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
         return server.load::<AudioClip>(id).get().map(ResolvedCueAsset::Clip);
     }
 
-    if let Some(definition) = server
-        .get_handle::<AudioEventDefinition>(id)
-        .and_then(|handle| handle.get())
-    {
+    if let Some(definition) = server.get_handle::<AudioEvent>(id).and_then(|handle| handle.get()) {
         return Some(ResolvedCueAsset::Event(definition));
     }
     if let Some(definition) = server
@@ -162,7 +156,7 @@ fn play_graph(
     }
 }
 
-fn play_event(world: &World, definition: Arc<AudioEventDefinition>, volume: f32) {
+fn play_event(world: &World, definition: Arc<AudioEvent>, volume: f32) {
     let resources = world.resources();
     let Some(mut events) = resources.borrow_mut::<AudioEvents>() else {
         return;

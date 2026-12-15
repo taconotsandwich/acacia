@@ -1,11 +1,11 @@
 use crate::document::{document_table, merge_document};
-use acacia_audio::{AudioEventDefinition, AudioStateEntry, AudioStateGroup};
+use acacia_audio::{AudioEvent, AudioStateEntry, AudioStateGroup};
 
 #[test]
 fn merging_a_document_keeps_comments_and_what_the_type_does_not_model() {
     let source = "# The event the footsteps use.\ntype = \"acacia.audio.audioevent\"\nname = \"step\" # shown in the mixer\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"oldest\"\nfuture_key = 7\n\n[instrument]\n# Decided at play.\ntype = \"programmer\"\nname = \"step\"\n";
-    let before = document_table(&toml::from_str::<AudioEventDefinition>(source).unwrap()).unwrap();
-    let mut changed = toml::from_str::<AudioEventDefinition>(source).unwrap();
+    let before = document_table(&toml::from_str::<AudioEvent>(source).unwrap()).unwrap();
+    let mut changed = toml::from_str::<AudioEvent>(source).unwrap();
     changed.bus = "SFX".to_string();
     let after = document_table(&changed).unwrap();
 

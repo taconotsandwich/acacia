@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{AudioEventDefinition, Instrument};
+use super::{AudioEvent, Instrument};
 use acacia_audio_core::AudioError;
 
 /// How a container starts the event it selects, with the meaning the same
@@ -46,16 +46,13 @@ impl Instrument {
     }
 }
 
-impl AudioEventDefinition {
+impl AudioEvent {
     /// Refuse an override this event sets on an event it starts that the event
     /// cannot take. The runtime refuses that start, so the event would play
     /// nothing in its place. The events it starts are other documents: `load`
     /// finds the one a reference names, and one it does not find is left to the
     /// checks of references.
-    pub fn validate_child_overrides(
-        &self,
-        load: impl Fn(&str) -> Option<AudioEventDefinition>,
-    ) -> Result<(), AudioError> {
+    pub fn validate_child_overrides(&self, load: impl Fn(&str) -> Option<AudioEvent>) -> Result<(), AudioError> {
         let Some((field, overrides, started)) = self.instrument.overridden_starts() else {
             return Ok(());
         };

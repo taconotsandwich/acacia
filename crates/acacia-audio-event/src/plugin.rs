@@ -28,7 +28,7 @@ use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_io::output::OutputLifetime;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 #[cfg(feature = "dimension-2d")]

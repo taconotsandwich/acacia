@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
@@ -51,7 +51,7 @@ fn faded(clip: &str, crossfade: LayerCrossfade) -> EventLayer {
 }
 
 /// A blend of `layers` driven by a parameter named `mix`, which starts at `default`.
-fn blend(default: f32, layers: Vec<EventLayer>) -> AudioEventDefinition {
+fn blend(default: f32, layers: Vec<EventLayer>) -> AudioEvent {
     let mut event = definition(Instrument::Layered { layers });
     event.name = "blend".into();
     event.parameters = vec![ParameterDefinition {
@@ -68,7 +68,7 @@ fn blend(default: f32, layers: Vec<EventLayer>) -> AudioEventDefinition {
 
 /// Two tones sharing one range. The first fades out over its top half as the
 /// second fades in over its bottom half.
-fn pair(h: &mut Harness, frames: usize, default: f32) -> AudioEventDefinition {
+fn pair(h: &mut Harness, frames: usize, default: f32) -> AudioEvent {
     tone(h, "a", frames, A);
     tone(h, "b", frames, B);
     blend(

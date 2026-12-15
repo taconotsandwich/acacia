@@ -11,7 +11,7 @@ use std::time::Duration;
 use acacia_app::App;
 use acacia_audio::{
     AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioPlugin, AudioState,
+    AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioPlugin, AudioState,
     AudioVoiceInspection, Quantization, SnapshotData,
 };
 use acacia_audio_session_editor::document::parse_valid;
@@ -29,8 +29,8 @@ const SWAYING: f32 = 0.005;
 /// What a voice's own start ramp takes.
 pub(in crate::audio_authoring) const EDGE: usize = 64;
 
-pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEventDefinition {
-    parse_valid(text, AudioEventDefinition::validate).unwrap()
+pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEvent {
+    parse_valid(text, AudioEvent::validate).unwrap()
 }
 
 /// A mono 16-bit file of these samples.

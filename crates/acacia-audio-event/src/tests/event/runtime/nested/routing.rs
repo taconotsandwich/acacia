@@ -4,7 +4,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_effects::dsp::AudioEffect;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
@@ -46,7 +46,7 @@ fn harness() -> Harness {
     h
 }
 
-fn parent(path: &str) -> AudioEventDefinition {
+fn parent(path: &str) -> AudioEvent {
     let mut definition = reference("root", path);
     definition.bus = "Parent".into();
     let Instrument::Nested { inherit_bus, .. } = &mut definition.instrument else {
@@ -56,7 +56,7 @@ fn parent(path: &str) -> AudioEventDefinition {
     definition
 }
 
-fn leaf() -> AudioEventDefinition {
+fn leaf() -> AudioEvent {
     let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.bus = "Child".into();
     leaf
@@ -70,7 +70,7 @@ fn nested_bus_inheritance_routes_audio_and_changes_only_between_starts() {
     asset(&mut h, "leaf", definition);
     let definition = parent("leaf");
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     let root = begin(&mut h, definition);

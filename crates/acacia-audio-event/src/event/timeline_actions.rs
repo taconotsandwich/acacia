@@ -7,14 +7,14 @@ use acacia_loader::Handle;
 
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 
 const MAX_PENDING_ACTIONS: usize = 4096;
 
 #[derive(Default)]
 pub(super) struct TimelineActions {
     pending: VecDeque<(usize, u64)>,
-    asset: Option<Handle<AudioEventDefinition>>,
+    asset: Option<Handle<AudioEvent>>,
     overflowed: bool,
     pub(super) before_sample: Option<u64>,
 }
@@ -51,7 +51,7 @@ impl AudioEvents {
     pub(super) fn update_timeline_actions(
         &mut self,
         instance: &mut EventInstance,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioEvent>, AudioError>,
         budget: &mut usize,
     ) -> Result<(), AudioError> {
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {

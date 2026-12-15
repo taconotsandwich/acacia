@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::BusId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -99,7 +99,7 @@ fn envelope(attack: f32, release: f32) -> Modulator {
     })
 }
 
-fn event(modulators: Vec<Modulator>) -> AudioEventDefinition {
+fn event(modulators: Vec<Modulator>) -> AudioEvent {
     let mut event = definition(Instrument::Single { clip: "tone".into() });
     event.modulators = modulators;
     event
@@ -139,10 +139,10 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         level: 0.5,
         tap: acacia_audio_clock::SendTap::PreFader,
     }];
-    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     for invalid in [vec![gain(1.0); 9], vec![gain(-1.0)], vec![envelope(f32::NAN, 0.0)]] {

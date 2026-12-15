@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use acacia_asset::ImporterSettings;
 use acacia_audio_core::AudioError;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
 };
@@ -135,7 +135,7 @@ fn refused_projects() -> Vec<(String, Vec<(String, String)>)> {
 /// read as the type is refused too.
 fn runtime_load(type_name: &str, text: &str) -> Option<Result<(), AudioError>> {
     Some(match type_name {
-        AudioEventDefinition::TYPE_NAME => load(text, AudioEventDefinition::from_value),
+        AudioEvent::TYPE_NAME => load(text, AudioEvent::from_value),
         SnapshotData::TYPE_NAME => load(text, SnapshotData::from_value),
         AudioStateGroup::TYPE_NAME => load(text, AudioStateGroup::from_value),
         AudioSurfaceMaterial::TYPE_NAME => load(text, AudioSurfaceMaterial::from_value),

@@ -11,7 +11,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, sequence::SequenceMode};
+use acacia_audio_event_model::{AudioEvent, Instrument, sequence::SequenceMode};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 mod dialogue;
@@ -35,7 +35,7 @@ pub(super) struct EventTick<'a> {
     pub mixer: &'a mut AudioMixer,
     pub beat: &'a mut BeatClock,
     pub resolve_clip: &'a mut dyn FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    pub resolve_event: &'a mut dyn FnMut(&str) -> Result<Handle<AudioEventDefinition>, AudioError>,
+    pub resolve_event: &'a mut dyn FnMut(&str) -> Result<Handle<AudioEvent>, AudioError>,
     pub resolve_snapshot: &'a mut dyn FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
     pub action_budget: usize,
 }

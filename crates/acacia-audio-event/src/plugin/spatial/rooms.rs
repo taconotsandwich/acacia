@@ -10,7 +10,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioError, AudioEventId, VoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor, register_audio_surface_descriptor,
@@ -576,7 +576,7 @@ pub(super) struct RoomTones {
 impl Resource for RoomTones {}
 
 struct RoomTone {
-    definition: Handle<AudioEventDefinition>,
+    definition: Handle<AudioEvent>,
     event: Option<AudioEventId>,
 }
 
@@ -689,7 +689,7 @@ fn resolve_tone(
     audio: &AudioState,
     assets: Option<&AssetServer>,
     reference: &str,
-) -> Result<Handle<AudioEventDefinition>, AudioError> {
+) -> Result<Handle<AudioEvent>, AudioError> {
     if let Some(resolved) = audio.banks().resolve(reference) {
         return resolved;
     }

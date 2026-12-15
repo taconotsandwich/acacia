@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
@@ -23,7 +23,7 @@ mod storage;
 #[path = "concurrency_voices.rs"]
 mod voices;
 
-fn event(name: &str, groups: &[&str]) -> AudioEventDefinition {
+fn event(name: &str, groups: &[&str]) -> AudioEvent {
     let mut definition = definition(Instrument::Programmer { name: "pending".into() });
     definition.name = name.into();
     definition.concurrency = groups.iter().map(|name| (*name).into()).collect();
@@ -363,11 +363,11 @@ fn configuration_and_authored_groups_validate_before_mutation() {
     assert!(h.audio.get_concurrency("shared").is_none());
     let definition = event("roundtrip", &["dialogue", "ambience"]);
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
 }

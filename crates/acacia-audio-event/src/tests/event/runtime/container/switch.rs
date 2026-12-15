@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
@@ -41,7 +41,7 @@ fn container() -> SwitchContainer {
     }
 }
 
-fn switching(switch: SwitchContainer) -> AudioEventDefinition {
+fn switching(switch: SwitchContainer) -> AudioEvent {
     let mut event = definition(Instrument::Switch(switch));
     event.name = "footsteps".into();
     event.parameters = vec![surface()];
@@ -277,7 +277,7 @@ fn an_unavailable_event_keeps_the_current_child() {
     assert!(error.contains("absent"), "{error}");
     level(&h.render(64), 0.5);
 
-    let failed: Handle<AudioEventDefinition> = Handle::new(AssetId::new());
+    let failed: Handle<AudioEvent> = Handle::new(AssetId::new());
     failed.set_loading();
     failed.set_failed(Arc::new(acacia_loader::AssetError::Deserialize("broken asset".into())));
     h.definitions.insert("absent".into(), failed);
@@ -337,7 +337,7 @@ fn a_cycle_found_on_reselect_keeps_the_current_child() {
 #[test]
 fn the_label_moving_during_a_load_replaces_the_load() {
     let mut h = harness();
-    let slow: Handle<AudioEventDefinition> = Handle::new(AssetId::new());
+    let slow: Handle<AudioEvent> = Handle::new(AssetId::new());
     slow.set_loading();
     h.definitions.insert("stone".into(), slow.clone());
     leaf(&mut h, "water", 0.125);
@@ -373,7 +373,7 @@ fn the_label_moving_during_a_load_replaces_the_load() {
 #[test]
 fn the_label_returning_during_a_load_keeps_the_child() {
     let mut h = harness();
-    let slow: Handle<AudioEventDefinition> = Handle::new(AssetId::new());
+    let slow: Handle<AudioEvent> = Handle::new(AssetId::new());
     slow.set_loading();
     h.definitions.insert("stone".into(), slow.clone());
     let (root, child) = playing(&mut h);

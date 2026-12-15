@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
-    AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
+    AudioEvent, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
@@ -409,7 +409,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbu
 
 #[track_caller]
 fn event_chain(text: &str) -> Vec<acacia_audio::EffectPreset> {
-    toml::from_str::<AudioEventDefinition>(text).unwrap().effects
+    toml::from_str::<AudioEvent>(text).unwrap().effects
 }
 
 #[test]

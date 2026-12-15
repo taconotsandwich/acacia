@@ -4,11 +4,11 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::reference::MAX_EVENT_NESTING;
 
-fn nested(name: &str, event: &str) -> AudioEventDefinition {
+fn nested(name: &str, event: &str) -> AudioEvent {
     let mut event = definition(Instrument::Nested {
         event: event.into(),
         parameters: Default::default(),
@@ -20,16 +20,16 @@ fn nested(name: &str, event: &str) -> AudioEventDefinition {
 }
 
 /// Whether the rule refuses `root` in the project `h` holds.
-fn refused(h: &Harness, root: &AudioEventDefinition) -> bool {
+fn refused(h: &Harness, root: &AudioEvent) -> bool {
     root.validate_nesting("root", |reference| {
         let event = h.definitions.get(reference)?.get()?;
-        Some((reference.to_owned(), AudioEventDefinition::clone(&event)))
+        Some((reference.to_owned(), AudioEvent::clone(&event)))
     })
     .is_err()
 }
 
 /// Start `root` and give its children every tick they take to start.
-fn play(h: &mut Harness, root: Arc<AudioEventDefinition>, ticks: usize) -> AudioEventId {
+fn play(h: &mut Harness, root: Arc<AudioEvent>, ticks: usize) -> AudioEventId {
     let id = h.events.create(root).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     for _ in 0..ticks {

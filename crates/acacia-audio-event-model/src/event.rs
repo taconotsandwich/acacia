@@ -27,7 +27,7 @@ pub enum StealingMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioEventDefinition {
+pub struct AudioEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
@@ -66,8 +66,15 @@ pub struct AudioEventDefinition {
 /// Every asset reference of a definition, in one fixed order. Expanded for
 /// shared and exclusive access so that readers and importers cannot disagree.
 macro_rules! walk_asset_references {
-    ($definition:expr, $iter:ident, $event:ident, $children:ident, $reference:expr, $keep_ir:expr $(, $mutable:tt)?) => {{
-        let AudioEventDefinition {
+    (
+        $definition:expr,
+        $iter:ident,
+        $event:ident,
+        $children:ident,
+        $reference:expr,
+        $keep_ir:expr $(, $mutable:tt)?
+    ) => {{
+        let AudioEvent {
             instrument,
             timeline,
             effects,
@@ -149,13 +156,13 @@ macro_rules! walk_asset_references {
     }};
 }
 
-impl Resource for AudioEventDefinition {}
+impl Resource for AudioEvent {}
 
-impl Asset for AudioEventDefinition {
+impl Asset for AudioEvent {
     const TYPE_NAME: &'static str = "acacia.audio.audioevent";
 }
 
-impl AudioEventDefinition {
+impl AudioEvent {
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         walk_asset_references!(self, iter, event, references, String::as_str, |_| true)
     }
@@ -225,7 +232,8 @@ impl AudioEventDefinition {
                 || self.timeline != Timeline::default())
         {
             return Err(AudioError::InvalidEvent(
-                "instrument: nested, snapshot and command instruments cannot hold voice presets or timeline markers/regions"
+                "instrument: nested, snapshot and command instruments cannot hold voice presets \
+                 or timeline markers/regions"
                     .into(),
             ));
         }
@@ -270,7 +278,9 @@ impl AudioEventDefinition {
         // An entry of a continuous sequence plays once, and its length places the next.
         if self.instrument.is_continuous_sequence() && self.timeline.loop_region.is_some() {
             return Err(AudioError::InvalidEvent(
-                "timeline.loop_region: a continuous sequence plays each entry once, and its length places the next, so it cannot have a loop region. Remove the region or use step mode"
+                "timeline.loop_region: a continuous sequence plays each entry once, and its \
+                 length places the next, so it cannot have a loop region. Remove the region or \
+                 use step mode"
                     .into(),
             ));
         }
@@ -340,11 +350,11 @@ fn deserialize_instrument<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 pub struct AudioEventLoader;
 
 impl AssetLoader for AudioEventLoader {
-    type Asset = AudioEventDefinition;
+    type Asset = AudioEvent;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioEventDefinition, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioEvent, AssetError> {
         let value = binary_value::decode(bytes)?;
-        AudioEventDefinition::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+        AudioEvent::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -353,10 +363,10 @@ impl AssetLoader for AudioEventLoader {
 }
 
 #[cfg(test)]
-#[path = "tests/definition/mod.rs"]
+#[path = "tests/event/mod.rs"]
 pub(crate) mod tests;
 
-pub trait AudioEventDefinitionInternal: Sized {
+pub trait AudioEventInternal: Sized {
     fn initial_sends(
         &self,
     ) -> Result<
@@ -365,7 +375,7 @@ pub trait AudioEventDefinitionInternal: Sized {
     >;
 }
 
-impl AudioEventDefinitionInternal for AudioEventDefinition {
+impl AudioEventInternal for AudioEvent {
     fn initial_sends(
         &self,
     ) -> Result<

@@ -2,7 +2,7 @@
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
+    AudioConfig, AudioEvent, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -178,7 +178,7 @@ pub fn groups_text(text: &str) -> String {
 /// What an event's groups conflict with: a group no settings declare refuses to
 /// play, and a group smaller than the event's limit makes that limit unreachable.
 /// Each comes with the index of the group in the event.
-pub fn event_group_problems(event: &AudioEventDefinition, groups: &[ConcurrencyGroupConfig]) -> Vec<(usize, String)> {
+pub fn event_group_problems(event: &AudioEvent, groups: &[ConcurrencyGroupConfig]) -> Vec<(usize, String)> {
     let mut problems = Vec::new();
     for (index, name) in event.concurrency.iter().enumerate() {
         match groups.iter().find(|group| &group.name == name) {
@@ -209,7 +209,7 @@ pub fn event_group_problems(event: &AudioEventDefinition, groups: &[ConcurrencyG
 /// What saves and plays but works against itself: settings of one group that
 /// cancel each other, and groups and events that do not meet. `events` holds the
 /// project's events with their paths.
-pub fn group_problems(config: &AudioConfig, events: &[(String, AudioEventDefinition)]) -> Vec<String> {
+pub fn group_problems(config: &AudioConfig, events: &[(String, AudioEvent)]) -> Vec<String> {
     let mut problems = Vec::new();
     for group in &config.concurrency {
         let name = &group.name;

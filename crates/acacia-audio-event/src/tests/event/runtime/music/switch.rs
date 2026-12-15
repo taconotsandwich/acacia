@@ -4,7 +4,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::schema::SwitchCase;
@@ -60,7 +60,7 @@ fn container(rules: Vec<MusicTransitionRule>) -> MusicSwitchContainer {
     }
 }
 
-fn switching(switch: MusicSwitchContainer) -> AudioEventDefinition {
+fn switching(switch: MusicSwitchContainer) -> AudioEvent {
     let mut data = definition(Instrument::MusicSwitch(switch));
     data.name = "music".into();
     data.parameters = vec![ParameterDefinition {
@@ -75,11 +75,11 @@ fn switching(switch: MusicSwitchContainer) -> AudioEventDefinition {
 }
 
 /// A switch whose every move goes by `sync`.
-fn every_move(sync: MusicSync) -> AudioEventDefinition {
+fn every_move(sync: MusicSync) -> AudioEvent {
     switching(container(vec![rule(ANY, ANY, sync)]))
 }
 
-fn segment(name: &str) -> AudioEventDefinition {
+fn segment(name: &str) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: name.into() });
     data.name = name.into();
     data
@@ -191,7 +191,7 @@ fn assert_hands_over(output: &[f32], boundary: u64, what: &str) {
 /// Start `data`, select `label` at about `lead`, and render past `boundary`.
 fn move_at(
     h: &mut Harness,
-    data: AudioEventDefinition,
+    data: AudioEvent,
     lead: u64,
     label: &str,
     boundary: u64,
@@ -379,7 +379,7 @@ fn a_rule_enters_the_destination_at_its_marker_or_else_at_its_entry_cue() {
 }
 
 /// A switch that moves on the next beat through the ramp "bridge".
-fn over_a_bridge(h: &mut Harness, entry_seconds: f64, exit_seconds: f64) -> AudioEventDefinition {
+fn over_a_bridge(h: &mut Harness, entry_seconds: f64, exit_seconds: f64) -> AudioEvent {
     ramp(h, "bridge", SECOND);
     let mut bridge = segment("bridge");
     bridge.timeline.cues = Some(SegmentCues {

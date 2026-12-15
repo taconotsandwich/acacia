@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_audio_core::AudioError;
-use acacia_audio_event_model::AudioEventDefinition;
-use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
 };
@@ -30,7 +30,7 @@ use acacia_import_core::typed_data::{
 
 pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
     vec![
-        Arc::new(DocumentImporter::<AudioEventDefinition>::new()),
+        Arc::new(DocumentImporter::<AudioEvent>::new()),
         Arc::new(DocumentImporter::<SnapshotData>::new()),
         Arc::new(DocumentImporter::<AudioStateGroup>::new()),
         Arc::new(DocumentImporter::<AudioSurfaceMaterial>::new()),
@@ -50,7 +50,7 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     fn check_nesting(
         &self,
         _own: &str,
-        _load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
+        _load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
     ) -> Result<(), AudioError> {
         Ok(())
     }
@@ -58,10 +58,7 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     /// Check it against the documents it starts, as they imported. `load`
     /// reads the one a reference names as an event: `None` when it has not
     /// imported, and an error when it is no event.
-    fn check_started(
-        &self,
-        _load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
-    ) -> Result<(), AudioError> {
+    fn check_started(&self, _load: impl Fn(&str) -> Option<Result<AudioEvent, AssetError>>) -> Result<(), AudioError> {
         Ok(())
     }
 
@@ -71,7 +68,7 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     }
 }
 
-impl AudioDocument for AudioEventDefinition {
+impl AudioDocument for AudioEvent {
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
@@ -79,15 +76,12 @@ impl AudioDocument for AudioEventDefinition {
     fn check_nesting(
         &self,
         own: &str,
-        load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
+        load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
     ) -> Result<(), AudioError> {
         self.validate_nesting(own, load)
     }
 
-    fn check_started(
-        &self,
-        load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
-    ) -> Result<(), AudioError> {
+    fn check_started(&self, load: impl Fn(&str) -> Option<Result<AudioEvent, AssetError>>) -> Result<(), AudioError> {
         self.validate_event_targets(|reference| Some(load(reference)?.is_ok()))?;
         self.validate_child_overrides(|reference| load(reference)?.ok())
     }
@@ -241,7 +235,7 @@ fn field_references<T: AudioDocument>(document: &mut T, text: &str) -> Vec<Field
 /// the key that identifies it however it is named, its path, and the event.
 /// Anything else, or a source that does not read as an event, nests nothing
 /// here and is its own import's to judge.
-fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(String, PathBuf, AudioEventDefinition)> {
+fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(String, PathBuf, AudioEvent)> {
     let id = request.resolve_asset_reference(reference)?;
     let key = request
         .asset_ids_by_key()
@@ -253,7 +247,7 @@ fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(Str
     let path = Path::new(request.asset_root()).join(key.path_without_scheme().strip_prefix("assets/")?);
     let text = fs::read_to_string(&path).ok()?;
     let source = AcaciaDataSource::parse(path.to_str()?, &text).ok()?;
-    if source.type_name().ok()? != AudioEventDefinition::TYPE_NAME {
+    if source.type_name().ok()? != AudioEvent::TYPE_NAME {
         return None;
     }
     let event = source.deserialize().ok()?;
@@ -263,7 +257,7 @@ fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(Str
 /// What `reference` imported to, read by the loader the runtime reads an event
 /// with, which fails on anything else. `None` for one not imported yet, which
 /// is left to the checks of references.
-fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<Result<AudioEventDefinition, AssetError>> {
+fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<Result<AudioEvent, AssetError>> {
     let id = request.resolve_asset_reference(reference)?;
     let bytes = request.read_asset_dependency(id).ok()?;
     Some(AudioEventLoader.load(&bytes, &mut LoadContext::new(id)))

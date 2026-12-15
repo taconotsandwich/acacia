@@ -3,9 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_audio::{
-    AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
-};
+use acacia_audio::{AudioEvent, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 
 use super::modulator_form::named;
@@ -104,7 +102,7 @@ fn parameter_entries(documents: &ProjectDocuments) -> Vec<SyncEntry> {
         .collect()
 }
 
-fn selects_by_label(event: &AudioEventDefinition, name: &str) -> bool {
+fn selects_by_label(event: &AudioEvent, name: &str) -> bool {
     let labeled = event
         .parameters
         .iter()
@@ -417,7 +415,7 @@ pub(super) fn check_scope(
 }
 
 /// Give every declaration of `name` in `event` the scope `flags`.
-pub(super) fn set_scope(event: &mut AudioEventDefinition, name: &str, flags: ParameterFlags) {
+pub(super) fn set_scope(event: &mut AudioEvent, name: &str, flags: ParameterFlags) {
     for definition in &mut event.parameters {
         if definition.name == name {
             definition.flags.remove(SCOPE_FLAGS);

@@ -9,13 +9,13 @@ use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::Par
 
 /// The "Footstep" example from the event asset format section of 6a, with
 /// the per-surface clip lists flattened into one multi instrument.
-fn footstep_event() -> AudioEventDefinition {
+fn footstep_event() -> AudioEvent {
     let surfaces = [("concrete", 3), ("wood", 2), ("metal", 2), ("grass", 3), ("gravel", 2)];
     let clips = surfaces
         .iter()
         .flat_map(|(surface, count)| (1..=*count).map(move |index| format!("audio://footstep_{surface}_{index:02}")))
         .collect();
-    AudioEventDefinition {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -117,7 +117,7 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
 fn footstep_event_round_trips_through_the_binary_value_form() {
     let definition = footstep_event();
     let value = to_value(&definition).expect("definition serializes");
-    let round_tripped = AudioEventDefinition::from_value(value).expect("value decodes");
+    let round_tripped = AudioEvent::from_value(value).expect("value decodes");
     assert_eq!(round_tripped, definition);
     insta::assert_debug_snapshot!("footstep_event", round_tripped);
 }
@@ -129,7 +129,7 @@ fn optional_sections_default_when_absent() {
     for key in ["parameters", "automation", "timeline", "fade_in", "fade_out"] {
         table.remove(key);
     }
-    let definition = AudioEventDefinition::from_value(value).expect("defaults fill in");
+    let definition = AudioEvent::from_value(value).expect("defaults fill in");
     assert!(definition.parameters.is_empty());
     assert!(definition.automation.is_empty());
     assert_eq!(definition.timeline, Timeline::default());
@@ -142,12 +142,10 @@ fn event_loader_decodes_a_binary_value_blob() {
     let definition = footstep_event();
     let bytes = binary_value::encode(&to_value(&definition).expect("definition serializes")).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
-    let loaded = AudioEventLoader
-        .load(&bytes, &mut ctx)
-        .expect("should load AudioEventDefinition");
+    let loaded = AudioEventLoader.load(&bytes, &mut ctx).expect("should load AudioEvent");
     assert_eq!(loaded, definition);
     assert_eq!(AudioEventLoader.extensions(), &["acaciadata"]);
-    assert_eq!(AudioEventDefinition::TYPE_NAME, "acacia.audio.audioevent");
+    assert_eq!(AudioEvent::TYPE_NAME, "acacia.audio.audioevent");
 }
 
 #[test]
@@ -160,7 +158,7 @@ fn event_loader_rejects_bytes_that_are_not_a_binary_value() {
 fn unknown_instrument_type_names_the_field() {
     let mut value = to_value(footstep_event()).expect("definition serializes");
     value["instrument"]["type"] = Value::from("granular");
-    let text = invalid_event_text(AudioEventDefinition::from_value(value).unwrap_err());
+    let text = invalid_event_text(AudioEvent::from_value(value).unwrap_err());
     assert!(text.contains("instrument.type"), "{text}");
     assert!(text.contains("granular"), "{text}");
 }

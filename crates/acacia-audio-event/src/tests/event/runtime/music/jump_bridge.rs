@@ -4,7 +4,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
@@ -25,7 +25,7 @@ fn exact(actual: f32, mono: f32, what: &str) {
 
 /// A source that leaves at its exit cue, sample 36 000, through a half volume
 /// instrument.
-fn through_instrument(bridge: Option<f64>) -> AudioEventDefinition {
+fn through_instrument(bridge: Option<f64>) -> AudioEvent {
     let mut data = source_to("destination", MusicSync::ExitCue, Quantization::Immediate);
     data.timeline.cues = Some(SegmentCues {
         entry_seconds: 0.0,

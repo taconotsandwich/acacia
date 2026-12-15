@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioBusBindings, AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget, CurveShape, EventCommand,
-    EventLayer, EventTransition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, TimelineAction,
+    AudioBusBindings, AudioEvent, AudioStateGroup, Automation, AutomationTarget, CurveShape, EventCommand, EventLayer,
+    EventTransition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, TimelineAction,
 };
 use acacia_audio_event_model::{
     child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent,
@@ -153,7 +153,7 @@ fn set_parameter() -> EventCommand {
 }
 
 /// An event that names `throttle` everywhere an event outside its instrument can.
-fn with_every_site(instrument: Instrument) -> AudioEventDefinition {
+fn with_every_site(instrument: Instrument) -> AudioEvent {
     let mut event = event();
     event
         .parameters
@@ -188,13 +188,13 @@ fn with_every_site(instrument: Instrument) -> AudioEventDefinition {
     event
 }
 
-fn sites_of(target: &SyncTarget, event: &AudioEventDefinition) -> Vec<String> {
+fn sites_of(target: &SyncTarget, event: &AudioEvent) -> Vec<String> {
     let mut sites = Vec::new();
     target.visit_event(&mut event.clone(), &mut |site, _| sites.push(site));
     sites
 }
 
-fn text_of(event: &AudioEventDefinition) -> String {
+fn text_of(event: &AudioEvent) -> String {
     toml::Table::try_from(event).unwrap().to_string()
 }
 
@@ -202,7 +202,7 @@ pub(super) fn group() -> AudioStateGroup {
     toml::from_str(GROUP).unwrap()
 }
 
-pub(super) fn project(events: Vec<(&str, AudioEventDefinition)>) -> ProjectDocuments {
+pub(super) fn project(events: Vec<(&str, AudioEvent)>) -> ProjectDocuments {
     ProjectDocuments {
         events: events
             .into_iter()
@@ -216,7 +216,7 @@ pub(super) fn parameter(name: &str) -> SyncTarget {
     SyncTarget::Parameter(name.to_string())
 }
 
-pub(super) fn event_with(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
+pub(super) fn event_with(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     let mut event = event();
     event.parameters = parameters;
     event
@@ -329,9 +329,9 @@ fn a_rename_leaves_what_it_does_not_change() {
     ] {
         assert!(renamed.contains(kept), "{kept}: {renamed}");
     }
-    let mut expected: AudioEventDefinition = toml::from_str(&source).unwrap();
+    let mut expected: AudioEvent = toml::from_str(&source).unwrap();
     target.rename_event(&mut expected, "pace");
-    let read: AudioEventDefinition = toml::from_str(&renamed).unwrap();
+    let read: AudioEvent = toml::from_str(&renamed).unwrap();
     assert_eq!(read, expected);
 }
 

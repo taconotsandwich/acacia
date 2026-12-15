@@ -132,7 +132,7 @@ fn a_document_resolves_as_itself_only_when_asked_for_as_a_document() {
     assert!(banks.resolve::<AudioClip>(&id.to_string()).unwrap().is_ok());
     assert!(
         banks
-            .resolve::<acacia_audio_event_model::AudioEventDefinition>(&id.to_string())
+            .resolve::<acacia_audio_event_model::AudioEvent>(&id.to_string())
             .unwrap()
             .is_err()
     );

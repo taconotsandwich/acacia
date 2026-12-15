@@ -9,8 +9,8 @@
 pub mod automation;
 pub mod child_options;
 pub mod command;
-pub mod definition;
 pub mod dialogue;
+pub mod event;
 pub mod instrument;
 pub mod layer_crossfade;
 pub mod music_switch;
@@ -29,8 +29,8 @@ pub mod transition;
 
 pub use child_options::ChildOptions;
 pub use command::EventCommand;
-pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use dialogue::{DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent};
+pub use event::{AudioEvent, AudioEventLoader, StealingMode};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use layer_crossfade::LayerCrossfade;
 pub use music_switch::{MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule};

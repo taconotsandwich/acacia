@@ -3,7 +3,7 @@ use acacia_audio_clock::{Fade, FadeShape};
 use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::AudioEffectParameterValue;
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_ecs::World;
@@ -245,7 +245,7 @@ fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
     let id = events
-        .create(Arc::new(AudioEventDefinition {
+        .create(Arc::new(AudioEvent {
             listeners: None,
             time_stretch: Default::default(),
             concurrency: Vec::new(),

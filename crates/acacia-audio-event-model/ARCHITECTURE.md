@@ -1,6 +1,6 @@
 # acacia-audio-event-model
 
-The authored audio model: `AudioEventDefinition` with its instruments,
+The authored audio model: `AudioEvent` with its instruments,
 music containers and timeline, and the typed `schema` documents editors
 author, each with its validation and binary loader. It holds data and
 rules only; `acacia-audio-event` plays it.
@@ -10,7 +10,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the serde shape of an event asset and every rule that refuses one:
-  `AudioEventDefinition::validate`, `Instrument::validate`, timeline,
+  `AudioEvent::validate`, `Instrument::validate`, timeline,
   transition, music and dialogue checks, and the nesting rule in
   `reference`.
 - Owns the typed documents in `schema`: state groups, conversion
@@ -26,7 +26,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `definition` | `AudioEventDefinition`, `StealingMode`, `AudioEventLoader`; the reference walk and the top-level validation |
+| `event` | `AudioEvent`, `StealingMode`, `AudioEventLoader`; the reference walk and the top-level validation |
 | `instrument`, `command` | `Instrument` (command, snapshot, nested, layered, single, multi, scatterer, programmer, switch, playlist, music switch, dialogue), `EventLayer`, `SelectionMode`; `EventCommand` |
 | `switch`, `music_switch`, `playlist`, `dialogue`, `stinger`, `sequence`, `layer_crossfade`, `child_options` | Containers and their parts: `SwitchContainer`, `MusicSwitchContainer` and its `MusicTransitionRule` matrix, `MusicPlaylist`, `DialogueEvent`, `StingerTable` and `MusicSync`, `SequenceSettings`, `LayerCrossfade`, `ChildOptions` |
 | `timeline`, `tempo`, `transition` | `Timeline` with markers, regions and `TimelineAction`s; `TimelineTempo` and `SegmentCues`; `EventTransition` and its `TransitionDestination` |
@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Key types
 
-- `AudioEventDefinition`: one event asset (`acacia.audio.audioevent`):
+- `AudioEvent`: one event asset (`acacia.audio.audioevent`):
   bus, priority, instance limit and stealing, the `Instrument`,
   parameters, automation, voice presets (effects, sends, modulators),
   timeline and fades. `from_value` decodes and validates in one step.
@@ -46,7 +46,7 @@ Package: `acacia-audio`. Zone: runtime.
   timeline; nested, snapshot and command instruments act through a child
   or the mixer.
 - The traits named with an `Internal` suffix (`InstrumentInternal`,
-  `AudioEventDefinitionInternal`, `SwitchContainerInternal`,
+  `AudioEventInternal`, `SwitchContainerInternal`,
   `MusicSwitchContainerInternal`, `DialogueEventInternal`, ...): queries
   the runtime needs that are not part of the authored surface.
 
@@ -99,7 +99,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/`, attached to their modules by `#[path]`:
-  `definition` round-trips the footstep example against an `insta`
+  `event` round-trips the footstep example against an `insta`
   snapshot and checks both reference walks agree, `automation` uses
   `proptest`, plus child override cases. `instrument`,
   `layer_crossfade`, `dialogue`, `switch`, `music_switch`, `playlist`,

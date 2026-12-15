@@ -3,12 +3,12 @@ use std::sync::Arc;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 
 /// Acquire the complete bank dependency closure before concurrency admission.
 pub(super) fn retain(
     banks: &AudioBanks,
-    definition: &AudioEventDefinition,
+    definition: &AudioEvent,
     inherited: &[Arc<AudioBankLease>],
 ) -> Result<acacia_audio_core::memory::buffer::DspBuffer<Arc<AudioBankLease>>, AudioError> {
     banks.retain_references(definition.asset_references(), inherited)

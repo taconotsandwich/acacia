@@ -2,7 +2,7 @@
 //! it waits for. The DSP and beat clocks place them; the rows only say what the
 //! runtime reads.
 
-use acacia_audio::AudioEventDefinition;
+use acacia_audio::AudioEvent;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use crate::event::instrument_kind;
@@ -32,7 +32,7 @@ audio_panel! {
 
 /// A transition jumps along the event's own clip timeline, so the others cannot
 /// hold one.
-fn may_edit(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
+fn may_edit(event: &AudioEvent) -> Result<(), Diagnostic> {
     if plays_own_clips(&event.instrument) {
         return Ok(());
     }
@@ -46,13 +46,13 @@ fn may_edit(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
 }
 
 /// The text of the rows.
-pub(super) fn apply_rows(event: &mut AudioEventDefinition, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_rows(event: &mut AudioEvent, text: &str) -> Result<(), Diagnostic> {
     may_edit(event)?;
     event.timeline.transitions = parse_transitions(text, &event.timeline.transitions)?;
     Ok(())
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     let note = match may_edit(event) {
         Ok(()) => refusal(event),
         Err(refused) => refused.message,
@@ -64,7 +64,7 @@ struct TransitionPanel;
 
 impl AudioPanel for TransitionPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         show_part(host, FIELDS, may_edit(&event).is_ok())?;
         host.set_text(ROWS, &transitions_text(&event.timeline.transitions)?)?;
         show_note(host, &event)

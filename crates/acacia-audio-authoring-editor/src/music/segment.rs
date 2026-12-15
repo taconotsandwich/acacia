@@ -2,7 +2,7 @@
 //! be typed in bars and beats of that grid; the document holds seconds, the same
 //! seconds the runtime's grid puts that line on.
 
-use acacia_audio::{AudioEventDefinition, Quantization};
+use acacia_audio::{AudioEvent, Quantization};
 use acacia_audio_event_model::{Timeline, tempo::SegmentCues, tempo::TimelineTempo};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -111,12 +111,12 @@ fn write_cue(timeline: &mut Timeline, id: &str, text: &str) -> Result<(), Diagno
     Ok(())
 }
 
-fn grid(event: &mut AudioEventDefinition) -> &mut TimelineTempo {
+fn grid(event: &mut AudioEvent) -> &mut TimelineTempo {
     event.timeline.tempo.get_or_insert_with(TimelineTempo::default)
 }
 
 /// The text of a field. What does not parse changes nothing.
-pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
     may_hold_timeline(event)?;
     match id {
         ENTRY | EXIT => write_cue(&mut event.timeline, id, text)?,
@@ -142,7 +142,7 @@ pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str)
 }
 
 /// The press of a button. A cue stays in its seconds when the grid changes.
-pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
     may_hold_timeline(event)?;
     match id {
         GRID_ON => {
@@ -173,7 +173,7 @@ fn grid_text(tempo: Option<&TimelineTempo>) -> String {
     }
 }
 
-fn note_text(event: &AudioEventDefinition) -> String {
+fn note_text(event: &AudioEvent) -> String {
     let lines = [
         may_hold_timeline(event).err().map(|refused| refused.message),
         Some(refusal(event)).filter(|reason| !reason.is_empty()),
@@ -182,7 +182,7 @@ fn note_text(event: &AudioEventDefinition) -> String {
 }
 
 /// Everything but the fields, which may be being typed into.
-fn show_readouts(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+fn show_readouts(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     host.set_text(GRID, &grid_text(event.timeline.tempo.as_ref()))?;
     host.set_text(NOTE, &note_text(event))
 }
@@ -191,7 +191,7 @@ struct SegmentPanel;
 
 impl AudioPanel for SegmentPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         let timeline = &event.timeline;
         show_part(host, FIELDS, holds_voices(&event.instrument))?;
         let cues = timeline.cues.unwrap_or_default();

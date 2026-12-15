@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
@@ -13,7 +13,7 @@ fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase
 }
 
-fn cut() -> AudioEventDefinition {
+fn cut() -> AudioEvent {
     let mut definition = with_transition(true);
     definition.timeline.transitions[0].fade = Fade::NONE;
     definition

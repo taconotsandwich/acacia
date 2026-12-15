@@ -1,10 +1,10 @@
 use crate::event::{event_template, snapshot_template};
-use acacia_audio::{AudioEventDefinition, SnapshotData};
+use acacia_audio::{AudioEvent, SnapshotData};
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 
 #[test]
 fn templates_decode_validate_and_carry_their_type_header() {
-    let event: AudioEventDefinition = toml::from_str(&event_template("step")).unwrap();
+    let event: AudioEvent = toml::from_str(&event_template("step")).unwrap();
     event.validate().unwrap();
     assert_eq!(event.name, "step");
     assert_eq!(event.asset_references().count(), 0);

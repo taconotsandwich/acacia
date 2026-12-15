@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 
 const FADE_FRAMES: usize = 4_800;
@@ -11,7 +11,7 @@ fn fade() -> Fade {
     Fade::linear(FADE_FRAMES as f32 / 48_000.0)
 }
 
-fn single(clip: &str) -> AudioEventDefinition {
+fn single(clip: &str) -> AudioEvent {
     definition(Instrument::Single { clip: clip.into() })
 }
 
@@ -30,7 +30,7 @@ fn playing(h: &mut Harness) -> (AudioEventId, AudioEventId) {
 
 /// The sequence a selecting instrument runs on a live reselect: room first,
 /// then the new child, and only then does anything about the old child change.
-fn replace(h: &mut Harness, root: AudioEventId, next: AudioEventDefinition, fade: Fade) -> AudioEventId {
+fn replace(h: &mut Harness, root: AudioEventId, next: AudioEvent, fade: Fade) -> AudioEventId {
     let memory = h.audio.memory();
     let mut instance = h.events.instances.remove(&root).unwrap();
     h.events.updating += 1;

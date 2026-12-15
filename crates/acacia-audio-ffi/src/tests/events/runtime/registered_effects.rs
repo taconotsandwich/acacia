@@ -12,7 +12,7 @@ use crate::events::event::acacia_audio_event_set_effect_param_data;
 use crate::events::event::acacia_audio_event_set_effect_param_int;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
@@ -37,7 +37,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
     (id, counters)
 }
 
-fn event() -> AudioEventDefinition {
+fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![EffectPreset {
         effect: EffectDefinition::Registered {

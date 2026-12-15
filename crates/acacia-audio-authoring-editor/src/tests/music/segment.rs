@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioEventDefinition, AudioState, Quantization};
+use acacia_audio::{AudioBankAsset, AudioEvent, AudioState, Quantization};
 use acacia_audio_event_model::{tempo::SegmentCues, tempo::TimelineTempo};
 use acacia_script_rs::editor::AssetId;
 
@@ -32,7 +32,7 @@ fn tempo(bpm: f64, beats_per_bar: u8, offset_seconds: f64) -> TimelineTempo {
 }
 
 /// Type a grid into the panel's fields.
-fn local_grid(event: &mut AudioEventDefinition, bpm: &str, beats_per_bar: &str, offset: &str) {
+fn local_grid(event: &mut AudioEvent, bpm: &str, beats_per_bar: &str, offset: &str) {
     apply_click(event, GRID_ON).unwrap();
     apply_text(event, BPM, bpm).unwrap();
     apply_text(event, BEATS_PER_BAR, beats_per_bar).unwrap();
@@ -157,7 +157,7 @@ fn what_the_panel_cannot_read_leaves_the_event_as_it_was() {
 
 #[test]
 fn what_the_runtime_refuses_the_note_says_and_the_save_refuses() {
-    let refused = |edit: fn(&mut AudioEventDefinition), word: &str| {
+    let refused = |edit: fn(&mut AudioEvent), word: &str| {
         let mut event = parse(&event_playing("one"));
         edit(&mut event);
         assert!(refusal(&event).contains(word), "{}", refusal(&event));

@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, SelectionMode, Timeline};
+use acacia_audio::{AudioEvent, EventLayer, Instrument, SelectionMode, Timeline};
 
 use acacia_audio_session_editor::document::Diagnostic;
 
@@ -117,7 +117,7 @@ fn clips_of(instrument: &Instrument) -> Vec<String> {
 
 /// Refuse an instrument without voices for an event that holds what only voices
 /// carry, as the runtime would when it loads the event.
-fn refuse_voiceless(event: &AudioEventDefinition, kind: &str) -> Result<(), Diagnostic> {
+fn refuse_voiceless(event: &AudioEvent, kind: &str) -> Result<(), Diagnostic> {
     let carries = !event.effects.is_empty()
         || !event.sends.is_empty()
         || !event.modulators.is_empty()
@@ -144,7 +144,7 @@ fn variant_target(target: &str) -> Option<&'static str> {
     }
 }
 
-fn convert(event: &mut AudioEventDefinition, target: &str) -> Result<(), Diagnostic> {
+fn convert(event: &mut AudioEvent, target: &str) -> Result<(), Diagnostic> {
     if let Some(note) = read_only_note(&event.instrument) {
         return Err(error("instrument", note));
     }
@@ -198,7 +198,7 @@ fn convert(event: &mut AudioEventDefinition, target: &str) -> Result<(), Diagnos
     Ok(())
 }
 
-fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Result<(), Diagnostic> {
+fn set_selection(event: &mut AudioEvent, mode: SelectionMode) -> Result<(), Diagnostic> {
     let Instrument::Multi {
         selection, sequence, ..
     } = &mut event.instrument
@@ -213,7 +213,7 @@ fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Resul
 }
 
 /// The press of a button.
-pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
     match id {
         KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED | KIND_NESTED | KIND_COMMAND | KIND_SNAPSHOT
         | KIND_PROGRAMMER | KIND_SWITCH => convert(event, id),
@@ -294,7 +294,7 @@ fn scatterer_field(
 }
 
 /// The text of a field.
-pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         CLIPS => set_clips(&mut event.instrument, text),
         SCATTER_MIN => scatterer_field(&mut event.instrument, |interval, _, _| {
@@ -343,7 +343,7 @@ pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str)
 
 /// What the event depends on, one reference per line, each marked when
 /// `exists` cannot find it.
-pub fn dependency_rows(event: &AudioEventDefinition, exists: impl Fn(&str) -> bool) -> String {
+pub fn dependency_rows(event: &AudioEvent, exists: impl Fn(&str) -> bool) -> String {
     let mut seen = HashSet::new();
     event
         .asset_references()

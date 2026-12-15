@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::{AudioEvents, AudioPlugin};
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 use acacia_audio_event_model::{Timeline, stinger::Stinger, stinger::StingerTable};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_loader::AssetLoaderPlugin;
@@ -18,7 +18,7 @@ fn music_app() -> (App, acacia_audio_core::AudioEventId) {
     app.add_resource(AudioConfig::default());
     app.add_plugin(AudioPlugin::without_output());
     let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
-    let definition = AudioEventDefinition {
+    let definition = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

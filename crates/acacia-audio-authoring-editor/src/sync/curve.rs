@@ -1,7 +1,7 @@
 //! An automation on the curve control: what each axis of a parameter and a
 //! target means.
 
-use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget};
+use acacia_audio::{AudioEvent, Automation, AutomationTarget};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
@@ -19,7 +19,7 @@ pub(super) struct AutomationDomain {
 
 impl AutomationDomain {
     /// The axes of `automation`, wide enough for every point it holds.
-    pub(super) fn of(event: &AudioEventDefinition, automation: &Automation) -> Self {
+    pub(super) fn of(event: &AudioEvent, automation: &Automation) -> Self {
         let points = automation.points();
         Self {
             x: cover(
@@ -108,7 +108,7 @@ pub(super) fn control_points(automation: &Automation) -> Vec<CurvePoint<CurveSha
 
 /// What the control shows for `automation`.
 pub(super) fn automation_curve(
-    event: &AudioEventDefinition,
+    event: &AudioEvent,
     automation: &Automation,
 ) -> (AutomationDomain, Vec<CurvePoint<CurveShape>>) {
     (AutomationDomain::of(event, automation), control_points(automation))

@@ -2,8 +2,8 @@
 //! `audio_sync` drives them through the real window and routes.
 
 use acacia_audio::{
-    AudioEventDefinition, Automation, AutomationTarget, BuiltinParameter, EventCommand, Instrument,
-    ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioEvent, Automation, AutomationTarget, BuiltinParameter, EventCommand, Instrument, ParameterDefinition,
+    ParameterFlags, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor};
@@ -25,11 +25,11 @@ const SHAPES: [CurveShape; 5] = [
     CurveShape::Constant,
 ];
 
-pub(super) fn event() -> AudioEventDefinition {
+pub(super) fn event() -> AudioEvent {
     toml::from_str(EVENT).unwrap()
 }
 
-fn with_parameter(kind: ParameterKind) -> AudioEventDefinition {
+fn with_parameter(kind: ParameterKind) -> AudioEvent {
     let mut event = event();
     event.parameters.push(ParameterDefinition {
         name: "surface".to_string(),
@@ -215,7 +215,7 @@ fn a_target_that_is_not_an_events_is_refused() {
     }
 }
 
-fn automate(event: &mut AudioEventDefinition, parameter: &str, target: AutomationTarget) {
+fn automate(event: &mut AudioEvent, parameter: &str, target: AutomationTarget) {
     event
         .automation
         .push(Automation::new(parameter, target, vec![(0.0, 1.0), (1.0, 0.5)]).unwrap());
@@ -223,7 +223,7 @@ fn automate(event: &mut AudioEventDefinition, parameter: &str, target: Automatio
 
 /// What the event's own validate refuses, which import, the runtime loader
 /// and the editor's save all hold it to.
-fn errors(event: &AudioEventDefinition) -> Vec<String> {
+fn errors(event: &AudioEvent) -> Vec<String> {
     event
         .validate()
         .err()
@@ -234,7 +234,7 @@ fn errors(event: &AudioEventDefinition) -> Vec<String> {
 
 #[test]
 fn the_importer_refuses_what_an_event_cannot_drive() {
-    let refused = |event: &AudioEventDefinition| event.validate().unwrap_err().to_string();
+    let refused = |event: &AudioEvent| event.validate().unwrap_err().to_string();
 
     let mut unknown = event();
     automate(&mut unknown, "surface", AutomationTarget::Volume);
@@ -508,8 +508,8 @@ fn a_labeled_axis_says_what_its_numbers_stand_for() {
 }
 
 /// Change the event in `source` as a panel's save does, through the document.
-pub(super) fn merged(source: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> String {
-    let read: AudioEventDefinition = toml::from_str(source).unwrap();
+pub(super) fn merged(source: &str, change: impl FnOnce(&mut AudioEvent)) -> String {
+    let read: AudioEvent = toml::from_str(source).unwrap();
     let before = document_table(&read).unwrap();
     let mut changed = read.clone();
     change(&mut changed);
@@ -539,7 +539,7 @@ fn parameters_and_curves_round_trip_through_the_document() {
     assert!(written.starts_with("# Footsteps on every surface."), "{written}");
     assert!(written.contains("clip = \"project://assets/step.wav\""), "{written}");
 
-    let read: AudioEventDefinition = toml::from_str(&written).unwrap();
+    let read: AudioEvent = toml::from_str(&written).unwrap();
     read.validate().unwrap();
     assert_eq!(read.parameters, vec![definition]);
     assert_eq!(read.automation, vec![shaped]);
@@ -549,6 +549,6 @@ fn parameters_and_curves_round_trip_through_the_document() {
         event.parameters.clear();
         event.automation.clear();
     });
-    let read: AudioEventDefinition = toml::from_str(&back).unwrap();
+    let read: AudioEvent = toml::from_str(&back).unwrap();
     assert_eq!(read, event());
 }
