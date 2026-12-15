@@ -289,7 +289,7 @@ impl World {
         entity: Entity,
         type_id: TypedComponentTypeId<T>,
     ) -> Option<Borrow<'_, T>> {
-        self.get_component_by_id(entity, type_id.raw())
+        self.get_component_by_id(entity, type_id.value())
     }
 
     pub(crate) fn get_component_by_id<T: 'static>(
