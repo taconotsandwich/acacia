@@ -1156,7 +1156,6 @@ dotnet/Acacia/Engine/MidiOutput.cs	-	4
 dotnet/Acacia/Engine/MidiSampleBank.cs	-	13
 dotnet/Acacia/Engine/MidiScheduler.cs	-	7
 dotnet/Acacia/Engine/NativeLibraryResolver.cs	-	1
-dotnet/Acacia/Engine/Navigation/NavMeshBuilder3D.cs	-	2
 dotnet/Acacia/Engine/Navigation/NavigationGuards.cs	-	2
 dotnet/Acacia/Engine/Navigation2D/NavMeshAgent2D.cs	-	1
 dotnet/Acacia/Engine/Navigation2D/NavMeshBuilder2D.cs	-	5

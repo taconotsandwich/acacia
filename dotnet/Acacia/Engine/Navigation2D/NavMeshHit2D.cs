@@ -1,7 +1,8 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine.Navigation;
+namespace Acacia.Engine.Navigation2D;
 
 /// <summary>
 /// Result of a 2D navmesh spatial query. Reports the hit point in 2D world

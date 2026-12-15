@@ -2,15 +2,16 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine.Navigation;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Handle-owning wrapper over a tiled navmesh container. Mirrors the script-side
 /// surface exposed by <c>acacia_nav3d_tiled_*</c>: stream tile blobs in/out and
 /// pathfind across the loaded set.
 ///
-/// Unlike <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D"/> (which targets the
+/// Unlike <see cref="NavigationWorld3D"/> (which targets the
 /// engine's world-resident navmeshes), this is an isolated instance and must be
 /// <see cref="IDisposable">disposed</see> to release the native handle.
 /// </summary>
@@ -387,17 +388,6 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
-}
-
-/// <summary>
-/// Negative status codes returned by the <c>acacia_nav3d_tiled_*</c> FFI.
-/// Mirrors the constants in <c>crates/acacia-navigation3d-ffi/src/status.rs</c>.
-/// </summary>
-internal static class NavigationErrorCodes
-{
-    internal const int InvalidArg = -2;
-    internal const int NoWorld = -3;
-    internal const int InvalidHandle = -4;
 }
 
 /// <summary>

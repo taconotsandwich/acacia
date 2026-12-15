@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 

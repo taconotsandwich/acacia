@@ -1,8 +1,9 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine.Navigation;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Handle-owning wrapper over a native <c>NavMeshBuilder3D</c>. Lets C# callers
@@ -157,7 +158,9 @@ public sealed class NavMeshBuilder3D : IDisposable
         NavigationGuards.RequireFinite(min, nameof(min));
         NavigationGuards.RequireFinite(max, nameof(max));
         if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
-            throw new ArgumentException("Area modifier min must be less than or equal to max on every axis.", nameof(min));
+            throw new ArgumentException(
+                "Area modifier min must be less than or equal to max on every axis.",
+                nameof(min));
         byte ok = NativeMethods.acacia_nav3d_builder_add_area_modifier(
             _handle,
             ToVec3(min),
@@ -342,7 +345,10 @@ public sealed class NavMeshBuilder3D : IDisposable
         NavigationGuards.RequireNonNegative(settings.MaxEdgeLength, name);
         NavigationGuards.RequireNonNegative(settings.MaxSimplificationError, name);
         if (settings.MaxVertsPerPoly < 3 || settings.MaxVertsPerPoly > 6)
-            throw new ArgumentOutOfRangeException(name, settings.MaxVertsPerPoly, "MaxVertsPerPoly must be between 3 and 6.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                settings.MaxVertsPerPoly,
+                "MaxVertsPerPoly must be between 3 and 6.");
         NavigationGuards.RequireNonNegative(settings.DetailSampleDistance, name);
         NavigationGuards.RequireNonNegative(settings.DetailSampleMaxError, name);
     }

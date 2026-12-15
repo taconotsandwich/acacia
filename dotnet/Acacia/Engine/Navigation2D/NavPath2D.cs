@@ -1,7 +1,8 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine.Navigation;
+namespace Acacia.Engine.Navigation2D;
 
 /// <summary>
 /// Computed 2D navigation path returned by <c>NavigationWorld2D.FindPath</c>.
