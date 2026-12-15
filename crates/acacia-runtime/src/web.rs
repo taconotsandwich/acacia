@@ -213,7 +213,7 @@ async fn build_web_app(
                 engine_identity: config.engine_identity.clone(),
                 engine_packages: config.engine_packages.clone(),
             };
-            (boot.prepare)(app, &info).map_err(RuntimeError::Web)?;
+            (boot.prepare)(app, &info).map_err(RuntimeError::Prepare)?;
             if boot.options.mode == crate::TestAppMode::Discover {
                 return Ok(());
             }

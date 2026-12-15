@@ -8,12 +8,12 @@ use super::detach::{
     preflight_live_managed_scripts,
 };
 use super::session::{
-    activate_managed_play_generation, begin_managed_play_shutdown, invoke_managed_play_exit,
+    BeginGenerationError, activate_managed_play_generation, begin_managed_play_shutdown, invoke_managed_play_exit,
     reset_native_play_administrative_state, stop_native_play_services,
 };
 use super::{
-    ManagedCoreClrRuntimeResource, ManagedScriptRetrySnapshot, attach_pending_managed_scripts_report,
-    teardown_managed_play,
+    ManagedCoreClrRuntimeResource, ManagedPlayReloadError, ManagedPlayShutdownError, ManagedScriptDetachError,
+    ManagedScriptRetrySnapshot, attach_pending_managed_scripts_report, teardown_managed_play,
 };
 
 use acacia_scripting_core::ScriptReloadMode;
@@ -75,8 +75,11 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         )
     };
 
-    let reload_intents = collect_managed_reload_intents(world).map_err(super::ManagedPlayError::ReloadStage)?;
+    let reload_intents = collect_managed_reload_intents(world)
+        .map_err(ManagedPlayReloadError::from)
+        .map_err(super::ManagedPlayError::ReloadStage)?;
     preflight_live_managed_scripts(world, reload_intents.iter().map(ManagedReloadIntent::topology), true)
+        .map_err(ManagedPlayReloadError::from)
         .map_err(super::ManagedPlayError::ReloadStage)?;
     let mut retry_snapshot = ManagedScriptRetrySnapshot::capture(world);
     for intent in &reload_intents {
@@ -87,7 +90,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
     if let Err(error) = stop_native_play_services(world) {
         return Err(rollback_failed_managed_reload_preserving_retry(
             world,
-            error,
+            ManagedPlayReloadError::from(error),
             &retry_snapshot,
         ));
     }
@@ -100,7 +103,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             world,
             &callbacks,
             &retry_snapshot,
-            format!("reload prepare failed with code {prepare}"),
+            ManagedPlayReloadError::PrepareFailed { code: prepare },
         ));
     }
     // SAFETY: `serialize_all` is `ReloadBridge.SerializeAll(byte**, int*)`, resolved above from the
@@ -112,70 +115,81 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             world,
             &callbacks,
             &retry_snapshot,
-            format!("reload serialize failed with code {serialize}"),
+            ManagedPlayReloadError::SerializeFailed { code: serialize },
         ));
     }
 
-    let terminal_stage = catch_unwind(AssertUnwindSafe(|| {
+    let terminal_stage = catch_unwind(AssertUnwindSafe(|| -> Result<usize, ManagedPlayReloadError> {
         drain_managed_reference_handles(world)?;
         install_reload_pending_fields(world, &reload_intents);
-        detach_managed_scripts_for_reload(world, &reload_intents)
+        Ok(detach_managed_scripts_for_reload(world, &reload_intents)?)
     }));
     let detached_scripts = finish_terminal_reload_stage(
         terminal_stage,
         || clear_serialized_reload_snapshot(&callbacks),
-        || cleanup_failed_managed_reload(world, &retry_snapshot).map_err(|error| error.to_string()),
+        || cleanup_failed_managed_reload(world, &retry_snapshot),
+        |error, cleanup| ManagedPlayReloadError::CleanupFailed {
+            error: Box::new(error),
+            cleanup: Box::new(cleanup),
+        },
     )
     .map_err(super::ManagedPlayError::ReloadStage)?;
 
-    let post_reload = catch_unwind(AssertUnwindSafe(|| -> Result<ManagedPlayScriptReloadReport, String> {
-        stop_native_play_services(world)?;
-        acacia_script_cs::ffi::script::reset_script_packet_storage(world).map_err(|error| error.to_string())?;
-        reset_native_play_administrative_state()?;
-        invoke_managed_play_exit(world)?;
+    let post_reload = catch_unwind(AssertUnwindSafe(
+        || -> Result<ManagedPlayScriptReloadReport, ManagedPlayReloadError> {
+            stop_native_play_services(world)?;
+            acacia_script_cs::ffi::script::reset_script_packet_storage(world)
+                .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
+            reset_native_play_administrative_state()?;
+            invoke_managed_play_exit(world)?;
 
-        let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())
-            .ok_or_else(|| "failed to enter world pointer while completing script reload".to_string())?;
-        if complete != 0 {
-            return Err(format!("reload complete failed with code {complete}"));
-        }
+            let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())
+                .ok_or(ManagedPlayReloadError::CompleteWorldContextUnavailable)?;
+            if complete != 0 {
+                return Err(ManagedPlayReloadError::CompleteFailed { code: complete });
+            }
 
-        let (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks) = {
-            let runtime = world
-                .get_resource::<ManagedCoreClrRuntimeResource>()
-                .ok_or_else(|| "CoreCLR runtime was removed during script reload".to_string())?;
-            runtime.validate_play_owner("complete managed play reload")?;
-            let (dispatcher, data_dispatcher) = runtime
-                .host
-                .resolve_dispatchers(&engine_dll)
-                .map_err(|error| format!("failed to re-resolve script dispatchers: {error}"))?;
-            let play_dispatcher = runtime
-                .host
-                .resolve_play_dispatcher(&engine_dll)
-                .map_err(|error| format!("failed to re-resolve play dispatcher: {error}"))?;
-            let ffi_hooks = runtime.host.resolve_ffi_metrics_hooks(&engine_dll).ok();
-            (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks)
-        };
-        world.insert_resource(dispatcher);
-        world.insert_resource(data_dispatcher);
-        world.insert_resource(play_dispatcher);
-        if let Some(hooks) = ffi_hooks {
-            world.insert_resource(hooks);
-        }
+            let (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks) = {
+                let runtime = world
+                    .get_resource::<ManagedCoreClrRuntimeResource>()
+                    .ok_or(ManagedPlayReloadError::RuntimeRemoved)?;
+                runtime.validate_play_owner("complete managed play reload")?;
+                let (dispatcher, data_dispatcher) = runtime
+                    .host
+                    .resolve_dispatchers(&engine_dll)
+                    .map_err(ManagedPlayReloadError::ReResolveDispatchers)?;
+                let play_dispatcher = runtime
+                    .host
+                    .resolve_play_dispatcher(&engine_dll)
+                    .map_err(ManagedPlayReloadError::ReResolvePlayDispatcher)?;
+                let ffi_hooks = runtime.host.resolve_ffi_metrics_hooks(&engine_dll).ok();
+                (dispatcher, data_dispatcher, play_dispatcher, ffi_hooks)
+            };
+            world.insert_resource(dispatcher);
+            world.insert_resource(data_dispatcher);
+            world.insert_resource(play_dispatcher);
+            if let Some(hooks) = ffi_hooks {
+                world.insert_resource(hooks);
+            }
 
-        acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
-            .ok_or_else(|| "failed to enter world pointer while activating script reload".to_string())??;
+            acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
+                .ok_or(ManagedPlayReloadError::ActivateWorldContextUnavailable)?
+                .map_err(|error| match error {
+                    BeginGenerationError::MissingAdminDispatcher => ManagedPlayReloadError::MissingAdminDispatcher,
+                    BeginGenerationError::Failed { code } => ManagedPlayReloadError::BeginGenerationFailed { code },
+                })?;
 
-        super::cache_play_data(world)?;
-        let attach = attach_pending_managed_scripts_report(world);
-        if attach.failed > 0 {
-            return Err(format!(
-                "script reload reattached {}/{} scripts; {} failed",
-                attach.attached, attach.attempted, attach.failed
-            ));
-        }
+            super::cache_play_data(world).map_err(ManagedPlayReloadError::CachePlayData)?;
+            let attach = attach_pending_managed_scripts_report(world);
+            if attach.failed > 0 {
+                return Err(ManagedPlayReloadError::ReattachFailed {
+                    attached: attach.attached,
+                    attempted: attach.attempted,
+                    failed: attach.failed,
+                });
+            }
 
-        let deserialize =
+            let deserialize =
                 // SAFETY: `serialized_ptr` and `serialized_len` are what `SerializeAll` wrote
                 // above: either null and 0, which `DeserializeAll` returns on without reading, or
                 // the start and exact length of the byte array `ReloadBridge` keeps pinned through
@@ -184,17 +198,18 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 // that handle; none ran since, and every failure path above clears the snapshot and
                 // returns before reaching this call.
                 unsafe { (callbacks.deserialize_all)(serialized_ptr, serialized_len) };
-        if deserialize != 0 {
-            return Err(format!("reload deserialize failed with code {deserialize}"));
-        }
+            if deserialize != 0 {
+                return Err(ManagedPlayReloadError::DeserializeFailed { code: deserialize });
+            }
 
-        Ok(ManagedPlayScriptReloadReport {
-            mode,
-            patch_requested_without_deltas,
-            detached_scripts,
-            reattached_scripts: attach.attached,
-        })
-    }));
+            Ok(ManagedPlayScriptReloadReport {
+                mode,
+                patch_requested_without_deltas,
+                detached_scripts,
+                reattached_scripts: attach.attached,
+            })
+        },
+    ));
 
     let report = match post_reload {
         Ok(Ok(report)) => report,
@@ -227,7 +242,7 @@ fn fail_managed_reload(
     world: &mut acacia_ecs::World,
     callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
     retry_snapshot: &ManagedScriptRetrySnapshot,
-    error: impl std::fmt::Display,
+    error: ManagedPlayReloadError,
 ) -> super::ManagedPlayError {
     clear_serialized_reload_snapshot(callbacks);
     rollback_failed_managed_reload_preserving_retry(world, error, retry_snapshot)
@@ -235,13 +250,13 @@ fn fail_managed_reload(
 
 pub(super) fn rollback_failed_managed_reload_preserving_retry(
     world: &mut acacia_ecs::World,
-    error: impl std::fmt::Display,
+    error: ManagedPlayReloadError,
     retry_snapshot: &ManagedScriptRetrySnapshot,
 ) -> super::ManagedPlayError {
     match cleanup_failed_managed_reload(world, retry_snapshot) {
-        Ok(()) => super::ManagedPlayError::ReloadStage(error.to_string()),
+        Ok(()) => super::ManagedPlayError::ReloadStage(error),
         Err(cleanup_error) => super::ManagedPlayError::ReloadRollbackFailed {
-            error: error.to_string(),
+            error: Box::new(error),
             rollback: Box::new(cleanup_error),
         },
     }
@@ -257,24 +272,25 @@ fn cleanup_failed_managed_reload(
     cleanup
 }
 
-pub(super) fn collect_managed_reload_intents(world: &acacia_ecs::World) -> Result<Vec<ManagedReloadIntent>, String> {
+pub(super) fn collect_managed_reload_intents(
+    world: &acacia_ecs::World,
+) -> Result<Vec<ManagedReloadIntent>, ManagedScriptDetachError> {
     let script_names = {
         let Some(script_types) = world.get_resource::<acacia_scripting_core::ScriptTypeMap>() else {
             let has_live_scripts = world
                 .get_resource::<acacia_scripting_core::ManagedScriptStore>()
                 .is_some_and(|store| store.iter().any(|(_, _, entry)| entry.slot().gc_handle != 0));
             if has_live_scripts {
-                return Err("no managed script type registry is loaded".to_string());
+                return Err(ManagedScriptDetachError::MissingScriptTypeRegistry);
             }
             return Ok(Vec::new());
         };
         let mut names = std::collections::HashMap::with_capacity(script_types.len());
         for script_type_id in script_types.iter_script_types() {
             let Some(name) = script_types.type_name(*script_type_id) else {
-                return Err(format!(
-                    "registered script type {:#x} has no canonical name",
-                    script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::MissingScriptTypeName {
+                    script_type_id: script_type_id.value(),
+                });
             };
             names.insert(*script_type_id, name.to_owned());
         }
@@ -288,10 +304,9 @@ pub(super) fn collect_managed_reload_intents(world: &acacia_ecs::World) -> Resul
                 continue;
             }
             let Some(script_type_name) = script_names.get(&script_type_id) else {
-                return Err(format!(
-                    "live managed script type {:#x} is not registered",
-                    script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::UnregisteredScriptType {
+                    script_type_id: script_type_id.value(),
+                });
             };
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
             intents.push(ManagedReloadIntent {
@@ -335,7 +350,7 @@ pub(super) fn install_reload_pending_fields(world: &mut acacia_ecs::World, inten
 #[cfg(test)]
 pub(super) fn stage_managed_scripts_for_reload(
     world: &mut acacia_ecs::World,
-) -> Result<Vec<ManagedReloadIntent>, String> {
+) -> Result<Vec<ManagedReloadIntent>, ManagedScriptDetachError> {
     let intents = collect_managed_reload_intents(world)?;
     install_reload_pending_fields(world, &intents);
     Ok(intents)
@@ -344,7 +359,7 @@ pub(super) fn stage_managed_scripts_for_reload(
 pub(super) fn detach_managed_scripts_for_reload(
     world: &mut acacia_ecs::World,
     intents: &[ManagedReloadIntent],
-) -> Result<usize, String> {
+) -> Result<usize, ManagedScriptDetachError> {
     let topologies = intents.iter().map(ManagedReloadIntent::topology).collect::<Vec<_>>();
     detach_managed_script_topologies(world, &topologies)
 }

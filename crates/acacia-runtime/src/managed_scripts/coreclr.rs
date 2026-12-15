@@ -12,10 +12,10 @@ pub(super) struct ManagedCoreClrRuntimeResource {
 }
 
 impl ManagedCoreClrRuntimeResource {
-    pub(super) fn validate_play_owner(&self, operation: &str) -> Result<(), String> {
+    pub(super) fn validate_play_owner(&self, operation: &'static str) -> Result<(), super::ManagedPlayOwnerError> {
         self.play_lease
             .as_ref()
-            .ok_or_else(|| "no owned CoreCLR managed play session is loaded".to_string())?
+            .ok_or(super::ManagedPlayOwnerError::NoCoreClrLease)?
             .validate(operation)
     }
 }

@@ -21,18 +21,22 @@ pub(super) fn finish_initialized_managed_setup<T>(
     }
 }
 
-pub(super) fn finish_terminal_reload_stage<T>(
-    stage: std::thread::Result<Result<T, String>>,
+pub(super) fn finish_terminal_reload_stage<T, E, C>(
+    stage: std::thread::Result<Result<T, E>>,
     clear_snapshot: impl FnOnce(),
-    cleanup: impl FnOnce() -> Result<(), String>,
-) -> Result<T, String> {
+    cleanup: impl FnOnce() -> Result<(), C>,
+    combine_cleanup: impl FnOnce(E, C) -> E,
+) -> Result<T, E>
+where
+    C: std::fmt::Display,
+{
     match stage {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => {
             clear_snapshot();
             match cleanup() {
                 Ok(()) => Err(error),
-                Err(cleanup_error) => Err(format!("{error}; managed play cleanup also failed: {cleanup_error}")),
+                Err(cleanup_error) => Err(combine_cleanup(error, cleanup_error)),
             }
         }
         Err(payload) => {

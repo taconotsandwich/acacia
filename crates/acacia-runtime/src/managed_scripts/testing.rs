@@ -29,7 +29,7 @@ pub fn managed_test_host_loaded(world: &World) -> bool {
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedTestDispatchError {
     #[error("{0}")]
-    InvalidPlayOwner(String),
+    InvalidPlayOwner(#[from] super::ManagedPlayOwnerError),
     #[error("no supported managed test host is loaded")]
     NoTestHostLoaded,
     #[cfg(not(target_arch = "wasm32"))]

@@ -5,7 +5,8 @@ use acacia_app::App;
 use super::AppBootInfo;
 use crate::{AppPreparationError, EnvOverrides, PlayerGraphics, StartupFailure, prepare_app_for_execution};
 
-pub(crate) type AppBootHook<'a> = Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;
+pub(crate) type AppBootHook<'a> =
+    Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'a>;
 
 /// Inputs to the normal packed-project boot sequence. By default, data is
 /// discovered beside the executable or in the application bundle.
@@ -45,7 +46,10 @@ impl<'a> AppBoot<'a> {
     /// Install application services after packages, assets, and the startup
     /// world load, before any authored script attaches. The callback runs on
     /// the host thread and may borrow host state that is not Send.
-    pub fn prepare(mut self, prepare: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a) -> Self {
+    pub fn prepare(
+        mut self,
+        prepare: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'a,
+    ) -> Self {
         self.prepare = Some(Box::new(prepare));
         self
     }
@@ -67,7 +71,7 @@ pub fn build_test_app(
     data_dir: Option<PathBuf>,
     overrides: EnvOverrides,
     options: crate::TestAppOptions,
-    before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String>,
+    before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 ) -> Result<App, AppPreparationError> {
     let boot = AppBoot {
         data_dir,

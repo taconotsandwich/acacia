@@ -20,7 +20,10 @@ pub(crate) struct ServerLoopReport {
 #[derive(Debug, thiserror::Error)]
 pub enum ServerLoopError {
     #[error("dedicated-server startup failed: {0}")]
-    Startup(String),
+    Startup(#[source] crate::StartupFailure),
+    #[cfg(feature = "acacia-http-server")]
+    #[error("dedicated-server HTTP server fatal error: {0}")]
+    HttpFatal(String),
     #[error("fixed timestep must be finite and greater than zero, got {fixed_delta_secs}")]
     InvalidFixedTimestep { fixed_delta_secs: f32 },
     #[error("fixed timestep max_iterations must be greater than zero")]
@@ -169,7 +172,7 @@ where
 
 fn prepare_app(app: &mut App) -> Result<(ServerLoopTiming, AppExit), ServerLoopError> {
     if let Some(failure) = app.world.get_resource::<crate::StartupFailure>() {
-        return Err(ServerLoopError::Startup(failure.summary()));
+        return Err(ServerLoopError::Startup(failure.clone()));
     }
 
     if app.world.get_resource::<FixedTimestep>().is_none() {
@@ -233,7 +236,7 @@ fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoo
         .get_resource::<acacia_http_server::HttpServer>()
         .and_then(|server| server.fatal_error())
     {
-        return Err(ServerLoopError::Startup(error));
+        return Err(ServerLoopError::HttpFatal(error));
     }
     Ok(())
 }

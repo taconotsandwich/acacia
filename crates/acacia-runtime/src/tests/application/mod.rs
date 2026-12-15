@@ -37,11 +37,13 @@ fn services_are_owned_by_each_application_and_installed_once() {
 fn failed_service_installation_stops_boot_with_its_cause() {
     let plugins = [ApplicationPlugin {
         name: "editor",
-        install: |_, _| Err("project is already open".to_owned()),
+        install: |_, _| Err("project is already open".into()),
     }];
     let mut app = App::new();
     let error = install_plugins(&mut app, &info(), &plugins).unwrap_err();
-    assert!(error.contains("editor"));
-    assert!(error.contains("project is already open"));
+    assert!(matches!(error, ApplicationPluginError::Install { name: "editor", .. }));
+    assert!(error.to_string().contains("editor"));
+    assert!(error.to_string().contains("project is already open"));
+    assert!(std::error::Error::source(&error).is_some());
     assert!(app.world.get_resource::<InstalledApplicationPlugins>().is_none());
 }

@@ -148,7 +148,11 @@ fn full_detach_rejects_same_key_placeholder_replacement_inside_dispatch_scope() 
     let error =
         detach_all_managed_scripts(&mut world).expect_err("same-key placeholder replacement must fail frozen topology");
 
-    assert!(error.contains("placeholder identity changed"));
+    assert!(matches!(
+        error,
+        crate::ManagedScriptDetachError::PlaceholderIdentityChanged { .. }
+    ));
+    assert!(error.to_string().contains("placeholder identity changed"));
     let store = world.resource::<ManagedScriptStore>();
     let replacement = store.get(entity, script_type_id).expect("replacement placeholder");
     assert_eq!(replacement.slot().gc_handle, 0);

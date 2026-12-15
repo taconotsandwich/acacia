@@ -47,7 +47,7 @@ static EDITOR: ApplicationPlugin = ApplicationPlugin {
     install,
 };
 
-fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let backend = app
         .world
         .get_resource::<acacia_gpu::GpuDevice>()
@@ -56,7 +56,7 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     let startup = startup::EditorStartup::from_env(&backend);
     if let Err(error) = install_editor(app, startup.clone()) {
         startup.failed(error.clone());
-        return Err(error);
+        return Err(error.into());
     }
     startup::install(app, startup);
     Ok(())

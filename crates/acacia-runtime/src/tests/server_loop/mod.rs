@@ -84,7 +84,7 @@ fn fatal_http_service_error_stops_the_dedicated_server_loop() {
     let error = advance_tick(&mut app, timing).unwrap_err();
     assert!(matches!(
         error,
-        ServerLoopError::Startup(message) if message == "required HTTP bind failed"
+        ServerLoopError::HttpFatal(message) if message == "required HTTP bind failed"
     ));
 }
 
@@ -300,5 +300,9 @@ fn rejects_failed_project_startup_before_the_first_tick() {
 
     let error = prepare_app(&mut app).unwrap_err();
 
-    assert!(matches!(error, ServerLoopError::Startup(message) if message.contains("startup world is invalid")));
+    assert!(matches!(
+        error,
+        ServerLoopError::Startup(ref failure) if failure.summary().contains("startup world is invalid")
+    ));
+    assert!(std::error::Error::source(&error).is_some());
 }

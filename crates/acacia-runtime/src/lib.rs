@@ -156,16 +156,45 @@ pub use logging::init_logging;
 pub use managed_scripts::{ManagedTestDispatchError, dispatch_managed_test, managed_test_host_loaded};
 pub use project_time::{FixedTimestepConfigError, apply_controlled_clock, configure_fixed_timestep};
 
-#[derive(Clone, Debug, Default, Eq, PartialEq, thiserror::Error)]
-#[error("{}", .errors.join("; "))]
+#[derive(Clone, Debug, Default)]
 pub struct StartupFailure {
     errors: Vec<String>,
+    source: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
+}
+
+impl PartialEq for StartupFailure {
+    fn eq(&self, other: &Self) -> bool {
+        self.errors == other.errors
+    }
+}
+
+impl Eq for StartupFailure {}
+
+impl std::fmt::Display for StartupFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.errors.join("; "))
+    }
+}
+
+impl std::error::Error for StartupFailure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.source.as_deref().map(|error| error as &(dyn std::error::Error + 'static))
+    }
 }
 
 impl StartupFailure {
     pub fn new(error: impl Into<String>) -> Self {
         Self {
             errors: vec![error.into()],
+            source: None,
+        }
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "project-tests"))]
+    pub(crate) fn with_source(error: impl Into<String>, source: Box<dyn std::error::Error + Send + Sync>) -> Self {
+        Self {
+            errors: vec![error.into()],
+            source: Some(std::sync::Arc::from(source)),
         }
     }
 
@@ -185,6 +214,24 @@ impl StartupFailure {
             app.world.insert_resource(Self::default());
         }
         app.world.resource_mut::<Self>().errors.push(error);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn record_error(
+        app: &mut App,
+        message: impl Into<String>,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    ) {
+        let message = message.into();
+        tracing::error!("{message}");
+        if app.world.get_resource::<Self>().is_none() {
+            app.world.insert_resource(Self::default());
+        }
+        let failure = app.world.resource_mut::<Self>();
+        failure.errors.push(message);
+        if failure.source.is_none() {
+            failure.source = Some(std::sync::Arc::from(source));
+        }
     }
 }
 
@@ -231,7 +278,8 @@ impl From<AppPreparationError> for HeadlessRunError {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
-    InputHandlerInfo, ManagedInputHandlersError, ManagedPlayError, ManagedPlayScriptReloadReport, abort_managed_play,
+    InputHandlerInfo, ManagedInputHandlersError, ManagedPlayError, ManagedPlayOwnerError, ManagedPlayReloadError,
+    ManagedPlayScriptReloadReport, ManagedPlayShutdownError, ManagedScriptDetachError, abort_managed_play,
     managed_input_handlers, managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
 };
 #[cfg(any(

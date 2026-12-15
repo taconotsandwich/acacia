@@ -1,5 +1,6 @@
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
+use super::ManagedPlayShutdownError;
 use super::detach::{detach_all_managed_scripts, drain_managed_reference_handles};
 use super::session::{
     begin_managed_play_shutdown, finish_managed_play_shutdown, invoke_managed_play_exit, remove_managed_play_resources,
@@ -26,13 +27,13 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, sup
                 stop_services: Box::new(stop_native_play_services),
                 teardown_gameplay: Box::new(|world| {
                     drain_managed_reference_handles(world)?;
-                    detach_all_managed_scripts(world)
+                    Ok(detach_all_managed_scripts(world)?)
                 }),
                 recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
                 stop_reactivated_services: Box::new(stop_native_play_services),
                 reset_native_state: Box::new(|world| {
                     acacia_script_cs::ffi::script::reset_script_packet_storage(world)
-                        .map_err(|error| error.to_string())?;
+                        .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
                     reset_native_play_administrative_state()
                 }),
                 invoke_managed_exit: Box::new(invoke_managed_play_exit),
@@ -44,24 +45,50 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, sup
     outcome.map_err(super::ManagedPlayError::ShutdownSequence)
 }
 
-type ManagedPlayShutdownStep<'a, C> = Box<dyn FnOnce(&mut C) -> Result<(), String> + 'a>;
-type ManagedPlayTeardownStep<'a, C, T> = Box<dyn FnOnce(&mut C) -> Result<T, String> + 'a>;
+type ManagedPlayShutdownStep<'a, C, E = ManagedPlayShutdownError> = Box<dyn FnOnce(&mut C) -> Result<(), E> + 'a>;
+type ManagedPlayTeardownStep<'a, C, T, E = ManagedPlayShutdownError> = Box<dyn FnOnce(&mut C) -> Result<T, E> + 'a>;
 
-pub(super) struct ManagedPlayShutdownSteps<'a, C, T> {
-    pub(super) stop_services: ManagedPlayShutdownStep<'a, C>,
-    pub(super) teardown_gameplay: ManagedPlayTeardownStep<'a, C, T>,
-    pub(super) recover_gameplay: ManagedPlayShutdownStep<'a, C>,
-    pub(super) stop_reactivated_services: ManagedPlayShutdownStep<'a, C>,
-    pub(super) reset_native_state: ManagedPlayShutdownStep<'a, C>,
-    pub(super) invoke_managed_exit: ManagedPlayShutdownStep<'a, C>,
-    pub(super) shutdown_runtime: ManagedPlayShutdownStep<'a, C>,
-    pub(super) complete: ManagedPlayShutdownStep<'a, C>,
+pub(super) struct ManagedPlayShutdownSteps<'a, C, T, E = ManagedPlayShutdownError> {
+    pub(super) stop_services: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) teardown_gameplay: ManagedPlayTeardownStep<'a, C, T, E>,
+    pub(super) recover_gameplay: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) stop_reactivated_services: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) reset_native_state: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) invoke_managed_exit: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) shutdown_runtime: ManagedPlayShutdownStep<'a, C, E>,
+    pub(super) complete: ManagedPlayShutdownStep<'a, C, E>,
 }
 
-pub(super) fn run_managed_play_shutdown_sequence<C, T>(
+pub(super) trait ShutdownSequenceError: std::fmt::Display + Sized {
+    fn additional_panic(stage: &'static str) -> Self;
+    fn combine(errors: Vec<Self>) -> Self;
+}
+
+impl ShutdownSequenceError for ManagedPlayShutdownError {
+    fn additional_panic(stage: &'static str) -> Self {
+        Self::AdditionalPanic { stage }
+    }
+
+    fn combine(errors: Vec<Self>) -> Self {
+        Self::combine(errors)
+    }
+}
+
+#[cfg(test)]
+impl ShutdownSequenceError for String {
+    fn additional_panic(stage: &'static str) -> Self {
+        format!("additional panic while {stage}")
+    }
+
+    fn combine(errors: Vec<Self>) -> Self {
+        errors.join("; ")
+    }
+}
+
+pub(super) fn run_managed_play_shutdown_sequence<C, T, E: ShutdownSequenceError>(
     context: &mut C,
-    steps: ManagedPlayShutdownSteps<'_, C, T>,
-) -> Result<T, String> {
+    steps: ManagedPlayShutdownSteps<'_, C, T, E>,
+) -> Result<T, E> {
     let ManagedPlayShutdownSteps {
         stop_services,
         teardown_gameplay,
@@ -168,16 +195,16 @@ pub(super) fn run_managed_play_shutdown_sequence<C, T>(
     match (first_panic, errors.is_empty()) {
         (Some(payload), _) => resume_unwind(payload),
         (None, true) => Ok(result.expect("successful managed play teardown produced no result")),
-        (None, false) => Err(errors.join("; ")),
+        (None, false) => Err(E::combine(errors)),
     }
 }
 
-fn run_managed_play_shutdown_step<C>(
+fn run_managed_play_shutdown_step<C, E: ShutdownSequenceError>(
     context: &mut C,
     label: &'static str,
-    errors: &mut Vec<String>,
+    errors: &mut Vec<E>,
     first_panic: &mut Option<Box<dyn std::any::Any + Send>>,
-    step: impl FnOnce(&mut C) -> Result<(), String>,
+    step: impl FnOnce(&mut C) -> Result<(), E>,
 ) -> bool {
     match catch_unwind(AssertUnwindSafe(|| step(context))) {
         Ok(Ok(())) => true,
@@ -192,38 +219,39 @@ fn run_managed_play_shutdown_step<C>(
     }
 }
 
-fn record_managed_play_shutdown_panic(
+fn record_managed_play_shutdown_panic<E: ShutdownSequenceError>(
     label: &'static str,
     payload: Box<dyn std::any::Any + Send>,
-    errors: &mut Vec<String>,
+    errors: &mut Vec<E>,
     first_panic: &mut Option<Box<dyn std::any::Any + Send>>,
 ) {
     if first_panic.is_none() {
         *first_panic = Some(payload);
     } else {
-        let error = format!("additional panic while {label}");
+        let error = E::additional_panic(label);
         tracing::error!(%error);
         errors.push(error);
     }
 }
 
-fn finish_managed_play_shutdown_failure<T>(
-    errors: Vec<String>,
+fn finish_managed_play_shutdown_failure<T, E: ShutdownSequenceError>(
+    errors: Vec<E>,
     panic: Option<Box<dyn std::any::Any + Send>>,
-) -> Result<T, String> {
+) -> Result<T, E> {
     if let Some(payload) = panic {
         if !errors.is_empty() {
+            let summary = errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ");
             tracing::error!(
-                errors = %errors.join("; "),
+                errors = %summary,
                 "managed play shutdown stopped while recovering from a gameplay teardown panic"
             );
         }
         resume_unwind(payload);
     }
-    Err(errors.join("; "))
+    Err(E::combine(errors))
 }
 
-fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize, String> {
+fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize, ManagedPlayShutdownError> {
     acacia_script_cs::systems::discard_script_commands(world);
     let discarded = acacia_script_cs::ffi::script::discard_all_managed_script_storage(world);
     acacia_scripting_core::script_teardown::discard_all_reference_handles(world);
@@ -231,7 +259,7 @@ fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize,
     Ok(discarded)
 }
 
-fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(world);
     finish_managed_play_shutdown(world)?;
     #[cfg(feature = "acacia-input")]
@@ -245,7 +273,7 @@ fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), S
     Ok(())
 }
 
-fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
+fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize, ManagedPlayShutdownError> {
     run_managed_play_shutdown_sequence(
         world,
         ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
@@ -254,7 +282,8 @@ fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize
             recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
             stop_reactivated_services: Box::new(stop_native_play_services),
             reset_native_state: Box::new(|world| {
-                acacia_script_cs::ffi::script::reset_script_packet_storage(world).map_err(|error| error.to_string())?;
+                acacia_script_cs::ffi::script::reset_script_packet_storage(world)
+                    .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
                 reset_native_play_administrative_state()
             }),
             invoke_managed_exit: Box::new(invoke_managed_play_exit),

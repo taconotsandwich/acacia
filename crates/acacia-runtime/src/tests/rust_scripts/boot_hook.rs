@@ -20,7 +20,8 @@ static BOOT_SERVICE: crate::application::ApplicationPlugin = crate::application:
     install: |app, info| {
         assert!(info.data_dir.is_absolute());
         app.add_resource(BootService(0));
-        crate::NativeScriptHost::expose_resource::<BootService>(app).map_err(|error| error.to_string())
+        crate::NativeScriptHost::expose_resource::<BootService>(app)?;
+        Ok(())
     },
 };
 
@@ -139,7 +140,7 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
             config,
             Some(Box::new(|_, _| {
                 if rejected {
-                    Err("fixture mismatch".to_owned())
+                    Err("fixture mismatch".into())
                 } else {
                     Ok(())
                 }

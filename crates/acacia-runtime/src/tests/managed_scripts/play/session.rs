@@ -80,7 +80,9 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
     owner
 }
 
-fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn activate_prepared_test_generation(
+    world: &mut acacia_ecs::World,
+) -> Result<(), crate::managed_scripts::play::session::BeginGenerationError> {
     acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation).expect("no world is bound")
 }
 
@@ -151,9 +153,11 @@ fn managed_play_administration_rejects_reentrant_world_context() {
     let world_address = &raw const world as usize;
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
+            let error = invoke_managed_play_administration(world, world_context_probe).unwrap_err();
+            assert!(matches!(error, crate::ManagedPlayShutdownError::WorldContextUnavailable));
             assert_eq!(
-                invoke_managed_play_administration(world, world_context_probe),
-                Err("managed play administration could not enter the world context".to_string())
+                error.to_string(),
+                "managed play administration could not enter the world context"
             );
         });
         assert_eq!(
@@ -275,10 +279,12 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
     let failed_owner = prepare_test_generation(&mut world);
     GENERATION_BEGIN_STATUS.with(|status| status.set(47));
 
-    assert_eq!(
-        activate_prepared_test_generation(&mut world),
-        Err("managed play begin-generation failed with code 47".to_string())
-    );
+    let error = activate_prepared_test_generation(&mut world).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::managed_scripts::play::session::BeginGenerationError::Failed { code: 47 }
+    ));
+    assert_eq!(error.to_string(), "managed play begin-generation failed with code 47");
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, failed_owner);
     cleanup_loaded_managed_play_setup(&mut world, &retry_snapshot)
         .expect("loader cleanup after begin-generation failure");

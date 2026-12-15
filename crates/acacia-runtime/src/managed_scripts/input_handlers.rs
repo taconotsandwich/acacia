@@ -8,7 +8,7 @@ pub enum ManagedInputHandlersError {
     #[error("input handler inspection requires the CoreCLR play host")]
     RequiresCoreClrHost,
     #[error("{0}")]
-    InvalidPlayOwner(String),
+    InvalidPlayOwner(#[from] super::ManagedPlayOwnerError),
     #[error("{0}")]
     Inspection(#[from] acacia_script_cs::hosting::bridge::InputHandlerInspectionError),
 }

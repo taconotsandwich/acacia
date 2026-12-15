@@ -136,7 +136,11 @@ pub(crate) fn boot_project(
     };
     #[cfg(feature = "application")]
     if let Err(error) = crate::application::install(app, &info) {
-        StartupFailure::record(app, format!("failed to install application services: {error}"));
+        StartupFailure::record_error(
+            app,
+            format!("failed to install application services: {error}"),
+            Box::new(error),
+        );
         return;
     }
     // Plugins come before managed scripts: managed startup code can call one, and
@@ -207,7 +211,7 @@ pub(crate) fn boot_project(
     if let Some(prepare) = before_script_attach
         && let Err(error) = prepare(app, &info)
     {
-        StartupFailure::record(app, format!("failed to prepare application: {error}"));
+        StartupFailure::record_error(app, format!("failed to prepare application: {error}"), error);
         #[cfg(any(feature = "project-tests", feature = "scripting", feature = "scripting-rs"))]
         return;
     }
