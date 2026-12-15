@@ -110,18 +110,6 @@ fn zero_membership_never_contacts() {
         assert!(!pair_in_contact_2d(&app, a, b));
     }
 }
-// Silence unused-import warnings for the trait-imported-for-tests pattern.
-#[allow(dead_code)]
-fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: PhysicsOverlap2D) {
-    let _ = app.physics_2d_raycast(
-        WorldId2D(0),
-        Vec2::ZERO,
-        Vec2::X,
-        1.0,
-        PhysicsQueryFilter2D::default(),
-    );
-}
-
 #[test]
 fn exclusive_simulate_uses_collider_filters() {
     let mut app = make_app();

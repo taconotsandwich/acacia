@@ -14,7 +14,7 @@ pub mod resources;
 pub mod systems;
 
 pub use acacia_physics_core::PhysicsLayerMask;
-pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
+pub use app_ext::AppPhysicsExt2D;
 pub use backend::PhysicsBackend2D;
 pub use components::{
     CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, Interpolation, Joint2D, JointType2D,

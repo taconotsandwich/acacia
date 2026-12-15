@@ -138,13 +138,13 @@ pub mod physics3d {
 #[cfg(feature = "acacia-physics2d")]
 pub mod physics2d {
     pub use acacia_physics2d::{
-        AppPhysicsExt2D, AppQueriesExt2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
-        ColliderProps2D, CollisionEvent2D, ContactPoint2D, ForceBuffer2D, ForceEntry2D, Interpolation, Joint2D,
-        JointBrokenEvent2D, JointType2D, PhysicsBackend2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsHit2D,
-        PhysicsLayerMask, PhysicsOverlap2D, PhysicsQueryFilter2D, PhysicsSyncScratch2D, PhysicsWorld2D,
-        PhysicsWorlds2D, PrevWorldTransform2D, QueryShape2D, QueryTriggerMode2D, Rigidbody2D, SimulationMode2D,
-        TriggerEvent2D, WorldId2D, app_ext, backend, character_clear_deactivated_2d, character_move_2d, components,
-        events, joint_break_check_2d, joint_sync_2d, node_descriptors, physics_cleanup_2d, physics_publish_events_2d,
+        AppPhysicsExt2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D,
+        CollisionEvent2D, ContactPoint2D, ForceBuffer2D, ForceEntry2D, Interpolation, Joint2D, JointBrokenEvent2D,
+        JointType2D, PhysicsBackend2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsHit2D, PhysicsLayerMask,
+        PhysicsOverlap2D, PhysicsQueryFilter2D, PhysicsSyncScratch2D, PhysicsWorld2D, PhysicsWorlds2D,
+        PrevWorldTransform2D, QueryShape2D, QueryTriggerMode2D, Rigidbody2D, SimulationMode2D, TriggerEvent2D,
+        WorldId2D, app_ext, backend, character_clear_deactivated_2d, character_move_2d, components, events,
+        joint_break_check_2d, joint_sync_2d, node_descriptors, physics_cleanup_2d, physics_publish_events_2d,
         physics_step_2d, physics_sync_2d, physics_writeback_2d, queries, register_character_controller_descriptor_2d,
         register_collider_descriptor_2d, register_collider_props_descriptor_2d, register_physics_2d_inspection,
         register_rigidbody_descriptor_2d, resources, systems,

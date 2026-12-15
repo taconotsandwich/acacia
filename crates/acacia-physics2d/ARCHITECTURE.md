@@ -27,7 +27,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `PhysicsOverlap2D` |
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
-| `app_ext` | `AppPhysicsExt2D` (script-driven stepping) and `AppQueriesExt2D` (queries by world id) |
+| `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
 
 ## Key types
@@ -119,7 +119,7 @@ force routing, step, writeback and publish once at the given dt.
 
 ## Entry points
 
-- `AppPhysicsExt2D` and `AppQueriesExt2D` on `App`.
+- `AppPhysicsExt2D` on `App`.
 - The public systems, scheduled by `PhysicsPlugin2D` in
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor

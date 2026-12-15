@@ -22,14 +22,11 @@ fn raycast_hits_closest_collider() {
     }
     app.update();
 
-    let hit = app
-        .physics_2d_raycast(
-            WorldId2D(0),
-            Vec2::ZERO,
-            Vec2::X,
-            100.0,
-            PhysicsQueryFilter2D::default(),
-        )
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 should exist")
+        .raycast(Vec2::ZERO, Vec2::X, 100.0, PhysicsQueryFilter2D::default())
         .expect("raycast should hit the closest box");
     assert!(
         (hit.distance - 0.5).abs() < 0.05,
@@ -42,8 +39,8 @@ fn raycast_hits_closest_collider() {
 fn raycast_misses_when_no_collider() {
     let mut app = make_app();
     app.update();
-    let hit = app.physics_2d_raycast(
-        WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds.get(WorldId2D(0)).expect("world 0 should exist").raycast(
         Vec2::ZERO,
         Vec2::X,
         100.0,
@@ -68,8 +65,8 @@ fn raycast_respects_max_distance() {
     app.world.insert(e, global(Vec2::new(3.0, 0.0)));
     app.update();
 
-    let hit = app.physics_2d_raycast(
-        WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds.get(WorldId2D(0)).expect("world 0 should exist").raycast(
         Vec2::ZERO,
         Vec2::X,
         0.5,
@@ -98,8 +95,8 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
         app.world.insert(e, global(Vec2::new(x, 0.0)));
     }
     app.update();
-    let hits = app.physics_2d_raycast_all(
-        WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hits = worlds.get(WorldId2D(0)).expect("world 0 should exist").raycast_all(
         Vec2::ZERO,
         Vec2::X,
         100.0,
@@ -137,9 +134,11 @@ fn raycast_ignore_entity_skips_self() {
     app.world.insert(outer, global(Vec2::new(3.0, 0.0)));
     app.update();
 
-    let hit = app
-        .physics_2d_raycast(
-            WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 should exist")
+        .raycast(
             Vec2::ZERO,
             Vec2::X,
             100.0,
@@ -168,8 +167,8 @@ fn shapecast_circle_finds_first_obstacle() {
     app.world.insert(e, global(Vec2::new(3.0, 0.0)));
     app.update();
 
-    let hit = app.physics_2d_shape_cast(
-        WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds.get(WorldId2D(0)).expect("world 0 should exist").shape_cast(
         QueryShape2D::Circle { radius: 0.5 },
         Vec2::ZERO,
         0.0,
@@ -221,8 +220,11 @@ fn overlap_circle_finds_overlapping_bodies() {
     app.world.insert(far, global(Vec2::new(10.0, 0.0)));
     app.update();
 
-    let hits =
-        app.physics_2d_overlap_circle(WorldId2D(0), Vec2::ZERO, 1.0, PhysicsQueryFilter2D::default());
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hits = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 should exist")
+        .overlap_circle(Vec2::ZERO, 1.0, PhysicsQueryFilter2D::default());
     assert_eq!(
         hits.len(),
         3,
@@ -261,8 +263,11 @@ fn point_inside_returns_only_overlapping_collider() {
     app.world.insert(outer, global(Vec2::new(10.0, 0.0)));
     app.update();
 
-    let hits =
-        app.physics_2d_point_inside(WorldId2D(0), Vec2::new(0.5, 0.5), PhysicsQueryFilter2D::default());
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hits = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 should exist")
+        .point_inside(Vec2::new(0.5, 0.5), PhysicsQueryFilter2D::default());
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].entity, inner);
 }
@@ -290,8 +295,9 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     app.world.insert(sensor, global(Vec2::ZERO));
     app.update();
 
-    let hits_ignore = app.physics_2d_point_inside(
-        WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
+    let hits_ignore = world.point_inside(
         Vec2::ZERO,
         PhysicsQueryFilter2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Ignore,
@@ -303,8 +309,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
         "trigger_mode = Ignore must exclude sensors"
     );
 
-    let hits_collide = app.physics_2d_point_inside(
-        WorldId2D(0),
+    let hits_collide = world.point_inside(
         Vec2::ZERO,
         PhysicsQueryFilter2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Collide,
@@ -359,18 +364,20 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
         ..Default::default()
     };
 
-    let ray_hit = app
-        .physics_2d_raycast(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers)
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
+
+    let ray_hit = world
+        .raycast(Vec2::ZERO, Vec2::X, 20.0, only_triggers)
         .expect("Only mode must skip nearer solid and hit trigger");
     assert_eq!(ray_hit.entity, sensor);
 
-    let all_hits = app.physics_2d_raycast_all(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers);
+    let all_hits = world.raycast_all(Vec2::ZERO, Vec2::X, 20.0, only_triggers);
     assert_eq!(all_hits.len(), 1);
     assert_eq!(all_hits[0].entity, sensor);
 
-    let shape_hit = app
-        .physics_2d_shape_cast(
-            WorldId2D(0),
+    let shape_hit = world
+        .shape_cast(
             QueryShape2D::Circle { radius: 0.25 },
             Vec2::ZERO,
             0.0,
@@ -381,19 +388,18 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
         .expect("shapecast in Only mode must hit trigger");
     assert_eq!(shape_hit.entity, sensor);
 
-    let circle_overlaps = app.physics_2d_overlap_circle(WorldId2D(0), Vec2::new(5.0, 0.0), 4.0, only_triggers);
+    let circle_overlaps = world.overlap_circle(Vec2::new(5.0, 0.0), 4.0, only_triggers);
     assert_eq!(circle_overlaps.len(), 1);
     assert_eq!(circle_overlaps[0].entity, sensor);
 
-    let box_overlaps =
-        app.physics_2d_overlap_box(WorldId2D(0), Vec2::new(5.0, 0.0), Vec2::new(4.0, 2.0), 0.0, only_triggers);
+    let box_overlaps = world.overlap_box(Vec2::new(5.0, 0.0), Vec2::new(4.0, 2.0), 0.0, only_triggers);
     assert_eq!(box_overlaps.len(), 1);
     assert_eq!(box_overlaps[0].entity, sensor);
 
-    let point_solid = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(3.0, 0.0), only_triggers);
+    let point_solid = world.point_inside(Vec2::new(3.0, 0.0), only_triggers);
     assert!(point_solid.is_empty());
 
-    let point_sensor = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(7.0, 0.0), only_triggers);
+    let point_sensor = world.point_inside(Vec2::new(7.0, 0.0), only_triggers);
     assert_eq!(point_sensor.len(), 1);
     assert_eq!(point_sensor[0].entity, sensor);
 }
@@ -538,9 +544,11 @@ fn query_layer_filter_excludes_wrong_layer() {
     app.update();
 
     // Query that only hits layer 2 (mask 0b100).
-    let hit = app
-        .physics_2d_raycast(
-            WorldId2D(0),
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let hit = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 should exist")
+        .raycast(
             Vec2::ZERO,
             Vec2::X,
             100.0,

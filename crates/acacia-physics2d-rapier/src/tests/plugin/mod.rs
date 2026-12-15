@@ -5,10 +5,10 @@ use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D, WorldTran
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 
-use acacia_physics2d::app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
+use acacia_physics2d::app_ext::AppPhysicsExt2D;
 use acacia_physics2d::components::{Collider2D, Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryShape2D};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D};
 
 use crate::backend::RapierBackend2D;

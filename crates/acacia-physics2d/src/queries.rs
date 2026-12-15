@@ -1,11 +1,9 @@
-//! Query API types — filter struct, hit / overlap result structs, query
-//! shape enum. The actual query *methods* live on
-//! [`crate::resources::PhysicsWorld2D`] and on the
-//! [`crate::app_ext::AppQueriesExt2D`] extension trait.
+//! Query API types — filter struct, hit / overlap result structs, and query
+//! shape enum. The query methods live on [`crate::resources::PhysicsWorld2D`].
 //!
 //! Mirrors [`crates/acacia-physics3d/src/queries.rs`](crates/acacia-physics3d/src/queries.rs)
-//! with 2D types. `hit_backfaces` is omitted (rapier 2D doesn't expose an
-//! equivalent; `solid: bool` is exposed per-call on the world-level method).
+//! with 2D types. `hit_backfaces` is omitted because 2D queries have no
+//! backface distinction.
 
 use acacia_core::Entity;
 use acacia_physics_core::PhysicsLayerMask;
@@ -19,10 +17,8 @@ pub struct PhysicsQueryFilter2D {
     pub ignore: Option<Entity>,
 }
 
-/// Whether queries should hit sensor (trigger) colliders. Slice B1 resolves
-/// `UseGlobal` to `Collide` (matches Unity 2D's `Physics2D.queriesHitTriggers
-/// = true` default). A future `PhysicsConfig2D.queries_hit_triggers` will
-/// supply the resolved global value.
+/// Whether queries should hit sensor (trigger) colliders. `UseGlobal` resolves
+/// to `Collide`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum QueryTriggerMode2D {
     #[default]
@@ -45,9 +41,7 @@ pub struct PhysicsOverlap2D {
     pub entity: Entity,
 }
 
-/// Shape used in shapecasts and overlap queries. `Capsule` is query-only in
-/// slice B1 — no matching `Collider2D::Capsule` variant exists yet
-/// (deferred to B2).
+/// Shape used in shapecasts and overlap queries.
 #[derive(Debug, Clone, Copy)]
 pub enum QueryShape2D {
     Circle { radius: f32 },
