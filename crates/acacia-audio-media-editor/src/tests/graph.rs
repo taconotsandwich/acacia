@@ -171,10 +171,19 @@ fn what_cannot_replace_the_running_graph_keeps_it_sounding() {
     let mut broken = Built::new();
     broken.node("Output (Audio)");
     let error = compile_audition(&broken.graph, |_| unreachable!()).err().unwrap();
-    assert!(matches!(error, GraphAuditionError::Compile(_)), "{error}");
-    let reason = error.to_string();
-    assert!(reason.starts_with("audio.output_source:"), "{reason}");
-    engine.keep(reason);
+    assert!(
+        matches!(
+            &error,
+            GraphAuditionError::Compile(failure)
+                if failure
+                    .diagnostics
+                    .iter()
+                    .find(|diagnostic| diagnostic.severity == acacia_core::DiagnosticSeverity::Error)
+                    .is_some_and(|diagnostic| diagnostic.code == "audio.output_source")
+        ),
+        "{error}"
+    );
+    engine.keep(error.to_string());
     assert!(
         engine
             .status()

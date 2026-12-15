@@ -75,16 +75,36 @@ fn a_rename_follows_every_place_the_group_says_the_name() {
 #[test]
 fn a_name_that_would_dangle_is_refused() {
     let with_fade = plan_set_transition(GROUP, "calm", "alert", Fade::linear(0.5)).unwrap();
+    assert!(matches!(
+        plan_remove_state(GROUP, "calm"),
+        Err(MixerDocumentError::CannotRemoveDefaultState { ref name }) if name == "calm"
+    ));
+    assert!(matches!(
+        plan_remove_state(GROUP, "panic"),
+        Err(MixerDocumentError::MissingState { ref name }) if name == "panic"
+    ));
+    assert!(matches!(
+        plan_remove_state(&with_fade, "alert"),
+        Err(MixerDocumentError::StateUsedByTransitions { ref name, ref transitions })
+            if name == "alert" && transitions == "calm to alert"
+    ));
+    assert!(matches!(
+        plan_rename_state(GROUP, "panic", "x"),
+        Err(MixerDocumentError::MissingState { ref name }) if name == "panic"
+    ));
+    assert!(matches!(
+        plan_map_snapshot(GROUP, "panic", None),
+        Err(MixerDocumentError::MissingState { ref name }) if name == "panic"
+    ));
+    assert!(matches!(
+        plan_remove_transition(GROUP, "calm", "alert"),
+        Err(MixerDocumentError::MissingTransition { ref from, ref to }) if from == "calm" && to == "alert"
+    ));
     for (refused, says) in [
         (plan_add_state(GROUP, "calm"), "duplicate state"),
         (plan_add_state(GROUP, ""), "must not be empty"),
-        (plan_remove_state(GROUP, "calm"), "is the default state"),
-        (plan_remove_state(GROUP, "panic"), "no state 'panic'"),
-        (plan_remove_state(&with_fade, "alert"), "calm to alert"),
-        (plan_rename_state(GROUP, "panic", "x"), "no state 'panic'"),
         (plan_rename_state(GROUP, "calm", "alert"), "duplicate state"),
         (plan_set_default_state(GROUP, "panic"), "default_state"),
-        (plan_map_snapshot(GROUP, "panic", None), "no state 'panic'"),
         (
             plan_map_snapshot(GROUP, "calm", Some(String::new())),
             "must not be empty",
@@ -102,7 +122,6 @@ fn a_name_that_would_dangle_is_refused() {
             plan_set_transition(GROUP, "calm", "alert", Fade::linear(-1.0)),
             "non-negative",
         ),
-        (plan_remove_transition(GROUP, "calm", "alert"), "no transition"),
     ] {
         let refused = refused.unwrap_err().to_string();
         assert!(refused.contains(says), "{refused} does not say {says}");

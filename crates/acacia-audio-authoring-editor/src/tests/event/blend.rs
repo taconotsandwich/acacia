@@ -15,7 +15,7 @@ use acacia_editor_rs::ui::{
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};
-use super::super::blend_curve::{BlendCurve, BlendDomain, crossfade_curve, crossfade_of, gain, points_of};
+use super::super::blend_curve::{BlendCurve, BlendDomain, BlendError, crossfade_curve, crossfade_of, gain, points_of};
 use super::{EVENT, Runtime, SEED, authored, parse};
 use crate::curve::{CurveOutcome, curve_surface, parameter_axis};
 
@@ -260,7 +260,7 @@ fn a_curve_that_never_reaches_full_level_writes_nothing() {
         CurvePoint::new(1.0, 0.0, CurveShape::Linear),
     ];
     let reason = write_points(&mut event, 0, &silent).unwrap_err();
-    assert!(reason.to_string().contains("full level"), "{reason}");
+    assert_eq!(reason, BlendError::NoPeakPoint);
     assert_eq!(first_crossfade(&event), fade);
 }
 
@@ -329,7 +329,7 @@ fn adding_takes_the_parameters_range_and_removing_leaves_the_rest_of_the_documen
         layers: vec![EventLayer::default()],
     };
     let reason = add_crossfade(&mut unnamed, 0, " ").unwrap_err();
-    assert!(reason.to_string().contains("Name the parameter"), "{reason}");
+    assert_eq!(reason, BlendError::MissingParameter);
 }
 
 #[test]

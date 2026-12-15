@@ -212,7 +212,13 @@ fn an_unload_waits_for_every_active_reference() {
     assert_eq!(residency.memory().pcm_bytes, CLIP_BYTES);
     let error = residency.retain("forest").unwrap_err();
     assert!(
-        matches!(error, BankResidencyError::Audio(_)) && error.to_string().contains("unload is pending"),
+        matches!(
+            error,
+            BankResidencyError::Audio(acacia_audio::AudioError::InvalidParameter {
+                name: "audio bank",
+                reason: "bank unload is pending",
+            })
+        ),
         "a bank on its way out takes no new reference: {error}"
     );
 
