@@ -27,6 +27,8 @@ mod post_filters;
 
 #[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
 mod capture;
+#[path = "../../../acacia-shader-test-support/src/fixtures/hdr_readback.rs"]
+mod hdr_readback;
 
 const SIZE: u32 = 64;
 const CAPTURE_WIDTH: u32 = 32;
@@ -218,7 +220,7 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
                         "ordinary camera is tonemapped: {config}"
                     );
                     let pixels =
-                        capture::read_hdr(&gpu, textures.texture(capture).unwrap(), CAPTURE_WIDTH, CAPTURE_HEIGHT);
+                        hdr_readback::read_hdr(&gpu, textures.texture(capture).unwrap(), CAPTURE_WIDTH, CAPTURE_HEIGHT);
                     assert_eq!(pixels.len(), (CAPTURE_WIDTH * CAPTURE_HEIGHT) as usize);
                     let left = viewport.pixel_rect(CAPTURE_WIDTH, CAPTURE_HEIGHT).x;
                     assert!(

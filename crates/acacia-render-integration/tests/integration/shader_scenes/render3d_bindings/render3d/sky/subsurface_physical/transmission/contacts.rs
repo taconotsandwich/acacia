@@ -304,7 +304,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 eprintln!("thin contact {row:?} input setup:{} actual depth/normal witnesses,region={region:?},blocker_depth={blocker_depth},z_span={}", region.width * 4, max_z - min_z);
                 eprintln!("thin contact {row:?} capture ready");
                 // This existing helper returns raw u16 words, without float decoding.
-                let raw = crate::capture_outputs::read_hdr(
+                let raw = crate::hdr_readback::read_hdr(
                     gpu,
                     textures.texture(handle).unwrap(),
                     32,
