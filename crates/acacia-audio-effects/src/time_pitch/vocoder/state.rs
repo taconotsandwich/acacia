@@ -1,5 +1,5 @@
 use super::Vocoder;
-use crate::dsp::{DspSnapshotError, snapshot::Reader};
+use crate::effects::{AudioProcessorSnapshotError, snapshot::Reader};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -34,7 +34,7 @@ impl Vocoder {
         &mut self,
         reader: &mut Reader<'_>,
         apply: bool,
-    ) -> Result<(), DspSnapshotError> {
+    ) -> Result<(), AudioProcessorSnapshotError> {
         let length: usize = reader.read()?;
         let hop: usize = reader.read()?;
         let fraction: f64 = reader.read()?;
@@ -46,7 +46,7 @@ impl Vocoder {
             || advance > hop * super::super::MAX_STRETCH as usize + 1
             || (!initialized && (advance != 0 || fraction != 0.0))
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         let phases = |_: usize, value: f64| value.is_finite() && value.abs() <= std::f64::consts::PI;
         let accumulated = reader.sequence(self.phase_accum.len(), phases)?;

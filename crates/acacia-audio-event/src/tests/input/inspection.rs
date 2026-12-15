@@ -57,7 +57,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let processors = AudioProcessors::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
     let processor = unsafe {
-        processors.lock().register_dsp(
+        processors.lock().register_effect(
             "test processor",
             &test_fixture::descriptor(&counts, &parameters),
             &acacia_audio_core::AudioMemory::default(),

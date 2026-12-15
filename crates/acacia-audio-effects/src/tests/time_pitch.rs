@@ -5,10 +5,10 @@ fn render(tempo: f64, pitch: f64, channels: usize) -> Vec<f32> {
     let mut processor =
         TimePitchProcessor::new(channels, 48_000, WINDOW, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut output = Vec::with_capacity(200_000 * channels);
-    let mut frame = [0.0; crate::dsp::MAX_CHANNELS];
+    let mut frame = [0.0; crate::effects::MAX_CHANNELS];
     for position in 0..48_000 + WINDOW {
         let value = (std::f32::consts::TAU * 440.0 * position as f32 / 48_000.0).sin() * 0.5;
-        let input = [value; crate::dsp::MAX_CHANNELS];
+        let input = [value; crate::effects::MAX_CHANNELS];
         assert!(processor.push(&input[..channels], tempo, pitch));
         while processor.pop(&mut frame[..channels]).is_some() {
             output.extend_from_slice(&frame[..channels]);

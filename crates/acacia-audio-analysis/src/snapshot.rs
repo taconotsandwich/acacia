@@ -1,4 +1,4 @@
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 #[cfg(feature = "analysis")]
 use serde::Serializer;
 use serde::{Deserialize, Serialize};
@@ -21,19 +21,19 @@ pub(super) mod array {
     }
 }
 
-pub fn size(kind: &str, state: impl Serialize) -> Result<usize, DspSnapshotError> {
-    postcard::experimental::serialized_size(&(kind, state)).map_err(|_| DspSnapshotError::InvalidState)
+pub fn size(kind: &str, state: impl Serialize) -> Result<usize, AudioProcessorSnapshotError> {
+    postcard::experimental::serialized_size(&(kind, state)).map_err(|_| AudioProcessorSnapshotError::InvalidState)
 }
 
-pub fn write(kind: &str, state: impl Serialize, output: &mut dyn Write) -> Result<usize, DspSnapshotError> {
-    acacia_audio_effects::dsp::snapshot::write_value((kind, state), output)
+pub fn write(kind: &str, state: impl Serialize, output: &mut dyn Write) -> Result<usize, AudioProcessorSnapshotError> {
+    acacia_audio_effects::effects::snapshot::write_value((kind, state), output)
 }
 
-pub fn read<'a, T: Deserialize<'a>>(kind: &str, input: &'a [u8]) -> Result<T, DspSnapshotError> {
+pub fn read<'a, T: Deserialize<'a>>(kind: &str, input: &'a [u8]) -> Result<T, AudioProcessorSnapshotError> {
     let ((tag, state), remaining): ((&str, T), _) =
-        postcard::take_from_bytes(input).map_err(|_| DspSnapshotError::InvalidState)?;
+        postcard::take_from_bytes(input).map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
     if tag != kind || !remaining.is_empty() {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     Ok(state)
 }
@@ -46,7 +46,7 @@ pub(crate) struct BorrowedAnalyzerSnapshot<'a> {
 
 #[cfg(feature = "analysis")]
 impl<'a> BorrowedAnalyzerSnapshot<'a> {
-    pub(crate) fn new(analyzer: &'a dyn crate::AudioAnalyzer) -> Result<Self, DspSnapshotError> {
+    pub(crate) fn new(analyzer: &'a dyn crate::AudioAnalyzer) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             analyzer,
             size: analyzer.snapshot_size()?,
@@ -57,7 +57,7 @@ impl<'a> BorrowedAnalyzerSnapshot<'a> {
 #[cfg(feature = "analysis")]
 impl Serialize for BorrowedAnalyzerSnapshot<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        acacia_audio_effects::dsp::snapshot::serialize_writer_to_seq(
+        acacia_audio_effects::effects::snapshot::serialize_writer_to_seq(
             self.size,
             serializer,
             "analyzer snapshot size changed",

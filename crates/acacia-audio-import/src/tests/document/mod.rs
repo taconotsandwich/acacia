@@ -10,7 +10,7 @@ use acacia_asset::{
 use acacia_audio_clock::{BeatClock, Quantization};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{

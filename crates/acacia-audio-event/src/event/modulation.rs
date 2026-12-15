@@ -87,7 +87,7 @@ impl AudioEvents {
                 instance
                     .effects
                     .get(slot)
-                    .filter(|effect| effect.schema.kind() == acacia_audio_effects::dsp::AudioEffectKind::Custom)
+                    .filter(|effect| effect.schema.kind() == acacia_audio_effects::effects::AudioEffectKind::Custom)
                     .map(|effect| effect.schema.descriptors())
             })?;
         }

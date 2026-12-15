@@ -7,8 +7,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -17,8 +17,8 @@ use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_audio_voice::{voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend};
 
 use super::*;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 
 #[test]
 fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
@@ -91,7 +91,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
 
 #[test]
 fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
-    use acacia_audio_mixer::dsp::chain::PreparedEffect;
+    use acacia_audio_mixer::effects::chain::PreparedEffect;
     let source_memory = acacia_audio_core::AudioMemory::default();
     let original = PreparedEffect::from_config(
         &AudioEffectConfig::Gain { gain_db: -3.0 },
@@ -210,7 +210,7 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
 
 #[test]
 fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() {
-    use acacia_audio_mixer::dsp::chain::EffectChain;
+    use acacia_audio_mixer::effects::chain::EffectChain;
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let configs = [

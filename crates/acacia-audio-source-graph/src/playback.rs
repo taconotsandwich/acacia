@@ -1,5 +1,5 @@
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
-use crate::{DspLookup, EffectPresetDefinitionInternal};
+use crate::{AudioEffectLookup, EffectPresetDefinitionInternal};
 use acacia_audio_clock::ports::ControlHost;
 
 use std::collections::BTreeMap;
@@ -46,7 +46,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
     pub fn prepare(
         &self,
         memory: &AudioMemory,
-        processors: Option<&dyn DspLookup>,
+        processors: Option<&dyn AudioEffectLookup>,
         sample_rate: u32,
         options: SourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,

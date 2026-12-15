@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,

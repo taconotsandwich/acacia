@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_capture_api::AnalyzerTrace;
 use acacia_audio_capture_api::observations::InputCaptureBuffer;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::topology::MAX_BUSES;
 use acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES;
 
@@ -50,32 +50,32 @@ impl Analyzers {
     }
 }
 
-pub(super) fn size(mixer: &MixerEngine) -> Result<usize, DspSnapshotError> {
+pub(super) fn size(mixer: &MixerEngine) -> Result<usize, AudioProcessorSnapshotError> {
     mixer.checkpoint_analyzers().try_fold(0usize, |bytes, analyzer| {
         if analyzer.recording().is_none() {
-            return Err(DspSnapshotError::Unsupported);
+            return Err(AudioProcessorSnapshotError::Unsupported);
         }
         let length = analyzer.snapshot_size()?;
         bytes
             .checked_add(16)
             .and_then(|bytes| bytes.checked_add(length))
-            .ok_or(DspSnapshotError::InvalidState)
+            .ok_or(AudioProcessorSnapshotError::InvalidState)
     })
 }
 
-pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), DspSnapshotError> {
+pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), AudioProcessorSnapshotError> {
     for analyzer in mixer.checkpoint_analyzers() {
         let id = analyzer
             .recording()
             .and_then(|recording| recording.identity())
-            .ok_or(DspSnapshotError::InvalidState)?;
+            .ok_or(AudioProcessorSnapshotError::InvalidState)?;
         let length = analyzer.snapshot_size()?;
         output
             .write_all(&id.to_le_bytes())
             .and_then(|()| output.write_all(&(length as u64).to_le_bytes()))
-            .map_err(|_| DspSnapshotError::WriteFailed)?;
+            .map_err(|_| AudioProcessorSnapshotError::WriteFailed)?;
         if analyzer.write_snapshot(output)? != length {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
     }
     Ok(())

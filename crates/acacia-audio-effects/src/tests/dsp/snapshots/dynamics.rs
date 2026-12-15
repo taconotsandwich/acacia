@@ -1,6 +1,6 @@
 use super::*;
 
-fn round_trip(effect: &dyn DspEffect) -> Box<dyn DspEffect> {
+fn round_trip(effect: &dyn AudioEffectProcessor) -> Box<dyn AudioEffectProcessor> {
     let mut restored = AudioEffectConfig::for_kind(effect.kind())
         .unwrap()
         .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())

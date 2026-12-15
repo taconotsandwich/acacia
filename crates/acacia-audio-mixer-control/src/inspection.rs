@@ -1,9 +1,9 @@
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::AudioEffectParameterInfo;
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectParameterInfo;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::mixer::BusCpuCost;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;

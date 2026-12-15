@@ -72,6 +72,9 @@ fn restoring_rejects_a_detector_with_another_history_length() {
     state.detector = snapshot::read::<State>(other.name(), &save(&other)).unwrap().detector;
     let mut broken = Vec::new();
     snapshot::write(analyzer.name(), state, &mut broken).unwrap();
-    assert_eq!(analyzer.restore_saved(&broken), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        analyzer.restore_saved(&broken),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(&analyzer), bytes);
 }

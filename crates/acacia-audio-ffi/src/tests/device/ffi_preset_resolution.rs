@@ -1,8 +1,8 @@
 use super::*;
 use crate::ffi_types::FfiAudioEffectParameter;
 use acacia_audio_clock::SendTap;
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::preset::EffectDefinition;
 use acacia_audio_voice::voice::preset::EffectPreset;
@@ -155,7 +155,7 @@ fn invalid_preset_payloads_reject_without_copying_or_admission() {
         FfiAudioProcessorValue {
             kind: 3,
             data: std::ptr::NonNull::<u8>::dangling().as_ptr(),
-            data_len: MAX_DSP_DATA_BYTES as u32 + 1,
+            data_len: MAX_AUDIO_EFFECT_DATA_BYTES as u32 + 1,
             ..empty_value()
         },
         FfiAudioProcessorValue {

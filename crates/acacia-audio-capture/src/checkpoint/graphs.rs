@@ -3,7 +3,7 @@ use super::*;
 use acacia_audio_mixer::mixer::state::VoiceSampleSource;
 
 use crate::RecordedSource;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use acacia_audio_source_graph::runtime::GraphRenderer;
 
 pub(super) fn prepare(mixer: &mut MixerEngine) {
@@ -25,25 +25,25 @@ fn renderers(mixer: &MixerEngine) -> impl Iterator<Item = &GraphRenderer> {
         .flatten()
 }
 
-pub(super) fn size(mixer: &MixerEngine) -> Result<usize, DspSnapshotError> {
+pub(super) fn size(mixer: &MixerEngine) -> Result<usize, AudioProcessorSnapshotError> {
     renderers(mixer).try_fold(0usize, |bytes, renderer| {
         let length = renderer.snapshot_size()?;
         bytes
             .checked_add(16)
             .and_then(|bytes| bytes.checked_add(length))
-            .ok_or(DspSnapshotError::InvalidState)
+            .ok_or(AudioProcessorSnapshotError::InvalidState)
     })
 }
 
-pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), DspSnapshotError> {
+pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), AudioProcessorSnapshotError> {
     for renderer in renderers(mixer) {
         let length = renderer.snapshot_size()?;
         output
             .write_all(&renderer.id().to_le_bytes())
             .and_then(|()| output.write_all(&(length as u64).to_le_bytes()))
-            .map_err(|_| DspSnapshotError::WriteFailed)?;
+            .map_err(|_| AudioProcessorSnapshotError::WriteFailed)?;
         if renderer.write_snapshot(output)? != length {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
     }
     Ok(())

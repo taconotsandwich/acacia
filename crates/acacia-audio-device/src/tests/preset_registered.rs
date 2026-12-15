@@ -3,7 +3,7 @@ use crate::processor::AudioProcessors;
 #[cfg(test)]
 use acacia_audio_core::RenderLimits;
 #[cfg(test)]
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
 #[cfg(test)]
@@ -31,7 +31,7 @@ fn registered() -> (
     let id = unsafe {
         processors
             .lock()
-            .register_dsp("preset gain", &descriptor, &audio.memory())
+            .register_effect("preset gain", &descriptor, &audio.memory())
     }
     .unwrap();
     (audio, processors, id, counts)
@@ -125,7 +125,7 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
     let authored = acacia_audio_voice::voice::preset::AudioPreset {
         effects: vec![
-            acacia_audio_effects::dsp::AudioEffectConfig::Gain { gain_db: -3.0 }.into(),
+            acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
                 (0, AudioEffectParameterValue::Float(2.0)),
                 (1, AudioEffectParameterValue::Integer(3)),

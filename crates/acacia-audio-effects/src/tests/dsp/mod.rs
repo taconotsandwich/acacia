@@ -37,7 +37,7 @@ const CONFIG_TAGS: &[&str] = &[
     "Harmonizer",
 ];
 
-fn default_effects() -> Vec<Box<dyn DspEffect>> {
+fn default_effects() -> Vec<Box<dyn AudioEffectProcessor>> {
     CONFIG_TAGS
         .iter()
         .map(|tag| {
@@ -55,7 +55,7 @@ fn default_effects() -> Vec<Box<dyn DspEffect>> {
         .collect()
 }
 
-fn assert_indices(effect: &dyn DspEffect, indices: &[usize]) {
+fn assert_indices(effect: &dyn AudioEffectProcessor, indices: &[usize]) {
     assert_eq!(indices.len(), effect.params().len(), "{}", effect.name());
     for (expected, index) in indices.iter().copied().enumerate() {
         assert_eq!(index, expected, "{} parameter {expected}", effect.name());

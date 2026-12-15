@@ -3,9 +3,9 @@ use acacia_audio_clock::ports::SpatializerInsertion;
 use acacia_audio_clock::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
-use acacia_audio_dsp::NativeDspFactoryInternal;
+use acacia_audio_dsp::NativeEffectFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
-use acacia_audio_dsp::processor::NativeDspFactory;
+use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_plugin_api as sdk;
 use acacia_dylib::{DynamicLibrary, format_error_chain};
@@ -35,7 +35,7 @@ unsafe fn factory(
 ) -> Result<AudioProcessor, AudioError> {
     let owner: Arc<dyn Send + Sync> = library.clone();
     let (result, callbacks) = if let Some(create) = entry.dsp {
-        let mut descriptor = sdk::FfiAudioDspDescriptor {
+        let mut descriptor = sdk::FfiAudioEffectDescriptor {
             processor: Default::default(),
             parameters: std::ptr::null(),
             parameter_count: 0,
@@ -45,8 +45,8 @@ unsafe fn factory(
         let result = if unsafe { create(&mut descriptor) } == 1 {
             // SAFETY: the written descriptor obeys the SDK contract, and
             // `owner` keeps its code loaded for the factory's lifetime.
-            unsafe { NativeDspFactory::with_owner(&entry.name, &descriptor, Some(owner), memory) }
-                .map(AudioProcessor::Dsp)
+            unsafe { NativeEffectFactory::with_owner(&entry.name, &descriptor, Some(owner), memory) }
+                .map(AudioProcessor::Effect)
         } else {
             Err(invalid("audio plugin DSP factory failed"))
         };

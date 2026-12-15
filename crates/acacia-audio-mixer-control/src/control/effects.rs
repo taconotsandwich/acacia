@@ -1,8 +1,8 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal as _;
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
     pub fn set_effect(
@@ -36,7 +36,7 @@ impl<H: ControlHost> AudioMixer<H> {
         &mut self,
         bus: BusId,
         slot: usize,
-        mut effect: Option<Box<dyn DspEffect>>,
+        mut effect: Option<Box<dyn AudioEffectProcessor>>,
         config: Option<&AudioEffectConfig>,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
@@ -63,14 +63,14 @@ impl<H: ControlHost> AudioMixer<H> {
             slot,
             effect: effect
                 .map(|effect| match config {
-                    Some(config) => acacia_audio_mixer::dsp::chain::PreparedEffect::configured(
+                    Some(config) => acacia_audio_mixer::effects::chain::PreparedEffect::configured(
                         effect,
                         config,
                         self.resources.limits,
                         self.resources.sample_rate,
                         &self.memory,
                     ),
-                    None => acacia_audio_mixer::dsp::chain::PreparedEffect::new(effect, &self.memory),
+                    None => acacia_audio_mixer::effects::chain::PreparedEffect::new(effect, &self.memory),
                 })
                 .transpose()?,
             bypass: false,
@@ -97,7 +97,7 @@ impl<H: ControlHost> AudioMixer<H> {
         &mut self,
         handle: AudioEffect,
         index: usize,
-        value: impl Into<acacia_audio_effects::dsp::AudioEffectParameterValue<'a>>,
+        value: impl Into<acacia_audio_effects::effects::AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;

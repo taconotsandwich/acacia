@@ -182,7 +182,7 @@ impl RecordedVoiceStart {
 impl<'a> BorrowedTimeStretch<'a> {
     pub(super) fn capture(
         prepared: &'a acacia_audio_voice::voice::time_stretch::PreparedTimeStretch,
-    ) -> Result<Self, acacia_audio_effects::DspSnapshotError> {
+    ) -> Result<Self, acacia_audio_effects::AudioProcessorSnapshotError> {
         Ok(Self {
             options: prepared.options,
             channels: prepared.channels as u16,

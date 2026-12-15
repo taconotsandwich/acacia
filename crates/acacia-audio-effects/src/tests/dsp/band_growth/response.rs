@@ -20,7 +20,7 @@ fn peaking_db(frequency: f64, center: f64, q: f64, gain_db: f64, rate: f64) -> f
 
 /// The level through the effect of a settled sine, by correlation over a whole
 /// number of cycles. Frequencies are multiples of ten hertz.
-fn measure_db(effect: &mut dyn DspEffect, frequency: f64, level: f64) -> f64 {
+fn measure_db(effect: &mut dyn AudioEffectProcessor, frequency: f64, level: f64) -> f64 {
     const SETTLE: usize = RATE as usize / 2;
     const WINDOW: usize = RATE as usize / 10;
     effect.reset();

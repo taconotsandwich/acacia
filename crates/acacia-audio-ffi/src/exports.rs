@@ -56,7 +56,7 @@ sync::with_sync_exports! {
     acacia_audio_plugin_get_path,
     acacia_audio_plugin_get_processor_count,
     acacia_audio_plugin_get_processor_at,
-    acacia_audio_processor_register_dsp,
+    acacia_audio_processor_register_effect,
     acacia_audio_processor_register_spatializer,
     acacia_audio_processor_unregister,
     acacia_audio_processor_get_count,

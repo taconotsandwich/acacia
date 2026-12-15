@@ -10,7 +10,7 @@ use acacia_audio_mixer_control::control::EffectLoadState;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,

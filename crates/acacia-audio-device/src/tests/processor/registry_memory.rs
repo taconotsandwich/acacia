@@ -19,7 +19,7 @@ fn processor_registry_storage_is_charged_and_exported_factory_keeps_its_own_leas
     let mut id = None;
     let operations = measure_memory_operations(|| {
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-        id = Some(unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap());
+        id = Some(unsafe { registry.register_effect("gain", &descriptor, &memory) }.unwrap());
     });
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(retained - baseline, operations.allocated_bytes);
@@ -47,7 +47,7 @@ fn processor_registry_growth_refuses_before_adopting_context_and_preserves_old_e
     for name in ["one", "two"] {
         let descriptor = descriptor(&counts, &parameters);
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-        unsafe { registry.register_dsp(name, &descriptor, &memory) }.unwrap();
+        unsafe { registry.register_effect(name, &descriptor, &memory) }.unwrap();
     }
     let descriptor = descriptor(&counts, &parameters);
     let retained = memory.usage(None).reserved_bytes;
@@ -55,7 +55,7 @@ fn processor_registry_growth_refuses_before_adopting_context_and_preserves_old_e
         memory.set_limit(category, retained).unwrap();
         let operations = measure_memory_operations(|| {
             // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-            let result = unsafe { registry.register_dsp("three", &descriptor, &memory) };
+            let result = unsafe { registry.register_effect("three", &descriptor, &memory) };
             assert!(matches!(
                 result,
                 Err(acacia_audio_core::AudioError::MemoryBudget { .. })
@@ -72,7 +72,7 @@ fn processor_registry_growth_refuses_before_adopting_context_and_preserves_old_e
     }
     let operations = measure_memory_operations(|| {
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-        unsafe { registry.register_dsp("three", &descriptor, &memory) }.unwrap();
+        unsafe { registry.register_effect("three", &descriptor, &memory) }.unwrap();
     });
     assert_eq!(
         memory.usage(None).reserved_bytes - retained,

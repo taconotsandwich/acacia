@@ -179,7 +179,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
         let invalid = postcard::to_stdvec(&saved).unwrap();
         assert_eq!(
             restore(&mut original, &invalid),
-            Err(DspSnapshotError::InvalidState),
+            Err(AudioProcessorSnapshotError::InvalidState),
             "fault {fault}"
         );
         assert_eq!(save(&original), bytes);
@@ -187,7 +187,10 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
     let mut trailing = bytes.clone();
     trailing.push(0);
     for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing] {
-        assert_eq!(restore(&mut original, invalid), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            restore(&mut original, invalid),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&original), bytes);
     }
 }
@@ -211,11 +214,14 @@ fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mappin
     json["positions"][0]["frame"] = 0.0.into();
     saved.core = serde_json::from_value(json).unwrap();
     let invalid = postcard::to_stdvec(&saved).unwrap();
-    assert_eq!(restore(&mut source, &invalid), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        restore(&mut source, &invalid),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(&source), before);
 }
 
-fn restore(source: &mut PreparedTimeStretch, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+fn restore(source: &mut PreparedTimeStretch, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
     let mut result = Ok(());
     let operations = measure_memory_operations(|| {
         result = source.restore_snapshot(bytes);

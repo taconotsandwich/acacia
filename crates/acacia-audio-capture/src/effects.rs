@@ -1,8 +1,8 @@
 use acacia_audio_clock::{AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::MAX_EFFECTS;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::dsp::chain::{EffectChain, EffectPreparation, PreparedEffect};
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::{EffectChain, EffectPreparation, PreparedEffect};
 use serde::{Deserialize, Serialize};
 use serde::{Serializer, ser::SerializeSeq};
 

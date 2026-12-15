@@ -111,7 +111,7 @@ internal static class ManagedProcessors
             Expect.True(root.IsAlive);
             Expect.Equal(name, processor.Name);
             Expect.Equal<AudioProcessor?>(processor, AudioProcessors.Find(name));
-            Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Dsp, 0, 0, 4), processor.Status);
+            Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Effect, 0, 0, 4), processor.Status);
             WeakReference rejected = ProcessorFactory.RejectDuplicate(name, counts);
             Collect();
             Expect.False(rejected.IsAlive);

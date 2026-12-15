@@ -9,7 +9,7 @@ Package: none. Zone: runtime.
 ## Responsibilities
 
 - Owns the layout of the processor ABI: `FfiAudioProcessorDescriptor`,
-  `FfiAudioDspDescriptor`, `FfiAudioSpatializerDescriptor`, their
+  `FfiAudioEffectDescriptor`, `FfiAudioSpatializerDescriptor`, their
   parameters (`FfiAudioEffectParameterInfo`, `FfiAudioProcessorParameter`,
   `FfiAudioProcessorValue`), the fixed `FfiAudioProcessorFormat`, and the
   plugin table `FfiAudioPluginDescriptor` of `FfiAudioPluginProcessor`s.
@@ -28,7 +28,7 @@ Package: none. Zone: runtime.
 
 - `FfiAudioPluginDescriptor`: what a plugin library exports at
   `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL`; one `FfiAudioPluginProcessor` per
-  processor, each with exactly one factory (`create_dsp` or
+  processor, each with exactly one factory (`create_effect` or
   `create_spatializer`).
 - `FfiAudioProcessorDescriptor`: the callbacks a factory fills in.
   `Default` stamps `abi_version` and `struct_size` and leaves every

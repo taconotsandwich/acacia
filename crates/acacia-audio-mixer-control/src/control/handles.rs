@@ -65,11 +65,11 @@ impl<H: ControlHost> AudioMixer<H> {
         &self,
         handle: AudioEffect,
         index: usize,
-    ) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    ) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_effects::dsp::PreparedAudioEffectParameterValue::borrowed)
+            .map(acacia_audio_effects::effects::PreparedAudioEffectParameterValue::borrowed)
     }
 
     /// Start new cost windows for every bus and its effects. Signal meters and
@@ -128,7 +128,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn add_effect(
         &mut self,
         bus: BusId,
-        config: &acacia_audio_effects::dsp::AudioEffectConfig,
+        config: &acacia_audio_effects::effects::AudioEffectConfig,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_slot(bus)?;
         self.set_effect(bus, slot, Some(config))?;
@@ -145,7 +145,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn add_custom_effect(
         &mut self,
         bus: BusId,
-        build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError> {
         self.build_custom_effect(bus, |frames, channels, rate| Ok(build(frames, channels, rate)))
     }
@@ -153,7 +153,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn add_native_effect(
         &mut self,
         bus: BusId,
-        factory: &acacia_audio_dsp::processor::NativeDspFactory,
+        factory: &acacia_audio_dsp::processor::NativeEffectFactory,
     ) -> Result<AudioEffect, AudioError> {
         let memory = self.memory.clone();
         self.build_custom_effect(bus, |frames, channels, rate| {
@@ -164,7 +164,7 @@ impl<H: ControlHost> AudioMixer<H> {
     fn build_custom_effect(
         &mut self,
         bus: BusId,
-        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn DspEffect>, AudioError>,
+        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn AudioEffectProcessor>, AudioError>,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_slot(bus)?;
         let effect = build(
@@ -172,7 +172,7 @@ impl<H: ControlHost> AudioMixer<H> {
             self.resources.limits.out_channels,
             self.resources.sample_rate,
         )?;
-        acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
+        acacia_audio_effects::effects::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != AudioEffectKind::Custom {
             return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }

@@ -9,9 +9,9 @@ use crate::command_capture::RecordedSource;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspSnapshotError;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -339,7 +339,10 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
         .unwrap()
         .send("frequency", Some(GraphValue::Float(1000.0)), 1000)
         .unwrap();
-    assert!(matches!(renderer.snapshot_size(), Err(DspSnapshotError::Unsupported)));
+    assert!(matches!(
+        renderer.snapshot_size(),
+        Err(AudioProcessorSnapshotError::Unsupported)
+    ));
     renderer.prepare_capture();
     round_trip(&source, &mut renderer);
 }

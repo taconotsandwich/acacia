@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize)]
@@ -54,25 +54,25 @@ impl MeasuredHrtf {
         }
     }
 
-    pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let mut reader = super::super::snapshot::reader(super::super::Spatializer::Hrtf, input)?;
         if reader.read::<u32>()? != self.dataset.sample_rate() || reader.read::<usize>()? != self.dataset.frames {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         if reader.read::<Option<()>>()?.is_some() {
             if reader.read::<usize>()? != self.dataset.responses.len() {
-                return Err(DspSnapshotError::InvalidState);
+                return Err(AudioProcessorSnapshotError::InvalidState);
             }
             for response in &self.dataset.responses {
                 if reader.read::<Vec3>()? != response.direction {
-                    return Err(DspSnapshotError::InvalidState);
+                    return Err(AudioProcessorSnapshotError::InvalidState);
                 }
                 reader.sequence(response.samples.len(), |index, pair: [f32; 2]| {
                     pair == response.samples[index]
                 })?;
             }
         } else if !self.dataset.kemar {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         let finite = |_, pair: [f32; 2]| pair.iter().all(|sample| sample.is_finite());
         let filter = reader.sequence(self.filter.len(), finite)?;
@@ -88,7 +88,7 @@ impl MeasuredHrtf {
                 .is_some_and(|direction| !direction.is_finite() || (direction.length_squared() - 1.0).abs() > 1e-5)
             || (direction.is_none() && transition != 0)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         filter.copy_to(&mut self.filter);
         target.copy_to(&mut self.target);

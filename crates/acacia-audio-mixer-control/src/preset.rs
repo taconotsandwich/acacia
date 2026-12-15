@@ -1,8 +1,8 @@
 use crate::control::EffectControl;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_effects::MAX_EFFECTS;
-use acacia_audio_mixer::dsp::chain::EffectChain;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::EffectChain;
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
@@ -44,7 +44,7 @@ impl PreparedPreset {
         mut prepare_effect: impl FnMut(
             usize,
             &acacia_audio_voice::voice::preset::EffectPreset,
-        ) -> Result<acacia_audio_mixer::dsp::chain::PreparedEffect, AudioError>,
+        ) -> Result<acacia_audio_mixer::effects::chain::PreparedEffect, AudioError>,
         memory: &AudioMemory,
         mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,
         validate_sends: impl FnOnce(&[VoiceSend]) -> Result<(), AudioError>,
@@ -79,7 +79,7 @@ impl PreparedPreset {
         for modulator in prepared.modulators.iter().flatten() {
             modulator.validate_custom_target(|slot| {
                 let effect = prepared.chain.slots().get(slot)?.as_ref()?.effect();
-                (effect.kind() == acacia_audio_effects::dsp::AudioEffectKind::Custom).then(|| effect.params())
+                (effect.kind() == acacia_audio_effects::effects::AudioEffectKind::Custom).then(|| effect.params())
             })?;
         }
         Ok(prepared)
@@ -90,7 +90,7 @@ pub fn needs_assets(preset: &AudioPreset) -> bool {
     preset.effects.iter().any(|effect| {
         matches!(
             effect.effect.builtin(),
-            Some(acacia_audio_effects::dsp::AudioEffectConfig::ConvolutionReverb { .. })
+            Some(acacia_audio_effects::effects::AudioEffectConfig::ConvolutionReverb { .. })
         )
     })
 }

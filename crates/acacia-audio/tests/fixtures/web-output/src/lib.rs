@@ -106,7 +106,7 @@ fn producer_probe(delayed: bool) -> Result<(), JsValue> {
             .as_ref()
             .ok_or_else(|| JsValue::from_str("no play session"))?;
         let state = app.world.resource::<AudioState>();
-        let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+        let effect = acacia_audio_mixer::effects::chain::PreparedEffect::new(
             Box::new(deadline::DeadlineProbe::new(delayed)),
             &state.memory(),
         )

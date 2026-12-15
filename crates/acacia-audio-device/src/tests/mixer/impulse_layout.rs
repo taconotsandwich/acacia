@@ -1,10 +1,10 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
-use acacia_audio_effects::dsp::{AudioEffectConfig, DspEffect};
+use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
@@ -34,7 +34,7 @@ fn impulse(layout: &SpeakerLayout) -> AudioClip {
         .unwrap()
 }
 
-fn verify(effect: &mut dyn DspEffect, layout: &SpeakerLayout) {
+fn verify(effect: &mut dyn AudioEffectProcessor, layout: &SpeakerLayout) {
     let channels = layout.channels();
     let mut samples = vec![0.0; 8 * channels];
     samples[..channels].fill(1.0);

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::SecondaryOutputRow;
 
 use acacia_audio_clock::SendTap;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 
 use crate::{AudioBackend, AudioBackendError, HdrConfig, SecondaryOutputConfig};
 

@@ -5,7 +5,7 @@ use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::ScheduledTime;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 #[cfg(feature = "dimension-3d")]

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::LfoWaveform;

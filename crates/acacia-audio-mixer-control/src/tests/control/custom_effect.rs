@@ -6,7 +6,8 @@ use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_ga
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_effects::{
-    dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::DspEffect,
+    effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterInfo,
+    effects::AudioEffectProcessor,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -24,14 +25,14 @@ impl Drop for NamedScale {
     }
 }
 
-impl DspEffect for NamedScale {
+impl AudioEffectProcessor for NamedScale {
     fn process(
         &mut self,
         buffer: &mut [f32],
         frames: usize,
         channels: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::effects::AudioEffectSidechain<'_>>,
     ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.gain;
@@ -41,8 +42,8 @@ impl DspEffect for NamedScale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
-        match acacia_audio_effects::dsp::clamp_param(&self.parameters, index, value) {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
+        match acacia_audio_effects::effects::clamp_param(&self.parameters, index, value) {
             Some(value) => {
                 self.gain = value;
                 true
@@ -50,7 +51,7 @@ impl DspEffect for NamedScale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         ((index == 0).then_some(self.gain)).map(Into::into)
     }
     fn params(&self) -> &[AudioEffectParameterInfo] {
@@ -76,7 +77,7 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
                 name: String::from("registered scale"),
                 parameters: vec![AudioEffectParameterInfo {
                     name: String::from("registered gain").into(),
-                    shape: acacia_audio_effects::dsp::AudioEffectParameterShape::Float {
+                    shape: acacia_audio_effects::effects::AudioEffectParameterShape::Float {
                         min: 0.0,
                         max: 4.0,
                         default: 1.0,
@@ -123,7 +124,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(control.values.len(), 1);
     assert_eq!(
         control.values[0].borrowed(),
-        acacia_audio_effects::dsp::AudioEffectParameterValue::Float(1.0)
+        acacia_audio_effects::effects::AudioEffectParameterValue::Float(1.0)
     );
     assert_eq!(h.render(), 1.0);
 

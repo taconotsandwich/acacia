@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
@@ -250,11 +250,11 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
         for (kind, index) in [
             (
                 AudioEffectKind::Limiter,
-                acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
+                acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS,
             ),
             (
                 AudioEffectKind::MultibandDynamics,
-                acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
+                acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS,
             ),
         ] {
             let mut h = Harness::new(bus, AudioEffectConfig::for_kind(kind).unwrap(), &[0.1; 4], true);
@@ -277,7 +277,7 @@ fn effect_clock_tail_bounds_keep_a_later_delay_echo_alive() {
             false,
         );
         h.schedule(
-            acacia_audio_effects::dsp::Delay::TIME_MS,
+            acacia_audio_effects::effects::Delay::TIME_MS,
             &[point(0, 21.0), point(10, 41.0)],
         )
         .unwrap();
@@ -310,7 +310,7 @@ fn effect_clock_does_not_reset_gate_hold_at_each_callback() {
             &samples,
             false,
         );
-        h.schedule(acacia_audio_effects::dsp::Gate::HOLD_MS, &[point(0, 20.0)])
+        h.schedule(acacia_audio_effects::effects::Gate::HOLD_MS, &[point(0, 20.0)])
             .unwrap();
         let mut out = [0.0; 64];
         for block in out.chunks_mut(chunk) {

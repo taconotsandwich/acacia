@@ -7,7 +7,7 @@ use crate::events::modulator_control::acacia_audio_bus_set_modulator;
 use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]

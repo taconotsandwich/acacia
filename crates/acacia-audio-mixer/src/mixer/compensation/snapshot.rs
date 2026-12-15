@@ -1,8 +1,8 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use acacia_audio_effects::dsp::snapshot::Reader;
-use acacia_audio_effects::dsp::snapshot::Sequence;
+use acacia_audio_effects::effects::snapshot::Reader;
+use acacia_audio_effects::effects::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 #[derive(Serialize, Deserialize)]
@@ -59,12 +59,12 @@ impl LatencyCompensation {
         }
     }
 
-    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         postcard::experimental::serialized_size(&(*b"LCMP", self.snapshot()))
-            .map_err(|_| DspSnapshotError::InvalidState)
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)
     }
-    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value((*b"LCMP", self.snapshot()), output)
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value((*b"LCMP", self.snapshot()), output)
     }
 
     pub fn from_snapshot(bytes: &[u8], memory: &acacia_audio_core::AudioMemory) -> Result<Box<Self>, AudioError> {
@@ -95,13 +95,15 @@ impl LatencyCompensation {
     }
 }
 
-fn read_snapshot(bytes: &[u8]) -> Result<BorrowedState<'_>, DspSnapshotError> {
+fn read_snapshot(bytes: &[u8]) -> Result<BorrowedState<'_>, AudioProcessorSnapshotError> {
     let mut reader = Reader::with_header(*b"LCMP", bytes)?;
     let preparation: CompensationPreparation = reader.read()?;
-    preparation.validate().map_err(|_| DspSnapshotError::InvalidState)?;
+    preparation
+        .validate()
+        .map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
     let count = preparation.line_count();
     if reader.read::<usize>()? != count {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     let start = reader.remaining();
     for index in 0..count {
@@ -126,7 +128,7 @@ fn read_snapshot(bytes: &[u8]) -> Result<BorrowedState<'_>, DspSnapshotError> {
         || saved.enabled == (status == LatencyCompensationState::Disabled as u64)
         || (!saved.processed && status > LatencyCompensationState::Pending as u64)
     {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     Ok(saved)
 }
@@ -135,7 +137,7 @@ fn read_line<'a>(
     reader: &mut Reader<'a>,
     preparation: CompensationPreparation,
     index: usize,
-) -> Result<Option<Line<Sequence<'a, f32>>>, DspSnapshotError> {
+) -> Result<Option<Line<Sequence<'a, f32>>>, AudioProcessorSnapshotError> {
     if !reader.read::<bool>()? {
         return Ok(None);
     }
@@ -164,7 +166,7 @@ fn read_line<'a>(
             line.cursor >= line.samples.len()
         }
     {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     Ok(Some(line))
 }

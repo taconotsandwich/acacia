@@ -462,7 +462,7 @@ pub use acacia_audio_plugin_api::FfiAudioProcessorParameter;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorDescriptor;
 
-pub use acacia_audio_plugin_api::FfiAudioDspDescriptor;
+pub use acacia_audio_plugin_api::FfiAudioEffectDescriptor;
 
 pub use acacia_audio_plugin_api::FfiAudioSpatializerDescriptor;
 
@@ -494,6 +494,6 @@ pub use acacia_audio_plugin_api::FfiAudioPluginDescriptor;
 
 pub use acacia_audio_plugin_api::FfiAudioPluginProcessor;
 
-pub use acacia_audio_plugin_api::FfiAudioPluginCreateDsp;
+pub use acacia_audio_plugin_api::FfiAudioPluginCreateEffect;
 
 pub use acacia_audio_plugin_api::FfiAudioPluginCreateSpatializer;

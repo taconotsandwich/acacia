@@ -146,7 +146,7 @@ pub use capture::{
     GraphInputApplication, GraphInputCapture, GraphInputDisposition, GraphInputReceipt, GraphInputSender,
     RecordedGraphInput, ReplayGraphInputs,
 };
-pub use preset::{DspLookup, EffectPresetDefinitionInternal, PresetParameters};
+pub use preset::{AudioEffectLookup, EffectPresetDefinitionInternal, PresetParameters};
 pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<MixerHost>;
 pub type SourceGraphNode = definition::SourceGraphNode<MixerHost>;
 pub type SourceGraphDefinition = definition::SourceGraphDefinition<MixerHost>;

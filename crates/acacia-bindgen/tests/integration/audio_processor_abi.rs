@@ -75,8 +75,8 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         release_context
     );
     layout!(
-        FfiAudioDspDescriptor,
-        "acacia_audio_dsp_descriptor",
+        FfiAudioEffectDescriptor,
+        "acacia_audio_effect_descriptor",
         processor,
         parameters,
         parameter_count
@@ -102,7 +102,7 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         "acacia_audio_plugin_processor",
         name,
         name_len,
-        create_dsp,
+        create_effect,
         create_spatializer
     );
     let source = directory.path().join("layout.c");

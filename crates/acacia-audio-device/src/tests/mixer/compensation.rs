@@ -9,7 +9,7 @@ use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, cli
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;

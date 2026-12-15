@@ -1,7 +1,7 @@
 use acacia_audio_capture_api::RecordedSidechainHistory;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_effects::DspSidechainInternal;
+use acacia_audio_effects::AudioEffectSidechainInternal;
 #[derive(Debug, Default)]
 pub struct SidechainHistory {
     levels: DspBuffer<f32>,
@@ -84,8 +84,8 @@ impl SidechainHistory {
             .max(self.range.end.saturating_sub(self.levels.len() as u64));
     }
 
-    pub(crate) fn input(&self, start: u64) -> acacia_audio_effects::dsp::DspSidechain<'_> {
-        acacia_audio_effects::dsp::DspSidechain::history(
+    pub(crate) fn input(&self, start: u64) -> acacia_audio_effects::effects::AudioEffectSidechain<'_> {
+        acacia_audio_effects::effects::AudioEffectSidechain::history(
             &self.pcm,
             self.channels,
             self.range.clone(),

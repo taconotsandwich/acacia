@@ -8,7 +8,7 @@ use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
 use acacia_audio_source_graph::GraphPin;

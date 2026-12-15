@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 

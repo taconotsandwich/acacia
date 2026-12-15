@@ -90,7 +90,7 @@ voice's spatializer, and mixes the reverb sends from `ZoneMix`.
 ## Dependencies
 
 - `acacia-audio-core` (memory, layouts, ids), `acacia-audio-effects`
-  (`DspSnapshotError`), `acacia-zone` (zone geometry, `ZoneLayerMask`),
+  (`AudioProcessorSnapshotError`), `acacia-zone` (zone geometry, `ZoneLayerMask`),
   `acacia-ecs`, `acacia-core`, `acacia-binary`, `acacia-curve`,
   `acacia-derive`, `acacia-node` and `acacia-api-desc` (dimension
   features); `glam`, `serde`, `postcard`.

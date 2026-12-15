@@ -1,6 +1,6 @@
 use super::*;
 use crate::preset::PreparedPreset;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_mixer::mixer::topology::preset::GraphLayoutPresetInternal;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;

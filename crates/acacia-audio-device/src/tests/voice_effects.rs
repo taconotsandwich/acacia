@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};

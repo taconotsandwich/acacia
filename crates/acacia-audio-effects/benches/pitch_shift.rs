@@ -1,7 +1,7 @@
 use std::hint::black_box;
 
 use acacia_audio_core::AudioMemory;
-use acacia_audio_effects::{DspEffect, dsp::PitchShift};
+use acacia_audio_effects::{AudioEffectProcessor, effects::PitchShift};
 use acacia_benchmark_support::{Instructions, criterion_case};
 use criterion::{Bencher, Criterion, criterion_main};
 

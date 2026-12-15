@@ -17,12 +17,12 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     let descriptor = descriptor(&counts, &parameters);
     let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
-    let first = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
+    let first = unsafe { registry.register_effect("gain", &descriptor, &memory) }.unwrap();
     assert_eq!(registry.find("gain"), Some(first));
-    assert_eq!(registry.get(first).unwrap().kind(), AudioProcessorKind::Dsp);
+    assert_eq!(registry.get(first).unwrap().kind(), AudioProcessorKind::Effect);
     for name in ["gain", "", " ", "bad\0name"] {
         // SAFETY: the descriptor and its callbacks follow the SDK contract.
-        assert!(unsafe { registry.register_dsp(name, &descriptor, &memory) }.is_err());
+        assert!(unsafe { registry.register_effect(name, &descriptor, &memory) }.is_err());
     }
     assert_eq!(registry.iter().len(), 1);
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
@@ -32,7 +32,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     let descriptor = acacia_benchmark_support::audio_processor_fixture::descriptor(&counts, &parameters);
     let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
-    let second = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
+    let second = unsafe { registry.register_effect("gain", &descriptor, &memory) }.unwrap();
     assert!(second > first);
     assert!(registry.get(first).is_err());
     drop(registry);
@@ -128,7 +128,7 @@ fn spatial_name_conflicts_and_invalid_descriptors_never_take_context_ownership()
     descriptor.processor.abi_version -= 1;
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let id = unsafe { registry.register_spatializer(&mut audio, "native", &descriptor) }.unwrap();
-    assert!(registry.get(id).unwrap().dsp().is_err());
+    assert!(registry.get(id).unwrap().effect().is_err());
     drop(registry.unregister(&mut audio, id).unwrap());
     assert!(registry.unregister(&mut audio, id).is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);

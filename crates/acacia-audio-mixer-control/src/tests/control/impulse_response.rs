@@ -1,11 +1,11 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::MasterConfig;
-use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;
 

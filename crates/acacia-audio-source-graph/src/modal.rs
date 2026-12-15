@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
 pub const MAX_MODAL_MODES: usize = 64;
 
@@ -272,13 +272,13 @@ impl Modal {
         self.ringing
     }
 
-    pub fn restore(&mut self, states: &[ModeState], ringing: bool) -> Result<(), DspSnapshotError> {
+    pub fn restore(&mut self, states: &[ModeState], ringing: bool) -> Result<(), AudioProcessorSnapshotError> {
         if states.len() != self.states.len()
             || states
                 .iter()
                 .any(|state| !state.re.is_finite() || !state.im.is_finite())
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.states.copy_from_slice(states);
         self.ringing = ringing;

@@ -9,7 +9,7 @@ use crate::{
     command_capture::RecordedAudioCommand, command_capture::RecordedSource,
 };
 use acacia_audio_clock::EffectTarget;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{

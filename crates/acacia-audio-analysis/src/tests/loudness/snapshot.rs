@@ -33,7 +33,10 @@ fn assert_rejected(analyzer: &mut LoudnessAnalyzer, bytes: &[u8], change: impl F
     change(&mut state);
     let mut broken = Vec::new();
     snapshot::write(analyzer.name(), state, &mut broken).unwrap();
-    assert_eq!(analyzer.restore_saved(&broken), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        analyzer.restore_saved(&broken),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(analyzer), bytes);
 }
 

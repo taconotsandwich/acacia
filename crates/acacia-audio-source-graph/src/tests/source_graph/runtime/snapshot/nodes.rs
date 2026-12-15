@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_audio_voice::voice::granular::{GranularOptions, Granulator};
 use acacia_audio_voice::voice::oscillator::{Oscillator, OscillatorOptions};
 
-fn written(write: impl FnOnce(&mut Vec<u8>) -> Result<usize, DspSnapshotError>) -> Vec<u8> {
+fn written(write: impl FnOnce(&mut Vec<u8>) -> Result<usize, AudioProcessorSnapshotError>) -> Vec<u8> {
     let mut bytes = Vec::new();
     assert_eq!(write(&mut bytes).unwrap(), bytes.len());
     bytes

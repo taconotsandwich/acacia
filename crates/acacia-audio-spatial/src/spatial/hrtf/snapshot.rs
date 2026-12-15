@@ -1,28 +1,32 @@
 use super::Spatializer;
-use acacia_audio_effects::{DspSnapshotError, dsp::snapshot};
+use acacia_audio_effects::{AudioProcessorSnapshotError, effects::snapshot};
 use serde::{Deserialize, Serialize};
 
 const MAGIC: [u8; 4] = *b"SPAT";
 
-pub(super) fn size(kind: Spatializer, state: impl Serialize) -> Result<usize, DspSnapshotError> {
-    postcard::experimental::serialized_size(&(MAGIC, kind, state)).map_err(|_| DspSnapshotError::InvalidState)
+pub(super) fn size(kind: Spatializer, state: impl Serialize) -> Result<usize, AudioProcessorSnapshotError> {
+    postcard::experimental::serialized_size(&(MAGIC, kind, state))
+        .map_err(|_| AudioProcessorSnapshotError::InvalidState)
 }
 
 pub(super) fn write(
     kind: Spatializer,
     state: impl Serialize,
     output: &mut dyn std::io::Write,
-) -> Result<usize, DspSnapshotError> {
+) -> Result<usize, AudioProcessorSnapshotError> {
     snapshot::write_value((MAGIC, kind, state), output)
 }
 
-pub(super) fn read<'a, T: Deserialize<'a>>(kind: Spatializer, input: &'a [u8]) -> Result<T, DspSnapshotError> {
+pub(super) fn read<'a, T: Deserialize<'a>>(
+    kind: Spatializer,
+    input: &'a [u8],
+) -> Result<T, AudioProcessorSnapshotError> {
     let mut reader = reader(kind, input)?;
     let state = reader.read()?;
     reader.finish()?;
     Ok(state)
 }
 
-pub(super) fn reader(kind: Spatializer, input: &[u8]) -> Result<snapshot::Reader<'_>, DspSnapshotError> {
+pub(super) fn reader(kind: Spatializer, input: &[u8]) -> Result<snapshot::Reader<'_>, AudioProcessorSnapshotError> {
     snapshot::Reader::with_header((MAGIC, kind), input)
 }

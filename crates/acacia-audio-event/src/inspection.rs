@@ -17,7 +17,7 @@ use crate::AudioEvents;
 use acacia_audio_bank::AudioBankInfo;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::AudioEffectParameterInfo;
+use acacia_audio_effects::effects::AudioEffectParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsSnapshot;
@@ -244,7 +244,7 @@ impl AudioInspection {
                         live_instances: processor.live_instances(),
                         fault_count: processor.fault_count(),
                         parameters: match processor {
-                            AudioProcessor::Dsp(factory) => factory.parameters().to_vec(),
+                            AudioProcessor::Effect(factory) => factory.parameters().to_vec(),
                             AudioProcessor::Spatializer(_) => Vec::new(),
                         },
                     })

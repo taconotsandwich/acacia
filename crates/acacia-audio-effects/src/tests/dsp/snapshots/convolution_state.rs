@@ -45,7 +45,7 @@ fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoratio
         let invalid = postcard::to_stdvec(&(kind, state)).unwrap();
         assert_eq!(
             effect.restore_snapshot(&invalid),
-            Err(DspSnapshotError::InvalidState),
+            Err(AudioProcessorSnapshotError::InvalidState),
             "fault {fault}"
         );
         assert_eq!(save(&effect), before, "fault {fault}");
@@ -56,7 +56,10 @@ fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoratio
             .set_impulse_response(&vec![0.25; impulse_frames * channels], channels)
             .unwrap();
         let unchanged = save(&other);
-        assert_eq!(other.restore_snapshot(&before), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            other.restore_snapshot(&before),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&other), unchanged);
     }
 }

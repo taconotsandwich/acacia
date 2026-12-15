@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -25,7 +25,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
             .processors()
             .unwrap()
             .lock()
-            .register_dsp("event gain", &descriptor, &audio.memory())
+            .register_effect("event gain", &descriptor, &audio.memory())
     }
     .unwrap();
     (id, counters)

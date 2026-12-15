@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 pub(super) fn save(processor: &dyn HrtfSpatializer) -> Vec<u8> {
@@ -31,13 +31,16 @@ fn panning_snapshot_preserves_gains_and_rejects_incomplete_writes_without_alloca
             let memory = measure_memory_operations(|| {
                 assert_eq!(
                     original.write_snapshot(&mut short.as_mut_slice()),
-                    Err(DspSnapshotError::WriteFailed)
+                    Err(AudioProcessorSnapshotError::WriteFailed)
                 );
             });
             assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         }
         for invalid in [&bytes[..bytes.len() - 1], &[0; 13][..]] {
-            assert_eq!(restored.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                restored.restore_snapshot(invalid),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
             assert_eq!(save(&restored), bytes);
         }
     }

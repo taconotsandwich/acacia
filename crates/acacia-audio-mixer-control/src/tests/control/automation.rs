@@ -8,7 +8,7 @@ use crate::control::effect_control::EffectControlInternal;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::BusId;
-use acacia_audio_effects::dsp::{AudioEffectConfig, AudioEffectKind, Limiter, MultibandDynamics};
+use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, Limiter, MultibandDynamics};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_source_graph::MixerHost;
 

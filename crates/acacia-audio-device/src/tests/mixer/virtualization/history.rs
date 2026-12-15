@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioMixer;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;

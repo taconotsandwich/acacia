@@ -404,7 +404,7 @@ fn registered(fault_count: u64) -> AudioProcessorsInspection {
         factories: vec![AudioProcessorInspection {
             id: AudioProcessorId(1),
             name: "com.acme.echo".to_string(),
-            kind: AudioProcessorKind::Dsp,
+            kind: AudioProcessorKind::Effect,
             live_instances: 2,
             fault_count,
             parameters: vec![AudioEffectParameterInfo::new("time", 0.0, 2.0, 1.0)],
@@ -417,7 +417,7 @@ fn registered(fault_count: u64) -> AudioProcessorsInspection {
 fn processors_show_what_the_game_has_and_their_faults() {
     assert!(processors_text(None).contains("not checked"));
     let shown = processors_text(Some(&registered(3)));
-    assert_eq!(shown, "com.acme.echo: available, Dsp, live 2, faults 3");
+    assert_eq!(shown, "com.acme.echo: available, Effect, live 2, faults 3");
     let none = AudioProcessorsInspection {
         factories: Vec::new(),
         plugins: Vec::new(),

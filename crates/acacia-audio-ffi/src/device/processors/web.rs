@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 
 use super::{change, processor_name, sdk, value};
 use crate::device::web_processor::{self as web, PendingContext};
-use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+use acacia_audio_effects::effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS};
 
 /// The u64 output a browser registration passed as a Rust-memory address.
 ///
@@ -23,7 +23,7 @@ unsafe fn rust_output<'a>(output: usize) -> Out<'a, u64> {
 /// Name, parameter metadata and output are valid Rust-memory ranges. The
 /// managed descriptor remains readable during this synchronous call.
 #[wasm_bindgen]
-pub unsafe fn register_web_audio_dsp(
+pub unsafe fn register_web_audio_effect(
     name: usize,
     name_len: i32,
     parameters: usize,
@@ -31,7 +31,7 @@ pub unsafe fn register_web_audio_dsp(
     managed: u32,
     output: usize,
 ) -> i32 {
-    if output == 0 || managed == 0 || count as usize > MAX_DSP_PARAMETERS || (count != 0 && parameters == 0) {
+    if output == 0 || managed == 0 || count as usize > MAX_AUDIO_EFFECT_PARAMETERS || (count != 0 && parameters == 0) {
         return value::invalid("invalid managed DSP registration") as i32;
     }
     // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
@@ -52,19 +52,19 @@ pub unsafe fn register_web_audio_dsp(
         .map(|p| p.info.data_max_bytes)
         .max()
         .unwrap_or(0);
-    if capacity as usize > MAX_DSP_DATA_BYTES {
+    if capacity as usize > MAX_AUDIO_EFFECT_DATA_BYTES {
         return value::invalid("managed processor data capacity exceeds the limit") as i32;
     }
     let result = change(|registry, audio| {
         let context = PendingContext::new(managed, 0, capacity, u32::from(count != 0), audio.memory())?;
-        let descriptor = sdk::FfiAudioDspDescriptor {
+        let descriptor = sdk::FfiAudioEffectDescriptor {
             processor: context.descriptor(true),
             parameters: parameters as *const sdk::FfiAudioProcessorParameter,
             parameter_count: count,
         };
         // SAFETY: the descriptor's metadata stays readable for this call and
         // its callbacks obey the SDK contract through the managed context.
-        let id = unsafe { registry.register_dsp(name, &descriptor, &audio.memory())? };
+        let id = unsafe { registry.register_effect(name, &descriptor, &audio.memory())? };
         context.accept();
         Ok(id.0)
     });

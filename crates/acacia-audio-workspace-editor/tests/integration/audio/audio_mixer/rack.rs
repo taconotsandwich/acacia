@@ -399,7 +399,7 @@ fn registered(name: &str, fault_count: u64) -> AudioProcessorsInspection {
         factories: vec![AudioProcessorInspection {
             id: AudioProcessorId(1),
             name: name.to_string(),
-            kind: AudioProcessorKind::Dsp,
+            kind: AudioProcessorKind::Effect,
             live_instances: 2,
             fault_count,
             parameters: vec![AudioEffectParameterInfo::new("time", 0.0, 2.0, 1.0)],
@@ -418,7 +418,7 @@ fn a_replaced_effect_refuses_the_old_handle_until_it_is_selected_again() {
     editor.settle("the page shows what the game has", |editor| {
         editor
             .shown(PROCESSORS)
-            .contains("com.acme.echo: available, Dsp, live 2, faults 3")
+            .contains("com.acme.echo: available, Effect, live 2, faults 3")
     });
 
     editor.type_into(LIVE_TARGET, "Music");

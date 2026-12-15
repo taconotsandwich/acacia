@@ -5,12 +5,12 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffect;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectProcessor;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer_control::control::EffectControl;
 use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
@@ -91,11 +91,11 @@ impl AudioState {
         &self,
         handle: AudioEffect,
         index: usize,
-    ) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    ) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_effects::dsp::PreparedAudioEffectParameterValue::borrowed)
+            .map(acacia_audio_effects::effects::PreparedAudioEffectParameterValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: AudioEffect) -> Result<(), AudioError> {
@@ -173,7 +173,8 @@ impl AudioState {
     pub fn add_effect(&mut self, voice: VoiceId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
-        let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;
+        let effect =
+            acacia_audio_mixer::effects::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;
         self.install_voice_effect(voice, slot, Some(effect))?;
         #[cfg(feature = "convolution")]
         self.queue_voice_impulse(voice, slot, config);
@@ -190,7 +191,7 @@ impl AudioState {
     pub fn add_custom_effect(
         &mut self,
         voice: VoiceId,
-        build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
+        build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError> {
         self.build_custom_effect(voice, |frames, channels, rate| Ok(build(frames, channels, rate)))
     }
@@ -198,7 +199,7 @@ impl AudioState {
     pub fn add_native_effect(
         &mut self,
         voice: VoiceId,
-        factory: &acacia_audio_dsp::processor::NativeDspFactory,
+        factory: &acacia_audio_dsp::processor::NativeEffectFactory,
     ) -> Result<AudioEffect, AudioError> {
         let memory = self.memory();
         self.build_custom_effect(voice, |frames, channels, rate| {
@@ -209,19 +210,19 @@ impl AudioState {
     fn build_custom_effect(
         &mut self,
         voice: VoiceId,
-        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn DspEffect>, AudioError>,
+        build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn AudioEffectProcessor>, AudioError>,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = build(limits.max_frames, limits.out_channels, rate)?;
-        acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
+        acacia_audio_effects::effects::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != AudioEffectKind::Custom {
             return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }
         self.install_voice_effect(
             voice,
             slot,
-            Some(acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+            Some(acacia_audio_mixer::effects::chain::PreparedEffect::new(
                 effect,
                 &self.memory(),
             )?),
@@ -240,7 +241,7 @@ impl AudioState {
         &mut self,
         voice: VoiceId,
         slot: usize,
-        effect: Option<acacia_audio_mixer::dsp::chain::PreparedEffect>,
+        effect: Option<acacia_audio_mixer::effects::chain::PreparedEffect>,
     ) -> Result<(), AudioError> {
         debug_assert!(slot < MAX_EFFECTS);
         self.validate_effect_sidechain_key(effect.as_ref().and_then(|effect| effect.effect().sidechain()))?;
@@ -280,7 +281,7 @@ impl AudioState {
         &mut self,
         handle: AudioEffect,
         index: usize,
-        value: impl Into<acacia_audio_effects::dsp::AudioEffectParameterValue<'a>>,
+        value: impl Into<acacia_audio_effects::effects::AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = self.tracked_voices[&voice].effects[handle.slot]

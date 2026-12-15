@@ -1,5 +1,6 @@
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioEffectKind, AudioEffectParameterInfo, AudioMixer, AudioState, BusId, DspEffect,
+    AudioCommand, AudioConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer, AudioState,
+    BusId,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
@@ -393,14 +394,14 @@ impl Scale {
     const PARAMS: &'static [AudioEffectParameterInfo] = &[AudioEffectParameterInfo::new("gain", 0.0, 4.0, 1.0)];
 }
 
-impl DspEffect for Scale {
+impl AudioEffectProcessor for Scale {
     fn process(
         &mut self,
         buffer: &mut [f32],
         frames: usize,
         channels: usize,
         _rate: u32,
-        _sidechain: Option<acacia_audio::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio::AudioEffectSidechain<'_>>,
     ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.0;
@@ -410,7 +411,7 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
                 let Some(value) = value.float() else {
@@ -422,7 +423,7 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         ((index == 0).then_some(self.0)).map(Into::into)
     }
     fn params(&self) -> &'static [AudioEffectParameterInfo] {

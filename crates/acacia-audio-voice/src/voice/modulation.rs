@@ -157,14 +157,14 @@ impl Modulator {
                 if slot >= acacia_audio_effects::MAX_EFFECTS
                     || !amount.is_finite()
                     || if kind == acacia_audio_effects::AudioEffectKind::Custom {
-                        index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS
+                        index >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
                     } else {
                         kind.params().get(index).is_none()
                     }
                     || (kind == acacia_audio_effects::AudioEffectKind::Limiter
-                        && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
+                        && index == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
                     || (kind == acacia_audio_effects::AudioEffectKind::MultibandDynamics
-                        && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
+                        && index == acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS)
                 {
                     return Err(acacia_audio_core::AudioError::InvalidParameter {
                         name: "effect modulator",

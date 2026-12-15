@@ -44,7 +44,7 @@ pub struct VoiceStart {
     pub preset_pending: bool,
     pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub effects: crate::dsp::chain::EffectChain,
+    pub effects: crate::effects::chain::EffectChain,
     pub sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
@@ -424,7 +424,7 @@ pub enum AudioCommand {
         modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         voice_id: VoiceId,
-        effects: crate::dsp::chain::EffectChain,
+        effects: crate::effects::chain::EffectChain,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
@@ -450,7 +450,7 @@ pub enum AudioCommand {
     SetVoiceEffect {
         voice_id: VoiceId,
         slot: usize,
-        effect: Option<crate::dsp::chain::PreparedEffect>,
+        effect: Option<crate::effects::chain::PreparedEffect>,
         bypass: bool,
     },
     SetVoiceAnalyzer {
@@ -471,7 +471,7 @@ pub enum AudioCommand {
     },
     SetBusPreset {
         bus: BusId,
-        effects: crate::dsp::chain::EffectChain,
+        effects: crate::effects::chain::EffectChain,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
@@ -482,7 +482,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         bypass: bool,
-        effect: Option<crate::dsp::chain::PreparedEffect>,
+        effect: Option<crate::effects::chain::PreparedEffect>,
     },
     SetBusEffectParam {
         bus: BusId,

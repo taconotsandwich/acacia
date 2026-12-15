@@ -1252,7 +1252,7 @@ internal struct FfiAudioProcessorDescriptor
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioDspDescriptor
+internal struct FfiAudioEffectDescriptor
 {
     public FfiAudioProcessorDescriptor Processor;
     public IntPtr Parameters;
@@ -1292,7 +1292,7 @@ internal struct FfiAudioPluginProcessor
 {
     public IntPtr Name;
     public uint NameLen;
-    public IntPtr CreateDsp;
+    public IntPtr CreateEffect;
     public IntPtr CreateSpatializer;
 }
 

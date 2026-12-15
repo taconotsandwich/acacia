@@ -13,7 +13,7 @@ public interface IAudioProcessor : IDisposable
     ulong TailFrames { get; }
 }
 
-public interface IAudioDsp : IAudioProcessor
+public interface IAudioEffectProcessor : IAudioProcessor
 {
     /// <summary>Data is borrowed for this call only. Defaults are applied before processing.</summary>
     void SetParameter(int index, AudioProcessorValue value);

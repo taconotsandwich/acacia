@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::AudioClip;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_mixer::dsp::chain::PreparedEffect;
-use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::effects::chain::PreparedEffect;
+use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 
-use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
+use acacia_audio_mixer::effects::chain::parameters::PreparedEffectInternal;
 use acacia_core::AssetState;
 use acacia_loader::Handle;
 pub struct PendingImpulse {
@@ -146,7 +146,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .try_send(AudioCommand::SetBusEffect {
                 bus,
                 slot,
-                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(effect)),
+                effect: Some(acacia_audio_mixer::effects::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {

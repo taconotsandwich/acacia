@@ -1,5 +1,5 @@
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
-use crate::DspLookup;
+use crate::AudioEffectLookup;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphError;
 use acacia_audio_core::GraphErrorInternal;
@@ -49,7 +49,7 @@ fn value_valid(value: GraphValue) -> bool {
 impl<H: ControlHost> SourceGraphDefinition<H> {
     /// Validate the complete pin schema against registered processors, without
     /// loading clip assets or constructing DSP instances.
-    pub fn validate(&self, processors: Option<&dyn DspLookup>) -> Result<GraphLayout, GraphError> {
+    pub fn validate(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<GraphLayout, GraphError> {
         self.validate_layout(|node| {
             node.kind
                 .input_pins(processors)

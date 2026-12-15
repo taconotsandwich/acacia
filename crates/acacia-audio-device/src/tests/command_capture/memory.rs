@@ -6,7 +6,7 @@ use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;

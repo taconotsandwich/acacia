@@ -12,7 +12,7 @@ export async function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
     throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
   }
   const exports = await resolveManagedExports(exportsRoot, module);
-  if (functionSpecs.acacia_audio_processor_register_dsp?.audioProcessor) {
+  if (functionSpecs.acacia_audio_processor_register_effect?.audioProcessor) {
     installAcaciaAudioProcessorHost(rust.memory, module);
   }
   if (

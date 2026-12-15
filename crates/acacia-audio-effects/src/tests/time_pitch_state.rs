@@ -15,8 +15,8 @@ fn save(processor: &TimePitchProcessor) -> Vec<u8> {
     bytes
 }
 
-fn input(index: usize, channels: usize) -> [f32; crate::dsp::MAX_CHANNELS] {
-    let mut frame = [0.0; crate::dsp::MAX_CHANNELS];
+fn input(index: usize, channels: usize) -> [f32; crate::effects::MAX_CHANNELS] {
+    let mut frame = [0.0; crate::effects::MAX_CHANNELS];
     for (channel, sample) in frame.iter_mut().take(channels).enumerate() {
         *sample = ((index * 7 + channel * 3) as f32 * 0.017).sin();
     }
@@ -31,7 +31,7 @@ fn rates(index: usize) -> (f64, f64) {
 }
 
 fn warm(processor: &mut TimePitchProcessor, frames: usize) {
-    let mut output = [0.0; crate::dsp::MAX_CHANNELS];
+    let mut output = [0.0; crate::effects::MAX_CHANNELS];
     for index in 0..frames {
         let (tempo, pitch) = rates(index);
         assert!(processor.push(&input(index, processor.channels)[..processor.channels], tempo, pitch));
@@ -58,7 +58,7 @@ fn time_pitch_snapshots_keep_partial_windows_queues_positions_and_changing_rates
                 restore(&mut restored, &bytes)
                     .unwrap_or_else(|error| panic!("window {window}, channels {channels}, frames {frames}: {error:?}"));
                 assert_eq!(save(&restored), bytes);
-                let mut expected = [0.0; crate::dsp::MAX_CHANNELS];
+                let mut expected = [0.0; crate::effects::MAX_CHANNELS];
                 let mut actual = expected;
                 let operations = measure_memory_operations(|| {
                     for index in frames..frames + window * 2 {
@@ -173,7 +173,7 @@ fn time_pitch_restore_rejects_bad_shapes_cursors_and_a_later_channel_atomically(
         assert!(
             matches!(
                 restore(&mut processor, &postcard::to_stdvec(&state).unwrap()),
-                Err(DspSnapshotError::InvalidState)
+                Err(AudioProcessorSnapshotError::InvalidState)
             ),
             "fault {fault}"
         );
@@ -208,11 +208,11 @@ fn time_pitch_restored_full_output_keeps_backpressure_and_storage_capacity() {
     assert_eq!(save(&restored), save(&original));
 }
 
-fn restore(processor: &mut TimePitchProcessor, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+fn restore(processor: &mut TimePitchProcessor, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
     let mut result = Ok(());
     let operations = measure_memory_operations(|| {
         result = (|| {
-            let mut reader = crate::dsp::snapshot::Reader::from_bytes(bytes);
+            let mut reader = crate::effects::snapshot::Reader::from_bytes(bytes);
             let saved = processor.read_snapshot(&mut reader)?;
             reader.finish()?;
             processor.restore_snapshot(saved);
@@ -237,7 +237,7 @@ fn time_pitch_restore_requires_a_full_filter_lookahead_of_history_for_every_chan
             assert!(
                 matches!(
                     restore(&mut processor, &postcard::to_stdvec(&short).unwrap()),
-                    Err(DspSnapshotError::InvalidState)
+                    Err(AudioProcessorSnapshotError::InvalidState)
                 ),
                 "channels {channels}, frames {frames}"
             );

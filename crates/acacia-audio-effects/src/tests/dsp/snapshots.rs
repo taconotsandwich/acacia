@@ -24,7 +24,7 @@ fn kinds() -> impl Iterator<Item = AudioEffectKind> {
         .chain(std::iter::once(AudioEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
 }
 
-fn save(effect: &dyn DspEffect) -> Vec<u8> {
+fn save(effect: &dyn AudioEffectProcessor) -> Vec<u8> {
     let mut bytes = vec![0; effect.snapshot_size().unwrap()];
     let mut result = Ok(0);
     let operations = measure_memory_operations(|| {
@@ -43,10 +43,13 @@ fn signal(frames: usize, channels: usize) -> Vec<f32> {
         .collect()
 }
 
-fn reject<T: serde::Serialize>(effect: &mut dyn DspEffect, state: T) {
+fn reject<T: serde::Serialize>(effect: &mut dyn AudioEffectProcessor, state: T) {
     let before = save(effect);
     let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
-    assert_eq!(effect.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        effect.restore_snapshot(&invalid),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(effect), before);
 }
 
@@ -123,7 +126,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
         let operations = measure_memory_operations(|| {
             assert_eq!(
                 effect.write_snapshot(&mut short.as_mut_slice()),
-                Err(DspSnapshotError::WriteFailed)
+                Err(AudioProcessorSnapshotError::WriteFailed)
             );
         });
         assert_eq!(operations.allocations, 0);
@@ -133,7 +136,10 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
         let mut wrong_kind = bytes.clone();
         wrong_kind[0] = AudioEffectKind::Custom as u8;
         for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing, &wrong_kind] {
-            assert_eq!(effect.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                effect.restore_snapshot(invalid),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
             assert_eq!(save(effect.as_ref()), bytes);
         }
     }
@@ -167,7 +173,10 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
             (values, 1000u32, capacity, lines, write, delay_frames),
         ))
         .unwrap();
-        assert_eq!(delay.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            delay.restore_snapshot(&invalid),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&delay), original);
     }
     for mut other in [
@@ -175,7 +184,10 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
         Delay::new(2, 2000, &acacia_audio_core::AudioMemory::default()).unwrap(),
     ] {
         let before = save(&other);
-        assert_eq!(other.restore_snapshot(&original), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            other.restore_snapshot(&original),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&other), before);
     }
     let mut filter = LowPass::new(1000);
@@ -187,7 +199,10 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
             ([1000.0f32, 0.7, 0.0], 1000u32, biquad::Coefficients::default(), state),
         ))
         .unwrap();
-        assert_eq!(filter.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            filter.restore_snapshot(&invalid),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&filter), before);
     }
 }

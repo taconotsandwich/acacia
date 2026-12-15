@@ -1,7 +1,7 @@
 use super::*;
 use crate::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_capture_api::BorrowedSampleBits;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 struct State<H, S> {
@@ -16,7 +16,7 @@ struct State<H, S> {
 }
 
 impl MixerGraphClip {
-    fn snapshot(&self) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, DspSnapshotError> {
+    fn snapshot(&self) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, AudioProcessorSnapshotError> {
         Ok(State {
             sample_rate: self.sample_rate,
             source_rate: self.voice.clip_sample_rate,
@@ -27,25 +27,25 @@ impl MixerGraphClip {
             source: match &self.voice.sample_source {
                 VoiceSampleSource::Buffer(_) => None,
                 VoiceSampleSource::Stream(stream) => Some(BorrowedSnapshot::stream(stream)?),
-                _ => return Err(DspSnapshotError::Unsupported),
+                _ => return Err(AudioProcessorSnapshotError::Unsupported),
             },
             playing: self.playing,
         })
     }
 
-    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         postcard::experimental::serialized_size(&(*b"GCLP", self.snapshot()?))
-            .map_err(|_| DspSnapshotError::InvalidState)
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
     }
 
-    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         type Saved = ([u8; 4], State<Vec<u32>, Vec<u8>>);
         let ((magic, saved), remaining): (Saved, _) =
-            postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;
+            postcard::take_from_bytes(bytes).map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
         if magic != *b"GCLP"
             || !remaining.is_empty()
             || saved.sample_rate != self.sample_rate
@@ -56,19 +56,19 @@ impl MixerGraphClip {
             || saved.phase < 0.0
             || matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if saved.position > data.len() as u64)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         acacia_audio_core::resample::ResampleHistory::validate_recorded(&saved.history, saved.channels)
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
         match (&mut self.voice.sample_source, saved.source) {
             (VoiceSampleSource::Buffer(_), None) => {}
             (VoiceSampleSource::Stream(source), Some(history)) => source.load_snapshot(&history)?,
-            _ => return Err(DspSnapshotError::InvalidState),
+            _ => return Err(AudioProcessorSnapshotError::InvalidState),
         }
         self.voice
             .resample_history
             .restore_recorded(&saved.history, saved.channels)
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
         self.voice.playback_position = saved.position;
         self.voice.resample_phase = saved.phase;
         self.playing = saved.playing;

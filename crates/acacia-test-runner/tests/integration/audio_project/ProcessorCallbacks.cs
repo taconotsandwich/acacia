@@ -18,7 +18,7 @@ internal sealed class ProcessorCounts
 
 internal sealed class ProcessorFactory(ProcessorCounts counts)
 {
-    internal IAudioDsp CreateDsp(AudioProcessorFormat format)
+    internal IAudioEffectProcessor CreateEffect(AudioProcessorFormat format)
     {
         counts.LastDspFrames = format.MaxFrames;
         if (format.Channels != 2 || format.SampleRate != 48_000 || format.MaxFrames < counts.MinimumDspFrames)
@@ -45,12 +45,12 @@ internal sealed class ProcessorFactory(ProcessorCounts counts)
         var factory = new ProcessorFactory(counts);
         AudioProcessor processor = spatializer
             ? AudioProcessors.RegisterSpatializer(name, factory.CreateSpatializer)
-            : AudioProcessors.RegisterDsp(name, [
+            : AudioProcessors.RegisterEffect(name, [
                 new AudioEffectParameterInfo("gain", new AudioEffectParameterShape.Float(0, 4, 1)),
                 new AudioEffectParameterInfo("steps", new AudioEffectParameterShape.Integer(1, 4, 1)),
                 new AudioEffectParameterInfo("enabled", new AudioEffectParameterShape.Boolean(true)),
                 new AudioEffectParameterInfo("factor", new AudioEffectParameterShape.Data(4, new byte[] { 1 })),
-            ], factory.CreateDsp);
+            ], factory.CreateEffect);
         return (processor, new WeakReference(factory));
     }
 
@@ -60,14 +60,14 @@ internal sealed class ProcessorFactory(ProcessorCounts counts)
         var factory = new ProcessorFactory(counts);
         AudioProcessor unexpected;
         try {
-            unexpected = AudioProcessors.RegisterDsp(name, [], factory.CreateDsp);
+            unexpected = AudioProcessors.RegisterEffect(name, [], factory.CreateEffect);
         }
         catch (InvalidOperationException) { return new WeakReference(factory); }
         unexpected.Unregister();
         throw new InvalidOperationException("Duplicate processor registration succeeded");
     }
 
-    private sealed class GainProcessor(ProcessorCounts counts, AudioProcessorFormat format) : IAudioDsp
+    private sealed class GainProcessor(ProcessorCounts counts, AudioProcessorFormat format) : IAudioEffectProcessor
     {
         private float gain;
         private int steps;

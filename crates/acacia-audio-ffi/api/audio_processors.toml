@@ -68,12 +68,12 @@ fields = [
 ]
 
 [[types]]
-name = "AudioDspDescriptor"
+name = "AudioEffectDescriptor"
 kind = "struct"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
-csharp_name = "FfiAudioDspDescriptor"
+csharp_name = "FfiAudioEffectDescriptor"
 fields = [
     { name = "processor", type = "AudioProcessorDescriptor" },
     { name = "parameters", type = "*const AudioProcessorParameter" },
@@ -201,13 +201,13 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_audio_processor_register_dsp"
+name = "acacia_audio_processor_register_effect"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "name", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "descriptor", type = "*const AudioDspDescriptor", web_single_value = true },
+    { name = "descriptor", type = "*const AudioEffectDescriptor", web_single_value = true },
     { name = "out", type = "*mut u64", web_single_value = true },
 ]
 
@@ -353,20 +353,20 @@ csharp_name = "FfiAudioPluginProcessor"
 fields = [
     { name = "name", type = "*const u8" },
     { name = "name_len", type = "u32" },
-    { name = "create_dsp", type = "AudioPluginCreateDsp" },
+    { name = "create_effect", type = "AudioPluginCreateEffect" },
     { name = "create_spatializer", type = "AudioPluginCreateSpatializer" },
 ]
 
 [[types]]
-name = "AudioPluginCreateDsp"
+name = "AudioPluginCreateEffect"
 kind = "callback"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
-csharp_name = "FfiAudioPluginCreateDsp"
+csharp_name = "FfiAudioPluginCreateEffect"
 returns = "u8"
 fields = [
-    { name = "descriptor", type = "*mut AudioDspDescriptor" },
+    { name = "descriptor", type = "*mut AudioEffectDescriptor" },
 ]
 
 [[types]]

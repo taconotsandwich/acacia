@@ -13,7 +13,7 @@ public unsafe class AudioProcessorTests
         public bool Fail;
     }
 
-    private sealed class Gain(Counts counts) : IAudioDsp, IAudioSpatializer
+    private sealed class Gain(Counts counts) : IAudioEffectProcessor, IAudioSpatializer
     {
         public float GainValue = 1;
         public int Steps = 1;
@@ -68,7 +68,9 @@ public unsafe class AudioProcessorTests
     private static WeakReference FailedRegistration()
     {
         var owner = new Factory(new Counts());
-        Assert.Throws<InvalidOperationException>(() => AudioProcessors.RegisterDsp("unavailable", [], format => (IAudioDsp)owner.Create(format)));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioProcessors.RegisterEffect(
+                "unavailable", [], format => (IAudioEffectProcessor)owner.Create(format)));
         return new WeakReference(owner);
     }
 
@@ -170,12 +172,12 @@ public unsafe class AudioProcessorTests
     [Fact]
     public void RegistryCallsValidateArgumentsAndReportMissingNativeWorld()
     {
-        Func<AudioProcessorFormat, IAudioDsp> factory = _ => throw new InvalidOperationException("must not create");
-        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterDsp("", [], factory));
-        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterDsp("bad\0name", [], factory));
-        Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterDsp("gain", [], null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioProcessors.RegisterDsp("gain", new AudioEffectParameterInfo[65], factory));
-        Assert.Throws<InvalidOperationException>(() => AudioProcessors.RegisterDsp("gain", [], factory));
+        Func<AudioProcessorFormat, IAudioEffectProcessor> factory = _ => throw new InvalidOperationException("must not create");
+        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("", [], factory));
+        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("bad\0name", [], factory));
+        Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterEffect("gain", [], null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory));
+        Assert.Throws<InvalidOperationException>(() => AudioProcessors.RegisterEffect("gain", [], factory));
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.List());
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.Find("gain"));
         var processor = new AudioProcessor(999);

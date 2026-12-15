@@ -15,7 +15,7 @@ use acacia_audio_voice::voice::modulation::ModulationTarget;
 use crate::config::{AudioConfig, db_to_linear};
 use acacia_audio_clock::SendTap;
 
-use crate::dsp::chain::EffectChain;
+use crate::effects::chain::EffectChain;
 
 use acacia_audio_capture_api::FadeState;
 
@@ -263,7 +263,7 @@ impl BusGraph {
                 let current_history = &bus.sidechain_levels;
                 bus.effects.process(
                     &mut bus.mix_buffer[..samples],
-                    crate::dsp::chain::ProcessBlock {
+                    crate::effects::chain::ProcessBlock {
                         frames,
                         channels,
                         sample_rate: rate,

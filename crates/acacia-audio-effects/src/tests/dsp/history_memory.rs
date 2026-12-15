@@ -1,4 +1,4 @@
-use crate::dsp::{AudioEffectKind, Chorus, DspEffect, Flanger, Limiter, Reverb};
+use crate::effects::{AudioEffectKind, AudioEffectProcessor, Chorus, Flanger, Limiter, Reverb};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -9,7 +9,7 @@ const KINDS: [AudioEffectKind; 4] = [
     AudioEffectKind::Flanger,
 ];
 
-fn processor(kind: AudioEffectKind, memory: &AudioMemory) -> Result<Box<dyn DspEffect>, AudioError> {
+fn processor(kind: AudioEffectKind, memory: &AudioMemory) -> Result<Box<dyn AudioEffectProcessor>, AudioError> {
     Ok(match kind {
         AudioEffectKind::Reverb => Box::new(Reverb::new(2, 48000, memory)?),
         AudioEffectKind::Limiter => Box::new(Limiter::new(2, 48000, memory)?),

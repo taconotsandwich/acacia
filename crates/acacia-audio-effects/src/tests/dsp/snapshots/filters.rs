@@ -54,7 +54,10 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
         // envelopes and attack/release coefficients (three arrays of f32).
         let position = invalid.len() - (following_floats + 1) * size_of::<f32>();
         invalid[position..position + 4].copy_from_slice(&f32::INFINITY.to_le_bytes());
-        assert_eq!(effect.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            effect.restore_snapshot(&invalid),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(effect.as_ref()), before);
     }
 }

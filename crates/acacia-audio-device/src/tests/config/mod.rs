@@ -189,7 +189,7 @@ fn settings_round_trip_routing_effects_and_sidechains() {
     config.buses[0].vca = Some("Game".into());
     config.buses[0]
         .effects
-        .push(acacia_audio_effects::dsp::AudioEffectConfig::Gain { gain_db: -3.0 });
+        .push(acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: -3.0 });
     config.buses[0].sidechain = Some(SidechainConfig {
         key_bus: "Voice".into(),
         ..Default::default()

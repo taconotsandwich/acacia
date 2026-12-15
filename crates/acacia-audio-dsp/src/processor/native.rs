@@ -82,7 +82,7 @@ pub(super) struct Instance {
 }
 
 // SAFETY: a native instance may move to the render thread after construction.
-// The callback contract requires this; access is serial through its DspEffect.
+// The callback contract requires this; access is serial through its AudioEffectProcessor.
 unsafe impl Send for Instance {}
 
 impl Instance {

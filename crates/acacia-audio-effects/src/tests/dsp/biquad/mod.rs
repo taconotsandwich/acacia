@@ -16,7 +16,7 @@ fn rms(samples: &[f32]) -> f32 {
     (square_sum / samples.len() as f32).sqrt()
 }
 
-fn response_db(effect: &mut dyn DspEffect, frequency: f32) -> f32 {
+fn response_db(effect: &mut dyn AudioEffectProcessor, frequency: f32) -> f32 {
     let input = sine(frequency);
     let mut output = input.clone();
     effect.process(&mut output, FRAMES, 1, SAMPLE_RATE, None);

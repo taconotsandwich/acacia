@@ -4,7 +4,9 @@ use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::DspEffect};
+use acacia_audio_effects::{
+    effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectProcessor,
+};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
@@ -25,7 +27,7 @@ impl Scale {
     pub(crate) const PARAMS: &'static [AudioEffectParameterInfo] =
         &[AudioEffectParameterInfo::new("gain", 0.0, 4.0, 1.0)];
 
-    pub(crate) fn boxed() -> Box<dyn DspEffect> {
+    pub(crate) fn boxed() -> Box<dyn AudioEffectProcessor> {
         Box::new(Self {
             gain: 1.0,
             kind: AudioEffectKind::Custom,
@@ -34,14 +36,14 @@ impl Scale {
 }
 
 #[cfg(test)]
-impl DspEffect for Scale {
+impl AudioEffectProcessor for Scale {
     fn process(
         &mut self,
         buffer: &mut [f32],
         frames: usize,
         channels: usize,
         _rate: u32,
-        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::effects::AudioEffectSidechain<'_>>,
     ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.gain;
@@ -51,8 +53,8 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
-        match acacia_audio_effects::dsp::clamp_param(Self::PARAMS, index, value) {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
+        match acacia_audio_effects::effects::clamp_param(Self::PARAMS, index, value) {
             Some(value) => {
                 self.gain = value;
                 true
@@ -60,7 +62,7 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         ((index == 0).then_some(self.gain)).map(Into::into)
     }
     fn params(&self) -> &'static [AudioEffectParameterInfo] {
@@ -79,14 +81,14 @@ struct Sleep {
     measured: bool,
 }
 
-impl DspEffect for Sleep {
+impl AudioEffectProcessor for Sleep {
     fn process(
         &mut self,
         _buffer: &mut [f32],
         _frames: usize,
         _channels: usize,
         _rate: u32,
-        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::effects::AudioEffectSidechain<'_>>,
     ) {
         if self.measured {
             std::thread::sleep(Duration::from_millis(2));
@@ -98,10 +100,14 @@ impl DspEffect for Sleep {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _index: usize, _value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
+    fn set_param(
+        &mut self,
+        _index: usize,
+        _value: acacia_audio_effects::effects::AudioEffectParameterValue<'_>,
+    ) -> bool {
         false
     }
-    fn param(&self, _index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, _index: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         None
     }
     fn params(&self) -> &'static [AudioEffectParameterInfo] {

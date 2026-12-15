@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::BusId;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::event::snapshot::blend;

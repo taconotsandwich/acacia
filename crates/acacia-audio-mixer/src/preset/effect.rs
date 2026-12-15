@@ -1,6 +1,6 @@
-use crate::dsp::chain::PreparedEffect;
-use crate::dsp::chain::preparation::PreparedEffectInternal;
-use acacia_audio_source_graph::{DspLookup, EffectPresetDefinitionInternal, PresetParameters};
+use crate::effects::chain::PreparedEffect;
+use crate::effects::chain::preparation::PreparedEffectInternal;
+use acacia_audio_source_graph::{AudioEffectLookup, EffectPresetDefinitionInternal, PresetParameters};
 
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
 use acacia_audio_effects::AudioEffectConfigInternal;
@@ -16,7 +16,7 @@ fn invalid(reason: &'static str) -> AudioError {
 pub trait EffectPresetInternal: Sized {
     fn prepare(
         &self,
-        processors: &dyn DspLookup,
+        processors: &dyn AudioEffectLookup,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -34,7 +34,7 @@ pub trait EffectPresetInternal: Sized {
 impl EffectPresetInternal for EffectPreset {
     fn prepare(
         &self,
-        processors: &dyn DspLookup,
+        processors: &dyn AudioEffectLookup,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,

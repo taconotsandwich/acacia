@@ -68,7 +68,10 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
             _ => unreachable!(),
         }
         let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
-        assert_eq!(restore(&mut effect, &invalid), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            restore(&mut effect, &invalid),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&effect), original);
     }
     for mut other in [
@@ -76,12 +79,15 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
         PitchShift::new(2, 44100, &acacia_audio_core::AudioMemory::default()).unwrap(),
     ] {
         let before = save(&other);
-        assert_eq!(restore(&mut other, &original), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            restore(&mut other, &original),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(&other), before);
     }
 }
 
-fn restore(source: &mut PitchShift, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+fn restore(source: &mut PitchShift, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
     let mut result = Ok(());
     let operations = measure_memory_operations(|| {
         result = source.restore_snapshot(bytes);

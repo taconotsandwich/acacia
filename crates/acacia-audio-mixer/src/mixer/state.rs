@@ -67,7 +67,7 @@ pub struct ActiveVoice {
     pub send_automation: [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    pub effects: crate::dsp::chain::EffectChain,
+    pub effects: crate::effects::chain::EffectChain,
     pub tail_remaining: Option<usize>,
     pub routing_epoch: u64,
     pub compensation_tail: usize,

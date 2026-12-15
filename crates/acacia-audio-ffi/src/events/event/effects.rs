@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
     len: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if usize::try_from(len).is_ok_and(|len| len > acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES) {
+        if usize::try_from(len).is_ok_and(|len| len > acacia_audio_effects::effects::MAX_AUDIO_EFFECT_DATA_BYTES) {
             return value::invalid("invalid event parameter data buffer");
         }
         // SAFETY: the caller passes `data` readable for `len` bytes, as this

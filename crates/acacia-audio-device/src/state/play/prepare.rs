@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_clock::ports::ScheduleHost;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;

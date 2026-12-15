@@ -40,7 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `mixer::capture` | `CaptureTap`, `AudioCaptureOptions`, `AudioCaptureStatus`: a bus captured to WAV by a writer thread (`wav`) |
 | `command`, `state` | `AudioCommand`, `VoiceStart`, `VoiceGroup`, `DuckingRamp`, `VoiceTransition`; `AudioCommandSender`, `RuntimeAudioCommand`, `CommandSink`, `AudioPlayOptions`, `AudioPlacement`, `PreparedLayout` |
 | `event` | Mix data events use: `ParameterDefinition`, `SnapshotData`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
-| `dsp::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
+| `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
 | `config`, `schema`, `hdr_inspection` | `AudioConfig`, `BusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
@@ -59,7 +59,7 @@ Package: `acacia-audio`. Zone: runtime.
 - `BusGraph`: buses in processing order with their routes, sends and
   VCAs; a `RuntimeUpdate` swaps a graph and command receiver in through
   a `Mailbox`.
-- `AudioProcessorRegistry<H>`: named DSP and spatializer factories.
+- `AudioProcessorRegistry<H>`: named effect and spatializer factories.
   `load_plugin` publishes a library's factories together;
   `unload_plugin` refuses while an instance, prepared command or lease
   remains.

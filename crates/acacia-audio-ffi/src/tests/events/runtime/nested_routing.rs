@@ -3,7 +3,7 @@ use crate::events::event::acacia_audio_event_get_bus;
 use crate::events::event::acacia_audio_event_get_inherit_bus;
 use crate::events::event::acacia_audio_event_set_inherit_bus;
 use acacia_audio_clock::Quantization;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;

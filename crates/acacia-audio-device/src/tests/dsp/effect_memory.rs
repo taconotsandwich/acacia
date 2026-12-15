@@ -1,15 +1,15 @@
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_mixer::dsp::chain::EffectChain;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::effects::chain::EffectChain;
 #[cfg(test)]
-use acacia_audio_mixer::dsp::chain::PreparedEffect;
+use acacia_audio_mixer::effects::chain::PreparedEffect;
 #[cfg(feature = "convolution")]
-use acacia_audio_mixer::dsp::chain::preparation::EffectImpulse;
-use acacia_audio_mixer::dsp::chain::preparation::EffectPreparation;
-use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+use acacia_audio_mixer::effects::chain::preparation::EffectImpulse;
+use acacia_audio_mixer::effects::chain::preparation::EffectPreparation;
+use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 #[cfg(feature = "convolution")]
-use acacia_audio_mixer::dsp::chain::preparation::RetainedPreparation;
+use acacia_audio_mixer::effects::chain::preparation::RetainedPreparation;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn gain() -> AudioEffectConfig {

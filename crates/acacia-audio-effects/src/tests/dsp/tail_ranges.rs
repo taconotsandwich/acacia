@@ -1,6 +1,6 @@
-use crate::dsp::*;
+use crate::effects::*;
 
-fn effect(kind: AudioEffectKind, rate: u32) -> Box<dyn DspEffect> {
+fn effect(kind: AudioEffectKind, rate: u32) -> Box<dyn AudioEffectProcessor> {
     match kind {
         AudioEffectKind::Delay => Box::new(Delay::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
         AudioEffectKind::Reverb => Box::new(Reverb::new(1, rate, &acacia_audio_core::AudioMemory::default()).unwrap()),
@@ -35,7 +35,7 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
                 .params()
                 .iter()
                 .enumerate()
-                .map(|(index, param)| DspParamRange {
+                .map(|(index, param)| AudioEffectParameterRange {
                     index,
                     min: param.float_bounds().unwrap().0,
                     max: param.float_bounds().unwrap().1,
@@ -96,7 +96,7 @@ fn narrow_tail_ranges_reserve_only_the_reachable_delay_and_include_current_value
     delay.set_param(Delay::TIME_MS, (10.0).into());
     delay.set_param(Delay::FEEDBACK, (0.0).into());
     delay.set_param(Delay::MIX, (1.0).into());
-    let range = |min, max| DspParamRange {
+    let range = |min, max| AudioEffectParameterRange {
         index: Delay::TIME_MS,
         min,
         max,
@@ -109,7 +109,7 @@ fn narrow_tail_ranges_reserve_only_the_reachable_delay_and_include_current_value
     assert_eq!(
         delay.tail_samples_with_params(&[
             range(20.0, 30.0),
-            DspParamRange {
+            AudioEffectParameterRange {
                 index: Delay::MIX,
                 min: 0.0,
                 max: 1.0

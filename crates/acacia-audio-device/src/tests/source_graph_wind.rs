@@ -4,7 +4,7 @@
 use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
-use acacia_audio_effects::dsp::DspSnapshotError;
+use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
@@ -552,7 +552,7 @@ fn restore_refuses_state_the_node_could_not_have_reached() {
     let mut intensity = good;
     intensity.intensity = f64::INFINITY;
     for bad in [noise, band, speed, intensity] {
-        assert_eq!(wind.restore(bad), Err(DspSnapshotError::InvalidState));
+        assert_eq!(wind.restore(bad), Err(AudioProcessorSnapshotError::InvalidState));
         assert_eq!(wind.state(), good, "a refused restore changed the node");
     }
     assert_eq!(wind.restore(good), Ok(()));

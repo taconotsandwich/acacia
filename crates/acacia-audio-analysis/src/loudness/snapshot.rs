@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::snapshot;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
@@ -50,13 +50,13 @@ impl LoudnessAnalyzer {
         }
     }
 
-    pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
+    pub(super) fn saved_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
-    pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let state: State = snapshot::read(self.name(), input)?;
         if !(1..=384000).contains(&state.sample_rate)
             || state.channels != self.channels
@@ -84,7 +84,7 @@ impl LoudnessAnalyzer {
                 .iter()
                 .any(|bits| f32::from_bits(*bits).is_nan() || f32::from_bits(*bits) == f32::INFINITY)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.sample_rate = state.sample_rate;
         self.weighting = state.weighting;

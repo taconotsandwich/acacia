@@ -7,14 +7,14 @@ pub(super) const MAX_PROCESSORS: usize = 64;
 
 pub(super) struct Entry {
     pub name: String,
-    pub dsp: sdk::FfiAudioPluginCreateDsp,
+    pub dsp: sdk::FfiAudioPluginCreateEffect,
     pub spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
 
 #[derive(Clone, Copy)]
 struct BorrowedEntry<'a> {
     name: &'a str,
-    dsp: sdk::FfiAudioPluginCreateDsp,
+    dsp: sdk::FfiAudioPluginCreateEffect,
     spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
 pub(super) struct Entries {
@@ -106,13 +106,13 @@ pub(super) unsafe fn read(
         if borrowed[..index].iter().any(|existing| existing.name == name) {
             return Err(invalid("duplicate processor name in audio plugin"));
         }
-        if entry.create_dsp.is_some() == entry.create_spatializer.is_some() {
+        if entry.create_effect.is_some() == entry.create_spatializer.is_some() {
             return Err(invalid("audio plugin processor must have exactly one factory callback"));
         }
         name_bytes += name.len();
         borrowed[index] = BorrowedEntry {
             name,
-            dsp: entry.create_dsp,
+            dsp: entry.create_effect,
             spatializer: entry.create_spatializer,
         };
     }

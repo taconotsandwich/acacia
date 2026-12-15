@@ -14,7 +14,7 @@ fn processor_factory_admission_precedes_metadata_copies_and_context_ownership() 
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             // SAFETY: the descriptor and its parameters outlive the call.
-            let result = unsafe { NativeDspFactory::from_descriptor("budgeted", &descriptor, &memory) };
+            let result = unsafe { NativeEffectFactory::from_descriptor("budgeted", &descriptor, &memory) };
             assert!(matches!(result, Err(AudioError::MemoryBudget { .. })));
         });
         assert_eq!(operations, MemoryOperations::default());
@@ -26,7 +26,7 @@ fn processor_factory_admission_precedes_metadata_copies_and_context_ownership() 
     let mut factory = None;
     let operations = measure_memory_operations(|| {
         // SAFETY: the descriptor and its parameters outlive the call.
-        let created = unsafe { NativeDspFactory::from_descriptor("budgeted", &descriptor, &memory) };
+        let created = unsafe { NativeEffectFactory::from_descriptor("budgeted", &descriptor, &memory) };
         factory = Some(created.unwrap());
     });
     let reserved = memory.usage(None).reserved_bytes;
@@ -56,7 +56,7 @@ fn processor_instance_uses_its_runtime_budget_before_foreign_creation() {
     let parameters = parameters();
     let descriptor = descriptor(&counts, &parameters);
     // SAFETY: the descriptor and its parameters outlive the call.
-    let factory = unsafe { NativeDspFactory::from_descriptor("budgeted", &descriptor, &definitions) };
+    let factory = unsafe { NativeEffectFactory::from_descriptor("budgeted", &descriptor, &definitions) };
     let factory = factory.unwrap();
     runtime.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
@@ -102,7 +102,7 @@ fn failed_foreign_processor_creation_releases_prepared_host_storage() {
     let parameters = parameters();
     let descriptor = descriptor(&counts, &parameters);
     // SAFETY: the descriptor and its parameters outlive the call.
-    let factory = unsafe { NativeDspFactory::from_descriptor("budgeted", &descriptor, &definitions) };
+    let factory = unsafe { NativeEffectFactory::from_descriptor("budgeted", &descriptor, &definitions) };
     let factory = factory.unwrap();
     counts.create_fails.store(true, Ordering::Relaxed);
     assert!(factory.create(16, 2, 48_000, &runtime).is_err());

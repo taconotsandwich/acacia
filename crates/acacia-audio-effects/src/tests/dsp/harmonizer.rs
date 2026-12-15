@@ -1,5 +1,5 @@
 use super::*;
-use crate::dsp::AudioEffectConfig;
+use crate::effects::AudioEffectConfig;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use realfft::RealFftPlanner;
 
@@ -311,7 +311,7 @@ fn damaged_snapshots_change_nothing() {
     assert!(target.restore_snapshot(&saved[..saved.len() / 2]).is_err());
     assert!(target.restore_snapshot(&extended).is_err());
     let wrong_kind = {
-        let effect = crate::dsp::PitchShift::new(2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let effect = crate::effects::PitchShift::new(2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
         let mut bytes = vec![0; effect.snapshot_size().unwrap()];
         effect.write_snapshot(&mut bytes.as_mut_slice()).unwrap();
         bytes

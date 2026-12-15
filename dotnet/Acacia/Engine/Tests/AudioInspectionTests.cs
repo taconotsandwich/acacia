@@ -143,7 +143,7 @@ public sealed class AudioInspectionTests
         var registry = Assert.IsType<AudioProcessorsInspection>(snapshot.Processors);
         var processor = Assert.Single(registry.Factories);
         Assert.Equal("test processor", processor.Name);
-        Assert.Equal(AudioProcessorKind.Dsp, processor.Kind);
+        Assert.Equal(AudioProcessorKind.Effect, processor.Kind);
         Assert.Equal(0ul, processor.LiveInstances);
         Assert.Equal(0ul, processor.FaultCount);
         Assert.Equal(4, processor.Parameters.Count);
@@ -166,7 +166,7 @@ public sealed class AudioInspectionTests
         Assert.Equal("processor", Path.GetFileNameWithoutExtension(plugin.Path));
         Assert.Equal(2, registry.Factories.Count);
         Assert.Equal(plugin.Processors.Order(), registry.Factories.Select(factory => factory.Id).Order());
-        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Dsp && factory.Name == "gain");
+        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Effect && factory.Name == "gain");
         Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Spatializer && factory.Name == "position");
     }
 }

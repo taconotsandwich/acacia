@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -229,7 +229,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
             slot: 0,
             bypass: false,
             effect: Some(
-                acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+                acacia_audio_mixer::effects::chain::PreparedEffect::new(
                     AudioEffectConfig::Gain { gain_db: 0.0 }
                         .build(64, 2, 48_000, &acacia_audio_core::AudioMemory::default())
                         .unwrap(),

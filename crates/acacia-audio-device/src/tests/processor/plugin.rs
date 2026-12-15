@@ -50,7 +50,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         assert_eq!(registry.plugin(plugin).unwrap().processors().len(), 2);
         assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
         let dsp_id = registry.find("gain").unwrap();
-        let dsp = registry.get(dsp_id).unwrap().dsp().unwrap().clone();
+        let dsp = registry.get(dsp_id).unwrap().effect().unwrap().clone();
         assert!(registry.unload_plugin(&mut audio, plugin).is_err());
         let mut effect = dsp.create(4, 2, 48_000, &audio.memory()).unwrap();
         drop(dsp);
@@ -93,7 +93,7 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
     let id = registry.find("gain").unwrap();
     let effect = mixer
-        .add_native_effect(BusId(0), registry.get(id).unwrap().dsp().unwrap())
+        .add_native_effect(BusId(0), registry.get(id).unwrap().effect().unwrap())
         .unwrap();
     assert!(registry.unload_plugin(&mut audio, plugin).is_err());
     mixer.remove_effect(effect).unwrap();
@@ -142,7 +142,7 @@ fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factori
     let counts = Arc::new(Counters::default());
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
     let id = unsafe {
-        registry.register_dsp(
+        registry.register_effect(
             "gain",
             &descriptor(&counts, &[]),
             &acacia_audio_core::AudioMemory::default(),

@@ -7,7 +7,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::MAX_EFFECTS;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 use std::sync::Mutex;
@@ -26,7 +26,7 @@ impl PendingAssets {
             return Err(invalid("at most eight effects are supported"));
         }
         let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-            if let Some(acacia_audio_effects::dsp::AudioEffectConfig::ConvolutionReverb { ir, .. }) =
+            if let Some(acacia_audio_effects::effects::AudioEffectConfig::ConvolutionReverb { ir, .. }) =
                 effect.effect.builtin()
             {
                 if ir.is_empty() {
@@ -42,7 +42,7 @@ impl PendingAssets {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, names as u64)?;
         let mut impulses = std::array::from_fn(|_| None);
         for (slot, effect) in preset.effects.iter().enumerate() {
-            if let Some(config @ acacia_audio_effects::dsp::AudioEffectConfig::ConvolutionReverb { .. }) =
+            if let Some(config @ acacia_audio_effects::effects::AudioEffectConfig::ConvolutionReverb { .. }) =
                 effect.effect.builtin()
             {
                 impulses[slot] = Some(PendingImpulse::new(config, banks)?);

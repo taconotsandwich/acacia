@@ -11,7 +11,7 @@ pub(crate) struct PendingPreset {
     application: PresetApplication,
     assets: PendingAssets,
     generations: [Option<u64>; MAX_EFFECTS],
-    order: acacia_audio_mixer::dsp::chain::EffectOrder,
+    order: acacia_audio_mixer::effects::chain::EffectOrder,
 }
 
 pub(super) fn new_load<H: ControlHost>(

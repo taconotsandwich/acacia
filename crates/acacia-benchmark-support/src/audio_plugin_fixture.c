@@ -48,12 +48,12 @@ static acacia_audio_processor_descriptor descriptor(uint8_t gain) {
     };
 }
 
-static uint8_t ACACIA_CALL dsp(acacia_audio_dsp_descriptor *out) {
+static uint8_t ACACIA_CALL dsp(acacia_audio_effect_descriptor *out) {
 #if MODE == 6
     extern int fixture_dependency(void);
-    *out = (acacia_audio_dsp_descriptor) { .processor = descriptor((uint8_t)fixture_dependency()) };
+    *out = (acacia_audio_effect_descriptor) { .processor = descriptor((uint8_t)fixture_dependency()) };
 #else
-    *out = (acacia_audio_dsp_descriptor) { .processor = descriptor(2) };
+    *out = (acacia_audio_effect_descriptor) { .processor = descriptor(2) };
 #endif
     return out->processor.context != NULL;
 }
@@ -69,7 +69,7 @@ static uint8_t ACACIA_CALL spatial(acacia_audio_spatializer_descriptor *out) {
 }
 
 static const acacia_audio_plugin_processor processors[] = {
-    { .name = (const uint8_t *)"gain", .name_len = 4, .create_dsp = dsp },
+    { .name = (const uint8_t *)"gain", .name_len = 4, .create_effect = dsp },
 #if MODE == 3
     { .name = (const uint8_t *)"gain", .name_len = 4, .create_spatializer = spatial },
 #else

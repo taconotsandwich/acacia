@@ -115,7 +115,7 @@ fn plugin_library_charge_survives_registry_drop_until_the_last_instance_is_destr
     let mut instance = registry
         .get(gain)
         .unwrap()
-        .dsp()
+        .effect()
         .unwrap()
         .create(4, 2, 48_000, &instance_memory)
         .unwrap();

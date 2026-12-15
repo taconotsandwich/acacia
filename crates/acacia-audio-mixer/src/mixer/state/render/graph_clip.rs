@@ -185,15 +185,18 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
         }
     }
 
-    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
         MixerGraphClip::snapshot_size(self)
     }
 
-    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
         MixerGraphClip::write_snapshot(self, output)
     }
 
-    fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::AudioProcessorSnapshotError> {
         MixerGraphClip::load_snapshot(self, bytes)
     }
 }

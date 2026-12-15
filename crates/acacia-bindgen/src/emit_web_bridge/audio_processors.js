@@ -33,7 +33,7 @@ function registerAudioProcessor(bridge, spec, getHeap, args) {
     range(name, length);
     range(descriptor, spec.size);
     range(output, 8);
-    const entry = bridge.rust[spec.kind === "dsp" ? "register_web_audio_dsp" : "register_web_audio_spatializer"];
+    const entry = bridge.rust[spec.kind === "effect" ? "register_web_audio_effect" : "register_web_audio_spatializer"];
     if (typeof entry !== "function") throw new Error("Rust audio processor adapter is missing");
     const allocations = [];
     const allocate = (bytes, align) => {
@@ -46,7 +46,7 @@ function registerAudioProcessor(bridge, spec, getHeap, args) {
         bridge.rustHeap().set(heap.subarray(name, name + length), rustName);
         const rustOutput = allocate(8, 8);
         let result;
-        if (spec.kind === "dsp") {
+        if (spec.kind === "effect") {
             const count = view.getUint32(descriptor + spec.count, true);
             if (count > 64) throw new Error("Too many audio processor parameters");
             const parameters = view.getUint32(descriptor + spec.parameters, true);

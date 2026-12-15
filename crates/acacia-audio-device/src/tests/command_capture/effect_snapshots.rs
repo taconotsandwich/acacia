@@ -8,14 +8,14 @@ use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
 
 use super::*;
-use acacia_audio_mixer::dsp::chain::EffectChainInternal;
-use acacia_audio_mixer::dsp::chain::ProcessBlock;
-use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
-use acacia_audio_mixer::{dsp::chain::EffectChain, dsp::chain::PreparedEffect};
+use acacia_audio_mixer::effects::chain::EffectChainInternal;
+use acacia_audio_mixer::effects::chain::ProcessBlock;
+use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
+use acacia_audio_mixer::{effects::chain::EffectChain, effects::chain::PreparedEffect};
 
 fn processed(config: &AudioEffectConfig) -> PreparedEffect {
     let mut effect = PreparedEffect::from_config(
@@ -289,7 +289,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
     )
     .unwrap();
     for (frames, semitones) in [(2179, 7.13f32), (173, -19.1), (137, 0.0)] {
-        effect.set_param(acacia_audio_effects::dsp::PitchShift::SEMITONES, semitones.into());
+        effect.set_param(acacia_audio_effects::effects::PitchShift::SEMITONES, semitones.into());
         effect.process(
             &mut streams::pcm(frames, 2),
             ProcessBlock {

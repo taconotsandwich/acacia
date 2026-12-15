@@ -2,9 +2,9 @@
 //! existed. The pinned references were rendered by the effects as they were
 //! before the growth, and stay as they are.
 use super::*;
-use crate::dsp::DspSidechain;
-use crate::dsp::multiband::DynamicsBandConfig;
-use crate::dsp::sidechain::DspSidechainInternal;
+use crate::effects::AudioEffectSidechain;
+use crate::effects::multiband::DynamicsBandConfig;
+use crate::effects::sidechain::AudioEffectSidechainInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FRAMES: usize = 2048;
@@ -131,7 +131,7 @@ fn noise(seed: u32, frames: usize) -> Vec<f32> {
         .collect()
 }
 
-fn build(document: &str, rate: u32) -> Box<dyn DspEffect> {
+fn build(document: &str, rate: u32) -> Box<dyn AudioEffectProcessor> {
     toml::from_str::<AudioEffectConfig>(document)
         .unwrap()
         .build(MAX_FRAMES, 2, rate, &acacia_audio_core::AudioMemory::default())
@@ -139,7 +139,7 @@ fn build(document: &str, rate: u32) -> Box<dyn DspEffect> {
 }
 
 fn render(
-    effect: &mut dyn DspEffect,
+    effect: &mut dyn AudioEffectProcessor,
     samples: &mut [f32],
     key: Option<&[f32]>,
     frames: std::ops::Range<usize>,
@@ -151,7 +151,7 @@ fn render(
             break;
         }
         let count = count.min(frames.end - start);
-        let input = key.map(|key| DspSidechain::history(key, 2, 0..FRAMES as u64, start as u64, MAX_FRAMES));
+        let input = key.map(|key| AudioEffectSidechain::history(key, 2, 0..FRAMES as u64, start as u64, MAX_FRAMES));
         effect.process(&mut samples[start * 2..(start + count) * 2], count, 2, rate, input);
         start += count;
     }
@@ -181,7 +181,7 @@ fn assert_pinned(name: &str, actual: &[f32], pin: &[u8]) {
     }
 }
 
-fn snapshot_bytes(effect: &dyn DspEffect) -> Vec<u8> {
+fn snapshot_bytes(effect: &dyn AudioEffectProcessor) -> Vec<u8> {
     let mut bytes = vec![0; effect.snapshot_size().unwrap()];
     effect.write_snapshot(&mut bytes.as_mut_slice()).unwrap();
     bytes
@@ -261,7 +261,7 @@ fn old_documents_serialize_without_the_new_fields() {
     }
 }
 
-fn eq_with_new_bands() -> Box<dyn DspEffect> {
+fn eq_with_new_bands() -> Box<dyn AudioEffectProcessor> {
     let config = AudioEffectConfig::Eq {
         low_frequency: 100.0,
         low_q: 0.7,
@@ -287,7 +287,7 @@ fn eq_with_new_bands() -> Box<dyn DspEffect> {
         .unwrap()
 }
 
-fn multiband_with_top() -> Box<dyn DspEffect> {
+fn multiband_with_top() -> Box<dyn AudioEffectProcessor> {
     let AudioEffectConfig::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
@@ -321,7 +321,7 @@ fn multiband_with_top() -> Box<dyn DspEffect> {
 #[test]
 fn snapshots_with_new_bands_resume_exactly_and_reject_damage_atomically() {
     for (name, make) in [
-        ("eq", eq_with_new_bands as fn() -> Box<dyn DspEffect>),
+        ("eq", eq_with_new_bands as fn() -> Box<dyn AudioEffectProcessor>),
         ("multiband", multiband_with_top),
     ] {
         let mut original = make();

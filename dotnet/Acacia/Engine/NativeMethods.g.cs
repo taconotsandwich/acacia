@@ -17536,24 +17536,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_effect")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_processor_register_dsp_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);
+    private static partial StatusCode acacia_audio_processor_register_effect_native(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out);
 
-    internal static StatusCode acacia_audio_processor_register_dsp(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out)
+    internal static StatusCode acacia_audio_processor_register_effect(IntPtr name, int name_len, IntPtr descriptor, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_processor_register_dsp_native(name, name_len, descriptor, @out);
+            return acacia_audio_processor_register_effect_native(name, name_len, descriptor, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_processor_register_dsp_native(name, name_len, descriptor, @out);
+            return acacia_audio_processor_register_effect_native(name, name_len, descriptor, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_processor_register_dsp", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_processor_register_effect", __ffiStart);
         }
     }
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
-use acacia_audio_effects::{dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterShape};
+use acacia_audio_effects::{effects::AudioEffectParameterInfo, effects::AudioEffectParameterShape};
 
 fn parameter<T>(
     id: u64,
@@ -10,7 +10,7 @@ fn parameter<T>(
     read(|registry| {
         let parameter = registry
             .get(AudioProcessorId(id))?
-            .dsp()?
+            .effect()?
             .parameters()
             .get(index as usize)
             .ok_or(AudioError::InvalidParameter {

@@ -3,7 +3,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -17,7 +17,7 @@ use acacia_audio_capture::{
     graph_replay::{GraphReplayRegistry, ReplayContext},
     transition_voice::BorrowedPreparedVoice,
 };
-use acacia_audio_mixer::dsp::chain::EffectChain;
+use acacia_audio_mixer::effects::chain::EffectChain;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 pub(super) fn context(run: &Run) -> ReplayContext {

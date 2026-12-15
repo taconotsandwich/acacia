@@ -66,7 +66,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         let id = unsafe {
             processors
                 .lock()
-                .register_dsp("reentrant", &descriptor, &audio.memory())
+                .register_effect("reentrant", &descriptor, &audio.memory())
         }
         .unwrap();
         let mut world = acacia_ecs::World::new();

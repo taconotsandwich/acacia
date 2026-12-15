@@ -4,7 +4,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };

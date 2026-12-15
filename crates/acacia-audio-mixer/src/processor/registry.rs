@@ -4,7 +4,7 @@ use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::ports::{SpatializerHost, SpatializerInsertion};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_dsp::processor::NativeDspFactory;
+use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_dsp::processor::invalid;
 use acacia_audio_effects::validate_processor_name;
@@ -17,45 +17,45 @@ pub struct AudioProcessorId(pub u64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioProcessorKind {
-    Dsp,
+    Effect,
     Spatializer,
 }
 
 #[derive(Clone)]
 pub enum AudioProcessor {
-    Dsp(NativeDspFactory),
+    Effect(NativeEffectFactory),
     Spatializer(NativeSpatializerFactory),
 }
 
 impl AudioProcessor {
     pub fn kind(&self) -> AudioProcessorKind {
         match self {
-            Self::Dsp(_) => AudioProcessorKind::Dsp,
+            Self::Effect(_) => AudioProcessorKind::Effect,
             Self::Spatializer(_) => AudioProcessorKind::Spatializer,
         }
     }
     pub fn name(&self) -> &str {
         match self {
-            Self::Dsp(factory) => factory.name(),
+            Self::Effect(factory) => factory.name(),
             Self::Spatializer(factory) => factory.name(),
         }
     }
     pub fn fault_count(&self) -> u64 {
         match self {
-            Self::Dsp(factory) => factory.fault_count(),
+            Self::Effect(factory) => factory.fault_count(),
             Self::Spatializer(factory) => factory.fault_count(),
         }
     }
     pub fn live_instances(&self) -> usize {
         match self {
-            Self::Dsp(factory) => factory.live_instances(),
+            Self::Effect(factory) => factory.live_instances(),
             Self::Spatializer(factory) => factory.live_instances(),
         }
     }
-    pub fn dsp(&self) -> Result<&NativeDspFactory, AudioError> {
+    pub fn effect(&self) -> Result<&NativeEffectFactory, AudioError> {
         match self {
-            Self::Dsp(factory) => Ok(factory),
-            Self::Spatializer(_) => Err(invalid("processor is not a DSP factory")),
+            Self::Effect(factory) => Ok(factory),
+            Self::Spatializer(_) => Err(invalid("processor is not an effect factory")),
         }
     }
 }
@@ -86,19 +86,19 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
     /// Own the callback context on success only. Metadata is copied immediately.
     ///
     /// # Safety
-    /// The descriptor must satisfy `NativeDspFactory::from_descriptor`'s contract.
-    pub unsafe fn register_dsp(
+    /// The descriptor must satisfy `NativeEffectFactory::from_descriptor`'s contract.
+    pub unsafe fn register_effect(
         &mut self,
         name: &str,
-        descriptor: &sdk::FfiAudioDspDescriptor,
+        descriptor: &sdk::FfiAudioEffectDescriptor,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<AudioProcessorId, AudioError> {
         let id = self.reserve_id(name)?;
         let index = self.entries.len();
         let insertion = self.entries.prepare_insert(index, 1, memory)?;
-        // SAFETY: the caller upholds `NativeDspFactory::from_descriptor`'s contract.
-        let factory = unsafe { NativeDspFactory::from_descriptor(name, descriptor, memory)? };
-        insertion.commit(std::iter::once((id, AudioProcessor::Dsp(factory))));
+        // SAFETY: the caller upholds `NativeEffectFactory::from_descriptor`'s contract.
+        let factory = unsafe { NativeEffectFactory::from_descriptor(name, descriptor, memory)? };
+        insertion.commit(std::iter::once((id, AudioProcessor::Effect(factory))));
         Ok(id)
     }
 

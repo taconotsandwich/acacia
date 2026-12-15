@@ -1,5 +1,5 @@
 use super::*;
-use crate::dsp::snapshot::Reader;
+use crate::effects::snapshot::Reader;
 
 pub struct Snapshot<'a> {
     bytes: &'a [u8],
@@ -18,7 +18,7 @@ impl Snapshot<'_> {
 }
 
 impl TimePitchProcessor {
-    pub fn read_snapshot<'a>(&mut self, reader: &mut Reader<'a>) -> Result<Snapshot<'a>, DspSnapshotError> {
+    pub fn read_snapshot<'a>(&mut self, reader: &mut Reader<'a>) -> Result<Snapshot<'a>, AudioProcessorSnapshotError> {
         let start = reader.remaining();
         let (input_frames, first_position) = self.read_history(reader, false)?;
         Ok(Snapshot {
@@ -35,25 +35,29 @@ impl TimePitchProcessor {
         reader.finish().expect("validated processor history is complete");
     }
 
-    fn read_history(&mut self, reader: &mut Reader<'_>, apply: bool) -> Result<(u64, f64), DspSnapshotError> {
+    fn read_history(
+        &mut self,
+        reader: &mut Reader<'_>,
+        apply: bool,
+    ) -> Result<(u64, f64), AudioProcessorSnapshotError> {
         if reader.read::<u32>()? != FORMAT {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         let channels: usize = reader.read()?;
         let rate: u32 = reader.read()?;
         let window: usize = reader.read()?;
         let hop: usize = reader.read()?;
         if channels != self.channels || rate != self.sample_rate || window != self.window || hop != self.hop {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         if reader.read::<usize>()? != channels {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         for destination in &mut self.vocoders {
             destination.read_state(reader, apply)?;
         }
         if reader.read::<usize>()? != channels {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         for destination in &mut self.windows {
             let saved = reader.samples(window)?;
@@ -103,7 +107,7 @@ impl TimePitchProcessor {
             || !(0.0..1.0).contains(&output_fraction)
             || pending_frames.is_none_or(|frames| frames > MAX_FILTER_LOOKAHEAD * 4 + 2)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         if apply {
             self.filled = filled;

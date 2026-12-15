@@ -35,7 +35,7 @@ public static class AudioProcessorProbe
 
     private sealed class Factory
     {
-        public IAudioDsp Create(AudioProcessorFormat format) => new Gain(format.Channels);
+        public IAudioEffectProcessor Create(AudioProcessorFormat format) => new Gain(format.Channels);
         public IAudioSpatializer CreateSpatial(AudioProcessorFormat format)
         {
             var spatial = new Spatial();
@@ -81,7 +81,7 @@ public static class AudioProcessorProbe
         catch (Exception error) { Console.Error.WriteLine(error); return 0; }
     }
 
-    private sealed class Gain(int channels) : IAudioDsp
+    private sealed class Gain(int channels) : IAudioEffectProcessor
     {
         private float _gain = 1;
         private int _multiplier = 1;
@@ -122,7 +122,7 @@ public static class AudioProcessorProbe
             _throw = false;
             var factory = new Factory();
             _factory = new WeakReference(factory);
-            _processor = AudioProcessors.RegisterDsp("managed-live-gain", [
+            _processor = AudioProcessors.RegisterEffect("managed-live-gain", [
                 new AudioEffectParameterInfo("gain", new AudioEffectParameterShape.Float(0, 4, 1)),
                 new AudioEffectParameterInfo("multiplier", new AudioEffectParameterShape.Integer(1, 4, 1)),
                 new AudioEffectParameterInfo("enabled", new AudioEffectParameterShape.Boolean(true)),

@@ -101,7 +101,8 @@ internal static unsafe class AudioProcessorThunks
         try
         {
             if (value == null) return 0;
-            ((IAudioDsp)Get(pointer).Processor).SetParameter(checked((int)index), new AudioProcessorValue(in *value));
+            var processor = (IAudioEffectProcessor)Get(pointer).Processor;
+            processor.SetParameter(checked((int)index), new AudioProcessorValue(in *value));
             return 1;
         }
         catch { return 0; }

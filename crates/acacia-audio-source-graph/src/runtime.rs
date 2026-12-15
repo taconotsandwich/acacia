@@ -5,7 +5,7 @@ use super::SourceGraphNodeKind;
 use acacia_audio_core::GraphError;
 
 use crate::GraphMath;
-use acacia_audio_effects::DspEffect;
+use acacia_audio_effects::AudioEffectProcessor;
 
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
@@ -108,7 +108,7 @@ enum NodeState {
         playing: bool,
     },
     Effect {
-        effect: Box<dyn DspEffect>,
+        effect: Box<dyn AudioEffectProcessor>,
         channels: usize,
         bypass: bool,
     },

@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -308,9 +308,11 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
     }
     .build(4, 2, 1000, &acacia_audio_core::AudioMemory::default())
     .unwrap();
-    let replacement =
-        acacia_audio_mixer::dsp::chain::PreparedEffect::new(replacement, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
+    let replacement = acacia_audio_mixer::effects::chain::PreparedEffect::new(
+        replacement,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusEffect {

@@ -8,7 +8,7 @@ for (const shared of [false, true]) {
   let next = 4096;
   let calls = 0;
   let fail = false;
-  const dsp = functionSpecs.acacia_audio_processor_register_dsp.audioProcessor;
+  const dsp = functionSpecs.acacia_audio_processor_register_effect.audioProcessor;
   const spatial = functionSpecs.acacia_audio_processor_register_spatializer.audioProcessor;
   const rust = {
     memory,
@@ -23,9 +23,9 @@ for (const shared of [false, true]) {
       assert.deepEqual(allocations.get(pointer), [bytes, align]);
       allocations.delete(pointer);
     },
-    acacia_audio_processor_register_dsp: forbidden,
+    acacia_audio_processor_register_effect: forbidden,
     acacia_audio_processor_register_spatializer: forbidden,
-    register_web_audio_dsp(name, length, parameters, count, descriptor, output) {
+    register_web_audio_effect(name, length, parameters, count, descriptor, output) {
       calls++;
       assert.equal(descriptor, 128 + dsp.common);
       assert.equal(count, 1);
@@ -72,19 +72,19 @@ for (const shared of [false, true]) {
     heap().set(bytes, pointer);
   }
   view().setUint32(256 + spatial.direction, 76543, true);
-  assert.equal(bridge.invoke("acacia_audio_processor_register_dsp", heap, forbidden, forbidden, [64,4,128,1024]), 0);
+  assert.equal(bridge.invoke("acacia_audio_processor_register_effect", heap, forbidden, forbidden, [64,4,128,1024]), 0);
   assert.equal(view().getBigUint64(1024, true), 0xfedcba9876543210n);
   assert.equal(allocations.size, 0);
   assert.equal(bridge.invoke("acacia_audio_processor_register_spatializer", heap, forbidden, forbidden, [64,4,256,1024]), 0);
   assert.equal(view().getBigUint64(1024, true), 0x123456789abcdef0n);
   assert.equal(allocations.size, 0);
   fail = true;
-  assert.equal(bridge.invoke("acacia_audio_processor_register_dsp", heap, forbidden, forbidden, [64,4,128,1024]), 2);
+  assert.equal(bridge.invoke("acacia_audio_processor_register_effect", heap, forbidden, forbidden, [64,4,128,1024]), 2);
   assert.equal(view().getBigUint64(1024, true), 0x123456789abcdef0n);
   assert.equal(allocations.size, 0);
   const before = calls;
   view().setUint32(512 + dsp.borrows[0].pointerOffset, 0xffffff00, true);
-  assert.throws(() => bridge.invoke("acacia_audio_processor_register_dsp", heap, forbidden, forbidden, [64,4,128,1024]), /Invalid borrowed memory/);
+  assert.throws(() => bridge.invoke("acacia_audio_processor_register_effect", heap, forbidden, forbidden, [64,4,128,1024]), /Invalid borrowed memory/);
   assert.equal(allocations.size, 0);
   assert.equal(calls, before);
   assert.throws(() => bridge.invoke("foreign_processor_register", forbidden, forbidden, forbidden, [64,4,128,1024]), /cannot transfer callbacks/);

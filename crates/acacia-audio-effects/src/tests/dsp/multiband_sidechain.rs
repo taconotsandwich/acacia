@@ -1,6 +1,6 @@
 use super::*;
-use crate::dsp::DspSidechain;
-use crate::dsp::sidechain::DspSidechainInternal;
+use crate::effects::AudioEffectSidechain;
+use crate::effects::sidechain::AudioEffectSidechainInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn effect(channels: usize, rate: u32) -> MultibandDynamics {
@@ -41,7 +41,7 @@ fn external_detector_matches_internal_dynamics_at_the_reported_key_delay() {
             let mut start = 0;
             for count in [1, 7, 2, 4, 8].into_iter().cycle() {
                 let count = count.min(256 - start);
-                let input = DspSidechain::history(&source, channels, 0..256, start as u64, 8);
+                let input = AudioEffectSidechain::history(&source, channels, 0..256, start as u64, 8);
                 external.process(
                     &mut actual[start * channels..(start + count) * channels],
                     count,
@@ -65,7 +65,7 @@ fn external_detector_matches_internal_dynamics_at_the_reported_key_delay() {
         for (block, samples) in direct_output.chunks_mut(5 * channels).enumerate() {
             let start = block * 5 * channels;
             let frames = samples.len() / channels;
-            let input = DspSidechain::new(&source[start..start + samples.len()], channels).unwrap();
+            let input = AudioEffectSidechain::new(&source[start..start + samples.len()], channels).unwrap();
             direct.process(samples, frames, channels, 1000, Some(input));
         }
         assert_eq!(direct.latency_frames(), external.latency_frames());
@@ -84,7 +84,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
         119,
         1,
         1000,
-        Some(DspSidechain::history(&key, 1, 0..256, 0, 8)),
+        Some(AudioEffectSidechain::history(&key, 1, 0..256, 0, 8)),
     );
     let mut snapshot = Vec::new();
     original.write_snapshot(&mut snapshot).unwrap();
@@ -99,7 +99,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
         137,
         1,
         1000,
-        Some(DspSidechain::history(&key, 1, 0..256, 119, 8)),
+        Some(AudioEffectSidechain::history(&key, 1, 0..256, 119, 8)),
     );
     for (block, samples) in actual.chunks_mut(7).enumerate() {
         restored.process(
@@ -107,7 +107,13 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
             samples.len(),
             1,
             1000,
-            Some(DspSidechain::history(&key, 1, 0..256, (119 + block * 7) as u64, 8)),
+            Some(AudioEffectSidechain::history(
+                &key,
+                1,
+                0..256,
+                (119 + block * 7) as u64,
+                8,
+            )),
         );
     }
     assert_eq!(actual, expected);
@@ -128,7 +134,7 @@ fn missing_external_key_is_silent_instead_of_using_the_program_as_detector() {
         256,
         1,
         1000,
-        Some(DspSidechain::history(&[0.0; 256], 1, 0..256, 0, 8)),
+        Some(AudioEffectSidechain::history(&[0.0; 256], 1, 0..256, 0, 8)),
     );
     assert_eq!(first, second);
     assert!(first.iter().any(|value| value.abs() > 0.4));
@@ -155,7 +161,13 @@ fn external_key_only_compresses_the_selected_frequency_band_without_stereo_cance
         dynamics.set_param(MultibandDynamics::HIGH_UPPER_RATIO, 1.0.into());
         dynamics.set_sidechain(Some(acacia_audio_core::BusId(7)));
         let mut output = source.clone();
-        dynamics.process(&mut output, FRAMES, 2, RATE, Some(DspSidechain::new(key, 2).unwrap()));
+        dynamics.process(
+            &mut output,
+            FRAMES,
+            2,
+            RATE,
+            Some(AudioEffectSidechain::new(key, 2).unwrap()),
+        );
         output
     };
     let low = render(&low_key);

@@ -30,7 +30,7 @@ fn bitcrusher_quantizes_and_holds_samples_without_introducing_dc_on_silence() {
 
 #[test]
 fn modulation_delays_put_an_impulse_at_the_configured_delay() {
-    let mut effects: Vec<Box<dyn DspEffect>> = vec![
+    let mut effects: Vec<Box<dyn AudioEffectProcessor>> = vec![
         Box::new(Chorus::new(1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap()),
         Box::new(Flanger::new(1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap()),
     ];

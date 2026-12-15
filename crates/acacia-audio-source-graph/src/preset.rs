@@ -1,14 +1,15 @@
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
-use acacia_audio_dsp::processor::NativeDspFactory;
+use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_effects::{
-    AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect,
+    AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
+    AudioEffectProcessor,
 };
 use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
 
 #[derive(Clone)]
 pub enum PresetParameters {
     BuiltIn(AudioEffectKind),
-    Registered(NativeDspFactory),
+    Registered(NativeEffectFactory),
 }
 
 impl std::fmt::Debug for PresetParameters {
@@ -36,8 +37,8 @@ impl PresetParameters {
     }
 }
 
-pub trait DspLookup {
-    fn dsp(&self, name: &str) -> Result<NativeDspFactory, AudioError>;
+pub trait AudioEffectLookup {
+    fn effect(&self, name: &str) -> Result<NativeEffectFactory, AudioError>;
 }
 
 pub trait EffectPresetDefinitionInternal: Sized {
@@ -47,7 +48,7 @@ pub trait EffectPresetDefinitionInternal: Sized {
         descriptor: &'a AudioEffectParameterInfo,
     ) -> Result<AudioEffectParameterValue<'a>, AudioError>;
 
-    fn resolve_parameters(&self, processors: Option<&dyn DspLookup>) -> Result<PresetParameters, AudioError>;
+    fn resolve_parameters(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<PresetParameters, AudioError>;
 
     fn prepare_resolved_effect(
         &self,
@@ -55,7 +56,7 @@ pub trait EffectPresetDefinitionInternal: Sized {
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
-    ) -> Result<Box<dyn DspEffect>, AudioError>;
+    ) -> Result<Box<dyn AudioEffectProcessor>, AudioError>;
 }
 
 impl EffectPresetDefinitionInternal for EffectPreset {
@@ -77,14 +78,14 @@ impl EffectPresetDefinitionInternal for EffectPreset {
         descriptor.clamp(value)
     }
 
-    fn resolve_parameters(&self, processors: Option<&dyn DspLookup>) -> Result<PresetParameters, AudioError> {
+    fn resolve_parameters(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<PresetParameters, AudioError> {
         self.validate()?;
         let parameters = match &self.effect {
             EffectDefinition::BuiltIn(config) => PresetParameters::BuiltIn(config.kind()),
             EffectDefinition::Registered { processor } => PresetParameters::Registered(
                 processors
                     .ok_or_else(|| invalid("registered preset requires a processor registry"))?
-                    .dsp(processor)?,
+                    .effect(processor)?,
             ),
         };
         self.validate_parameters(parameters.descriptors())?;
@@ -97,7 +98,7 @@ impl EffectPresetDefinitionInternal for EffectPreset {
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
-    ) -> Result<Box<dyn DspEffect>, AudioError> {
+    ) -> Result<Box<dyn AudioEffectProcessor>, AudioError> {
         self.validate()?;
         self.validate_parameters(parameters.descriptors())?;
         let mut effect = match &self.effect {
