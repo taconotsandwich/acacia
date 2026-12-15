@@ -84,7 +84,7 @@ pub enum BundleError {
         program: String,
         source: io::Error,
     },
-    CommandFailed {
+    NonZeroExit {
         program: String,
         args: Vec<String>,
         status: ExitStatus,
@@ -183,7 +183,7 @@ impl fmt::Display for BundleError {
             }
             Self::MissingFileName { path } => write!(f, "missing file name for {}", path.display()),
             Self::StartCommand { program, source } => write!(f, "failed to start {program}: {source}"),
-            Self::CommandFailed { program, args, status } => {
+            Self::NonZeroExit { program, args, status } => {
                 write!(f, "{program} {} failed with ", args.join(" "))?;
                 format_exit_status(*status, f)
             }
@@ -251,7 +251,7 @@ impl std::error::Error for BundleError {
             | Self::UnknownSelector { .. }
             | Self::InvalidStageLockFile { .. }
             | Self::MissingFileName { .. }
-            | Self::CommandFailed { .. }
+            | Self::NonZeroExit { .. }
             | Self::DesktopHostRequired
             | Self::MissingApplicationAsset { .. }
             | Self::MissingBinary { .. }

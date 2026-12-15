@@ -26,7 +26,7 @@ pub(super) fn run_prepared_status(label: &str, mut command: Command, args: &[Str
     if status.success() {
         Ok(())
     } else {
-        Err(BundleError::CommandFailed {
+        Err(BundleError::NonZeroExit {
             program: label.to_owned(),
             args: args.to_vec(),
             status,

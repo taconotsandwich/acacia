@@ -40,7 +40,7 @@ pub enum HostTelemetryError {
         command: String,
         source: io::Error,
     },
-    CommandFailed {
+    NonZeroExit {
         command: String,
         status: ExitStatus,
     },
@@ -78,7 +78,7 @@ impl fmt::Display for HostTelemetryError {
             Self::WaitChild { pid: None, source } => write!(f, "wait for profiled command: {source}"),
             Self::ReadPath { path, source } => write!(f, "read {path}: {source}"),
             Self::RunCommand { command, source } => write!(f, "run {command}: {source}"),
-            Self::CommandFailed { command, status } => write!(f, "{command} failed with {status}"),
+            Self::NonZeroExit { command, status } => write!(f, "{command} failed with {status}"),
             Self::ParseOutput { target } => write!(f, "parse {target}"),
             Self::ParseInt { target, source } => write!(f, "parse {target}: {source}"),
             Self::UnsupportedPlatform { operation } => {
@@ -103,7 +103,7 @@ impl std::error::Error for HostTelemetryError {
             | Self::SystemCall { source, .. } => Some(source),
             Self::ParseInt { source, .. } => Some(source),
             Self::EncodePath { source, .. } => Some(source),
-            Self::CommandFailed { .. } | Self::ParseOutput { .. } | Self::UnsupportedPlatform { .. } => None,
+            Self::NonZeroExit { .. } | Self::ParseOutput { .. } | Self::UnsupportedPlatform { .. } => None,
         }
     }
 }

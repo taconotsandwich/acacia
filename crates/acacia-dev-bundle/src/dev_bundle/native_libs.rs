@@ -172,7 +172,7 @@ fn run_native_tool(root: &Path, program: &str, args: &[String]) -> Result<(), Na
     if status.success() {
         Ok(())
     } else {
-        Err(NativeLibsError::CommandFailed {
+        Err(NativeLibsError::NonZeroExit {
             program: program.to_owned(),
             args: args.to_vec(),
             status,

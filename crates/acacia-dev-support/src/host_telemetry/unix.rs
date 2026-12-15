@@ -146,7 +146,7 @@ pub(super) fn sample_processes(profile_dir: Option<&Path>) -> Result<Vec<Process
         source,
     })?;
     if !output.status.success() {
-        return Err(HostTelemetryError::CommandFailed {
+        return Err(HostTelemetryError::NonZeroExit {
             command: "ps".to_owned(),
             status: output.status,
         });
@@ -182,7 +182,7 @@ pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
             source,
         })?;
     if !total_out.status.success() {
-        return Err(HostTelemetryError::CommandFailed {
+        return Err(HostTelemetryError::NonZeroExit {
             command: "sysctl hw.memsize".to_owned(),
             status: total_out.status,
         });
@@ -201,7 +201,7 @@ pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
             source,
         })?;
     if !vm_out.status.success() {
-        return Err(HostTelemetryError::CommandFailed {
+        return Err(HostTelemetryError::NonZeroExit {
             command: "vm_stat".to_owned(),
             status: vm_out.status,
         });
@@ -287,7 +287,7 @@ pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
                 source,
             })?;
     if !output.status.success() {
-        return Err(HostTelemetryError::CommandFailed {
+        return Err(HostTelemetryError::NonZeroExit {
             command: format!("df -Pk {}", probe.display()),
             status: output.status,
         });

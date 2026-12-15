@@ -25,7 +25,7 @@ pub enum NativeLibsError {
         program: String,
         source: io::Error,
     },
-    CommandFailed {
+    NonZeroExit {
         program: String,
         args: Vec<String>,
         status: ExitStatus,
@@ -84,7 +84,7 @@ impl fmt::Display for NativeLibsError {
                 destination.display()
             ),
             Self::StartCommand { program, source } => write!(f, "failed to start {program}: {source}"),
-            Self::CommandFailed { program, args, status } => {
+            Self::NonZeroExit { program, args, status } => {
                 write!(f, "{program} {} failed with ", args.join(" "))?;
                 format_exit_status(*status, f)
             }
@@ -140,7 +140,7 @@ impl std::error::Error for NativeLibsError {
             Self::NativeLibrary(error) => Some(error),
             Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::StartCommand { source, .. } => Some(source),
             Self::ParseBinary { source, .. } => Some(source),
-            Self::CommandFailed { .. }
+            Self::NonZeroExit { .. }
             | Self::ToolIsSymlink { .. }
             | Self::MissingLicensesDir { .. }
             | Self::MultiplePrefixes { .. }

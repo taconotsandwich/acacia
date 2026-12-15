@@ -64,7 +64,7 @@ pub enum NativeBuildError {
     Process(#[from] acacia_process_supervisor::ProcessRunError),
 
     #[error("native build step '{step}' failed for target '{target}' ({status}){detail}")]
-    CommandFailed {
+    StepNonZeroExit {
         step: String,
         target: String,
         status: std::process::ExitStatus,
@@ -274,7 +274,7 @@ pub fn run_native_build_steps(
             } else {
                 format!(":\n{combined}")
             };
-            return Err(NativeBuildError::CommandFailed {
+            return Err(NativeBuildError::StepNonZeroExit {
                 step: step_id.clone(),
                 target: context.target.clone(),
                 status: output.status,
