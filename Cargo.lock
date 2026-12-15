@@ -2020,8 +2020,8 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-fields",
  "acacia-terrain-editor",
- "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
  "acacia-ui",
@@ -2066,7 +2066,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "acacia-terrain-editor",
- "acacia-tilemap-editor",
+ "acacia-tilemap3d-editor",
 ]
 
 [[package]]
@@ -2095,7 +2095,7 @@ dependencies = [
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
  "acacia-terrain-editor",
- "acacia-tilemap-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
  "acacia-ui-editor",
@@ -2273,8 +2273,8 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain-editor",
  "acacia-test",
- "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tween",
  "acacia-tweening-editor",
@@ -3085,7 +3085,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-terrain",
  "acacia-terrain3d-import",
- "acacia-tilemap-import",
+ "acacia-tilemap2d-import",
  "acacia-tilemap3d-import",
  "acacia-ui-core",
  "acacia-ui-import",
@@ -5091,7 +5091,7 @@ dependencies = [
  "acacia-terrain2d-ffi",
  "acacia-terrain3d-ffi",
  "acacia-tilemap",
- "acacia-tilemap-ffi",
+ "acacia-tilemap2d-ffi",
  "acacia-tilemap3d-ffi",
  "acacia-tree",
  "acacia-tween",
@@ -5746,82 +5746,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap-editor"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-asset",
- "acacia-console",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor",
- "acacia-editor-build",
- "acacia-editor-host",
- "acacia-editor-manifest",
- "acacia-editor-protocol",
- "acacia-editor-rs",
- "acacia-loader",
- "acacia-mesh",
- "acacia-node",
- "acacia-render3d",
- "acacia-script-rs",
- "acacia-tilemap",
- "base64 0.23.1",
- "glam 0.34.2",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
-]
-
-[[package]]
-name = "acacia-tilemap-ffi"
-version = "0.1.0"
-dependencies = [
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-loader",
- "acacia-render2d",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
- "acacia-tilemap",
- "glam 0.34.2",
-]
-
-[[package]]
-name = "acacia-tilemap-import"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-asset",
- "acacia-binary",
- "acacia-core",
- "acacia-image",
- "acacia-import-core",
- "acacia-import-support",
- "acacia-import-test-support",
- "acacia-loader",
- "acacia-node",
- "acacia-render2d",
- "acacia-tilemap",
- "base64 0.23.1",
- "flate2",
- "glam 0.34.2",
- "image",
- "quick-xml 0.42.0",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "tracing",
- "uuid",
- "zstd",
-]
-
-[[package]]
 name = "acacia-tilemap-shader-aot"
 version = "0.1.0"
 dependencies = [
@@ -5863,6 +5787,82 @@ dependencies = [
  "acacia-render2d",
  "acacia-tilemap",
  "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-tilemap2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-tilemap",
+ "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-tilemap2d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render2d",
+ "acacia-tilemap",
+ "base64 0.23.1",
+ "flate2",
+ "glam 0.34.2",
+ "image",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "tracing",
+ "uuid",
+ "zstd",
+]
+
+[[package]]
+name = "acacia-tilemap3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-console",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-build",
+ "acacia-editor-host",
+ "acacia-editor-manifest",
+ "acacia-editor-protocol",
+ "acacia-editor-rs",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render3d",
+ "acacia-script-rs",
+ "acacia-tilemap",
+ "base64 0.23.1",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -6920,8 +6920,8 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain-editor",
  "acacia-tilemap",
- "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
+ "acacia-tilemap3d-editor",
  "acacia-ui-core",
  "acacia-ui-editor",
  "acacia-ui-mount",

@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::factory::WorldViewFactory;
 
 // The crate under test registers its routes, World View stages and picking
 // with the host, so the tests link it.
-extern crate acacia_tilemap_editor;
+extern crate acacia_tilemap3d_editor;
 
 /// The World View the host creates its apps from: the editor app links a
 /// rendering one from the 3D renderer's editor, which these tests leave out.
@@ -39,7 +39,7 @@ mod tool;
 
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|registry| {
-        acacia_tilemap_editor::register(registry);
+        acacia_tilemap3d_editor::register(registry);
         tool::register(registry);
         registry.add(TEST_WORLD_VIEW);
     });

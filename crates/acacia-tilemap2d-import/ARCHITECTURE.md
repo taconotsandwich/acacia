@@ -1,4 +1,4 @@
-# acacia-tilemap-import
+# acacia-tilemap2d-import
 
 The asset-pipeline importers for 2D tilemaps: tileset descriptors over a
 source image, Tiled maps and tilesets, and pre-encoded tile data, baked
@@ -84,7 +84,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
   its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
   the emitted version against `acacia_node::NODE_FILE_FORMAT`.
-- Steps: `breadth.acacia-tilemap-import`.
+- Steps: `breadth.acacia-tilemap2d-import`.
 
 ## Entry points
 

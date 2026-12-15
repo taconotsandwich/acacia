@@ -1,4 +1,4 @@
-# acacia-tilemap-ffi
+# acacia-tilemap2d-ffi
 
 The C ABI that C# scripts use for 2D tilemaps: `extern "C"` exports over
 `Tilemap2D` in `acacia-tilemap`, and a script-owned `TileData2D` codec.
@@ -61,7 +61,7 @@ Package: `acacia-tilemap`. Zone: runtime.
   holds invariant 1. `src/tests/` covers the probe and the overlay.
 - `dotnet/Acacia/Engine/Tests/Tilemap2DApiTests.cs` checks the C# surface
   and its argument validation.
-- Steps: `breadth.acacia-tilemap-ffi`, `fast.bindgen-consistency`.
+- Steps: `breadth.acacia-tilemap2d-ffi`, `fast.bindgen-consistency`.
 
 ## Entry points
 

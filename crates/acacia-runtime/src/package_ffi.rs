@@ -16,7 +16,7 @@ pub fn register() {
     #[cfg(feature = "acacia-animation2d")]
     acacia_animation2d_ffi::register();
     #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]
-    acacia_tilemap_ffi::register();
+    acacia_tilemap2d_ffi::register();
     #[cfg(feature = "acacia-lighting2d")]
     acacia_lighting2d_ffi::register();
     #[cfg(feature = "acacia-rendering3d")]

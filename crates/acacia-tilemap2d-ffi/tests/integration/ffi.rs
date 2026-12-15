@@ -1,7 +1,7 @@
 //! FFI-surface tests for the tilemap component.
 //!
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points exposed by `acacia_tilemap_ffi`, and clears the pointer on the
+//! entry points exposed by `acacia_tilemap2d_ffi`, and clears the pointer on the
 //! way out so other tests start clean. One further test holds the domain FFI
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
@@ -25,7 +25,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_tilemap::{Projection, TileCell2D, TileCollision2D, TileDef2D, Tilemap2D, Tileset2D};
-use acacia_tilemap_ffi::{
+use acacia_tilemap2d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_get_cell_bounds,
     acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile, acacia_tilemap2d_set_tile,
     acacia_tilemap2d_tile_has_collision, acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_tile,
@@ -365,7 +365,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 
         end_script_overlay();
         assert!(
-            acacia_tilemap_ffi::overlays::overlay_get_tilemap_tile(e, 0, 0).is_none(),
+            acacia_tilemap2d_ffi::overlays::overlay_get_tilemap_tile(e, 0, 0).is_none(),
             "overlay must be cleared after the script scope"
         );
 

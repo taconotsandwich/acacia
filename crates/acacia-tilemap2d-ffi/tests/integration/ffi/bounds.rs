@@ -2,7 +2,7 @@
 //! outside them, resizing and compressing them, immediately and deferred.
 
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_tilemap_ffi::{acacia_tilemap2d_compress_bounds, acacia_tilemap2d_resize_bounds};
+use acacia_tilemap2d_ffi::{acacia_tilemap2d_compress_bounds, acacia_tilemap2d_resize_bounds};
 
 use super::*;
 

@@ -1,4 +1,4 @@
-# acacia-tilemap-editor
+# acacia-tilemap3d-editor
 
 The editor side of 3D tilemaps: the `acacia-tilemap3d` package routes and
 their host handlers, a Rust facade over the shared brush, the palette
@@ -98,7 +98,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 - `acacia-editor-integration` runs `tilemap_palette`,
   `acacia-world-view-integration` runs `world_view_rendering_tilemap3d`,
   and `acacia-editor-cli` runs `route_registry`.
-- Steps: `breadth.acacia-tilemap-editor` (`host`, `world-view`),
+- Steps: `breadth.acacia-tilemap3d-editor` (`host`, `world-view`),
   `coreclr.editor-tilemap-palette`, `gpu.world-view`,
   `replay.route-inventory-snapshot`.
 

@@ -80,7 +80,7 @@ fn registry_lists_the_core_catalog() {
             ("render2d", "crates/acacia-rendering2d-ffi/api"),
             ("terrain", "crates/acacia-terrain3d-ffi/api"),
             ("terrain2d", "crates/acacia-terrain2d-ffi/api"),
-            ("tilemap", "crates/acacia-tilemap-ffi/api"),
+            ("tilemap", "crates/acacia-tilemap2d-ffi/api"),
             ("tilemap3d", "crates/acacia-tilemap3d-ffi/api"),
             ("tween", "crates/acacia-tween-ffi/api"),
             ("video", "crates/acacia-video-ffi/api"),

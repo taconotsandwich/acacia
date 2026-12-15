@@ -343,7 +343,7 @@ internal-server-tilemap = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap2d",
     "dimension-2d",
-    "dep:acacia-tilemap-ffi",
+    "dep:acacia-tilemap2d-ffi",
 ]
 internal-server-tilemap3d = [
     "dep:acacia-tilemap",
@@ -531,7 +531,7 @@ acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
-    "dep:acacia-tilemap-ffi",
+    "dep:acacia-tilemap2d-ffi",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -738,7 +738,7 @@ acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features 
 acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
 acacia-terrain2d-ffi = { path = "../acacia-terrain2d-ffi", default-features = false, optional = true }
 acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false, optional = true }
-acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false, optional = true }
+acacia-tilemap2d-ffi = { path = "../acacia-tilemap2d-ffi", default-features = false, optional = true }
 acacia-tilemap3d-ffi = { path = "../acacia-tilemap3d-ffi", default-features = false, optional = true }
 acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }

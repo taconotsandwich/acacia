@@ -61,7 +61,7 @@ fn initialize_editor_registry() {
         #[cfg(feature = "acacia-tilemap")]
         acacia_tilemap2d_editor::register(_registry);
         #[cfg(feature = "acacia-tilemap3d")]
-        acacia_tilemap_editor::register(_registry);
+        acacia_tilemap3d_editor::register(_registry);
         #[cfg(feature = "acacia-ui")]
         acacia_ui_editor::register(_registry);
     });

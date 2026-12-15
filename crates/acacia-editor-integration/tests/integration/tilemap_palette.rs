@@ -1,7 +1,7 @@
 //! The tilemap editor's palette overlay in the editor shell.
 
 use acacia_rendering_editor::viewport::ViewportRenderer;
-extern crate acacia_tilemap_editor;
+extern crate acacia_tilemap3d_editor;
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
 use acacia_app::App;
@@ -180,7 +180,7 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
 
 fn brush(thread: &SessionThread) -> Value {
     let response = thread.handle().dispatch(EditorHostRequest::new(
-        acacia_tilemap_editor::routes::api::TILEMAP3D_BRUSH_GET_STATE,
+        acacia_tilemap3d_editor::routes::api::TILEMAP3D_BRUSH_GET_STATE,
     ));
     assert!(response.is_success(), "{response:?}");
     serde_json::to_value(response.value.unwrap()).unwrap()

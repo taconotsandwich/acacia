@@ -260,7 +260,7 @@ fn register_tilemap_importers(registry: &mut impl ImporterRegistry, package_enab
     if !package_enabled(PACKAGE_TILEMAP) {
         return;
     }
-    acacia_tilemap_import::register(registry);
+    acacia_tilemap2d_import::register(registry);
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-terrain3d"))]

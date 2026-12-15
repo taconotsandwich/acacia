@@ -5,7 +5,7 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::Importer;
 use acacia_core::AssetId;
 use acacia_node::NodeFile;
-use acacia_tilemap_import::TiledMapImporter;
+use acacia_tilemap2d_import::TiledMapImporter;
 use image::RgbaImage;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{

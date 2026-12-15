@@ -367,11 +367,11 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-tilemap build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-tilemap-editor",
+        package: "acacia-tilemap3d-editor",
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-tilemap-editor build script compiles acacia-tilemap3d Palette HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+        rationale: "acacia-tilemap3d-editor build script compiles acacia-tilemap3d Palette HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-timeline-editor",

@@ -2,7 +2,7 @@
 //! value type, and the string lookup probes the length before it copies.
 
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_tilemap_ffi::{
+use acacia_tilemap2d_ffi::{
     acacia_tilemap2d_tile_property_bool, acacia_tilemap2d_tile_property_f64, acacia_tilemap2d_tile_property_i64,
     acacia_tilemap2d_tile_property_string,
 };

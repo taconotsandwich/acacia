@@ -122,9 +122,9 @@ acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
     "acacia-tilemap?/tilemap3d",
-    "dep:acacia-tilemap-editor",
-    "acacia-tilemap-editor/routes",
-    "acacia-tilemap-editor/world-view",
+    "dep:acacia-tilemap3d-editor",
+    "acacia-tilemap3d-editor/routes",
+    "acacia-tilemap3d-editor/world-view",
     "acacia-editor-shaders/acacia-tilemap3d",
     "acacia-rendering-editor/tilemap3d-test-support",
 ]
@@ -166,7 +166,7 @@ acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = 
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", default-features = false, optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }

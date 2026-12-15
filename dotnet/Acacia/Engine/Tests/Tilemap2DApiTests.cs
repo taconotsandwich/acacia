@@ -10,7 +10,7 @@ namespace Acacia.Engine.Tests;
 /// The managed Tilemap2D surface. The unit-test host has no world, so these
 /// cover the API shape and the validation that runs before the native call;
 /// the cell reads, writes and conversions through a live world are covered by
-/// the Rust FFI tests in <c>crates/acacia-tilemap-ffi/tests/integration/ffi.rs</c>.
+/// the Rust FFI tests in <c>crates/acacia-tilemap2d-ffi/tests/integration/ffi.rs</c>.
 /// </summary>
 public class Tilemap2DApiTests
 {
