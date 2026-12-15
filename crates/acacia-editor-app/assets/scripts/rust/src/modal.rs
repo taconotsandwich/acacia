@@ -10,7 +10,7 @@ impl EditorShell {
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
             if platform.dialog_open {
                 return Some(Ok(()));

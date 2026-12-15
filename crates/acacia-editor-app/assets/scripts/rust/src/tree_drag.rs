@@ -129,7 +129,7 @@ impl TreeDrag {
         snapshot: &UiPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if self
             .capture
             .as_ref()

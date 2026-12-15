@@ -136,7 +136,11 @@ impl IkPanel {
         self.cancel_grab_on_escape(frames, session);
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("ik-") {
             return None;
@@ -190,7 +194,7 @@ impl IkPanel {
         session: &SessionHandle,
         view: &IkPanelView,
         path: String,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let current = stamp(view);
         match event.what() {
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Input, UiEventPhase::End) => {
@@ -227,7 +231,7 @@ impl IkPanel {
 fn run(
     session: &SessionHandle,
     action: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String> + Send + 'static,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
     let result = session.command(move |session| match action(session) {
         Ok(result) => result,
         Err(message) => EditorCommandResult::failed(

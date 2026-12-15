@@ -9,7 +9,8 @@ pub struct EditorAuthoring {
 }
 impl Resource for EditorAuthoring {}
 
-pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+    use crate::actions::ShellActionError;
     if let Some(command) = action.strip_prefix("managed:") {
         let command = command.to_owned();
         return Some(
@@ -17,9 +18,9 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                 .with_services(move |services| {
                     services
                         .execute_extension_command(&command)
-                        .map_err(|error| error.to_string())
+                        .map_err(ShellActionError::source)
                 })
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     if let Some(id) = action.strip_prefix("overlay:") {
@@ -34,9 +35,9 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                         .is_some_and(|overlay| overlay.displayed);
                     services
                         .set_overlay_displayed(&id, !displayed)
-                        .map_err(|error| error.to_string())
+                        .map_err(ShellActionError::source)
                 })
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     if let Some(key) = action.strip_prefix("node:") {
@@ -55,7 +56,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                     if let Some(command) = command {
                         return services
                             .execute_extension_command(&command)
-                            .map_err(|error| error.to_string());
+                            .map_err(ShellActionError::source);
                     }
                     let mut session = services.session().borrow_mut();
                     let result = acacia_editor_host::managed_editor::create_node_from_declaration(
@@ -66,7 +67,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                     services.render().refresh_editor(&mut session, &result.refresh_hints);
                     crate::actions::result(result)
                 })
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     if action == "frame-selected" {
@@ -79,7 +80,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                     );
                     Ok(())
                 })
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     if let Some(shape) = action.strip_prefix("primitive-node:") {
@@ -88,7 +89,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             session
                 .command(move |session| session.create_default_primitive_mesh_node(&shape))
                 .map(crate::actions::result)
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     let key = action.strip_prefix("asset:")?.to_owned();

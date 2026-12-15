@@ -4,6 +4,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
+    actions::ShellActionError,
     elements::Elements,
     panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
     surfaces::EditorSurfaces,
@@ -72,7 +73,7 @@ impl ShellPanel for GameUi {
         "asset-preview"
     }
 
-    fn cancel(&mut self, _session: &SessionHandle) -> Result<bool, String> {
+    fn cancel(&mut self, _session: &SessionHandle) -> Result<bool, ShellActionError> {
         let cancelled = self.controller.cancel();
         self.overlay = DesignerOverlay::default();
         self.pending_commit = None;
@@ -85,7 +86,7 @@ impl ShellPanel for GameUi {
         windows: Option<&Windows>,
         _snapshot: &UiPresentationSnapshot,
         _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         if !self.controller.is_dragging() {
             return None;
         }
@@ -115,7 +116,7 @@ impl ShellPanel for GameUi {
         event: &UiActionEvent,
         _: [f32; 4],
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         if event.what() != (UiEventId::Change, UiEventPhase::End)
             || event.changed() != Some(acacia_ui_api::UiPropertyId::VALUE)
         {
@@ -139,7 +140,7 @@ impl ShellPanel for GameUi {
         bounds: [f32; 4],
         surfaces: &mut EditorSurfaces,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         if let Some(result) = self.handle_preview(event, bounds, session) {
             return Some(result);
         }
@@ -206,7 +207,7 @@ impl ShellPanel for GameUi {
                                     )
                                 });
                             if !result.is_success() {
-                                return Some(Err(result.message));
+                                return Some(Err(ShellActionError::CommandFailed(result.message)));
                             }
                         }
                         Some(Ok(()))
@@ -401,7 +402,7 @@ impl GameUi {
         committed_rect: Option<[f32; 4]>,
         snapshot_generation: u64,
         session: &SessionHandle,
-    ) -> Result<(), String> {
+    ) -> Result<(), ShellActionError> {
         let asset_id = self.selected_asset_id.clone();
         let is_document_mutation = !matches!(commit, DesignerCommit::Select(_));
         let command_result = match commit {
@@ -457,11 +458,11 @@ impl GameUi {
             }
             Some(result) => {
                 self.pending_commit = None;
-                Err(result.message)
+                Err(ShellActionError::CommandFailed(result.message))
             }
             None => {
                 self.pending_commit = None;
-                Err("Editor session has stopped.".into())
+                Err(ShellActionError::message("Editor session has stopped."))
             }
         }
     }

@@ -7,7 +7,10 @@ use acacia_ui_api::{UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, Ui
 use acacia_ui_script::UiActionEvent;
 
 /// A click below the hierarchy rows clears the world selection.
-pub fn blank_click(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn blank_click(
+    event: &UiActionEvent,
+    session: &SessionHandle,
+) -> Option<Result<(), crate::actions::ShellActionError>> {
     if event.what() != (UiEventId::Click, UiEventPhase::End)
         || event.authored_id() != "hierarchy-blank"
         || !matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Primary)
@@ -23,7 +26,7 @@ pub fn blank_click(event: &UiActionEvent, session: &SessionHandle) -> Option<Res
 }
 
 /// Edit > Rename always renames the world node, as in Slint.
-pub fn command(action: UiActionId, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn command(action: UiActionId, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     if action != UiActionId::from_name("--rename") {
         return None;
     }

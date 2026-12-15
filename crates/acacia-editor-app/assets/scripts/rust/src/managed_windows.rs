@@ -24,7 +24,37 @@ use {
 
 use crate::authoring::EditorAuthoring;
 
-pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, String>;
+#[derive(Debug)]
+pub enum WindowDocumentLoadError {
+    NoFrontend,
+    Load(Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl WindowDocumentLoadError {
+    pub fn new(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Load(Box::new(error))
+    }
+}
+
+impl std::fmt::Display for WindowDocumentLoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoFrontend => f.write_str("No editor window frontend is installed"),
+            Self::Load(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for WindowDocumentLoadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NoFrontend => None,
+            Self::Load(source) => Some(source.as_ref()),
+        }
+    }
+}
+
+pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, WindowDocumentLoadError>;
 /// A preview document and, for each of its stylesheet links in tree order, the
 /// linked sheet or `None` when it could not be read.
 pub type PreviewDocumentLoad = Result<
@@ -34,7 +64,7 @@ pub type PreviewDocumentLoad = Result<
         Vec<Option<acacia_ui_style::Stylesheet>>,
         u64,
     )>,
-    String,
+    WindowDocumentLoadError,
 >;
 
 pub struct WindowFrontend {
@@ -265,7 +295,7 @@ impl<K: CanvasOwner> Mounted<K> {
             let loaded = session.with_services(move |services| {
                 let frontend = WINDOW_FRONTENDS
                     .first()
-                    .ok_or("No editor window frontend is installed")?;
+                    .ok_or(WindowDocumentLoadError::NoFrontend)?;
                 (frontend.load)(services, &request, previous)
             });
             match loaded {
@@ -286,9 +316,12 @@ impl<K: CanvasOwner> Mounted<K> {
                     );
                     changed = true;
                 }
-                Some(Err(error)) if self.errors.get(&id) != Some(&error) => {
-                    tracing::error!(id = ?id, %error, "editor UI document failed to load");
-                    self.errors.insert(id.clone(), error);
+                Some(Err(error)) => {
+                    let message = error.to_string();
+                    if self.errors.get(&id) != Some(&message) {
+                        tracing::error!(id = ?id, %error, "editor UI document failed to load");
+                        self.errors.insert(id.clone(), message);
+                    }
                 }
                 _ => {}
             }

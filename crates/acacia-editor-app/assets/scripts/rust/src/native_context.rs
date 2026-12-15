@@ -196,7 +196,9 @@ impl crate::EditorShell {
                     if self.run_menu_command(&command, cx, session, Some(window), None) {
                         Ok(())
                     } else {
-                        Err("Unknown project switcher command.".into())
+                        Err(crate::actions::ShellActionError::message(
+                            "Unknown project switcher command.",
+                        ))
                     }
                 }
                 Ok(Some(command)) => self.choose_context(cx, session, active.popup, &command),
@@ -215,7 +217,7 @@ impl crate::EditorShell {
                             }
                         }
                     }
-                    result.map(|_| ())
+                    result.map(|_| ()).map_err(crate::actions::ShellActionError::message)
                 }
             };
             if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
@@ -235,16 +237,17 @@ impl crate::EditorShell {
         session: &SessionHandle,
         popup: &str,
         command: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), crate::actions::ShellActionError> {
+        use crate::actions::ShellActionError;
         match popup {
             "hierarchy-menu" => self
                 .hierarchy
                 .choose(command, session)
-                .unwrap_or_else(|| Err("The hierarchy menu has no target.".into())),
+                .unwrap_or_else(|| Err(ShellActionError::message("The hierarchy menu has no target."))),
             "structure-menu" => self
                 .structure_authoring
                 .choose(command, session)
-                .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
+                .unwrap_or_else(|| Err(ShellActionError::message("Unknown asset structure command."))),
             "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                 self.inspector.menus.choose(command, session)
             }
@@ -259,7 +262,7 @@ impl crate::EditorShell {
                 .panels
                 .iter_mut()
                 .find_map(|panel| panel.choose_context(popup, command, session))
-                .unwrap_or_else(|| Err("Unknown context menu.".into())),
+                .unwrap_or_else(|| Err(ShellActionError::message("Unknown context menu."))),
         }
     }
 }

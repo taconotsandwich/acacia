@@ -159,7 +159,7 @@ impl Animation {
         event: &UiActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         #[cfg(feature = "graph")]
         {
             self.ik.preview_pointer(event, bounds, session)
@@ -171,7 +171,11 @@ impl Animation {
         }
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id() == "animation-new" {
             if event.what() == (UiEventId::Command, UiEventPhase::End) {
                 self.new_open = !self.new_open;
@@ -307,12 +311,12 @@ impl ShellPanel for Animation {
         visible: bool,
         session: &SessionHandle,
         now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         (Animation::observe(self, snapshot, frames, elements, visible, session) | self.update(visible, now, session))
             .then_some(Ok(()))
     }
 
-    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, String> {
+    fn cancel(&mut self, session: &SessionHandle) -> Result<bool, acacia_editor_ui::actions::ShellActionError> {
         Ok(Animation::cancel(self, session))
     }
 
@@ -325,11 +329,15 @@ impl ShellPanel for Animation {
         event: &UiActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         self.preview_pointer(event, bounds, session)
     }
 
-    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         Animation::handle(self, event, session)
     }
 
@@ -396,7 +404,7 @@ pub(super) fn run_preview_action(
     topic: &'static str,
     ignore_noop: bool,
     action: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String> + Send + 'static,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
     let result = session.command(move |session| match action(session) {
         Ok(result) => result,
         Err(message) => acacia_editor::session::EditorCommandResult::failed(
@@ -452,7 +460,10 @@ impl DraftFieldTracker {
         self.shown(&format!("{id}#{row}"), value)
     }
 
-    pub(super) fn handle_create_name(&mut self, event: &UiActionEvent) -> Option<Result<(), String>> {
+    pub(super) fn handle_create_name(
+        &mut self,
+        event: &UiActionEvent,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.what() == (UiEventId::Input, UiEventPhase::End) {
             self.name = event.text()?.to_owned();
         }

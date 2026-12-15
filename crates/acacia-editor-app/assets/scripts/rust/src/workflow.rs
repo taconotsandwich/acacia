@@ -18,7 +18,7 @@ impl EditorWorkflow {
         action: UiActionId,
         session: &SessionHandle,
         metrics: EditorSurfaceMetrics,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let name = [
             "play",
             "pause",
@@ -56,7 +56,7 @@ impl EditorWorkflow {
             "step" => play
                 .step(surface, 1)
                 .map_err(|error| error.to_string())
-                .and_then(crate::actions::result),
+                .and_then(|command| crate::actions::result(command).map_err(|error| error.to_string())),
             "bake-reflections" | "bake-lighting" => {
                 use acacia_editor_protocol::routes::LightingBakeAction;
                 let action = if name == "bake-reflections" {
@@ -125,7 +125,7 @@ pub fn decide_rebuild(
     decision: RebuildDecision,
     session: &SessionHandle,
     metrics: EditorSurfaceMetrics,
-) -> Result<(), String> {
+) -> Result<(), crate::actions::ShellActionError> {
     report(session, "play", move |services| {
         let play = services.play_presentation();
         let surface = game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
@@ -139,7 +139,7 @@ fn report(
     session: &SessionHandle,
     source: &'static str,
     action: impl FnOnce(&EditorServices) -> Result<(), String> + Send + 'static,
-) -> Result<(), String> {
+) -> Result<(), crate::actions::ShellActionError> {
     session
         .with_services(move |services| {
             // Slint reports a failed play or build action in the console,
@@ -151,5 +151,5 @@ fn report(
                     .push_console_entry(ConsoleEntry::error(message, source));
             }
         })
-        .ok_or_else(|| "The editor services are unavailable.".to_owned())
+        .ok_or(crate::actions::ShellActionError::ServicesUnavailable)
 }

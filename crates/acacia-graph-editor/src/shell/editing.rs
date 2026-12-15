@@ -87,7 +87,11 @@ impl Editing {
         self.fields.publish(commands);
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let component = match event.authored_id() {
             "graph-property-value" | "graph-property-toggle" => -1,
             "graph-property-0" => 0,
@@ -183,11 +187,15 @@ fn shown(snapshot: &GraphEditorSnapshot, owner: &str, property: &str, component:
     })
 }
 
-fn commit(target: Target, value: String, session: &SessionHandle) -> Result<(), String> {
+fn commit(target: Target, value: String, session: &SessionHandle) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
     commit_value(target, value, session)
 }
 
-pub(super) fn commit_value(target: Target, value: String, session: &SessionHandle) -> Result<(), String> {
+pub(super) fn commit_value(
+    target: Target,
+    value: String,
+    session: &SessionHandle,
+) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
     commit_edit(target, session, move |session, target| {
         crate::graph_surface::commands::commit_property(
             session,
@@ -204,7 +212,8 @@ pub(super) fn commit_edit(
     target: Target,
     session: &SessionHandle,
     edit: impl FnOnce(&mut EditorSession, &Target) -> EditorCommandResult + Send + 'static,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
+    use acacia_editor_ui::actions::ShellActionError;
     session
         .with_services(move |services| {
             let mut session = services.session().borrow_mut();
@@ -213,11 +222,13 @@ pub(super) fn commit_edit(
                 .graph_snapshot()
                 .is_some_and(|snapshot| target.current(&snapshot))
             {
-                return Err("The graph changed; the property edit was discarded.".into());
+                return Err(ShellActionError::message(
+                    "The graph changed; the property edit was discarded.",
+                ));
             }
             let result = edit(&mut session, &target);
             services.render().refresh_editor(&mut session, &result.refresh_hints);
             acacia_editor_ui::actions::result(result)
         })
-        .unwrap_or_else(|| Err("Graph services are unavailable".into()))
+        .unwrap_or_else(|| Err(ShellActionError::message("Graph services are unavailable")))
 }

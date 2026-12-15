@@ -104,7 +104,7 @@ impl Sliders {
         session: &SessionHandle,
         snapshot: &UiPresentationSnapshot,
         items: &CollectionElements,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if !matches!(event.authored_id(), ID | "graph-property-slider-input") {
             return None;
         }

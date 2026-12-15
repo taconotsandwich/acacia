@@ -64,7 +64,7 @@ impl AssetPreview {
         frames: &acacia_window::WindowInputFrames,
         windows: Option<&acacia_window::Windows>,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         // Slint's preview keeps a drag across a focus change and zooms on the
         // wheel at any time, mid-drag too.
         let window = acacia_window::WindowId(self.hovered?);
@@ -79,7 +79,11 @@ impl AssetPreview {
         Some(self.transition(Event::Zoom(1.12f32.powf(lines)), session))
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "asset-preview-input" {
             if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
                 self.hovered = Some(event.window());
@@ -123,7 +127,11 @@ impl AssetPreview {
         Some(self.transition(transition, session))
     }
 
-    fn transition(&mut self, transition: Event, session: &SessionHandle) -> Result<(), String> {
+    fn transition(
+        &mut self,
+        transition: Event,
+        session: &SessionHandle,
+    ) -> Result<(), crate::actions::ShellActionError> {
         if !self.has_image {
             return Ok(());
         }
@@ -160,7 +168,7 @@ impl AssetPreview {
             return session
                 .command(move |session| session.select_asset_structure_row(&id))
                 .map(crate::actions::result)
-                .unwrap_or_else(|| Err("Editor session has stopped.".into()));
+                .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Editor session has stopped.")));
         }
         Ok(())
     }

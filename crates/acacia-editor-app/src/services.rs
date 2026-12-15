@@ -2,11 +2,35 @@ use std::{cell::RefCell, path::Path, rc::Rc};
 
 use acacia_console::LogCollectorReceiver;
 use acacia_editor_host::{
-    editor_services::{EditorServiceInputs, EditorServices},
-    startup::{create_dock, prepare_editor},
+    editor_services::{EditorServiceInputs, EditorServices, EditorServicesInitError},
+    startup::{EditorStartupError, create_dock, prepare_editor},
 };
 use acacia_editor_protocol::startup::StartupStep;
 use acacia_gpu::GpuDevice;
+
+#[derive(Debug)]
+pub enum EditorServicesCreateError {
+    Prepare(Box<EditorStartupError>),
+    Init(EditorServicesInitError),
+}
+
+impl std::fmt::Display for EditorServicesCreateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Prepare(source) => write!(f, "{source}"),
+            Self::Init(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for EditorServicesCreateError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Prepare(source) => Some(source.as_ref()),
+            Self::Init(source) => Some(source),
+        }
+    }
+}
 
 pub fn create(
     project: &Path,
@@ -14,13 +38,13 @@ pub fn create(
     startup: &crate::startup::EditorStartup,
     gpu: GpuDevice,
     sources: crate::surfaces::SurfaceSources,
-) -> Result<EditorServices, String> {
+) -> Result<EditorServices, EditorServicesCreateError> {
     crate::initialize_editor_registry();
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
     let prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| EditorServicesCreateError::Prepare(Box::new(error)))?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
     }
@@ -66,7 +90,7 @@ pub fn create(
         world_views,
         logs,
     })
-    .map_err(|error| error.to_string())?
+    .map_err(EditorServicesCreateError::Init)?
     // The editor crates of the packages this editor links run in its process.
     .with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default()));
     // The play child opens no devices, so the editor reads the pads for it.

@@ -153,7 +153,7 @@ pub fn publish(
     presentation::text(commands, document, "structure-filter", filter);
 }
 
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     crate::browser::handle_tree_panel_action(
         event,
         session,

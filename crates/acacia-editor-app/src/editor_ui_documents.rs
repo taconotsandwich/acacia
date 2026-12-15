@@ -243,17 +243,61 @@ impl EditorUiDocuments {
     }
 }
 
+#[derive(Debug)]
+pub enum EditorUiDocumentError {
+    NoProjectOpen,
+    OpenImportStore(acacia_asset::AssetRegistryError),
+    NotInRegistry {
+        path: String,
+    },
+    PackageAsset(acacia_editor_host::editor_services::ExtensionServiceError),
+    DecodePackageDocument {
+        path: String,
+        source: acacia_ui_core::CompiledUiDocumentError,
+    },
+    LoadDocument(String),
+}
+
+impl std::fmt::Display for EditorUiDocumentError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoProjectOpen => f.write_str("No project is open"),
+            Self::OpenImportStore(source) => write!(f, "{source}"),
+            Self::NotInRegistry { path } => write!(f, "Editor UI document '{path}' is not in the asset registry"),
+            Self::PackageAsset(source) => write!(f, "{source}"),
+            Self::DecodePackageDocument { path, source } => {
+                write!(f, "UI document '{path}' does not decode: {source}")
+            }
+            Self::LoadDocument(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for EditorUiDocumentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::OpenImportStore(source) => Some(source),
+            Self::PackageAsset(source) => Some(source),
+            Self::DecodePackageDocument { source, .. } => Some(source),
+            Self::NoProjectOpen | Self::NotInRegistry { .. } | Self::LoadDocument(_) => None,
+        }
+    }
+}
+
 #[linkme::distributed_slice(acacia_editor_ui::managed_windows::WINDOW_FRONTENDS)]
 static WINDOWS: acacia_editor_ui::managed_windows::WindowFrontend = acacia_editor_ui::managed_windows::WindowFrontend {
     install: crate::presentation::install,
     load: |services, path, previous| {
         load_window_document(services, path, previous)
             .map(|loaded| loaded.map(|(asset, loaded)| (asset, loaded.document, loaded.revision)))
+            .map_err(acacia_editor_ui::managed_windows::WindowDocumentLoadError::new)
     },
     load_preview: |services, path, previous| {
-        load_preview_document(services, path, previous).map(|loaded| {
-            loaded.map(|(asset, loaded, stylesheets)| (asset, loaded.document, stylesheets, loaded.revision))
-        })
+        load_preview_document(services, path, previous)
+            .map(|loaded| {
+                loaded.map(|(asset, loaded, stylesheets)| (asset, loaded.document, stylesheets, loaded.revision))
+            })
+            .map_err(acacia_editor_ui::managed_windows::WindowDocumentLoadError::new)
     },
 };
 
@@ -275,7 +319,7 @@ pub fn load_window_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
-) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, String> {
+) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, EditorUiDocumentError> {
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
         return load_package_document(services, path, previous);
     }
@@ -290,7 +334,7 @@ pub fn load_window_document(
     documents
         .load(&root, id)
         .map(|document| Some((id, document)))
-        .map_err(|failure| failure.report(services))
+        .map_err(|failure| EditorUiDocumentError::LoadDocument(failure.report(services)))
 }
 
 /// A document a preview shows and, for each of its stylesheet links in tree
@@ -306,7 +350,7 @@ pub fn load_preview_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
-) -> Result<Option<PreviewDocument>, String> {
+) -> Result<Option<PreviewDocument>, EditorUiDocumentError> {
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
         return load_package_document(services, path, previous).map(|opt| opt.map(|(id, doc)| (id, doc, Vec::new())));
     }
@@ -321,19 +365,19 @@ pub fn load_preview_document(
     documents
         .load_with_stylesheets(&root, id)
         .map(|(document, stylesheets)| Some((id, document, stylesheets)))
-        .map_err(|failure| failure.report(services))
+        .map_err(|failure| EditorUiDocumentError::LoadDocument(failure.report(services)))
 }
 
 fn lookup_project_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
-) -> Result<Option<(acacia_core::AssetId, std::path::PathBuf)>, String> {
-    let root = services.project_root().ok_or("No project is open")?;
-    let store = acacia_asset::ProjectImportStore::open(&root).map_err(|error| error.to_string())?;
+) -> Result<Option<(acacia_core::AssetId, std::path::PathBuf)>, EditorUiDocumentError> {
+    let root = services.project_root().ok_or(EditorUiDocumentError::NoProjectOpen)?;
+    let store = acacia_asset::ProjectImportStore::open(&root).map_err(EditorUiDocumentError::OpenImportStore)?;
     let id = store
         .registry()
         .lookup_by_path(path)
-        .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
+        .ok_or_else(|| EditorUiDocumentError::NotInRegistry { path: path.to_owned() })?
         .id();
     Ok(Some((id, root)))
 }
@@ -345,14 +389,20 @@ fn load_package_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
-) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, String> {
-    let bytes = services.package_asset(path).map_err(|error| error.to_string())?;
+) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, EditorUiDocumentError> {
+    let bytes = services
+        .package_asset(path)
+        .map_err(EditorUiDocumentError::PackageAsset)?;
     let id = acacia_core::AssetId::from_stable_name(path);
     if previous.is_some_and(|(old_id, _)| old_id == id) {
         return Ok(None);
     }
-    let document = acacia_ui_core::CompiledUiDocument::from_bytes(&bytes)
-        .map_err(|error| format!("UI document '{path}' does not decode: {error}"))?;
+    let document = acacia_ui_core::CompiledUiDocument::from_bytes(&bytes).map_err(|source| {
+        EditorUiDocumentError::DecodePackageDocument {
+            path: path.to_owned(),
+            source,
+        }
+    })?;
     Ok(Some((id, EditorUiDocument { document, revision: 0 })))
 }
 

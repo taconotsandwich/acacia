@@ -1,13 +1,55 @@
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_ui_api::UiActionId;
 
+#[derive(Debug)]
+pub enum ShellActionError {
+    CommandFailed(String),
+    ServicesUnavailable,
+    ViewportServicesUnavailable,
+    Source(Box<dyn std::error::Error + Send + Sync>),
+    Message(String),
+}
+
+impl ShellActionError {
+    pub fn source(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Source(Box::new(error))
+    }
+
+    pub fn message(message: impl Into<String>) -> Self {
+        Self::Message(message.into())
+    }
+}
+
+impl std::fmt::Display for ShellActionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CommandFailed(message) | Self::Message(message) => f.write_str(message),
+            Self::ServicesUnavailable => f.write_str("The editor services are unavailable."),
+            Self::ViewportServicesUnavailable => f.write_str("Editor viewport services are unavailable"),
+            Self::Source(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for ShellActionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Source(source) => Some(source.as_ref()),
+            Self::CommandFailed(_)
+            | Self::ServicesUnavailable
+            | Self::ViewportServicesUnavailable
+            | Self::Message(_) => None,
+        }
+    }
+}
+
 /// A command's outcome as a toast reports it: only a failure is an error. A
 /// command that changed nothing did not fail, as the host routes answer it,
 /// and a press on a timeline clip that moved nothing says so with no words.
-pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), String> {
+pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), ShellActionError> {
     use acacia_editor::session::EditorCommandStatus;
     match result.status {
-        EditorCommandStatus::Failed => Err(result.message),
+        EditorCommandStatus::Failed => Err(ShellActionError::CommandFailed(result.message)),
         EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => Ok(()),
     }
 }
@@ -26,12 +68,12 @@ pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
 pub fn execute(
     action: UiActionId,
     session: &acacia_editor_host::session_thread::SessionHandle,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), ShellActionError>> {
     if let Some(request) = request(action) {
         // A failed command's words are in its error, not in its message.
         return Some(match session.dispatch(request).error {
             None => Ok(()),
-            Some(error) => Err(error.message),
+            Some(error) => Err(ShellActionError::CommandFailed(error.message)),
         });
     }
     if action == UiActionId::from_name("--clear-recent") {
@@ -41,9 +83,9 @@ pub fn execute(
                     session
                         .clear_recent_projects()
                         .map(|_| ())
-                        .map_err(|error| error.to_string())
+                        .map_err(ShellActionError::source)
                 })
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     if action == UiActionId::from_name("--project-settings") {
@@ -51,7 +93,7 @@ pub fn execute(
             session
                 .command(|session| session.select_project_settings())
                 .map(result)
-                .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+                .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
     let duplicate = action == UiActionId::from_name("--duplicate");
@@ -68,6 +110,6 @@ pub fn execute(
                 }
             })
             .map(result)
-            .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
+            .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
     )
 }

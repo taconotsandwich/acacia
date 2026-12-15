@@ -39,7 +39,7 @@ impl GameView {
         event: &UiActionEvent,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if let Some(result) = self.scale.handle(event, self.stage, session) {
             return Some(result);
         }
@@ -67,10 +67,10 @@ impl GameView {
                             {
                                 Ok(())
                             } else {
-                                Err("Unknown Game View profile".into())
+                                Err(crate::actions::ShellActionError::message("Unknown Game View profile"))
                             }
                         })
-                        .unwrap_or_else(|| Err("Editor viewport services are unavailable".into())),
+                        .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),
                 );
             }
             ("game-stats", _, Some(UiActionPayloadData::Value(value))) => {

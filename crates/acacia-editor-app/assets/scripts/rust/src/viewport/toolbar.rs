@@ -8,7 +8,7 @@ use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 const VIEWS: [&str; 2] = ["3d", "2d"];
 
-pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), String> {
+pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), crate::actions::ShellActionError> {
     let result = services.activate_tool(id);
     services
         .render()
@@ -19,7 +19,8 @@ pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), String> {
 
 /// Run a World View tool pill button. The pill shows the view the host
 /// reports, so a view it refuses leaves the pill as it was.
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+    use crate::actions::ShellActionError;
     let Some(UiActionPayloadData::Command(command)) = event.payload() else {
         return None;
     };
@@ -56,7 +57,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                     services
                         .set_viewport_view_mode(index)
                         .map(|_| ())
-                        .map_err(|error| error.to_string())
+                        .map_err(ShellActionError::source)
                 } else if navigation {
                     let visible = services.render().viewport_view_state().1;
                     services.set_navigation_overlay_visible(!visible);
@@ -67,7 +68,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                     Ok(())
                 }
             })
-            .unwrap_or_else(|| Err("Editor viewport services are unavailable".into())),
+            .unwrap_or(Err(ShellActionError::ViewportServicesUnavailable)),
     )
 }
 

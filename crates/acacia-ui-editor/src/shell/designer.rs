@@ -5,7 +5,9 @@ use acacia_app::{App, FrameDemand};
 use acacia_core::{AssetId, Entity, Resource};
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_editor_ui::managed_windows::{SHELL_WORLD_HOOKS, ShellWorldHook, WINDOW_FRONTENDS};
+use acacia_editor_ui::managed_windows::{
+    SHELL_WORLD_HOOKS, ShellWorldHook, WINDOW_FRONTENDS, WindowDocumentLoadError,
+};
 use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_editor_ui::ui_designer::{UiDesignerElementBox, UiDesignerLength, UiDesignerPosition};
 use acacia_loader::Handle;
@@ -138,9 +140,10 @@ fn sync_designer_canvas(world: &mut World) {
             move |services| {
                 let frontend = WINDOW_FRONTENDS
                     .first()
-                    .ok_or("No editor window frontend is installed")?;
+                    .ok_or_else(|| WindowDocumentLoadError::NoFrontend.to_string())?;
                 (frontend.load_preview)(services, &request_path, previous)
                     .map(|opt| opt.map(|(asset, doc, sheets, rev)| (asset, doc, sheets, rev, Vec::new())))
+                    .map_err(|error| error.to_string())
             }
         })
         .or_else(|| {

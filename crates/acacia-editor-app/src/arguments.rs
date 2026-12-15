@@ -19,8 +19,35 @@ pub enum ControlSocket {
     At(PathBuf),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditorArgsError {
+    ServeUnsupportedPlatform,
+    DuplicateServe,
+    ServePathNonUtf8,
+    ServePathEmpty,
+    UnknownArgument(String),
+    MultipleProjectPaths,
+}
+
+impl std::fmt::Display for EditorArgsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ServeUnsupportedPlatform => {
+                f.write_str("--serve requires Unix-domain sockets, which are unavailable on this platform")
+            }
+            Self::DuplicateServe => f.write_str("--serve may only be specified once"),
+            Self::ServePathNonUtf8 => f.write_str("--serve=<path> needs a UTF-8 socket path"),
+            Self::ServePathEmpty => f.write_str("--serve=<path> needs a socket path"),
+            Self::UnknownArgument(arg) => write!(f, "unknown editor argument: {arg}"),
+            Self::MultipleProjectPaths => f.write_str("the editor accepts one project path"),
+        }
+    }
+}
+
+impl std::error::Error for EditorArgsError {}
+
 impl EditorArguments {
-    pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, String> {
+    pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, EditorArgsError> {
         let mut parsed = Self::default();
         let mut positional = false;
         for arg in args {
@@ -30,18 +57,18 @@ impl EditorArguments {
             }
             if !positional && let Some(socket) = control_socket(&arg)? {
                 if !cfg!(unix) {
-                    return Err("--serve requires Unix-domain sockets, which are unavailable on this platform".into());
+                    return Err(EditorArgsError::ServeUnsupportedPlatform);
                 }
                 if parsed.serve.replace(socket).is_some() {
-                    return Err("--serve may only be specified once".into());
+                    return Err(EditorArgsError::DuplicateServe);
                 }
                 continue;
             }
             if !positional && arg.to_string_lossy().starts_with('-') {
-                return Err(format!("unknown editor argument: {}", arg.to_string_lossy()));
+                return Err(EditorArgsError::UnknownArgument(arg.to_string_lossy().into_owned()));
             }
             if parsed.project.replace(arg).is_some() {
-                return Err("the editor accepts one project path".into());
+                return Err(EditorArgsError::MultipleProjectPaths);
             }
         }
         Ok(parsed)
@@ -49,7 +76,7 @@ impl EditorArguments {
 }
 
 /// The endpoint `arg` asks for, when it is `--serve` or `--serve=<path>`.
-fn control_socket(arg: &OsString) -> Result<Option<ControlSocket>, String> {
+fn control_socket(arg: &OsString) -> Result<Option<ControlSocket>, EditorArgsError> {
     if arg == SERVE {
         return Ok(Some(ControlSocket::Default));
     }
@@ -58,10 +85,10 @@ fn control_socket(arg: &OsString) -> Result<Option<ControlSocket>, String> {
     }
     let path = arg
         .to_str()
-        .ok_or("--serve=<path> needs a UTF-8 socket path")?
+        .ok_or(EditorArgsError::ServePathNonUtf8)?
         .strip_prefix(SERVE_AT)
         .filter(|path| !path.is_empty())
-        .ok_or("--serve=<path> needs a socket path")?;
+        .ok_or(EditorArgsError::ServePathEmpty)?;
     Ok(Some(ControlSocket::At(path.into())))
 }
 

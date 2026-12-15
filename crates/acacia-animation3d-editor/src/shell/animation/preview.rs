@@ -71,7 +71,10 @@ impl Preview {
 }
 
 /// Run what a transport or clip button stands for.
-pub(super) fn command(id: &str, session: &SessionHandle) -> Option<Result<(), String>> {
+pub(super) fn command(
+    id: &str,
+    session: &SessionHandle,
+) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
     match id {
         "animation-preview-play" => {
             session.with_session(|session| session.play_animation_preview())?;
@@ -114,12 +117,12 @@ impl ReferenceTarget for FrameSprite {
         selection.key_duration_editable && selection.duration_stamp == self.stamp
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         let stamp = self.stamp.clone();
         let value = value.to_owned();
         let result = session
             .command(move |session| session.set_animation_frame_sprite(&stamp, &value))
-            .ok_or("The editor session stopped.")?;
+            .ok_or_else(|| acacia_editor_ui::actions::ShellActionError::message("The editor session stopped."))?;
         acacia_editor_ui::actions::result(result)
     }
 }

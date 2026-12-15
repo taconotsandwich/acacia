@@ -20,7 +20,7 @@ pub trait ReferenceTarget: Send + Sync {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool;
     /// Commits the chosen value, refusing a stale edit; an empty value clears the
     /// reference.
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String>;
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), crate::actions::ShellActionError>;
     /// The rows of a field whose choices are neither assets nor nodes.
     fn options(&self, _snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {
         None

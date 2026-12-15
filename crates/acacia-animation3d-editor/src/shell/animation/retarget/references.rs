@@ -175,12 +175,12 @@ impl ReferenceTarget for RetargetReference {
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         let (slot, stamp, value) = (self.slot, self.stamp.clone(), value.to_owned());
         super::super::run_preview_action(session, "retarget", true, move |session| {
             slot.commit(session, &stamp, &value)
         })
-        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+        .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Editor session has stopped.")))
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {

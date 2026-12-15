@@ -65,7 +65,8 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Err
 fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
     initialize_editor_registry();
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
-    let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
+    let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))
+        .map_err(|error| error.to_string())?;
     let project =
         paths::startup_project_path_from(arguments.project, std::env::var_os("ACACIA_EDITOR_PROJECT"), || {
             paths::resolve_default_project_path_from_executable(
@@ -113,7 +114,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         Ok(())
     });
     #[cfg(unix)]
-    control::install(app, arguments.serve, &control_project)?;
+    control::install(app, arguments.serve, &control_project).map_err(|error| error.to_string())?;
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::play_key_labels::install(app);
     chrome::install(app);

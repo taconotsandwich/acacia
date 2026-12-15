@@ -45,7 +45,8 @@ impl ScaleControl {
         event: &UiActionEvent,
         stage: Option<[f32; 3]>,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
+        use crate::actions::ShellActionError;
         match (event.authored_id(), event.what(), event.payload()) {
             ("game-scale-fit", (UiEventId::Command, UiEventPhase::End), _) => {
                 return Some(
@@ -53,9 +54,9 @@ impl ScaleControl {
                         .with_session(|session| {
                             session
                                 .set_game_view_scale(GameViewScale::Fit)
-                                .map_err(|error| error.to_string())
+                                .map_err(ShellActionError::source)
                         })
-                        .unwrap_or_else(|| Err("Editor session has stopped".into())),
+                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
                 );
             }
             ("game-scale", (UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
@@ -76,9 +77,9 @@ impl ScaleControl {
                         .with_session(move |session| {
                             session
                                 .set_game_view_scale(scale)
-                                .map_err(|error| error.to_string())
+                                .map_err(ShellActionError::source)
                         })
-                        .unwrap_or_else(|| Err("Editor session has stopped".into())),
+                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
                 );
             }
             (
@@ -160,7 +161,11 @@ impl ScaleControl {
     }
 }
 
-pub(super) fn pan(session: &SessionHandle, stage: [f32; 3], delta: [f32; 2]) -> Result<(), String> {
+pub(super) fn pan(
+    session: &SessionHandle,
+    stage: [f32; 3],
+    delta: [f32; 2],
+) -> Result<(), crate::actions::ShellActionError> {
     let player = session.read().snapshot.player_window_size;
     session
         .with_session(move |session| {
@@ -168,5 +173,5 @@ pub(super) fn pan(session: &SessionHandle, stage: [f32; 3], delta: [f32; 2]) -> 
             view.pan = [view.pan[0] + delta[0], view.pan[1] + delta[1]];
             view.pan = geometry(view, player, stage).pan;
         })
-        .ok_or_else(|| "Editor session has stopped".to_owned())
+        .ok_or_else(|| crate::actions::ShellActionError::message("Editor session has stopped"))
 }

@@ -10,7 +10,9 @@ use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
-use crate::{elements::Elements, reference_field::ReferenceField, thumbnails::ThumbnailTarget};
+use crate::{
+    actions::ShellActionError, elements::Elements, reference_field::ReferenceField, thumbnails::ThumbnailTarget,
+};
 
 /// A package's panel in the shell. Every hook but the first two does nothing
 /// unless the panel takes that step.
@@ -36,7 +38,7 @@ pub trait ShellPanel: Send + Sync {
         _visible: bool,
         _session: &SessionHandle,
         _now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -47,7 +49,7 @@ pub trait ShellPanel: Send + Sync {
 
     /// Ends its gesture, as a modal, a new document or the shell going away
     /// does; true when there was one.
-    fn cancel(&mut self, _session: &SessionHandle) -> Result<bool, String> {
+    fn cancel(&mut self, _session: &SessionHandle) -> Result<bool, ShellActionError> {
         Ok(false)
     }
 
@@ -69,7 +71,7 @@ pub trait ShellPanel: Send + Sync {
         _elements: &Elements,
         _session: &SessionHandle,
         _now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -79,7 +81,7 @@ pub trait ShellPanel: Send + Sync {
         _event: &UiActionEvent,
         _bounds: [f32; 4],
         _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -91,7 +93,7 @@ pub trait ShellPanel: Send + Sync {
         bounds: [f32; 4],
         _surfaces: &mut crate::surfaces::EditorSurfaces,
         session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         self.handle_preview(event, bounds, session)
     }
 
@@ -127,7 +129,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Takes `event` once the shell's own panels have passed on it.
-    fn handle(&mut self, _event: &UiActionEvent, _session: &SessionHandle) -> Option<Result<(), String>> {
+    fn handle(&mut self, _event: &UiActionEvent, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -138,12 +140,12 @@ pub trait ShellPanel: Send + Sync {
         _windows: Option<&Windows>,
         _snapshot: &UiPresentationSnapshot,
         _session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), ShellActionError>> {
         None
     }
 
     /// Runs a menu action the shell's own commands do not.
-    fn command(&mut self, _action: UiActionId, _session: &SessionHandle) -> Option<Result<(), String>> {
+    fn command(&mut self, _action: UiActionId, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -174,7 +176,12 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Runs `command` from its context popup `popup`.
-    fn choose_context(&mut self, _popup: &str, _command: &str, _session: &SessionHandle) -> Option<Result<(), String>> {
+    fn choose_context(
+        &mut self,
+        _popup: &str,
+        _command: &str,
+        _session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         None
     }
 

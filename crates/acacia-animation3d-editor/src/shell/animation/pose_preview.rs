@@ -89,7 +89,11 @@ impl PosePreview {
         self.layers.publish(commands, document, snapshot, collections);
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if let Some(result) = self.layers.handle(event, session) {
             return Some(result);
         }

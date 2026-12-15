@@ -173,7 +173,7 @@ impl Graph {
         elements: &Elements,
         session: &SessionHandle,
         now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if let Some(owner) = owner {
             self.menus.owner = Some(owner.clone());
@@ -423,7 +423,11 @@ impl Graph {
         }
     }
 
-    fn toolbar(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    fn toolbar(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let step = match id {
@@ -456,7 +460,7 @@ impl Graph {
         Some(Ok(()))
     }
 
-    fn frame_selection(&mut self, session: &SessionHandle) -> Result<(), String> {
+    fn frame_selection(&mut self, session: &SessionHandle) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         self.input.cancel_capture();
         let viewport = [self.bounds[2], self.bounds[3]];
         session
@@ -467,12 +471,17 @@ impl Graph {
                         .frame_selection(&mut services.session().borrow_mut(), viewport),
                 )
             })
-            .unwrap_or_else(|| Err("Graph services are unavailable".into()))
+            .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Graph services are unavailable")))
     }
 
     /// Scales the session's current zoom, not the frame's projection, so
     /// every step that lands in one frame counts.
-    fn zoom(&mut self, session: &SessionHandle, step: f32, point: [f32; 2]) -> Result<(), String> {
+    fn zoom(
+        &mut self,
+        session: &SessionHandle,
+        step: f32,
+        point: [f32; 2],
+    ) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
         self.input.cancel_capture();
         session
             .with_session(move |session| {
@@ -481,7 +490,7 @@ impl Graph {
                 };
                 zoom_graph_at(session, zoom * step, point).map_or(Ok(()), acacia_editor_ui::actions::result)
             })
-            .unwrap_or_else(|| Err("Graph services are unavailable".into()))
+            .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Graph services are unavailable")))
     }
 }
 

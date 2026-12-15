@@ -118,7 +118,7 @@ impl AssetBrowser {
         session: &SessionHandle,
         elements: &Elements,
         now: f64,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let _ = now;
         if let Some(effect) = self.zoom.handle(event, &zoom_context(&session.read().snapshot)) {
             apply_zoom(effect, session);

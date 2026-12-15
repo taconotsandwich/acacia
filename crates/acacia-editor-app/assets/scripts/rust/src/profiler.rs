@@ -43,7 +43,7 @@ impl Profiler {
         event: &UiActionEvent,
         session: &SessionHandle,
         platform: &mut EditorPlatform,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), crate::actions::ShellActionError>> {
         match (event.authored_id(), event.what(), event.payload()) {
             ("profiler-export", (UiEventId::Command, UiEventPhase::End), _) => {
                 if !platform.dialog_open {

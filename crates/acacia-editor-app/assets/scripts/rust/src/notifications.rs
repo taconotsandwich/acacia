@@ -21,13 +21,13 @@ impl Notifications {
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
     }
-    pub fn report(&mut self, now: f64, result: Result<(), String>) {
-        if let Err(message) = result {
+    pub fn report(&mut self, now: f64, result: Result<(), crate::actions::ShellActionError>) {
+        if let Err(error) = result {
             self.update(
                 now,
                 vec![EditorNotification {
                     kind: NotificationKind::Error,
-                    message,
+                    message: error.to_string(),
                 }],
             );
         }

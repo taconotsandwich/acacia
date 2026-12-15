@@ -46,7 +46,7 @@ impl ReferenceTarget for InspectorReference {
         self.target_stamp == panel.target.stamp && panel.rows.iter().any(|row| row.stamp == self.stamp && row.editable)
     }
 
-    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
+    fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), crate::actions::ShellActionError> {
         let stamp = self.stamp.clone();
         let value = value.to_owned();
         command(session, move |session| {
@@ -58,11 +58,11 @@ impl ReferenceTarget for InspectorReference {
 fn command(
     session: &SessionHandle,
     edit: impl FnOnce(&mut EditorSession) -> EditorCommandResult + Send + 'static,
-) -> Result<(), String> {
+) -> Result<(), crate::actions::ShellActionError> {
     session
         .command(edit)
         .map(actions::result)
-        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+        .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Editor session has stopped.")))
 }
 
 #[derive(Clone)]
@@ -463,7 +463,8 @@ pub(super) fn handle(
     picker: &mut Option<Picker>,
     event: &UiActionEvent,
     session: &SessionHandle,
-) -> Option<Result<(), String>> {
+) -> Option<Result<(), crate::actions::ShellActionError>> {
+    use crate::actions::ShellActionError;
     let current = picker.as_mut()?;
     let id = event.authored_id();
     if (id == "component-cancel" && event.what() == (UiEventId::Command, UiEventPhase::End))
@@ -483,10 +484,12 @@ pub(super) fn handle(
         let snapshot = session.read().snapshot;
         if !current.matches(&snapshot) {
             *picker = None;
-            return Some(Err("The picker target changed; the selection was discarded.".into()));
+            return Some(Err(ShellActionError::message(
+                "The picker target changed; the selection was discarded.",
+            )));
         }
         if !current.has_combo_value(chosen) {
-            return Some(Err("The option is no longer available.".into()));
+            return Some(Err(ShellActionError::message("The option is no longer available.")));
         }
         let Target::Field(row, _) = current.target.clone() else {
             return None;
@@ -512,10 +515,12 @@ pub(super) fn handle(
     let snapshot = session.read().snapshot;
     if !current.matches(&snapshot) {
         *picker = None;
-        return Some(Err("The picker target changed; the selection was discarded.".into()));
+        return Some(Err(ShellActionError::message(
+            "The picker target changed; the selection was discarded.",
+        )));
     }
     if !current.options(&snapshot).iter().any(|row| row.key == key) {
-        return Some(Err("The option is no longer available.".into()));
+        return Some(Err(ShellActionError::message("The option is no longer available.")));
     }
     let (kind, value) = key.split_once('\n')?;
     if kind == "folder" {
