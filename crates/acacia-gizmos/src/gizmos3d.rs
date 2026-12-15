@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D, Plane};
+use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -268,17 +268,6 @@ impl Gizmos3D {
     /// Draw a wireframe reference plane patch at `point` perpendicular to `normal`.
     pub fn plane(&mut self, point: Vec3, normal: Vec3, size: f32, color: Color) {
         self.emit_target(|ctx| draw_3d_primitive::plane(ctx, point, normal, size, color));
-    }
-
-    /// Draw a wireframe reference plane patch defined by `plane` (`normal.dot(p) = d`).
-    pub fn plane_from_plane(&mut self, plane: Plane, size: f32, color: Color) {
-        let len_sq = plane.normal.length_squared();
-        let (point, unit_normal) = if len_sq > 1e-12 {
-            (plane.normal * (plane.d / len_sq), plane.normal / len_sq.sqrt())
-        } else {
-            (Vec3::ZERO, Vec3::Y)
-        };
-        self.plane(point, unit_normal, size, color);
     }
 
     /// Draw a 3D arrow with pyramidal prongs from `start` to `end`.

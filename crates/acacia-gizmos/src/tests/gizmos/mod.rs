@@ -751,22 +751,3 @@ fn gizmos_2d_and_3d_with_join_override_and_restore() {
     assert_eq!(unpack_join(out3.segments[0].style_flags), GizmoLineJoin::Bevel);
     assert_eq!(unpack_join(out3.segments[1].style_flags), GizmoLineJoin::Miter);
 }
-
-#[test]
-fn gizmos_3d_plane_from_plane_matches_point_normal_plane() {
-    let mut expected = Gizmos3D::new();
-    expected.plane(Vec3::new(0.0, 3.0, 0.0), Vec3::Y, 4.0, Color::CYAN);
-    expected.plane(Vec3::ZERO, Vec3::Y, 2.0, Color::RED);
-
-    let mut actual = Gizmos3D::new();
-    // Unnormalized normal (0, 2, 0) with d = 6 represents y = 3.
-    actual.plane_from_plane(Plane::new(Vec3::new(0.0, 2.0, 0.0), 6.0), 4.0, Color::CYAN);
-    // Degenerate zero normal falls back to origin + +Y normal.
-    actual.plane_from_plane(Plane::new(Vec3::ZERO, 5.0), 2.0, Color::RED);
-
-    let mut expected_batch = GizmoPrimitiveBatch::default();
-    let mut actual_batch = GizmoPrimitiveBatch::default();
-    expected.collect_into(&GizmoConfigStore::new(), &mut expected_batch);
-    actual.collect_into(&GizmoConfigStore::new(), &mut actual_batch);
-    assert_eq!(actual_batch, expected_batch);
-}
