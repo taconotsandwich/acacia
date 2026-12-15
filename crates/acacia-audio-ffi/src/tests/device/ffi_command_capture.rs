@@ -241,7 +241,7 @@ fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
     let memory = acacia_audio_core::AudioMemory::default();
     let bytes = acacia_audio_capture_api::JsonStorage::copy_from(&[1, 2, 3], &memory).unwrap();
     let storage = entry_storage::<acacia_audio_capture_api::JsonStorage>(&memory).unwrap();
-    let log = insert(&logs::LOGS, bytes, storage);
+    let log = insert(&logs::LOGS, bytes, storage).unwrap();
     let mut output = [9; 4];
     let mut read = 99;
     // SAFETY: `output` holds 4 writable bytes.
@@ -269,7 +269,7 @@ fn command_capture_release_stops_recording_while_a_snapshot_reader_retains_owner
     let audio = AudioState::new(tx, &AudioConfig::default());
     let capture = audio.capture_commands(Default::default()).unwrap();
     let storage = entry_storage::<AudioCommandCapture>(&audio.memory()).unwrap();
-    let handle = insert(&CAPTURES, capture, storage);
+    let handle = insert(&CAPTURES, capture, storage).unwrap();
     let reader = get(&CAPTURES, handle).unwrap();
     assert!(reader.snapshot().status.recording);
     assert_eq!(acacia_audio_command_capture_release(handle), StatusCode::Ok);

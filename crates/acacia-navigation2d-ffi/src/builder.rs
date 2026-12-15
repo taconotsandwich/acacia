@@ -1,12 +1,9 @@
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D};
-use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{SyncHandleTable, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -21,32 +18,15 @@ pub struct FfiNavMeshBakeSettings2D {
     pub pad: [u8; 3],
 }
 
-struct Builders {
-    next: u64,
-    entries: HashMap<u64, NavMeshBuilder2D>,
-}
-
-fn builders() -> MutexGuard<'static, Builders> {
-    static BUILDERS: OnceLock<Mutex<Builders>> = OnceLock::new();
-    BUILDERS
-        .get_or_init(|| {
-            Mutex::new(Builders {
-                next: 1,
-                entries: HashMap::new(),
-            })
-        })
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-}
+static BUILDERS: SyncHandleTable<NavMeshBuilder2D> = SyncHandleTable::new();
 
 fn mutate(handle: u64, edit: impl FnOnce(&mut NavMeshBuilder2D)) -> bool {
-    let mut registry = builders();
-    let Some(builder) = registry.entries.get_mut(&handle) else {
+    if BUILDERS.with_mut(handle, edit).is_some() {
+        true
+    } else {
         set_last_error("invalid 2D navmesh builder handle");
-        return false;
-    };
-    edit(builder);
-    true
+        false
+    }
 }
 
 fn no_world() -> StatusCode {
@@ -57,23 +37,19 @@ fn no_world() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_create() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
-        let mut registry = builders();
-        let id = registry.next;
-        let Some(next) = id.checked_add(1) else {
+    acacia_scripting_core::abi::guard(|| match BUILDERS.insert(NavMeshBuilder2D::new()) {
+        Some(id) => id,
+        None => {
             set_last_error("2D navmesh builder handle space exhausted");
-            return 0;
-        };
-        registry.next = next;
-        registry.entries.insert(id, NavMeshBuilder2D::new());
-        id
+            0
+        }
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_destroy(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| builders().entries.remove(&handle).is_some())
+    acacia_scripting_core::abi::guard(|| BUILDERS.remove(handle).is_some())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -225,7 +201,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
     agent_type_id: u32,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
-        let Some(builder) = builders().entries.get(&handle).cloned() else {
+        let Some(builder) = BUILDERS.with(handle, Clone::clone) else {
             set_last_error("invalid 2D navmesh builder handle");
             return StatusCode::InvalidHandle;
         };

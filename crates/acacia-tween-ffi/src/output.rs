@@ -5,10 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
-use acacia_tween::{
-    TweenError,
-    output::{OutputState, registry},
-};
+use acacia_tween::{TweenError, output::OutputState};
 
 static OUTPUTS: SyncHandleTable<Arc<OutputState>> = SyncHandleTable::new();
 
@@ -41,7 +38,6 @@ pub extern "C" fn acacia_tween_output_create(
             Ok(value) => value,
             Err(error) => return status(error),
         };
-        registry::register(&state);
         let output_id = state.id;
         let Some(handle) = OUTPUTS.insert(state) else {
             return status(TweenError::CapacityExceeded);

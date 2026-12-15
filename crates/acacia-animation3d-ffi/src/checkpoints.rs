@@ -7,12 +7,12 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{Phase, Resource, ScheduleNodeKey, World};
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::guard;
+use acacia_scripting_core::abi::{SyncHandleTable, guard};
 use std::collections::BTreeMap;
-use std::sync::{Arc, LazyLock, Mutex, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 // Weak entries permit finalizers to release pins without retaining a dead world.
-static OWNERS: LazyLock<Mutex<BTreeMap<u64, Weak<Store>>>> = LazyLock::new(|| Mutex::new(BTreeMap::new()));
+static OWNERS: SyncHandleTable<Weak<Store>> = SyncHandleTable::new();
 
 #[derive(Default)]
 struct Checkpoints(Arc<Store>);
@@ -23,9 +23,8 @@ struct Store(Mutex<BTreeMap<u64, Entry>>);
 
 impl Drop for Store {
     fn drop(&mut self) {
-        let mut owners = OWNERS.lock().unwrap_or_else(|error| error.into_inner());
-        for id in self.0.get_mut().unwrap_or_else(|error| error.into_inner()).keys() {
-            owners.remove(id);
+        for &id in self.0.get_mut().unwrap_or_else(|error| error.into_inner()).keys() {
+            let _ = OWNERS.remove(id);
         }
     }
 }
@@ -158,7 +157,10 @@ pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity,
             return StatusCode::NotReady;
         };
         with_animator!(entity, |_animator| {
-            let id = acacia_scripting_core::handle_ids::alloc_handle();
+            let Some(id) = OWNERS.insert(Arc::downgrade(&store)) else {
+                set_last_error("animation checkpoint handle table is full");
+                return StatusCode::PoolFull;
+            };
             store.0.lock().unwrap_or_else(|error| error.into_inner()).insert(
                 id,
                 Entry {
@@ -168,10 +170,6 @@ pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity,
                     error: None,
                 },
             );
-            OWNERS
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .insert(id, Arc::downgrade(&store));
             // SAFETY: Caller provided writable output storage; id is an opaque integer.
             unsafe {
                 out.write(id);
@@ -238,7 +236,7 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_release(id: u64) -> StatusCode {
     guard(|| {
-        let owner = OWNERS.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
+        let owner = OWNERS.remove(id);
         if let Some(store) = owner.and_then(|value| value.upgrade()) {
             store.0.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
         }

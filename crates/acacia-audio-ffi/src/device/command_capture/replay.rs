@@ -1,14 +1,14 @@
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 use crate::ffi_types::FfiAudioCommandReplayProgress;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{Registry, entry_storage, get, insert, logs::LOGS, release, status_from_audio_error, value};
 use acacia_audio_device::{AudioCommandCaptureLog, AudioCommandReplay};
 
-static REPLAYS: Registry<Mutex<AudioCommandReplay>> = OnceLock::new();
+static REPLAYS: Registry<Mutex<AudioCommandReplay>> = SyncHandleTable::new();
 
 pub(super) fn with_replay<T>(
     handle: u64,
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_audio_command_replay_create(memory: u64, log: u64, out:
             let log: AudioCommandCaptureLog =
                 serde_json::from_slice(bytes.as_slice()).map_err(|error| value::invalid(&error.to_string()))?;
             let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
-            Ok(insert(&REPLAYS, Mutex::new(replay), storage))
+            insert(&REPLAYS, Mutex::new(replay), storage)
         });
         value::write(out, result)
     })

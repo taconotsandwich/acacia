@@ -1,7 +1,7 @@
-use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, Weak};
+
+use acacia_scripting_core::abi::SyncHandleTable;
 
 use super::FfiJoinTicketValidator;
 use super::support::{status_invalid, status_ok};
@@ -60,36 +60,19 @@ impl crate::AuthHandler for ManagedValidatorLease {
 }
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
-static NEXT_MANAGED_VALIDATOR_LEASE: AtomicU64 = AtomicU64::new(1);
-#[cfg(any(feature = "quic", feature = "websocket"))]
-static MANAGED_VALIDATOR_LEASES: OnceLock<Mutex<HashMap<u64, Weak<ManagedValidatorLease>>>> = OnceLock::new();
-
-#[cfg(any(feature = "quic", feature = "websocket"))]
-fn managed_validator_leases() -> &'static Mutex<HashMap<u64, Weak<ManagedValidatorLease>>> {
-    MANAGED_VALIDATOR_LEASES.get_or_init(|| Mutex::new(HashMap::new()))
-}
+static MANAGED_VALIDATOR_LEASES: SyncHandleTable<Weak<ManagedValidatorLease>> = SyncHandleTable::new();
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn register_managed_validator_lease(lease: &Arc<ManagedValidatorLease>) -> u64 {
-    let mut leases = managed_validator_leases()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    leases.retain(|_, lease| lease.strong_count() != 0);
-    loop {
-        let id = NEXT_MANAGED_VALIDATOR_LEASE.fetch_add(1, Ordering::Relaxed);
-        if id != 0 && !leases.contains_key(&id) {
-            leases.insert(id, Arc::downgrade(lease));
-            return id;
-        }
-    }
+    MANAGED_VALIDATOR_LEASES.with_table_mut(|leases| {
+        leases.retain(|lease| lease.strong_count() != 0);
+        leases.insert(Arc::downgrade(lease)).unwrap_or(0)
+    })
 }
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedValidatorLease>> {
-    managed_validator_leases()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .remove(&id)
+    MANAGED_VALIDATOR_LEASES.remove(id)
 }
 /// Revoke a managed validator lease after a successful network stop. This
 /// synchronizes with any in-flight callback before returning.

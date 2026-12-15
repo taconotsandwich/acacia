@@ -1,15 +1,11 @@
-use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
-
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGraphClip,
     FfiAudioMixMatrix,
 };
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In, Out};
+use acacia_scripting_core::abi::{self, In, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::handle_ids::alloc_handle;
 
 use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
@@ -20,13 +16,7 @@ use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
 
-static PROGRAMS: OnceLock<Mutex<BTreeMap<u64, SourceGraph>>> = OnceLock::new();
-fn programs() -> Result<MutexGuard<'static, BTreeMap<u64, SourceGraph>>, StatusCode> {
-    PROGRAMS
-        .get_or_init(Mutex::default)
-        .lock()
-        .map_err(|_| value::invalid("graph registry is unavailable"))
-}
+static PROGRAMS: SyncHandleTable<SourceGraph> = SyncHandleTable::new();
 
 /// Prepares an immutable program. Each play owns independent render state.
 ///
@@ -82,9 +72,9 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                     |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
                 )
                 .map_err(super::status_from_audio_error)?;
-            let handle = alloc_handle();
-            programs()?.insert(handle, graph);
-            Ok(handle)
+            PROGRAMS
+                .insert(graph)
+                .ok_or_else(|| value::invalid("graph program handle table is full"))
         })();
         value::write(out, result)
     })
@@ -94,10 +84,12 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match programs().map(|mut programs| programs.remove(&handle)) {
-        Ok(Some(_)) => StatusCode::Ok,
-        Ok(None) => value::invalid("graph program handle is invalid"),
-        Err(error) => error,
+    acacia_scripting_core::abi::guard(|| {
+        if PROGRAMS.remove(handle).is_some() {
+            StatusCode::Ok
+        } else {
+            value::invalid("graph program handle is invalid")
+        }
     })
 }
 
@@ -113,14 +105,8 @@ pub extern "C" fn acacia_audio_graph_replace(
     fade_shape: u8,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
-        let graph = match programs().and_then(|programs| {
-            programs
-                .get(&handle)
-                .cloned()
-                .ok_or_else(|| value::invalid("graph program handle is invalid"))
-        }) {
-            Ok(graph) => graph,
-            Err(error) => return error,
+        let Some(graph) = PROGRAMS.with(handle, Clone::clone) else {
+            return value::invalid("graph program handle is invalid");
         };
         let fade = match crate::conversions::fade::resolve_fade(fade_seconds, fade_shape) {
             Ok(fade) => fade,
@@ -184,14 +170,8 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
             Ok(out) => out,
             Err(status) => return status,
         };
-        let graph = match programs().and_then(|programs| {
-            programs
-                .get(&handle)
-                .cloned()
-                .ok_or_else(|| value::invalid("graph program handle is invalid"))
-        }) {
-            Ok(graph) => graph,
-            Err(error) => return error,
+        let Some(graph) = PROGRAMS.with(handle, Clone::clone) else {
+            return value::invalid("graph program handle is invalid");
         };
         let playback = Playback {
             options,

@@ -199,9 +199,25 @@ fn pending_disposal_failed_capture_and_engine_teardown_do_not_leak_tokens() {
     assert_eq!(skeleton.ref_count(), 3);
     drop(app);
     assert_eq!(skeleton.ref_count(), 1);
-    assert!(!OWNERS.lock().unwrap().contains_key(&live));
-    assert!(!OWNERS.lock().unwrap().contains_key(&failed));
+    assert!(OWNERS.with(live, |_| ()).is_none());
+    assert!(OWNERS.with(failed, |_| ()).is_none());
     acacia_animation_checkpoint_release(live);
+}
+
+#[test]
+fn reused_checkpoint_slot_gets_new_generation_and_rejects_stale_handle() {
+    crate::register();
+    let (mut app, entity, _) = scene();
+    let first = request(&mut app.world, entity);
+    assert_eq!(acacia_animation_checkpoint_release(first), StatusCode::Ok);
+    let second = request(&mut app.world, entity);
+    assert_ne!(first, second);
+    script(&mut app.world, || {
+        assert_eq!(acacia_animation_checkpoint_status(first), StatusCode::InvalidArgument);
+        assert_eq!(acacia_animation_checkpoint_restore(first), StatusCode::InvalidArgument);
+        assert_eq!(acacia_animation_checkpoint_status(second), StatusCode::NotReady);
+    });
+    assert_eq!(acacia_animation_checkpoint_release(second), StatusCode::Ok);
 }
 
 #[test]

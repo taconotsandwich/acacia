@@ -1,14 +1,12 @@
-use std::sync::OnceLock;
-
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{Registry, entry_storage, get, insert, release, status_from_audio_error, value};
 use acacia_audio_capture_api::JsonStorage;
 use acacia_audio_device::AudioCommandCaptureLog;
 
-pub(super) static LOGS: Registry<JsonStorage> = OnceLock::new();
+pub(super) static LOGS: Registry<JsonStorage> = SyncHandleTable::new();
 
 /// Imports the complete Rust capture JSON, preserving its bytes. Structural
 /// decoding is checked here; replay creation also checks capture completeness
@@ -42,7 +40,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
             let owned = JsonStorage::copy_from(bytes, &memory).map_err(status_from_audio_error)?;
             serde_json::from_slice::<AudioCommandCaptureLog>(owned.as_slice())
                 .map_err(|error| value::invalid(&error.to_string()))?;
-            Ok(insert(&LOGS, owned, storage))
+            insert(&LOGS, owned, storage)
         });
         value::write(out, result)
     })

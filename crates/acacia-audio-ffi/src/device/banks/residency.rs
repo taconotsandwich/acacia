@@ -1,31 +1,30 @@
-use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
-
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::handle_ids::alloc_handle;
 
 use super::{read, value};
 use acacia_audio_bank::AudioBankId;
 use acacia_audio_device::AudioBankLease;
 
-static LEASES: OnceLock<Mutex<BTreeMap<u64, AudioBankLease>>> = OnceLock::new();
+static LEASES: SyncHandleTable<AudioBankLease> = SyncHandleTable::new();
 const MAX_LEASES: usize = 4096;
 
 fn retain(id: u64) -> Result<u64, StatusCode> {
-    let mut leases = LEASES
-        .get_or_init(Mutex::default)
-        .lock()
-        .map_err(|_| value::invalid("bank lease registry is unavailable"))?;
-    if leases.len() == MAX_LEASES {
+    if LEASES.len() >= MAX_LEASES {
         set_last_error("bank lease capacity exhausted");
         return Err(StatusCode::PoolFull);
     }
     let lease = read(|banks| banks.retain(AudioBankId(id)))?;
-    let identity = alloc_handle();
-    leases.insert(identity, lease);
-    Ok(identity)
+    LEASES.with_table_mut(|leases| {
+        if leases.len() >= MAX_LEASES {
+            set_last_error("bank lease capacity exhausted");
+            return Err(StatusCode::PoolFull);
+        }
+        leases.insert(lease).ok_or_else(|| {
+            set_last_error("bank lease capacity exhausted");
+            StatusCode::PoolFull
+        })
+    })
 }
 
 /// Writes a lease identity to `out`. Release it exactly once.
@@ -45,17 +44,11 @@ pub extern "C" fn acacia_audio_bank_retain(id: u64, out: Out<'_, u64>) -> Status
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_release_lease(identity: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        let lease = match LEASES.get_or_init(Mutex::default).lock() {
-            Ok(mut leases) => leases.remove(&identity),
-            Err(_) => return value::invalid("bank lease registry is unavailable"),
-        };
-        match lease {
-            Some(lease) => {
-                drop(lease);
-                StatusCode::Ok
-            }
-            None => value::invalid("unknown bank residency lease"),
+    acacia_scripting_core::abi::guard(|| match LEASES.remove(identity) {
+        Some(lease) => {
+            drop(lease);
+            StatusCode::Ok
         }
+        None => value::invalid("unknown bank residency lease"),
     })
 }

@@ -68,9 +68,15 @@ fn output_abi_validates_values_and_rejects_released_ids() {
         );
     }
     assert_ne!(lease, 0);
-    assert_eq!(registry::resolve(id).unwrap().read(), Value::Quat(glam::Quat::IDENTITY));
+    assert_eq!(
+        acacia_tween::output::registry::resolve(id).unwrap().read(),
+        Value::Quat(glam::Quat::IDENTITY)
+    );
     assert_eq!(acacia_tween_output_release(lease), StatusCode::Ok);
-    assert!(matches!(registry::resolve(id), Err(TweenError::MissingBinding)));
+    assert!(matches!(
+        acacia_tween::output::registry::resolve(id),
+        Err(TweenError::MissingBinding)
+    ));
     assert_eq!(acacia_tween_output_release(lease), StatusCode::InvalidHandle);
     assert_eq!(acacia_tween_output_release(0), StatusCode::InvalidArgument);
     assert_eq!(
@@ -161,7 +167,6 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
 #[test]
 fn runtime_output_bindings_reject_duplicate_callback_ownership() {
     let state = OutputState::new(Value::from_f32(0.)).unwrap();
-    registry::register(&state);
     let clip = acacia_tween::TweenClip::to(
         acacia_tween::TweenTarget::<f32>::named("x").unwrap(),
         1.,

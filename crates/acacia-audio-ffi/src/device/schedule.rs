@@ -1,7 +1,5 @@
 use acacia_audio_clock::clock::deadline::BeatClockSchedulingInternal;
 use acacia_audio_clock::ports::ScheduleHost as _;
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use super::status_from_audio_error;
 use crate::value;
@@ -10,11 +8,10 @@ use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, SyncHandleTable};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::handle_ids::alloc_handle;
 
-static SCHEDULES: OnceLock<Mutex<HashMap<u64, ScheduledTime>>> = OnceLock::new();
+static SCHEDULES: SyncHandleTable<ScheduledTime> = SyncHandleTable::new();
 pub(crate) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "musical schedule",
@@ -22,18 +19,11 @@ pub(crate) fn invalid(reason: &'static str) -> AudioError {
     }
 }
 
-fn schedules() -> Result<MutexGuard<'static, HashMap<u64, ScheduledTime>>, AudioError> {
-    SCHEDULES
-        .get_or_init(Mutex::default)
-        .lock()
-        .map_err(|_| invalid("registry is unavailable"))
-}
 pub(crate) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError> {
     match kind {
         0 => Ok(ScheduledTime::DspSample(value)),
-        1 => schedules()?
-            .get(&value)
-            .cloned()
+        1 => SCHEDULES
+            .with(value, Clone::clone)
             .ok_or_else(|| invalid("handle is invalid or released")),
         _ => Err(invalid("time kind must be sample (0) or musical schedule (1)")),
     }
@@ -66,11 +56,7 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
         Ok(out) => out,
         Err(status) => return status,
     };
-    let mut registry = match schedules() {
-        Ok(registry) => registry,
-        Err(error) => return status_from_audio_error(error),
-    };
-    if registry.len() >= 4096 {
+    if SCHEDULES.len() >= 4096 {
         return value::invalid("release unused schedule handles before creating more");
     }
     let (clock, sink, generation) = match read_resource::<AudioState, _>(|state| {
@@ -91,8 +77,17 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
         Ok(Err(error)) => return status_from_audio_error(error),
         Err(status) => return status,
     };
-    let handle = alloc_handle();
-    registry.insert(handle, time);
+    let handle = match SCHEDULES.with_table_mut(|registry| {
+        if registry.len() >= 4096 {
+            return Err(value::invalid("release unused schedule handles before creating more"));
+        }
+        registry
+            .insert(time)
+            .ok_or_else(|| value::invalid("release unused schedule handles before creating more"))
+    }) {
+        Ok(handle) => handle,
+        Err(status) => return status,
+    };
     out.write(handle);
     StatusCode::Ok
 }
@@ -101,13 +96,10 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
-        match schedules().and_then(|mut registry| {
-            registry
-                .remove(&handle)
-                .ok_or_else(|| invalid("handle is invalid or released"))
-        }) {
-            Ok(_) => StatusCode::Ok,
-            Err(error) => status_from_audio_error(error),
+        if SCHEDULES.remove(handle).is_some() {
+            StatusCode::Ok
+        } else {
+            status_from_audio_error(invalid("handle is invalid or released"))
         }
     })
 }

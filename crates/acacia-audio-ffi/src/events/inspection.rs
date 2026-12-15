@@ -1,35 +1,27 @@
-use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
-
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{
     StatusCode,
     ffi::access::{read_world, write_world},
-    handle_ids::alloc_handle,
 };
 
 use crate::value;
 use acacia_audio_event::{MAX_AUDIO_LIVE_EDIT_BYTES, apply_audio_command_json, capture_audio_inspection};
 
 const MAX_RETAINED_BYTES: usize = 64 * 1024 * 1024;
-static SNAPSHOTS: OnceLock<Mutex<BTreeMap<u64, Vec<u8>>>> = OnceLock::new();
-
-fn registry() -> &'static Mutex<BTreeMap<u64, Vec<u8>>> {
-    SNAPSHOTS.get_or_init(Mutex::default)
-}
+static SNAPSHOTS: SyncHandleTable<Vec<u8>> = SyncHandleTable::new();
 
 fn retain_bytes(bytes: Vec<u8>) -> Result<u64, StatusCode> {
-    let mut snapshots = registry()
-        .lock()
-        .map_err(|_| value::invalid("inspection registry unavailable"))?;
-    if snapshots.len() >= 16 || snapshots.values().map(Vec::len).sum::<usize>() + bytes.len() > MAX_RETAINED_BYTES {
-        set_last_error("release retained audio inspection snapshots before capturing more");
-        return Err(StatusCode::PoolFull);
-    }
-    let handle = alloc_handle();
-    snapshots.insert(handle, bytes);
-    Ok(handle)
+    SNAPSHOTS.with_table_mut(|snapshots| {
+        if snapshots.len() >= 16 || snapshots.values().map(Vec::len).sum::<usize>() + bytes.len() > MAX_RETAINED_BYTES {
+            set_last_error("release retained audio inspection snapshots before capturing more");
+            return Err(StatusCode::PoolFull);
+        }
+        snapshots.insert(bytes).ok_or_else(|| {
+            set_last_error("release retained audio inspection snapshots before capturing more");
+            StatusCode::PoolFull
+        })
+    })
 }
 
 /// Captures an owned UTF-8 JSON snapshot on the control thread. The caller
@@ -104,29 +96,22 @@ pub unsafe extern "C" fn acacia_audio_inspection_read(handle: u64, out: *mut u8,
                 return -1;
             }
         };
-        let Ok(snapshots) = registry().lock() else {
-            value::invalid("inspection registry unavailable");
-            return -1;
-        };
-        let Some(bytes) = snapshots.get(&handle) else {
+        let Some(required) = SNAPSHOTS.with(handle, |bytes| abi::copy_exact(out, bytes).required as i32) else {
             value::invalid("unknown or released inspection");
             return -1;
         };
-        abi::copy_exact(out, bytes).required as i32
+        required
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match registry().lock() {
-        Ok(mut snapshots) => {
-            if snapshots.remove(&handle).is_some() {
-                StatusCode::Ok
-            } else {
-                value::invalid("unknown or released inspection")
-            }
+    acacia_scripting_core::abi::guard(|| {
+        if SNAPSHOTS.remove(handle).is_some() {
+            StatusCode::Ok
+        } else {
+            value::invalid("unknown or released inspection")
         }
-        _ => value::invalid("unknown or released inspection"),
     })
 }

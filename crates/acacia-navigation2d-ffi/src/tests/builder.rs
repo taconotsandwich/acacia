@@ -48,6 +48,11 @@ fn bake_settings_layout_and_builder_lifetime() {
         acacia_nav2d_builder_bake(handle, SETTINGS, 0),
         StatusCode::InvalidHandle
     );
+    let next = acacia_nav2d_builder_create();
+    assert_ne!(next, handle);
+    assert!(!acacia_nav2d_builder_destroy(handle));
+    assert!(acacia_nav2d_builder_clear(next));
+    assert!(acacia_nav2d_builder_destroy(next));
 }
 
 #[test]

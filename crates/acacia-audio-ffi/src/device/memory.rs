@@ -1,38 +1,28 @@
 use crate::conversions::IntoFfi;
-use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
 
 use crate::ffi_types::{FfiAudioMemoryUsage, FfiAudioSampleMemory};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, SyncHandleTable};
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource;
-use acacia_scripting_core::handle_ids::alloc_handle;
 
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::AudioState;
 
-static HANDLES: OnceLock<Mutex<BTreeMap<u64, AudioMemory>>> = OnceLock::new();
+static HANDLES: SyncHandleTable<AudioMemory> = SyncHandleTable::new();
 
-fn handles() -> &'static Mutex<BTreeMap<u64, AudioMemory>> {
-    HANDLES.get_or_init(Default::default)
-}
 pub(crate) fn resolve(handle: u64) -> Result<AudioMemory, StatusCode> {
-    handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&handle)
-        .cloned()
+    HANDLES
+        .with(handle, Clone::clone)
         .ok_or_else(|| value::invalid("unknown or released audio memory handle"))
 }
-pub(crate) fn insert(memory: AudioMemory) -> u64 {
-    let handle = alloc_handle();
-    handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(handle, memory);
-    handle
+pub(crate) fn insert(memory: AudioMemory) -> Result<u64, StatusCode> {
+    HANDLES.insert(memory).ok_or_else(|| {
+        set_last_error("audio memory handle table is full");
+        StatusCode::PoolFull
+    })
 }
 
 /// Creates an independent budget for offline audio work. A null `out` is
@@ -45,7 +35,7 @@ pub extern "C" fn acacia_audio_memory_create(out: Out<'_, u64>) -> StatusCode {
             Ok(out) => out,
             Err(status) => return status,
         };
-        value::write(out, Ok(insert(AudioMemory::default())))
+        value::write(out, insert(AudioMemory::default()))
     })
 }
 
@@ -60,7 +50,7 @@ pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusC
             Ok(out) => out,
             Err(status) => return status,
         };
-        value::write(out, read_resource::<AudioState, _>(AudioState::memory).map(insert))
+        value::write(out, read_resource::<AudioState, _>(AudioState::memory).and_then(insert))
     })
 }
 
@@ -68,11 +58,7 @@ pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusC
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_release(handle: u64) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
-        let removed = handles()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&handle);
-        if removed.is_some() {
+        if HANDLES.remove(handle).is_some() {
             StatusCode::Ok
         } else {
             value::invalid("unknown or released audio memory handle")

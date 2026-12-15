@@ -135,11 +135,11 @@ fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_ali
 
 #[test]
 fn released_registry_entries_keep_their_budget_while_readers_own_the_value() {
-    let registry: Registry<[u8; 64]> = OnceLock::new();
+    let registry: Registry<[u8; 64]> = SyncHandleTable::new();
     let memory = AudioMemory::default();
     let storage = entry_storage::<[u8; 64]>(&memory).unwrap();
     let admitted = memory.usage(None).reserved_bytes;
-    let handle = insert(&registry, [7; 64], storage);
+    let handle = insert(&registry, [7; 64], storage).unwrap();
     let reader = get(&registry, handle).unwrap();
     assert_eq!(release(&registry, handle), StatusCode::Ok);
     assert_eq!(memory.usage(None).reserved_bytes, admitted);

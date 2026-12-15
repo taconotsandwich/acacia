@@ -71,3 +71,38 @@ fn undrained_output_transport_is_bounded_and_keeps_cleanup_and_restore_space() {
         }
     }
 }
+
+#[cfg(feature = "script-bridge")]
+#[test]
+fn output_registry_uses_generational_handles_and_rejects_stale_ids() {
+    let first = OutputState::new(acacia_value::Value::from_f32(1.0)).unwrap();
+    let first_id = first.id;
+    assert_ne!(first_id, 0);
+    assert_eq!(
+        crate::output::registry::resolve(first_id).unwrap().read(),
+        acacia_value::Value::from_f32(1.0)
+    );
+    drop(first);
+    assert!(matches!(
+        crate::output::registry::resolve(first_id),
+        Err(crate::TweenError::MissingBinding)
+    ));
+    let second = OutputState::new(acacia_value::Value::from_f32(2.0)).unwrap();
+    assert_ne!(second.id, first_id);
+    assert!(matches!(
+        crate::output::registry::resolve(first_id),
+        Err(crate::TweenError::MissingBinding)
+    ));
+    assert!(matches!(
+        crate::output::registry::resolve(0),
+        Err(crate::TweenError::MissingBinding)
+    ));
+    assert!(matches!(
+        crate::output::registry::resolve(second.id ^ (2 << 32)),
+        Err(crate::TweenError::MissingBinding)
+    ));
+    assert_eq!(
+        crate::output::registry::resolve(second.id).unwrap().read(),
+        acacia_value::Value::from_f32(2.0)
+    );
+}

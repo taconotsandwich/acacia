@@ -1,9 +1,5 @@
-use std::sync::OnceLock;
-
-use dashmap::DashMap;
-
 use acacia_node::{NodeError, NodeLoadOperation};
-use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, Out, SyncHandleTable, out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -11,11 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{parse_node_id, require_non_blank};
 
-static NODE_LOAD_OPS: OnceLock<DashMap<u64, NodeLoadOperation>> = OnceLock::new();
-
-fn node_load_ops() -> &'static DashMap<u64, NodeLoadOperation> {
-    NODE_LOAD_OPS.get_or_init(DashMap::new)
-}
+static NODE_LOAD_OPS: SyncHandleTable<NodeLoadOperation> = SyncHandleTable::new();
 
 /// Load a node synchronously by path and return its root entity.
 ///
@@ -119,9 +111,13 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
             None => return 0,
         };
 
-        let handle = acacia_scripting_core::handle_ids::alloc_handle();
-        node_load_ops().insert(handle, op);
-        handle
+        match NODE_LOAD_OPS.insert(op) {
+            Some(handle) => handle,
+            None => {
+                set_last_error("node load operation handle table is full");
+                0
+            }
+        }
     })
 }
 
@@ -218,17 +214,15 @@ pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> S
             return report("out", ArgError::Null { len: None });
         }
 
-        match node_load_ops().get(&handle) {
-            Some(op) => match op.node_id() {
-                Some(id) => {
-                    out.write(*id.as_bytes());
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("node ID not yet available");
-                    StatusCode::ComponentNotFound
-                }
-            },
+        match NODE_LOAD_OPS.with(handle, NodeLoadOperation::node_id) {
+            Some(Some(id)) => {
+                out.write(*id.as_bytes());
+                StatusCode::Ok
+            }
+            Some(None) => {
+                set_last_error("node ID not yet available");
+                StatusCode::ComponentNotFound
+            }
             None => {
                 set_last_error("invalid node load operation handle");
                 StatusCode::InvalidArgument
@@ -280,7 +274,7 @@ pub extern "C" fn acacia_node_load_get_root(node_id_ptr: IdIn<'_>, out_root_enti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| node_load_ops().get(&handle).map(|op| op.progress()).unwrap_or(0.0))
+    acacia_scripting_core::abi::guard(|| NODE_LOAD_OPS.with(handle, NodeLoadOperation::progress).unwrap_or(0.0))
 }
 
 /// Check if a node load operation is ready for activation.
@@ -289,9 +283,8 @@ pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
     acacia_scripting_core::abi::guard(|| {
-        node_load_ops()
-            .get(&handle)
-            .map(|op| if op.is_ready() { 1 } else { 0 })
+        NODE_LOAD_OPS
+            .with(handle, |op| if op.is_ready() { 1 } else { 0 })
             .unwrap_or(0)
     })
 }
@@ -302,9 +295,8 @@ pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
     acacia_scripting_core::abi::guard(|| {
-        node_load_ops()
-            .get(&handle)
-            .map(|op| if op.is_complete() { 1 } else { 0 })
+        NODE_LOAD_OPS
+            .with(handle, |op| if op.is_complete() { 1 } else { 0 })
             .unwrap_or(0)
     })
 }
@@ -314,20 +306,19 @@ pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match node_load_ops().get(&handle) {
-        Some(op) => {
-            if op.allow_activation() {
-                StatusCode::Ok
-            } else {
+    acacia_scripting_core::abi::guard(
+        || match NODE_LOAD_OPS.with(handle, NodeLoadOperation::allow_activation) {
+            Some(true) => StatusCode::Ok,
+            Some(false) => {
                 set_last_error("operation not in Ready state");
                 StatusCode::InvalidArgument
             }
-        }
-        None => {
-            set_last_error("invalid node load operation handle");
-            StatusCode::InvalidArgument
-        }
-    })
+            None => {
+                set_last_error("invalid node load operation handle");
+                StatusCode::InvalidArgument
+            }
+        },
+    )
 }
 
 /// Cancel a node load operation. Releases the handle.
@@ -335,8 +326,8 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match node_load_ops().remove(&handle) {
-        Some((_, op)) => {
+    acacia_scripting_core::abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
+        Some(op) => {
             op.cancel();
             StatusCode::Ok
         }
@@ -351,7 +342,7 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match node_load_ops().remove(&handle) {
+    acacia_scripting_core::abi::guard(|| match NODE_LOAD_OPS.remove(handle) {
         Some(_) => StatusCode::Ok,
         None => {
             set_last_error("invalid node load operation handle");
