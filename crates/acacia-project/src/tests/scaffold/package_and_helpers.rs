@@ -108,11 +108,11 @@ fn create_project_rejects_an_unknown_template_id() {
     )
     .unwrap_err();
 
-    let message = err.to_string();
     assert!(
-        message.contains("does-not-exist"),
-        "error must name the unknown template: {message}"
+        matches!(&err, ProjectError::UnknownTemplate { id } if id == "does-not-exist"),
+        "{err}"
     );
+    let message = err.to_string();
     for template_id in [
         "sample-core",
         "sample-2d-minimal",
@@ -249,10 +249,17 @@ fn newer_engine_dotnet_sdk_pin_is_rejected_and_preserved() {
 
         assert_eq!(std::fs::read_to_string(&path).unwrap(), pin, "{newer}");
         assert_eq!(global_json_dir_entries(dir.path()), ["global.json"]);
-        let message = error.to_string();
-        assert!(message.contains(newer), "{message}");
-        assert!(message.contains("10.0.403"), "{message}");
-        assert!(message.contains("pinned by a newer engine"), "{message}");
+        assert!(
+            matches!(
+                &error,
+                ProjectError::NewerDotnetSdkPin {
+                    path: err_path,
+                    project,
+                    pinned,
+                } if *err_path == path && project == newer && pinned == "10.0.403"
+            ),
+            "{error}"
+        );
     }
 }
 
@@ -296,9 +303,18 @@ fn assert_dotnet_global_json_rejected_and_preserved(case: &str, custom: &str) {
     let error = write_dotnet_global_json(dir.path()).expect_err(case);
 
     assert_eq!(std::fs::read_to_string(&path).unwrap(), custom, "{case}");
-    let message = error.to_string();
-    assert!(message.contains("10.0.403"), "{case}");
-    assert!(message.contains("\"rollForward\": \"disable\""), "{case}");
+    assert!(
+        matches!(
+            &error,
+            ProjectError::ForeignDotnetSdkPin {
+                path: err_path,
+                expected,
+            } if *err_path == path
+                && expected.contains("10.0.403")
+                && expected.contains("\"rollForward\": \"disable\"")
+        ),
+        "{case}: {error}"
+    );
 }
 
 #[test]

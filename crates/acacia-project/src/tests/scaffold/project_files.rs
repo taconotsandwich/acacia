@@ -297,9 +297,11 @@ fn existing_dir_without_force_fails() {
     let project_path = dir.path().join("existing");
     std::fs::create_dir_all(&project_path).unwrap();
 
-    let result = create_project(&project_path, "existing", ScaffoldOptions::default());
-    assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("--force"));
+    let error = create_project(&project_path, "existing", ScaffoldOptions::default()).unwrap_err();
+    assert!(
+        matches!(error, ProjectError::DirectoryExists { ref path } if *path == project_path),
+        "{error}"
+    );
 }
 
 #[test]

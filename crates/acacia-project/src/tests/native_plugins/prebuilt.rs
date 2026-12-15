@@ -228,10 +228,15 @@ fn a_built_library_with_a_private_search_path_is_refused() {
     assert!(
         matches!(
             &error,
-            NativePluginError::UnsupportedImporterDependencies { plugin, .. } if plugin == "c_plugin"
+            NativePluginError::UnsupportedImporterDependencies {
+                plugin,
+                source: acacia_dylib::importer_dependencies::ImporterDependencyError::UnsupportedSearchPath {
+                    search_path,
+                    ..
+                },
+            } if plugin == "c_plugin" && search_path == LOADER_DIR
         ),
         "{error}"
     );
-    assert!(error.to_string().contains(LOADER_DIR));
     assert!(!host_artifacts(project.path()).join("c_plugin/artifacts").exists());
 }

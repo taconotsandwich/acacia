@@ -14,9 +14,15 @@ fn explicit_sdk_errors_are_not_hidden_by_a_valid_cached_sdk() {
     let explicit = temp.path().join("requested");
     let cached = temp.path().join("cached");
     sdk(&cached);
-    let error = sdk_directory(Some(&explicit), &cached).unwrap_err().to_string();
-    assert!(error.contains("CPAL_ASIO_DIR"));
-    assert!(error.contains("common/asio.h"));
+    let error = sdk_directory(Some(&explicit), &cached).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ToolchainError::MissingAsioSdk { ref path, ref missing }
+                if *path == explicit && missing.contains(&"common/asio.h")
+        ),
+        "{error}"
+    );
     assert_eq!(sdk_directory(None, &cached).unwrap(), cached.canonicalize().unwrap());
     sdk(&explicit);
     assert_eq!(
@@ -24,11 +30,14 @@ fn explicit_sdk_errors_are_not_hidden_by_a_valid_cached_sdk() {
         explicit.canonicalize().unwrap()
     );
     std::fs::remove_file(explicit.join("host/pc/asiolist.cpp")).unwrap();
+    let error = sdk_directory(Some(&explicit), &cached).unwrap_err();
     assert!(
-        sdk_directory(Some(&explicit), &cached)
-            .unwrap_err()
-            .to_string()
-            .contains("host/pc/asiolist.cpp")
+        matches!(
+            error,
+            ToolchainError::MissingAsioSdk { ref path, ref missing }
+                if *path == explicit && missing == &["host/pc/asiolist.cpp"]
+        ),
+        "{error}"
     );
 }
 
@@ -40,11 +49,10 @@ fn clang_resolution_preserves_an_explicit_choice_and_rejects_missing_libraries()
     std::fs::create_dir_all(&installed).unwrap();
     let library = installed.join("libclang.so.20");
     std::fs::write(&library, "fixture").unwrap();
+    let error = libclang_directory(Some(&missing), std::slice::from_ref(&installed)).unwrap_err();
     assert!(
-        libclang_directory(Some(&missing), std::slice::from_ref(&installed))
-            .unwrap_err()
-            .to_string()
-            .contains("LIBCLANG_PATH")
+        matches!(error, ToolchainError::InvalidLibclangPath { ref path } if *path == missing),
+        "{error}"
     );
     assert_eq!(
         libclang_directory(None, &[missing, installed.clone()]).unwrap(),
@@ -144,15 +152,25 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                             && target.map_or(cfg!(target_os = "windows"), |target| target.contains("-windows-"));
                         let command = build.command();
                         if required && scenario != "valid" {
-                            let error = command.unwrap_err().to_string();
-                            assert!(
-                                error.contains(if scenario == "sdk" {
-                                    "CPAL_ASIO_DIR"
-                                } else {
-                                    "LIBCLANG_PATH"
-                                }),
-                                "{error}"
-                            );
+                            use crate::native_plugins::play_image::PlayImageBuildError;
+                            let error = command.unwrap_err();
+                            if scenario == "sdk" {
+                                assert!(
+                                    matches!(
+                                        error,
+                                        PlayImageBuildError::AsioToolchain(ToolchainError::MissingAsioSdk { .. })
+                                    ),
+                                    "{error}"
+                                );
+                            } else {
+                                assert!(
+                                    matches!(
+                                        error,
+                                        PlayImageBuildError::AsioToolchain(ToolchainError::InvalidLibclangPath { .. })
+                                    ),
+                                    "{error}"
+                                );
+                            }
                             continue;
                         }
                         let command = command.unwrap();

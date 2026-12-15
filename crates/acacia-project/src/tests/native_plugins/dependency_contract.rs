@@ -19,10 +19,18 @@ fn importer_with_private_search_path_is_rejected_before_publication() {
     let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
         .unwrap_err();
     assert!(
-        matches!(&error, NativePluginError::UnsupportedImporterDependencies { plugin, .. } if plugin == "sample"),
+        matches!(
+            &error,
+            NativePluginError::UnsupportedImporterDependencies {
+                plugin,
+                source: acacia_dylib::importer_dependencies::ImporterDependencyError::UnsupportedSearchPath {
+                    search_path,
+                    ..
+                },
+            } if plugin == "sample" && search_path == LOADER_DIR
+        ),
         "{error}"
     );
-    assert!(error.to_string().contains(LOADER_DIR));
     assert!(
         !acacia_paths::project_cache_dir(project.path())
             .join("native-host/sample/artifacts")
@@ -46,8 +54,16 @@ fn only_an_editor_plugin_may_link_a_system_framework() {
     let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
         .unwrap_err();
     assert!(
-        matches!(&error, NativePluginError::UnsupportedImporterDependencies { plugin, .. } if plugin == "sample"),
+        matches!(
+            &error,
+            NativePluginError::UnsupportedImporterDependencies {
+                plugin,
+                source: acacia_dylib::importer_dependencies::ImporterDependencyError::UnsupportedDependency {
+                    dependency,
+                    ..
+                },
+            } if plugin == "sample" && dependency.contains("CoreFoundation.framework")
+        ),
         "{error}"
     );
-    assert!(error.to_string().contains("CoreFoundation.framework"));
 }
