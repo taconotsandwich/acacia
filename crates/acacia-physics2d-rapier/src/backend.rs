@@ -127,8 +127,9 @@ impl RapierBackend2D {
         membership: &'a impl Fn(ColliderHandle, &Collider) -> bool,
     ) -> QueryFilter<'a> {
         let exclude_sensors = matches!(query.trigger_mode, QueryTriggerMode2D::Ignore);
+        let exclude_solids = matches!(query.trigger_mode, QueryTriggerMode2D::Only);
         self.core
-            .build_query_filter(membership, query.ignore, exclude_sensors, false)
+            .build_query_filter(membership, query.ignore, exclude_sensors, exclude_solids)
     }
 }
 

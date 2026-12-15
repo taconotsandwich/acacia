@@ -21,7 +21,7 @@ fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode>
         0 => Ok(QueryTriggerMode2D::UseGlobal),
         1 => Ok(QueryTriggerMode2D::Ignore),
         2 => Ok(QueryTriggerMode2D::Collide),
-        3 => invalid_arg("QueryTriggerMode.Only is not supported by 2D physics queries"),
+        3 => Ok(QueryTriggerMode2D::Only),
         _ => invalid_arg("invalid QueryTriggerMode2D"),
     }
 }

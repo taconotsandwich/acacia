@@ -48,10 +48,11 @@ public class PhysicsApiTests
     {
         var query = new PhysicsQueryFilter2D(
             (PhysicsLayerMask)0x0000_0008u,
-            QueryTriggerMode2D.Ignore);
+            QueryTriggerMode2D.Only);
 
         Assert.Equal(0x0000_0008u, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode2D.Ignore, query.TriggerMode);
+        Assert.Equal(QueryTriggerMode2D.Only, query.TriggerMode);
+        Assert.Equal(QueryTriggerMode2D.Only, PhysicsGuards.RequireQueryTriggerMode2D(QueryTriggerMode2D.Only, nameof(query.TriggerMode)));
     }
 
     [Fact]
@@ -406,7 +407,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)255)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)3)));
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)4)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
         Assert.Throws<ArgumentOutOfRangeException>(

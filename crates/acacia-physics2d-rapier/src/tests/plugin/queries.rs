@@ -318,6 +318,86 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     );
 }
 
+#[test]
+fn queries_honors_trigger_mode_only_skipping_solids() {
+    let mut app = make_app();
+
+    let solid = app.world.spawn();
+    app.world.insert(
+        solid,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(solid, Collider2D::circle(1.0));
+    app.world.insert(solid, local(Vec2::new(3.0, 0.0)));
+    app.world.insert(solid, global(Vec2::new(3.0, 0.0)));
+
+    let sensor = app.world.spawn();
+    app.world.insert(
+        sensor,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(sensor, Collider2D::circle(1.0));
+    app.world.insert(
+        sensor,
+        acacia_physics2d::components::ColliderProps2D {
+            is_trigger: true,
+            ..Default::default()
+        },
+    );
+    app.world.insert(sensor, local(Vec2::new(7.0, 0.0)));
+    app.world.insert(sensor, global(Vec2::new(7.0, 0.0)));
+    app.update();
+
+    let only_triggers = PhysicsQueryFilter2D {
+        trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Only,
+        ..Default::default()
+    };
+
+    let ray_hit = app
+        .physics_2d_raycast(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers)
+        .expect("Only mode must skip nearer solid and hit trigger");
+    assert_eq!(ray_hit.entity, sensor);
+
+    let all_hits = app.physics_2d_raycast_all(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers);
+    assert_eq!(all_hits.len(), 1);
+    assert_eq!(all_hits[0].entity, sensor);
+
+    let shape_hit = app
+        .physics_2d_shapecast(
+            WorldId2D(0),
+            QueryShape2D::Circle { radius: 0.25 },
+            Vec2::ZERO,
+            0.0,
+            Vec2::X,
+            20.0,
+            only_triggers,
+        )
+        .expect("shapecast in Only mode must hit trigger");
+    assert_eq!(shape_hit.entity, sensor);
+
+    let circle_overlaps = app.physics_2d_overlap_circle(WorldId2D(0), Vec2::new(5.0, 0.0), 4.0, only_triggers);
+    assert_eq!(circle_overlaps.len(), 1);
+    assert_eq!(circle_overlaps[0].entity, sensor);
+
+    let box_overlaps =
+        app.physics_2d_overlap_box(WorldId2D(0), Vec2::new(5.0, 0.0), Vec2::new(4.0, 2.0), 0.0, only_triggers);
+    assert_eq!(box_overlaps.len(), 1);
+    assert_eq!(box_overlaps[0].entity, sensor);
+
+    let point_solid = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(3.0, 0.0), only_triggers);
+    assert!(point_solid.is_empty());
+
+    let point_sensor = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(7.0, 0.0), only_triggers);
+    assert_eq!(point_sensor.len(), 1);
+    assert_eq!(point_sensor[0].entity, sensor);
+}
+
 // ---------------------------------------------------------------------
 // Slice B1 — Layers
 // ---------------------------------------------------------------------

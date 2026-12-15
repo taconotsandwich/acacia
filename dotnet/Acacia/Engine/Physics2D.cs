@@ -46,6 +46,8 @@ public enum QueryTriggerMode2D : byte
     Ignore = 1,
     /// <summary>Include trigger and non-trigger colliders.</summary>
     Collide = 2,
+    /// <summary>Hit only trigger colliders.</summary>
+    Only = 3,
 }
 
 /// <summary>

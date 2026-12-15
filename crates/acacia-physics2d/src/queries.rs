@@ -28,6 +28,7 @@ pub enum QueryTriggerMode2D {
     UseGlobal,
     Ignore,
     Collide,
+    Only,
 }
 
 #[derive(Debug, Clone, Copy)]
