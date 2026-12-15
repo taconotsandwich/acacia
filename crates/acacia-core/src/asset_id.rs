@@ -174,20 +174,8 @@ impl<T: Resource> AssetRef<T> {
         self.id
     }
 
-    pub fn uuid(&self) -> Uuid {
-        self.id.value()
-    }
-
     pub fn is_nil(&self) -> bool {
         self.id == AssetId::NIL
-    }
-
-    pub fn to_bytes(&self) -> [u8; 16] {
-        *self.id.value().as_bytes()
-    }
-
-    pub fn from_bytes(bytes: [u8; 16]) -> Self {
-        Self::new(AssetId::from_uuid(Uuid::from_bytes(bytes)))
     }
 }
 

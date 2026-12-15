@@ -165,21 +165,15 @@ fn asset_ref_from_uuid_round_trip() {
 
     let uuid = Uuid::from_u128(0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0);
     let r = AssetRef::<Dummy>::from_uuid(uuid);
-    assert_eq!(r.uuid(), uuid);
+    assert_eq!(r.id().value(), uuid);
     assert!(!r.is_nil());
 }
 
 #[test]
-fn asset_ref_to_from_bytes() {
-    struct Dummy;
-    impl Resource for Dummy {}
-    impl Asset for Dummy {
-        const TYPE_NAME: &'static str = "Dummy";
-    }
-
-    let original = AssetRef::<Dummy>::new(AssetId::new());
-    let bytes = original.to_bytes();
-    let recovered = AssetRef::<Dummy>::from_bytes(bytes);
+fn asset_id_as_from_bytes() {
+    let original = AssetId::new();
+    let bytes = *original.as_bytes();
+    let recovered = AssetId::from_bytes(bytes);
     assert_eq!(original, recovered);
 }
 

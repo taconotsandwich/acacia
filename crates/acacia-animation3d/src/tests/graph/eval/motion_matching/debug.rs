@@ -8,7 +8,7 @@ use crate::graph::descriptor::{
     AnimationStateDescriptor, compile_descriptor,
 };
 use crate::graph::eval::{ChannelCommand, PlayStateOptions};
-use acacia_core::playback::PlaybackHandle;
+use acacia_core::__private::playback::handle_from_raw;
 
 /// Evaluate `nodes` once as [`play`] does, recording into `debug`.
 fn record(
@@ -310,7 +310,7 @@ fn a_record_drops_when_its_state_stops_running() {
     let show = |instance: &mut GraphInstance, state| {
         let channel = instance.runtime.playback_channels.entry(3).or_default();
         channel.commands.push(ChannelCommand::PlayNow {
-            handle: PlaybackHandle::from_raw(1),
+            handle: handle_from_raw(1),
             state,
             options: PlayStateOptions::default(),
         });

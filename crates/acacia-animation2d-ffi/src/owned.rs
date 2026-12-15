@@ -1,4 +1,5 @@
 use acacia_animation2d::{Animator2D, SpritePlayOptions, SpriteReplacement};
+use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
@@ -89,7 +90,9 @@ pub extern "C" fn acacia_animator2d_play_owned(
                     Ok(handle) => handle,
                     Err(status) => return status,
                 };
-                out.write(FfiPlaybackHandle { id: handle.value() });
+                out.write(FfiPlaybackHandle {
+                    id: handle_value(handle),
+                });
                 push_domain_command(Animation2dCommand::PlayOwned {
                     entity,
                     handle,
@@ -107,7 +110,9 @@ pub extern "C" fn acacia_animator2d_play_owned(
                 Err(status) => return status,
             };
             write_play_owned(world, entity, handle, animation, options);
-            out.write(FfiPlaybackHandle { id: handle.value() });
+            out.write(FfiPlaybackHandle {
+                id: handle_value(handle),
+            });
             StatusCode::Ok
         })
         .unwrap_or_else(no_world_status)
@@ -121,7 +126,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let handle = PlaybackHandle::from_raw(handle.id);
+        let handle = handle_from_raw(handle.id);
         dispatch_component_command(
             entity,
             |entity| {
@@ -151,7 +156,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let handle = PlaybackHandle::from_raw(handle.id);
+        let handle = handle_from_raw(handle.id);
         dispatch_component_command(
             entity,
             |entity| {

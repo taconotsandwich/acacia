@@ -8,10 +8,11 @@ use acacia_animation3d::inspection::{
     ActiveNode, AnimationEntryTarget, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection,
     ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection, TransitionInspection,
 };
+use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::AssetId;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase,
-    PlaybackResult, PlaybackRow,
+    PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult,
+    PlaybackRow,
 };
 use acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS;
 use acacia_editor_rs::{Value, json};
@@ -49,7 +50,7 @@ impl Assets {
 
 fn playback(asset: AssetId, source_node: Option<u32>) -> PlaybackRow {
     PlaybackRow {
-        handle: PlaybackHandle::from_raw(3),
+        handle: handle_from_raw(3),
         owner: PlaybackOwner::from_raw(9),
         asset: Some(asset),
         source_node,
@@ -74,12 +75,12 @@ fn animator(assets: &Assets) -> AnimatorInspection {
             }],
             montages: vec![MontageContribution {
                 slot: "upper".to_owned(),
-                handle: PlaybackHandle::from_raw(4),
+                handle: handle_from_raw(4),
                 montage: assets.montage,
                 weight: 0.5,
             }],
             outgoing: vec![OutgoingContribution {
-                handle: PlaybackHandle::from_raw(2),
+                handle: handle_from_raw(2),
                 asset: Some(assets.outgoing),
                 weight: None,
             }],
@@ -127,7 +128,7 @@ fn history(assets: &Assets) -> Vec<PlaybackHistoryEntry> {
         entity,
         event,
     };
-    let handle = PlaybackHandle::from_raw(3);
+    let handle = handle_from_raw(3);
     vec![
         entry(
             0,

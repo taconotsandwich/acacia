@@ -148,7 +148,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
     let montages = HashMap::from([(
         "upper".into(),
         vec![ActiveMontageSample {
-            handle: acacia_core::playback::PlaybackHandle::from_raw(1),
+            handle: acacia_core::__private::playback::handle_from_raw(1),
             montage_id: acacia_core::AssetId::NIL,
             section: 0,
             clip,

@@ -226,7 +226,10 @@ fn inspect_preview(session: &mut EditorSession, clip: &str, sprite: &str) {
         .unwrap()
         .clone();
     assert!(
-        row.text.contains(&format!("handle {}", ended.handle.value())),
+        row.text.contains(&format!(
+            "handle {}",
+            acacia_core::__private::playback::handle_value(ended.handle)
+        )),
         "{}",
         row.text
     );

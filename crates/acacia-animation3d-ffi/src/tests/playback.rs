@@ -196,7 +196,9 @@ fn a_deferred_play_returns_a_usable_handle_before_it_applies() {
     scene.flush();
     assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
     assert_eq!(
-        scene.animator(|animator| animator.montage_instances()["UpperBody"].handle.value()),
+        scene.animator(|animator| acacia_core::__private::playback::handle_value(
+            animator.montage_instances()["UpperBody"].handle
+        )),
         handle.id
     );
 }

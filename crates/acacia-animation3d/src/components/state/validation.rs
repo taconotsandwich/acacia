@@ -3,6 +3,8 @@ use crate::components::parameter_overrides;
 use crate::graph::node::GraphNode;
 use crate::montage::MontagePhase;
 use crate::pose::PoseBuffer;
+use acacia_core::__private::playback::handle_value;
+use acacia_core::playback::PlaybackHandle;
 
 fn require(valid: bool, message: &str) -> Result<(), AnimationStateError> {
     if valid {
@@ -44,7 +46,7 @@ pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph) -> Result<
             channel.is_valid()
                 && channel
                     .handles()
-                    .all(|handle| handle.is_valid() && handle.value() < state.playbacks.next_id()),
+                    .all(|handle| handle.is_valid() && handle_value(handle) < state.playbacks.next_id()),
             "invalid play channel",
         )?;
     }
@@ -75,11 +77,11 @@ pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph) -> Result<
 fn validate_montage(
     montage: &MontageInstance,
     state: &AnimatorState,
-    handles: &mut std::collections::HashSet<u64>,
+    handles: &mut std::collections::HashSet<PlaybackHandle>,
 ) -> Result<(), AnimationStateError> {
-    let handle = montage.handle.value();
+    let handle = montage.handle;
     require(
-        handle != 0 && handle < state.playbacks.next_id() && handles.insert(handle),
+        handle.is_valid() && handle_value(handle) < state.playbacks.next_id() && handles.insert(handle),
         "invalid or duplicate montage handle",
     )?;
     require(

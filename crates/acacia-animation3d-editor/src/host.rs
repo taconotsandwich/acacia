@@ -47,7 +47,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             Ok((target, options)) => answer(
                 session
                     .drive_animator_preview(|animator| animator.play_state(target, options))
-                    .map(|handle| json!({ "status": "ok", "handle": handle.value() })),
+                    .map(|handle| json!({ "status": "ok", "handle": handle })),
             ),
             Err(response) => response,
         },

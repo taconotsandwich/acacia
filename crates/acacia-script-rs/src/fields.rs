@@ -280,7 +280,7 @@ impl<T: Asset> FieldValue for AssetRef<T> {
     }
 
     fn to_authored(&self) -> Value {
-        authored_ref_uuid(self.uuid())
+        authored_ref_uuid(self.id().value())
     }
 }
 

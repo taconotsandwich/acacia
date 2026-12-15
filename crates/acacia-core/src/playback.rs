@@ -23,18 +23,10 @@ pub const PLAYBACK_RESULT_RETENTION: usize = 32;
 /// Identity of one playback on one animator. Never reused by that animator
 /// while it lives. Zero is never issued.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct PlaybackHandle(u64);
+pub struct PlaybackHandle(pub(crate) u64);
 
 impl PlaybackHandle {
     pub const INVALID: Self = Self(0);
-
-    pub const fn from_raw(id: u64) -> Self {
-        Self(id)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
 
     pub const fn is_valid(self) -> bool {
         self.0 != 0
