@@ -83,7 +83,8 @@ pub fn inspect_crate_script_module(
             let src_dir = root.join("crates").join(crate_dir).join("src");
             let mod_path = resolve_out_of_line_script_path(&src_dir, &item_mod.attrs).ok_or_else(|| {
                 format!(
-                    "crate `{package}` declares `pub mod script;` but neither `src/script.rs` nor `src/script/mod.rs` exists"
+                    "crate `{package}` declares `pub mod script;` but neither `src/script.rs` \
+                     nor `src/script/mod.rs` exists"
                 )
             })?;
             let mod_source =
@@ -167,7 +168,8 @@ fn collect_script_module_exports(package: &str, items: &[Item], out: &mut BTreeS
 fn collect_use_tree_names(package: &str, tree: &UseTree, out: &mut BTreeSet<String>) -> Result<(), String> {
     match tree {
         UseTree::Glob(_) => Err(format!(
-            "crate `{package}`: `pub mod script` must list items by name; glob re-exports (`pub use ...::*`) are forbidden"
+            "crate `{package}`: `pub mod script` must list items by name; \
+             glob re-exports (`pub use ...::*`) are forbidden"
         )),
         UseTree::Name(name) => {
             if name.ident != "self" {

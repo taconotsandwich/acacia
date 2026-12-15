@@ -189,7 +189,13 @@ namespace Acacia.Analyzers
                     if (catalog.AttributesByNormalized.TryGetValue(normAttr, out RustApiCatalog.RustMember? attr))
                     {
                         matchedAttributes.Add(normAttr);
-                        RecordSeedMatch(seedMatches, attr.CrateName, assemblyName!, "attribute", attr.Name, csType.Name);
+                        RecordSeedMatch(
+                            seedMatches,
+                            attr.CrateName,
+                            assemblyName!,
+                            "attribute",
+                            attr.Name,
+                            csType.Name);
                         continue;
                     }
                 }

@@ -41,7 +41,8 @@ fn main() -> ExitCode {
         Some("script-seed") => run_script_seed(&root, &args[1..]),
         _ => {
             eprintln!(
-                "usage: naming-policy <report [--verbose] | check [--verbose] | rust-public-api <--write|--check> | script-seed [--output <path>] [--rust-api <path>]>"
+                "usage: naming-policy <report [--verbose] | check [--verbose] \
+                 | rust-public-api <--write|--check> | script-seed [--output <path>] [--rust-api <path>]>"
             );
             ExitCode::from(2)
         }

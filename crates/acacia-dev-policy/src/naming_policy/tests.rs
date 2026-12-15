@@ -453,9 +453,12 @@ pub use acacia_physics2d::script::script
 #[test]
 fn script_seed_parses_acaapi009_diagnostics() {
     let sample = concat!(
-        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
-        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tfn\traycast\tPhysics2D.TryRaycast [/repo/Acacia.Engine.csproj]\n",
-        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\t",
+        "ContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tfn\t",
+        "raycast\tPhysics2D.TryRaycast [/repo/Acacia.Engine.csproj]\n",
+        "CSC : warning ACAAPI009: acacia-physics2d\tAcacia.Engine\tstruct\t",
+        "ContactPoint2D\tContactPoint2D [/repo/Acacia.Engine.csproj]\n",
     );
     let rows = parse_seed_diagnostics(sample);
     assert_eq!(
