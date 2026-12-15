@@ -289,8 +289,9 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                     wait_ms: Some(if once { 0 } else { 1000 }),
                 };
                 let observe_value = serde_json::to_value(observe).map_err(|error| error.to_string())?;
+                let observe_route = acacia_editor_protocol::routes::api::AGENTIC_OBSERVE;
                 let response = tokio::select! {
-                    result = client.invoke(acacia_editor_protocol::routes::api::AGENTIC_OBSERVE, observe_value) => result?,
+                    result = client.invoke(observe_route, observe_value) => result?,
                     result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
                 };
                 let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
