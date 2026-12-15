@@ -32,9 +32,9 @@ public class RenderingApiValidationTests
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RenderTextureDescriptor(16, 16, (RenderTexture.Format)255));
+            () => new RenderTextureDescriptor(16, 16, (RenderTextureFormat)255));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RenderTexture(16, 16, (RenderTexture.Format)255));
+            () => new RenderTexture(16, 16, (RenderTextureFormat)255));
     }
 
     [Fact]

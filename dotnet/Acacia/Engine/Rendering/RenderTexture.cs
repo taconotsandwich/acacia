@@ -2,6 +2,21 @@
 
 namespace Acacia.Engine.Rendering;
 
+/// <summary>Render texture format codes matching Rust RenderTextureFormat.</summary>
+public enum RenderTextureFormat : byte
+{
+    /// Bgra8Unorm -- matches swapchain format.
+    Default = 0,
+    /// HDR rendering.
+    Rgba16Float = 1,
+    /// Depth-only / shadow maps.
+    R32Float = 2,
+    /// Full-precision HDR rendering.
+    Rgba32Float = 3,
+    /// Packed HDR rendering.
+    Rg11B10Ufloat = 4,
+}
+
 /// <summary>
 /// An offscreen render target texture.
 /// Wraps a native RenderTexture handle via FFI.
@@ -11,22 +26,7 @@ public sealed class RenderTexture : IDisposable
     private ulong _handle;
     private bool _disposed;
     private readonly bool _ownsHandle;
-    private readonly Format? _format;
-
-    /// <summary>Render texture format codes matching Rust RenderTextureFormat.</summary>
-    public enum Format : byte
-    {
-        /// Bgra8Unorm -- matches swapchain format.
-        Default = 0,
-        /// HDR rendering.
-        Rgba16Float = 1,
-        /// Depth-only / shadow maps.
-        R32Float = 2,
-        /// Full-precision HDR rendering.
-        Rgba32Float = 3,
-        /// Packed HDR rendering.
-        Rg11B10Ufloat = 4,
-    }
+    private readonly RenderTextureFormat? _format;
 
     public RenderTexture(RenderTextureDescriptor descriptor)
         : this(descriptor.Width, descriptor.Height, descriptor.Format)
@@ -36,7 +36,7 @@ public sealed class RenderTexture : IDisposable
     /// <summary>
     /// Create a new render texture with the given dimensions and format.
     /// </summary>
-    public RenderTexture(int width, int height, Format format = Format.Default)
+    public RenderTexture(int width, int height, RenderTextureFormat format = RenderTextureFormat.Default)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
@@ -79,19 +79,19 @@ public sealed class RenderTexture : IDisposable
 
     public static RenderTexture CreateHdr(int width, int height)
     {
-        return new RenderTexture(width, height, Format.Rgba16Float);
+        return new RenderTexture(width, height, RenderTextureFormat.Rgba16Float);
     }
 
     public static RenderTexture CreateLdr(int width, int height)
     {
-        return new RenderTexture(width, height, Format.Default);
+        return new RenderTexture(width, height, RenderTextureFormat.Default);
     }
 
     /// <summary>True when this wrapper was constructed with a known managed descriptor.</summary>
     public bool IsFormatKnown => _format.HasValue;
 
     /// <summary>Color format requested for this render texture.</summary>
-    public Format TextureFormat
+    public RenderTextureFormat TextureFormat
     {
         get
         {
@@ -106,7 +106,9 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format is Format.Rgba16Float or Format.Rgba32Float or Format.Rg11B10Ufloat;
+            return _format is RenderTextureFormat.Rgba16Float
+                or RenderTextureFormat.Rgba32Float
+                or RenderTextureFormat.Rg11B10Ufloat;
         }
     }
 
@@ -115,7 +117,7 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format != Format.R32Float;
+            return _format != RenderTextureFormat.R32Float;
         }
     }
 
@@ -193,7 +195,7 @@ public sealed class RenderTexture : IDisposable
 
 public readonly record struct RenderTextureDescriptor
 {
-    public RenderTextureDescriptor(int width, int height, RenderTexture.Format format = RenderTexture.Format.Default)
+    public RenderTextureDescriptor(int width, int height, RenderTextureFormat format = RenderTextureFormat.Default)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
@@ -206,17 +208,17 @@ public readonly record struct RenderTextureDescriptor
 
     public int Width { get; }
     public int Height { get; }
-    public RenderTexture.Format Format { get; }
-    public bool IsHdr => Format is RenderTexture.Format.Rgba16Float
-        or RenderTexture.Format.Rgba32Float or RenderTexture.Format.Rg11B10Ufloat;
+    public RenderTextureFormat Format { get; }
+    public bool IsHdr => Format is RenderTextureFormat.Rgba16Float
+        or RenderTextureFormat.Rgba32Float or RenderTextureFormat.Rg11B10Ufloat;
 
     public static RenderTextureDescriptor Hdr(int width, int height)
     {
-        return new RenderTextureDescriptor(width, height, RenderTexture.Format.Rgba16Float);
+        return new RenderTextureDescriptor(width, height, RenderTextureFormat.Rgba16Float);
     }
 
     public static RenderTextureDescriptor Ldr(int width, int height)
     {
-        return new RenderTextureDescriptor(width, height, RenderTexture.Format.Default);
+        return new RenderTextureDescriptor(width, height, RenderTextureFormat.Default);
     }
 }
